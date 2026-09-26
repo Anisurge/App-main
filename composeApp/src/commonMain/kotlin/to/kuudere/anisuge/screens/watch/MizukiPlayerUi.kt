@@ -37,19 +37,21 @@ import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 
+import com.r3ap3redit.anisurgex.theme.AppColors
+
 internal val LocalMizukiHazeState = staticCompositionLocalOf<HazeState?> { null }
 
 internal object MizukiPlayerTokens {
-    val OledBlack = Color.Black
-    val Amber = Color(0xFFF59E0B)
-    val AmberSoft = Color(0xFFFBBF24)
-    val TextPrimary = Color.White
-    val TextSecondary = Color(0xFF94A3B8)
-    val TextTertiary = Color(0xFF64748B)
-    val Glass = Color(0xFF141416).copy(alpha = 0.75f)
-    val GlassLight = Color.White.copy(alpha = 0.07f)
-    val Border = Color.White.copy(alpha = 0.13f)
-    val BorderBright = Color.White.copy(alpha = 0.25f)
+    val OledBlack: Color get() = AppColors.background
+    val Amber: Color get() = AppColors.accent
+    val AmberSoft: Color get() = AppColors.accent
+    val TextPrimary: Color get() = AppColors.text
+    val TextSecondary: Color get() = AppColors.textMuted
+    val TextTertiary: Color get() = AppColors.textDim
+    val Glass: Color get() = AppColors.surfaceVariant.copy(alpha = 0.75f)
+    val GlassLight: Color get() = if (AppColors.isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.05f)
+    val Border: Color get() = AppColors.border
+    val BorderBright: Color get() = if (AppColors.isDark) Color.White.copy(alpha = 0.22f) else AppColors.border.copy(alpha = 0.6f)
     val PanelShape = RoundedCornerShape(20.dp)
     val CardShape = RoundedCornerShape(16.dp)
     val TouchTarget = 44.dp
@@ -67,8 +69,8 @@ internal fun Modifier.mizukiGlass(
             state = hazeState,
             style = HazeStyle(
                 tints = listOf(
-                    HazeTint(Color(0xFF0E1017).copy(alpha = if (selected) 0.60f else 0.52f)),
-                    HazeTint(Color.White.copy(alpha = if (selected) 0.10f else 0.04f)),
+                    HazeTint(AppColors.surface.copy(alpha = if (selected) 0.60f else 0.52f)),
+                    HazeTint(AppColors.text.copy(alpha = if (selected) 0.10f else 0.04f)),
                 ),
                 blurRadius = if (selected) 36.dp else 30.dp,
                 noiseFactor = 0.02f,
@@ -80,9 +82,9 @@ internal fun Modifier.mizukiGlass(
     return opticalGlass.background(
         Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = if (selected) 0.15f else 0.08f),
-                if (selected) Color(0xFF281F12).copy(alpha = 0.75f) else Color(0xFF131620).copy(alpha = 0.68f),
-                if (selected) Color(0xFF181308).copy(alpha = 0.82f) else Color(0xFF0A0C12).copy(alpha = 0.76f),
+                AppColors.text.copy(alpha = if (selected) 0.15f else 0.08f),
+                if (selected) AppColors.accent.copy(alpha = 0.22f) else AppColors.surfaceVariant.copy(alpha = 0.68f),
+                if (selected) AppColors.accent.copy(alpha = 0.15f) else AppColors.surface.copy(alpha = 0.76f),
             ),
         ),
     )
@@ -91,10 +93,10 @@ internal fun Modifier.mizukiGlass(
             1.dp,
             Brush.verticalGradient(
                 listOf(
-                    if (selected) MizukiPlayerTokens.Amber.copy(alpha = 0.55f)
-                    else Color.White.copy(alpha = 0.32f),
-                    if (selected) MizukiPlayerTokens.Amber.copy(alpha = 0.25f)
-                    else Color.White.copy(alpha = 0.08f),
+                    if (selected) MizukiPlayerTokens.Amber.copy(alpha = 0.65f)
+                    else AppColors.border.copy(alpha = 0.45f),
+                    if (selected) MizukiPlayerTokens.Amber.copy(alpha = 0.30f)
+                    else AppColors.border.copy(alpha = 0.12f),
                 ),
             ),
         ),

@@ -2,6 +2,8 @@ package com.r3ap3redit.anisurgex.screens.settings
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
@@ -11,6 +13,10 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.snapshotFlow
@@ -23,7 +29,7 @@ import com.r3ap3redit.anisurgex.ui.OfflineState
 import com.r3ap3redit.anisurgex.ui.AppToastHost
 import com.r3ap3redit.anisurgex.ui.AppToastKind
 import com.r3ap3redit.anisurgex.ui.showAppToast
-import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -72,46 +78,47 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Dns
-import androidx.compose.material.icons.filled.DragIndicator
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.ShoppingBag
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.WorkspacePremium
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.BugReport
+import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
+import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
+import androidx.compose.material.icons.automirrored.rounded.ExitToApp
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.DragIndicator
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.text.BasicTextField
@@ -119,21 +126,21 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.LastPage
-import androidx.compose.material.icons.filled.Explicit
-import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.automirrored.rounded.LastPage
+import androidx.compose.material.icons.rounded.Explicit
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -183,10 +190,6 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -228,7 +231,6 @@ import com.r3ap3redit.anisurgex.data.repository.ServerRepository
 import com.r3ap3redit.anisurgex.platform.AppVersion
 import com.r3ap3redit.anisurgex.platform.AppBuildNumber
 import com.r3ap3redit.anisurgex.platform.PlatformName
-import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.ui.ConfirmDialog
 import com.r3ap3redit.anisurgex.i18n.AppStrings
 import com.r3ap3redit.anisurgex.i18n.AppLocale
@@ -310,43 +312,47 @@ private fun settingsNavSubtitle(tab: SettingsTab): String = when (tab) {
     is SettingsTab.Connect -> "Linked accounts"
 }
 
-// ── Dock Frost Design System Tokens (iOS Liquid Glass) ────────────────────────
-internal val DockFrostCardBrush = Brush.verticalGradient(
-    listOf(
-        Color(0xD9222636), // Luminous frosted liquid obsidian top (matches dock capsule)
-        Color(0xEB1A1D2A), // Translucent mid frost
-        Color(0xF212141F), // Deep rich glass base
+// ── Dock Frost tokens — now theme-aware Mizuki glass (same recipe as Modifier.mizukiGlass) ──
+internal val DockFrostCardBrush: Brush
+    get() = Brush.verticalGradient(
+        listOf(
+            AppColors.text.copy(alpha = if (AppColors.isDark) 0.07f else 0.03f),
+            AppColors.surfaceVariant.copy(alpha = 0.90f),
+            AppColors.surface.copy(alpha = 0.94f),
+        )
     )
-)
 
-internal val DockFrostCardHoverBrush = Brush.verticalGradient(
-    listOf(
-        Color(0xE62C3044),
-        Color(0xF0222636),
-        Color(0xF8181A28),
+internal val DockFrostCardHoverBrush: Brush
+    get() = Brush.verticalGradient(
+        listOf(
+            AppColors.text.copy(alpha = if (AppColors.isDark) 0.11f else 0.05f),
+            AppColors.surfaceVariant.copy(alpha = 0.96f),
+            AppColors.surface.copy(alpha = 0.97f),
+        )
     )
-)
 
-internal val DockFrostBorderBrush = Brush.verticalGradient(
-    listOf(
-        Color.White.copy(alpha = 0.32f), // Crisp top specular light rim (iOS glass highlight)
-        Color.White.copy(alpha = 0.12f),
-        Color.White.copy(alpha = 0.05f),
-        Color.White.copy(alpha = 0.22f), // Bottom bounce light rim
+internal val DockFrostBorderBrush: Brush
+    get() = Brush.verticalGradient(
+        listOf(
+            AppColors.text.copy(alpha = 0.16f),
+            AppColors.text.copy(alpha = 0.06f),
+            AppColors.text.copy(alpha = 0.03f),
+            AppColors.text.copy(alpha = 0.09f),
+        )
     )
-)
 
-internal val DockFrostHoverBorderBrush = Brush.verticalGradient(
-    listOf(
-        Color.White.copy(alpha = 0.45f),
-        Color.White.copy(alpha = 0.20f),
-        Color.White.copy(alpha = 0.08f),
-        Color.White.copy(alpha = 0.30f),
+internal val DockFrostHoverBorderBrush: Brush
+    get() = Brush.verticalGradient(
+        listOf(
+            AppColors.accent.copy(alpha = 0.55f),
+            AppColors.accent.copy(alpha = 0.20f),
+            AppColors.text.copy(alpha = 0.05f),
+            AppColors.accent.copy(alpha = 0.30f),
+        )
     )
-)
 
-internal val DockFrostWellBg = Color.White.copy(alpha = 0.12f)
-internal val DockFrostWellBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
+internal val DockFrostWellBg: Color get() = AppColors.background.copy(alpha = 0.35f)
+internal val DockFrostWellBorder: BorderStroke get() = BorderStroke(1.dp, AppColors.text.copy(alpha = 0.08f))
 
 /**
  * Redesigned page header: large colored icon tile + title stack.
@@ -381,13 +387,13 @@ internal fun SettingsPageHeader(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.12f))
-                        .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape),
+                        .background(AppColors.text.copy(alpha = 0.08f))
+                        .border(1.dp, AppColors.text.copy(alpha = 0.16f), CircleShape),
                 ) {
                     Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
+                        Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
-                        tint = Color.White,
+                        tint = AppColors.text,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -400,8 +406,8 @@ internal fun SettingsPageHeader(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color.White.copy(alpha = 0.14f),
-                                    Color.White.copy(alpha = 0.08f),
+                                    tint.copy(alpha = 0.26f),
+                                    tint.copy(alpha = 0.10f),
                                 ),
                             ),
                         )
@@ -411,7 +417,7 @@ internal fun SettingsPageHeader(
                                 Brush.verticalGradient(
                                     listOf(
                                         tint.copy(alpha = 0.60f),
-                                        Color.White.copy(alpha = 0.25f),
+                                        AppColors.text.copy(alpha = 0.18f),
                                         tint.copy(alpha = 0.35f),
                                     )
                                 )
@@ -424,12 +430,13 @@ internal fun SettingsPageHeader(
                 }
             }
             Column(Modifier.weight(1f)) {
+                // iOS large title.
                 Text(
                     title,
                     color = TEXT,
-                    fontSize = 26.sp,
+                    fontSize = 30.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.6).sp,
+                    letterSpacing = (-0.8).sp,
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
@@ -544,42 +551,22 @@ internal fun SettingsIconBadge(
     iconSize: androidx.compose.ui.unit.Dp = 18.dp,
     useBeli: Boolean = false,
 ) {
+    // iOS Settings badge: solid colour fill, white glyph, no gradient or glass rim.
     val shape = RoundedCornerShape(SETTINGS_ICON_R)
     Box(
         modifier = modifier
             .size(size)
-            .shadow(4.dp, shape, ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.5f))
             .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.14f),
-                        Color.White.copy(alpha = 0.07f),
-                    )
-                )
-            )
-            .border(
-                BorderStroke(
-                    1.dp,
-                    Brush.verticalGradient(
-                        listOf(
-                            color.copy(alpha = 0.75f),
-                            Color.White.copy(alpha = 0.25f),
-                            color.copy(alpha = 0.35f),
-                        )
-                    )
-                ),
-                shape,
-            ),
+            .background(color),
         contentAlignment = Alignment.Center,
     ) {
         if (useBeli) {
-            BerryIcon(size = iconSize, color = color)
+            BerryIcon(size = iconSize, color = Color.White)
         } else {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = color,
+                tint = Color.White,
                 modifier = Modifier.size(iconSize),
             )
         }
@@ -675,7 +662,7 @@ private fun SupportAndGiveawaysSection(modifier: Modifier = Modifier) {
                         )
                     }
                     Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
                         tint = Color(0xFF5865F2),
                         modifier = Modifier.size(16.dp),
@@ -713,7 +700,7 @@ private fun SupportAndGiveawaysSection(modifier: Modifier = Modifier) {
                         )
                     }
                     Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
                         tint = Color(0xFF24A1DE),
                         modifier = Modifier.size(16.dp),
@@ -755,7 +742,7 @@ private fun SupportBrandLinkRow(
             )
         }
         Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = null,
             tint = MUTED,
             modifier = Modifier.size(20.dp),
@@ -835,24 +822,24 @@ fun SettingsScreen(
                 accent = settingsIconColor(tab),
                 subtitle = settingsNavSubtitle(tab),
             )
-        add(item(SettingsTab.Profile, strings.profile, Icons.Default.Person))
-        add(item(SettingsTab.Shop, "Store", Icons.Default.ShoppingBag))
-        add(item(SettingsTab.Berries, "Berries", Icons.Default.Star, useBeli = true))
-        add(item(SettingsTab.Level, "Level", Icons.Default.EmojiEvents))
-        add(item(SettingsTab.Servers, strings.servers, Icons.Default.Dns))
-        add(item(SettingsTab.Extensions, "Extensions", Icons.Default.Extension))
-        add(item(SettingsTab.Preferences, strings.preferences, Icons.Default.Settings))
-        add(item(SettingsTab.Appearance, strings.appearance, Icons.Default.Visibility))
-        add(item(SettingsTab.Sync, strings.sync, Icons.Default.Sync))
-        add(item(SettingsTab.Backup, "Backup & Restore", Icons.Default.Storage))
-        add(item(SettingsTab.Discord, "Discord", Icons.Default.Link))
+        add(item(SettingsTab.Profile, strings.profile, Icons.Rounded.Person))
+        add(item(SettingsTab.Shop, "Store", Icons.Rounded.ShoppingBag))
+        add(item(SettingsTab.Berries, "Berries", Icons.Rounded.Star, useBeli = true))
+        add(item(SettingsTab.Level, "Level", Icons.Rounded.EmojiEvents))
+        add(item(SettingsTab.Servers, strings.servers, Icons.Rounded.Dns))
+        add(item(SettingsTab.Extensions, "Extensions", Icons.Rounded.Extension))
+        add(item(SettingsTab.Preferences, strings.preferences, Icons.Rounded.Settings))
+        add(item(SettingsTab.Appearance, strings.appearance, Icons.Rounded.Visibility))
+        add(item(SettingsTab.Sync, strings.sync, Icons.Rounded.Sync))
+        add(item(SettingsTab.Backup, "Backup & Restore", Icons.Rounded.Storage))
+        add(item(SettingsTab.Discord, "Discord", Icons.Rounded.Link))
         // Community — not ready yet
-        // add(item(SettingsTab.Community, "Community", Icons.Default.Sync))
-        add(item(SettingsTab.Storage, strings.storage, Icons.Default.Storage))
-        add(item(SettingsTab.Status, "Status", Icons.Default.Info))
-        add(item(SettingsTab.Sessions, strings.sessions, Icons.Default.Devices))
-        add(item(SettingsTab.Notifications, strings.notifications, Icons.Default.Notifications))
-        add(item(SettingsTab.Developer, "Developer", Icons.Default.BugReport))
+        // add(item(SettingsTab.Community, "Community", Icons.Rounded.Sync))
+        add(item(SettingsTab.Storage, strings.storage, Icons.Rounded.Storage))
+        add(item(SettingsTab.Status, "Status", Icons.Rounded.Info))
+        add(item(SettingsTab.Sessions, strings.sessions, Icons.Rounded.Devices))
+        add(item(SettingsTab.Notifications, strings.notifications, Icons.Rounded.Notifications))
+        add(item(SettingsTab.Developer, "Developer", Icons.Rounded.BugReport))
     }
 
     Scaffold(
@@ -864,12 +851,13 @@ fun SettingsScreen(
                     .padding(bottom = if (uiState.floatingBottomNav) 88.dp else 16.dp),
             )
         },
-        containerColor = BG,
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0)
     ) { padding ->
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                .background(AppColors.backgroundGradient)
                 .padding(padding)
         ) {
             val isLargeScreen = maxWidth >= 900.dp
@@ -882,15 +870,36 @@ fun SettingsScreen(
                 val isDashboard = selectedTab is SettingsTab.Profile && !uiState.showProfileAccount
                 val scrollState = rememberScrollState()
 
+                var isHeaderVisible by remember { mutableStateOf(true) }
+                var lastScrollOffset by remember { mutableIntStateOf(0) }
+
                 LaunchedEffect(selectedTab, uiState.showProfileAccount) {
+                    isHeaderVisible = true
+                    lastScrollOffset = 0
                     scrollState.scrollTo(0)
+                }
+
+                LaunchedEffect(scrollState) {
+                    snapshotFlow { scrollState.value }
+                        .distinctUntilChanged()
+                        .collect { currentOffset ->
+                            val delta = currentOffset - lastScrollOffset
+                            if (currentOffset <= 20) {
+                                isHeaderVisible = true
+                            } else if (delta > 8) {
+                                isHeaderVisible = false
+                            } else if (delta < -8) {
+                                isHeaderVisible = true
+                            }
+                            lastScrollOffset = currentOffset
+                        }
                 }
 
                 val desktopCanvasGradient = Brush.verticalGradient(
                     listOf(
-                        Color(0xFF0E0F19),
-                        Color(0xFF0A0B12),
-                        Color(0xFF06070B),
+                        Color(0xFF050508),
+                        Color(0xFF020204),
+                        Color(0xFF000000),
                     )
                 )
 
@@ -900,12 +909,12 @@ fun SettingsScreen(
                         .background(desktopCanvasGradient),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // Desktop Settings Header with Liquid Glass Navigation Dock (PINNED at top, 100% stable!)
+                    // Desktop Settings Header with Liquid Glass Navigation Dock (Auto-hides on scroll)
                     val currentNavItem = if (uiState.showProfileAccount) {
                         SettingsNavItem(
                             tab = SettingsTab.Profile,
                             label = "Account & Profile",
-                            icon = Icons.Default.Person,
+                            icon = Icons.Rounded.Person,
                             accent = Color(0xFF8B5CF6),
                             subtitle = "Manage your username, bio, photo and security",
                         )
@@ -913,12 +922,43 @@ fun SettingsScreen(
                         navItems.find { it.tab == selectedTab }
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 22.dp, bottom = 12.dp),
-                        contentAlignment = Alignment.Center,
+                    val isScrolled = scrollState.value > 0
+                    val headerBgAlpha by animateFloatAsState(
+                        targetValue = if (isScrolled) 0.96f else 0.70f,
+                        animationSpec = tween(200),
+                    )
+                    val headerBorderAlpha by animateFloatAsState(
+                        targetValue = if (isScrolled) 0.10f else 0.03f,
+                        animationSpec = tween(200),
+                    )
+
+                    AnimatedVisibility(
+                        visible = isHeaderVisible,
+                        enter = expandVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
+                        exit = shrinkVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeOut(tween(180)),
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color(0xFF050508).copy(alpha = headerBgAlpha),
+                                            Color(0xFF020204).copy(alpha = headerBgAlpha),
+                                        )
+                                    )
+                                )
+                                .drawBehind {
+                                    drawLine(
+                                        color = Color.White.copy(alpha = headerBorderAlpha),
+                                        start = Offset(0f, size.height),
+                                        end = Offset(size.width, size.height),
+                                        strokeWidth = 0.75.dp.toPx(),
+                                    )
+                                }
+                                .padding(top = 18.dp, bottom = 14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
                         Box(
                             modifier = Modifier
                                 .widthIn(max = 1440.dp)
@@ -1058,7 +1098,7 @@ fun SettingsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                                 ) {
                                     Icon(
-                                        Icons.Default.Search,
+                                        Icons.Rounded.Search,
                                         contentDescription = "Search",
                                         tint = Color.White.copy(alpha = 0.75f),
                                         modifier = Modifier.size(15.dp),
@@ -1073,6 +1113,13 @@ fun SettingsScreen(
                             }
                         }
                     }
+                }
+
+                    // Top fade mask animation
+                    val topFadeAlpha by animateFloatAsState(
+                        targetValue = if (!isShopTab && !isExtensionsTab && scrollState.value > 10) 1f else 0f,
+                        animationSpec = tween(180),
+                    )
 
                     // Content Area (Scrollable tab content underneath pinned top bar)
                     Box(
@@ -1081,6 +1128,28 @@ fun SettingsScreen(
                             .fillMaxWidth()
                             .then(
                                 if (!isShopTab && !isExtensionsTab) Modifier.verticalScroll(scrollState) else Modifier,
+                            )
+                            .then(
+                                if (topFadeAlpha > 0f) {
+                                    Modifier
+                                        .graphicsLayer {
+                                            compositingStrategy = CompositingStrategy.Offscreen
+                                        }
+                                        .drawWithContent {
+                                            drawContent()
+                                            val fadeHeight = 24.dp.toPx()
+                                            if (size.height > 0f) {
+                                                drawRect(
+                                                    brush = Brush.verticalGradient(
+                                                        0.0f to Color.Black.copy(alpha = 1f - topFadeAlpha),
+                                                        (fadeHeight / size.height).coerceIn(0f, 1f) to Color.Black,
+                                                        1.0f to Color.Black,
+                                                    ),
+                                                    blendMode = BlendMode.DstIn,
+                                                )
+                                            }
+                                        }
+                                } else Modifier
                             ),
                         contentAlignment = Alignment.TopCenter,
                     ) {
@@ -1089,7 +1158,12 @@ fun SettingsScreen(
                                 .widthIn(max = 1440.dp)
                                 .fillMaxWidth()
                                 .then(if (isShopTab || isExtensionsTab) Modifier.fillMaxSize() else Modifier)
-                                .padding(horizontal = if (isUltraWide) 44.dp else 28.dp, vertical = 8.dp),
+                                .padding(
+                                    start = if (isUltraWide) 44.dp else 28.dp,
+                                    end = if (isUltraWide) 44.dp else 28.dp,
+                                    top = 16.dp,
+                                    bottom = 16.dp,
+                                ),
                             horizontalAlignment = Alignment.Start,
                         ) {
                             // Sub-tab Breadcrumb Indicator when not on Overview dashboard
@@ -1127,7 +1201,7 @@ fun SettingsScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        Icons.AutoMirrored.Rounded.ArrowBack,
                                         contentDescription = "Back to Overview",
                                         tint = if (backHovered) Color.White else AppColors.textMuted,
                                         modifier = Modifier.size(14.dp),
@@ -1152,7 +1226,7 @@ fun SettingsScreen(
                                 )
 
                                 Icon(
-                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = Color.White.copy(alpha = 0.30f),
                                     modifier = Modifier.size(13.dp),
@@ -1363,14 +1437,14 @@ private fun SettingsSearchHighlight(
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Default.Search, contentDescription = null, tint = AppColors.accent)
+        Icon(Icons.Rounded.Search, contentDescription = null, tint = AppColors.accent)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(entry.title, color = TEXT, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Text("Opened in ${entry.category}", color = MUTED, fontSize = 11.sp)
         }
         IconButton(onClick = onDismiss) {
-            Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = MUTED)
+            Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = MUTED)
         }
     }
 }
@@ -1443,7 +1517,7 @@ private fun SettingsSearchDialog(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Icon(
-                        Icons.Default.Search,
+                        Icons.Rounded.Search,
                         contentDescription = null,
                         tint = AppColors.accent,
                         modifier = Modifier.size(22.dp),
@@ -1482,7 +1556,7 @@ private fun SettingsSearchDialog(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                Icons.Default.Close,
+                                Icons.Rounded.Close,
                                 contentDescription = "Clear",
                                 tint = AppColors.textMuted,
                                 modifier = Modifier.size(14.dp),
@@ -1513,10 +1587,10 @@ private fun SettingsSearchDialog(
                             modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
                         )
                         listOf(
-                            "player" to Icons.Default.PlayArrow,
-                            "appearance" to Icons.Default.Palette,
-                            "downloads" to Icons.Default.Download,
-                            "servers" to Icons.Default.Dns,
+                            "player" to Icons.Rounded.PlayArrow,
+                            "appearance" to Icons.Rounded.Palette,
+                            "downloads" to Icons.Rounded.Download,
+                            "servers" to Icons.Rounded.Dns,
                         ).forEach { (kw, icon) ->
                             val col = categoryColor(kw)
                             Row(
@@ -1545,7 +1619,7 @@ private fun SettingsSearchDialog(
                                 )
                                 Spacer(Modifier.weight(1f))
                                 Icon(
-                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = AppColors.textMuted,
                                     modifier = Modifier.size(16.dp),
@@ -1560,7 +1634,7 @@ private fun SettingsSearchDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            Icons.Default.SearchOff,
+                            Icons.Rounded.SearchOff,
                             contentDescription = null,
                             tint = AppColors.textMuted,
                             modifier = Modifier.size(18.dp),
@@ -1601,7 +1675,7 @@ private fun SettingsSearchDialog(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        Icons.Default.Settings,
+                                        Icons.Rounded.Settings,
                                         contentDescription = null,
                                         tint = col,
                                         modifier = Modifier.size(17.dp),
@@ -1736,13 +1810,13 @@ private fun Sidebar(
             }
 
             SettingsSidebarAction(
-                icon = Icons.Default.Favorite,
+                icon = Icons.Rounded.Favorite,
                 label = "Donate",
                 color = Color(0xFFE91E63),
                 onClick = { uriHandler.openUri("https://anisurge.lol/donate") },
             )
             SettingsSidebarAction(
-                icon = Icons.AutoMirrored.Filled.ExitToApp,
+                icon = Icons.AutoMirrored.Rounded.ExitToApp,
                 label = strings.logout,
                 color = Color(0xFFE50914),
                 loading = isLoggingOut,
@@ -1810,7 +1884,7 @@ private fun SettingsSidebarProfile(
                         .background(accent.copy(alpha = 0.2f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Default.Person, null, tint = accent, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Rounded.Person, null, tint = accent, modifier = Modifier.size(22.dp))
                 }
             }
             Spacer(Modifier.width(12.dp))
@@ -1833,7 +1907,7 @@ private fun SettingsSidebarProfile(
                 )
             }
             Icon(
-                Icons.Default.Settings,
+                Icons.Rounded.Settings,
                 contentDescription = null,
                 tint = accent,
                 modifier = Modifier.size(18.dp),
@@ -1969,7 +2043,7 @@ private fun PremiumSidebarRow(
 ) {
     if (uiState.userProfile?.isPremium == true) return
     SettingsSidebarAction(
-        icon = Icons.Default.WorkspacePremium,
+        icon = Icons.Rounded.WorkspacePremium,
         label = "Buy Premium",
         color = Color(0xFFFFD54F),
         loading = uiState.isStartingPremiumCheckout,
@@ -2028,7 +2102,6 @@ private fun MobileSettingsList(
     onSearchClick: () -> Unit = {},
 ) {
     val uriHandler = LocalUriHandler.current
-    var showLogoutConfirm by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -2115,7 +2188,7 @@ private fun MobileSettingsList(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Default.Search,
+                        Icons.Rounded.Search,
                         contentDescription = "Search settings",
                         tint = Color.White.copy(alpha = 0.85f),
                         modifier = Modifier.size(17.dp),
@@ -2136,7 +2209,7 @@ private fun MobileSettingsList(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
-                        imageVector = Icons.Outlined.WifiOff,
+                        imageVector = Icons.Rounded.WifiOff,
                         contentDescription = null,
                         tint = MUTED,
                         modifier = Modifier.size(32.dp)
@@ -2178,7 +2251,7 @@ private fun MobileSettingsList(
 
         if (uiState.userProfile?.isPremium != true) {
             MobileSettingsItem(
-                icon = Icons.Default.WorkspacePremium,
+                icon = Icons.Rounded.WorkspacePremium,
                 label = "Buy Premium",
                 tint = Color(0xFFFFD54F),
                 isLoading = uiState.isStartingPremiumCheckout,
@@ -2253,15 +2326,15 @@ private fun MobileSettingsList(
 
         // Logout
         MobileSettingsItem(
-            icon = Icons.AutoMirrored.Filled.ExitToApp,
+            icon = Icons.AutoMirrored.Rounded.ExitToApp,
             label = "Logout",
             tint = Color(0xFFE50914),
-            onClick = { showLogoutConfirm = true },
+            onClick = onLogout,
             isLoading = isLoggingOut,
         )
 
         MobileSettingsItem(
-            icon = Icons.Default.Favorite,
+            icon = Icons.Rounded.Favorite,
             label = "Donate",
             tint = Color(0xFFE91E63),
             onClick = { uriHandler.openUri("https://anisurge.lol/donate") },
@@ -2283,19 +2356,6 @@ private fun MobileSettingsList(
         )
 
         Spacer(modifier = Modifier.height(100.dp))
-    }
-
-    if (showLogoutConfirm) {
-        ConfirmDialog(
-            title = "Log Out",
-            message = "Are you sure you want to log out of Anisurge?",
-            confirmLabel = "Log Out",
-            onConfirm = {
-                showLogoutConfirm = false
-                onLogout()
-            },
-            onDismiss = { showLogoutConfirm = false },
-        )
     }
 }
 
@@ -2396,7 +2456,7 @@ private fun MobileSettingsCardGroup(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
                         tint = Color.White.copy(alpha = 0.7f),
                         modifier = Modifier.size(15.dp),
@@ -2485,7 +2545,7 @@ private fun IosSettingsBentoGrid(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.ShoppingBag,
+                            Icons.Rounded.ShoppingBag,
                             contentDescription = null,
                             tint = shopAccent,
                             modifier = Modifier.size(20.dp),
@@ -2506,7 +2566,7 @@ private fun IosSettingsBentoGrid(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                             contentDescription = null,
                             tint = Color.White.copy(alpha = 0.85f),
                             modifier = Modifier.size(16.dp),
@@ -2613,7 +2673,7 @@ private fun IosSettingsBentoGrid(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
                                 tint = Color.White.copy(alpha = 0.85f),
                                 modifier = Modifier.size(15.dp),
@@ -2699,7 +2759,7 @@ private fun IosSettingsBentoGrid(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                Icons.Default.PlayArrow,
+                                Icons.Rounded.PlayArrow,
                                 contentDescription = null,
                                 tint = playbackAccent,
                                 modifier = Modifier.size(16.dp),
@@ -2715,7 +2775,7 @@ private fun IosSettingsBentoGrid(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
                                 tint = Color.White.copy(alpha = 0.85f),
                                 modifier = Modifier.size(15.dp),
@@ -2756,11 +2816,11 @@ private fun IosQuickControlsRow(
 ) {
     val quickItems = remember {
         listOf(
-            Triple(SettingsTab.Appearance, "Theme", Pair(Icons.Default.Visibility, Color(0xFFA855F7))),
-            Triple(SettingsTab.Sync, "Sync", Pair(Icons.Default.Sync, Color(0xFF14B8A6))),
-            Triple(SettingsTab.Level, "Level", Pair(Icons.Default.EmojiEvents, Color(0xFFEAB308))),
-            Triple(SettingsTab.Storage, "Storage", Pair(Icons.Default.Storage, Color(0xFF0EA5E9))),
-            Triple(SettingsTab.Status, "Status", Pair(Icons.Default.Info, Color(0xFF22C55E))),
+            Triple(SettingsTab.Appearance, "Theme", Pair(Icons.Rounded.Visibility, Color(0xFFA855F7))),
+            Triple(SettingsTab.Sync, "Sync", Pair(Icons.Rounded.Sync, Color(0xFF14B8A6))),
+            Triple(SettingsTab.Level, "Level", Pair(Icons.Rounded.EmojiEvents, Color(0xFFEAB308))),
+            Triple(SettingsTab.Storage, "Storage", Pair(Icons.Rounded.Storage, Color(0xFF0EA5E9))),
+            Triple(SettingsTab.Status, "Status", Pair(Icons.Rounded.Info, Color(0xFF22C55E))),
         )
     }
 
@@ -2934,7 +2994,7 @@ private fun MobileSettingsItem(
             }
         }
         Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = null,
             tint = MUTED,
             modifier = Modifier.size(20.dp),
@@ -3026,7 +3086,7 @@ private fun IosPageHeader(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
+                        Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
                         tint = Color.White,
                         modifier = Modifier.size(17.dp),
@@ -3159,31 +3219,63 @@ private fun MobileSettingsDetail(
     var exRuntimeDialog by remember { mutableStateOf(false) }
     var exRepoDialog by remember { mutableStateOf(false) }
 
+    val detailScrollState = rememberScrollState()
+    var isHeaderVisible by remember { mutableStateOf(true) }
+    var lastScrollOffset by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(tab) {
+        isHeaderVisible = true
+        lastScrollOffset = 0
+        detailScrollState.scrollTo(0)
+    }
+
+    LaunchedEffect(detailScrollState) {
+        snapshotFlow { detailScrollState.value }
+            .distinctUntilChanged()
+            .collect { currentOffset ->
+                val delta = currentOffset - lastScrollOffset
+                if (currentOffset <= 20) {
+                    isHeaderVisible = true
+                } else if (delta > 8) {
+                    isHeaderVisible = false
+                } else if (delta < -8) {
+                    isHeaderVisible = true
+                }
+                lastScrollOffset = currentOffset
+            }
+    }
+
     Column(
         Modifier
             .fillMaxSize()
             .background(BG)
     ) {
-        // Pinned Top Header (Always visible, never disappears on scroll)
-        IosPageHeader(
-            title = navItem?.label ?: "",
-            subtitle = navItem?.tab?.let { settingsNavSubtitle(it) } ?: "",
-            icon = navItem?.icon ?: Icons.Default.Settings,
-            useBeliIcon = navItem?.useBeliIcon ?: false,
-            iconColor = navItem?.tab?.let { settingsIconColor(it) } ?: AppColors.accent,
-            onBack = onBack,
-            trailingContent = if (isExtensionsTab) {
-                {
-                    ExtensionsSettingsButton(
-                        Icons.AutoMirrored.Filled.Sort,
-                        "Sort",
-                        onClick = { exSortDialog = true },
-                    )
-                    ExtensionsSettingsButton(Icons.Default.Build, "Runtime", onClick = { exRuntimeDialog = true })
-                    ExtensionsSettingsButton(Icons.Default.Settings, "Repos", onClick = { exRepoDialog = true })
-                }
-            } else null,
-        )
+        // Top Header with auto-hide on scroll
+        AnimatedVisibility(
+            visible = isHeaderVisible,
+            enter = expandVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
+            exit = shrinkVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeOut(tween(180)),
+        ) {
+            IosPageHeader(
+                title = navItem?.label ?: "",
+                subtitle = navItem?.tab?.let { settingsNavSubtitle(it) } ?: "",
+                icon = navItem?.icon ?: Icons.Rounded.Settings,
+                useBeliIcon = navItem?.useBeliIcon ?: false,
+                iconColor = navItem?.tab?.let { settingsIconColor(it) } ?: AppColors.accent,
+                onBack = onBack,
+                trailingContent = if (isExtensionsTab) {
+                    {
+                        ExtensionsSettingsButton(
+                            Icons.AutoMirrored.Rounded.Sort,
+                            "Sort",
+                            onClick = { exSortDialog = true },
+                        )
+                        ExtensionsSettingsButton(Icons.Rounded.Build, "Runtime", onClick = { exRuntimeDialog = true })
+                        ExtensionsSettingsButton(Icons.Rounded.Settings, "Repos", onClick = { exRepoDialog = true })
+                    }
+                } else null,
+            )
+        }
 
         // Content Area fills the rest of the screen viewport
         Box(
@@ -3191,7 +3283,7 @@ private fun MobileSettingsDetail(
                 .weight(1f)
                 .fillMaxWidth()
                 .then(
-                    if (!isShopTab && !isExtensionsTab) Modifier.verticalScroll(rememberScrollState()) else Modifier,
+                    if (!isShopTab && !isExtensionsTab) Modifier.verticalScroll(detailScrollState) else Modifier,
                 )
                 .padding(horizontal = if (isExtensionsTab) 0.dp else 20.dp)
                 .padding(top = 8.dp, bottom = 32.dp),
@@ -3801,54 +3893,69 @@ private fun StatusTab(
         else -> Color(0xFFFBBF24)
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        SettingCard(
-            title = "API health",
-            description = "Live status from Better Stack",
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(12.dp)
-                            .clip(CircleShape)
-                            .background(statusColor),
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        val heroShape = RoundedCornerShape(24.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(heroShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(statusColor.copy(alpha = 0.22f), statusColor.copy(alpha = 0.05f), Color.Transparent),
+                        endY = 420f,
                     )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(statusTitle, color = TEXT, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        lastUpdated?.let { stamp ->
-                            val clean = stamp
-                                .removePrefix("Last updated on ")
-                                .removePrefix("Last updated ")
-                                .trim()
-                            Text(clean, color = MUTED, fontSize = 11.sp)
-                        }
-                        statusError?.let { Text(it, color = Color(0xFFF87171), fontSize = 12.sp) }
-                    }
-                    if (isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = AppColors.accent,
+                )
+                .border(BorderStroke(1.dp, statusColor.copy(alpha = 0.35f)), heroShape)
+                .padding(22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(72.dp)) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.radialGradient(listOf(statusColor.copy(alpha = 0.35f), Color.Transparent)),
+                            CircleShape,
                         )
-                    }
-                }
-                OutlinedButton(
-                    onClick = onOpenStatus,
-                    border = BorderStroke(0.5.dp, BORDER),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = TEXT),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Open status page")
+                )
+                if (isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp, color = statusColor)
+                } else {
+                    Box(Modifier.size(22.dp).clip(CircleShape).background(statusColor))
                 }
             }
+            Text(
+                statusTitle,
+                color = TEXT,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.3).sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            lastUpdated?.let { stamp ->
+                val clean = stamp.removePrefix("Last updated on ").removePrefix("Last updated ").trim()
+                Text("Updated $clean", color = MUTED, fontSize = 12.sp)
+            }
+            statusError?.let {
+                Text(it, color = Color(0xFFF87171), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .mizukiGlass(shape = RoundedCornerShape(16.dp))
+                .clickable(onClick = onOpenStatus)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(Icons.Rounded.Info, contentDescription = null, tint = MizukiPlayerTokens.Amber, modifier = Modifier.size(20.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Open status page", color = TEXT, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Live status from Better Stack", color = MUTED, fontSize = 12.sp)
+            }
+            Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = null, tint = MUTED, modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 90f })
         }
     }
 }
@@ -3905,7 +4012,7 @@ private fun AppearanceTab(
                     onCheckedChange = onPreferRomajiAnimeTitlesChange,
                     caption = "Romaji / Japanese-style titles when available",
                 )
-                HorizontalDivider(color = BORDER, thickness = 0.5.dp)
+                SettingsRowDivider()
                 SettingsToggleRow(
                     title = strings.animeTitlesShowFull,
                     checked = uiState.showFullAnimeTitles,
@@ -3920,7 +4027,7 @@ private fun AppearanceTab(
             description = "Layout, quick actions, and schedule",
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 var homeDesignExpanded by remember { mutableStateOf(false) }
                 @OptIn(ExperimentalMaterial3Api::class)
                 ExposedDropdownMenuBox(
@@ -3934,14 +4041,14 @@ private fun AppearanceTab(
                         singleLine = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = homeDesignExpanded) },
                         modifier = Modifier.menuAnchor().fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(10.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = AppColors.accent,
-                            unfocusedBorderColor = BORDER,
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
                             focusedTextColor = TEXT,
                             unfocusedTextColor = TEXT,
-                            focusedContainerColor = BG_HOVER.copy(alpha = 0.35f),
-                            unfocusedContainerColor = BG_HOVER.copy(alpha = 0.25f),
+                            focusedContainerColor = Color.White.copy(alpha = 0.05f),
+                            unfocusedContainerColor = Color.White.copy(alpha = 0.03f),
                         ),
                     )
                     ExposedDropdownMenu(
@@ -3956,7 +4063,7 @@ private fun AppearanceTab(
                                     homeDesignExpanded = false
                                 },
                                 leadingIcon = if (design == value) {
-                                    { Icon(Icons.Default.Check, null, tint = AppColors.accent) }
+                                    { Icon(Icons.Rounded.Check, null, tint = AppColors.accent) }
                                 } else null,
                             )
                         }
@@ -3964,7 +4071,7 @@ private fun AppearanceTab(
                 }
                 Text(designCaption, color = MUTED, fontSize = 12.sp, lineHeight = 16.sp)
 
-                HorizontalDivider(color = BORDER, thickness = 0.5.dp)
+                SettingsRowDivider()
 
                 SettingsToggleRow(
                     title = "Quick action menu",
@@ -3977,19 +4084,35 @@ private fun AppearanceTab(
                     },
                 )
 
-                Button(
-                    onClick = onOpenHomeLayout,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AppColors.accent,
-                        contentColor = AppColors.onAccent,
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                SettingsRowDivider()
+
+                // Clean Apple-style action row for Home Layout
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+                        .clickable { onOpenHomeLayout() }
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(strings.homeLayout, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        strings.homeLayout,
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Icon(
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.40f),
+                        modifier = Modifier.size(16.dp),
+                    )
                 }
 
-                HorizontalDivider(color = BORDER, thickness = 0.5.dp)
+                SettingsRowDivider()
 
                 SettingsToggleRow(
                     title = "Old schedule layout",
@@ -4016,7 +4139,7 @@ private fun AppearanceTab(
                     onCheckedChange = onCompactCardsChange,
                     caption = "Smaller rounded cards with corner score",
                 )
-                HorizontalDivider(color = BORDER, thickness = 0.5.dp)
+                SettingsRowDivider()
                 SettingsToggleRow(
                     title = "Score badges",
                     checked = uiState.showScoreBadges,
@@ -4042,7 +4165,7 @@ private fun AppearanceTab(
                         else -> strings.currentStyleFloatingPill
                     },
                 )
-                HorizontalDivider(color = BORDER, thickness = 0.5.dp)
+                SettingsRowDivider()
                 SettingsToggleRow(
                     title = strings.liquidGlassFloatingStyle,
                     checked = uiState.floatingBottomNav && uiState.liquidGlassBottomNav,
@@ -4136,10 +4259,16 @@ private fun ThemeDropdown(
             modifier = Modifier
                 .menuAnchor()
                 .fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = AppColors.accent,
-                unfocusedBorderColor = BORDER,
+                unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
                 focusedLabelColor = AppColors.accent,
+                unfocusedLabelColor = MUTED,
+                focusedContainerColor = Color.White.copy(alpha = 0.05f),
+                unfocusedContainerColor = Color.White.copy(alpha = 0.03f),
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
             )
         )
 
@@ -4178,7 +4307,7 @@ private fun ThemeDropdown(
                             }
                             if (theme == current) {
                                 Icon(
-                                    Icons.Default.Check,
+                                    Icons.Rounded.Check,
                                     contentDescription = null,
                                     tint = AppColors.accent,
                                     modifier = Modifier.size(18.dp)
@@ -4403,57 +4532,53 @@ private fun BackupTab(
             Text("Backup files are not supported on this platform yet.", color = MUTED)
             return@Column
         }
-        SettingCard(
-            title = "Your Anisurge data",
-            description = "Sessions and integration tokens are never included",
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Text(
+            "Sessions and integration tokens are never included.",
+            color = MUTED,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            @Composable
+            fun ActionTile(title: String, sub: String, icon: ImageVector, primary: Boolean, onClick: () -> Unit, modifier: Modifier) {
+                Column(
+                    modifier = modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(DockFrostCardBrush)
+                        .border(1.dp, if (primary) MizukiPlayerTokens.Amber.copy(alpha = 0.55f) else AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(20.dp))
+                        .clickable(enabled = !uiState.isBackupBusy, onClick = onClick)
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Button(
-                        onClick = {
-                            onCreateBackup { fileName, content ->
-                                backupFiles.export(fileName, content)
-                            }
-                        },
-                        enabled = !uiState.isBackupBusy,
-                        modifier = Modifier.weight(1f).height(42.dp),
-                        shape = RoundedCornerShape(11.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AppColors.accent,
-                            contentColor = AppColors.onAccent,
-                        ),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                    ) {
-                        Icon(Icons.Default.Storage, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Create", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    }
-                    OutlinedButton(
-                        onClick = backupFiles.import,
-                        enabled = !uiState.isBackupBusy,
-                        modifier = Modifier.weight(1f).height(42.dp),
-                        shape = RoundedCornerShape(11.dp),
-                        border = BorderStroke(0.5.dp, BORDER),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = TEXT),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                    ) {
-                        Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Restore", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    }
-                }
-                if (uiState.isBackupBusy) {
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = AppColors.accent,
-                        trackColor = BORDER,
-                    )
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MizukiPlayerTokens.Amber.copy(alpha = if (primary) 0.22f else 0.12f)),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(icon, null, tint = MizukiPlayerTokens.Amber, modifier = Modifier.size(20.dp)) }
+                    Text(title, color = TEXT, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(sub, color = MUTED, fontSize = 12.sp, lineHeight = 16.sp)
                 }
             }
+            ActionTile(
+                "Create backup", "Export settings and library to a file", Icons.Rounded.Storage, true,
+                onClick = { onCreateBackup { fileName, content -> backupFiles.export(fileName, content) } },
+                modifier = Modifier.weight(1f),
+            )
+            ActionTile(
+                "Restore", "Import a backup file from this or another device", Icons.Rounded.Sync, false,
+                onClick = backupFiles.import,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (uiState.isBackupBusy) {
+            Spacer(Modifier.height(12.dp))
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().clip(CircleShape),
+                color = AppColors.accent,
+                trackColor = BORDER,
+            )
         }
     }
 }
@@ -4606,7 +4731,7 @@ private fun CommunityTab(
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     OutlinedButton(onClick = onRefresh) {
-                        Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Refresh", maxLines = 1, softWrap = false)
                     }
@@ -4857,7 +4982,7 @@ private fun CommunityFullscreenMediaDialog(
                 onClick = onDismiss,
                 modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
             ) {
-                Icon(Icons.Default.Close, contentDescription = "Close", tint = AppColors.text)
+                Icon(Icons.Rounded.Close, contentDescription = "Close", tint = AppColors.text)
             }
         }
     }
@@ -4893,7 +5018,7 @@ private fun CommunityPostDetailDialog(
                 ) {
                     IconButton(onClick = onDismiss) {
                         Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
+                            Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "Back",
                             tint = TEXT,
                         )
@@ -5140,7 +5265,7 @@ private fun PreferencesTab(
             SettingsInlineRow(
                 title = "Preferred Audio Track",
                 caption = "Default audio language shown first when opening episodes",
-                icon = Icons.Default.Headphones,
+                icon = Icons.Rounded.Headphones,
                 iconColor = Color(0xFFA855F7),
             ) {
                 SubDubDefaultSelector(
@@ -5154,7 +5279,7 @@ private fun PreferencesTab(
                 caption = "Skip the audio format prompt and play your preferred track directly",
                 checked = uiState.rememberAudioLang,
                 onCheckedChange = onRememberAudioLangChange,
-                icon = Icons.Default.History,
+                icon = Icons.Rounded.History,
                 iconColor = Color(0xFF8B5CF6),
             )
         }
@@ -5167,7 +5292,7 @@ private fun PreferencesTab(
             SettingsInlineRow(
                 title = "Interface Language",
                 caption = strings.systemDefaultEnglishFallback,
-                icon = Icons.Default.Translate,
+                icon = Icons.Rounded.Translate,
                 iconColor = Color(0xFF10B981),
             ) {
                 AppLanguageSelector(
@@ -5190,7 +5315,7 @@ private fun PreferencesTab(
                     caption = strings.autoPlayDescription,
                     checked = uiState.settings.autoPlay,
                     onCheckedChange = onAutoPlayChange,
-                    icon = Icons.Default.PlayCircle,
+                    icon = Icons.Rounded.PlayCircle,
                     iconColor = Color(0xFF3B82F6),
                 )
                 SettingsRowDivider()
@@ -5199,7 +5324,7 @@ private fun PreferencesTab(
                     caption = strings.autoNextDescription,
                     checked = uiState.settings.autoNext,
                     onCheckedChange = onAutoNextChange,
-                    icon = Icons.Default.SkipNext,
+                    icon = Icons.Rounded.SkipNext,
                     iconColor = Color(0xFF6366F1),
                 )
                 SettingsRowDivider()
@@ -5208,7 +5333,7 @@ private fun PreferencesTab(
                     caption = strings.skipIntroDescription,
                     checked = uiState.settings.skipIntro,
                     onCheckedChange = onSkipIntroChange,
-                    icon = Icons.Default.FastForward,
+                    icon = Icons.Rounded.FastForward,
                     iconColor = Color(0xFFF59E0B),
                 )
                 SettingsRowDivider()
@@ -5217,7 +5342,7 @@ private fun PreferencesTab(
                     caption = strings.skipOutroDescription,
                     checked = uiState.settings.skipOutro,
                     onCheckedChange = onSkipOutroChange,
-                    icon = Icons.Default.LastPage,
+                    icon = Icons.AutoMirrored.Rounded.LastPage,
                     iconColor = Color(0xFFF97316),
                 )
                 SettingsRowDivider()
@@ -5226,7 +5351,7 @@ private fun PreferencesTab(
                     caption = strings.includeHentaiDescription,
                     checked = uiState.includeHentai,
                     onCheckedChange = onIncludeHentaiChange,
-                    icon = Icons.Default.Explicit,
+                    icon = Icons.Rounded.Explicit,
                     iconColor = Color(0xFFEC4899),
                 )
             }
@@ -5237,33 +5362,25 @@ private fun PreferencesTab(
             description = strings.watchProgressSyncDescription,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SettingsInlineRow(
                     title = "Completion Threshold",
                     caption = "Episode is marked as watched when video reaches this threshold",
-                    icon = Icons.Default.CheckCircle,
+                    icon = Icons.Rounded.CheckCircle,
                     iconColor = Color(0xFF06B6D4),
                 ) {
                     Box(
                         modifier = Modifier
-                            .shadow(2.dp, RoundedCornerShape(8.dp))
                             .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color(0xFF06B6D4).copy(alpha = 0.25f),
-                                        Color(0xFF06B6D4).copy(alpha = 0.10f),
-                                    )
-                                )
-                            )
-                            .border(0.75.dp, Color(0xFF06B6D4).copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
                             .padding(horizontal = 12.dp, vertical = 5.dp),
                     ) {
                         Text(
                             "${uiState.settings.syncPercentage.toInt()}%",
-                            color = Color(0xFF06B6D4),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }
@@ -5302,33 +5419,25 @@ private fun PreferencesTab(
             description = strings.subtitleSizeDescription,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SettingsInlineRow(
                     title = "Caption Text Scale",
                     caption = "Adjust caption font scale for embedded and external subtitles",
-                    icon = Icons.Default.TextFields,
+                    icon = Icons.Rounded.TextFields,
                     iconColor = Color(0xFFA855F7),
                 ) {
                     Box(
                         modifier = Modifier
-                            .shadow(2.dp, RoundedCornerShape(8.dp))
                             .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color(0xFFA855F7).copy(alpha = 0.25f),
-                                        Color(0xFFA855F7).copy(alpha = 0.10f),
-                                    )
-                                )
-                            )
-                            .border(0.75.dp, Color(0xFFA855F7).copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
                             .padding(horizontal = 12.dp, vertical = 5.dp),
                     ) {
                         Text(
                             "${uiState.subtitleSize}%",
-                            color = Color(0xFFA855F7),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }
@@ -5413,7 +5522,7 @@ private fun PreferencesTab(
                 } else {
                     strings.locationUnavailable
                 },
-                icon = Icons.Default.Folder,
+                icon = Icons.Rounded.Folder,
                 iconColor = Color(0xFF10B981),
             ) {
                 if (!fixedAndroidDownloadPath) {
@@ -5427,7 +5536,7 @@ private fun PreferencesTab(
                         border = BorderStroke(0.5.dp, Color(0xFF10B981).copy(alpha = 0.4f)),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                     ) {
-                        Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Folder, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Change folder", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -5476,27 +5585,21 @@ private fun PreferencesTab(
     }
 }
 
-// ── Skeuomorphism x Neumorphism Tactile Components ──────────────────────────
-
-/**
- * Skeuomorphic x Neumorphic tactile switch:
- * - Recessed capsule well (dark cavity when OFF, illuminated neon track when ON)
- * - Beveled inner shadow rim
- * - Raised 3D tactile circular knob with specular rim and ambient drop shadow
- * - Glowing center indicator LED
- */
+// ── Apple-Style Liquid Frosted Glass Switch & Controls ───────────────────────
 @Composable
 internal fun SkeuoSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    activeColor: Color = Color(0xFFF59E0B),
+    /** iOS system green — every switch in iOS Settings uses it, not the row's tint. */
+    activeColor: Color = Color(0xFF34C759),
 ) {
-    val trackWidth = 48.dp
-    val trackHeight = 28.dp
-    val thumbSize = 22.dp
-    val padding = 3.dp
+    // iOS UISwitch metrics: 51×31 track, 27 thumb, 2pt inset.
+    val trackWidth = 51.dp
+    val trackHeight = 31.dp
+    val thumbSize = 27.dp
+    val padding = 2.dp
     val maxOffset = trackWidth - thumbSize - (padding * 2)
 
     val thumbOffset by animateDpAsState(
@@ -5506,118 +5609,38 @@ internal fun SkeuoSwitch(
     )
 
     val shape = CircleShape
+    // iOS switches are green regardless of the row's icon tint.
+    val onTrack = activeColor
+    val offTrack = if (AppColors.isDark) Color(0xFF39393D) else Color(0xFFE9E9EA)
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) onTrack else offTrack,
+        animationSpec = tween(180),
+        label = "switch_track",
+    )
 
     Box(
         modifier = modifier
             .width(trackWidth)
             .height(trackHeight)
-            .then(
-                if (checked) {
-                    Modifier.shadow(
-                        elevation = 8.dp,
-                        shape = shape,
-                        spotColor = Color(0xFFF59E0B).copy(alpha = 0.65f),
-                        ambientColor = Color(0xFFF59E0B).copy(alpha = 0.35f),
-                    )
-                } else Modifier
-            )
             .clip(shape)
-            .background(
-                if (checked) {
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xFFFBBF24),
-                            Color(0xFFF59E0B),
-                        )
-                    )
-                } else {
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xEB141726),
-                            Color(0xF8080910),
-                        )
-                    )
-                }
-            )
-            .border(
-                BorderStroke(
-                    1.dp,
-                    if (checked) {
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.55f),
-                                Color(0xFFFBBF24).copy(alpha = 0.80f),
-                                Color(0xFFF59E0B),
-                            )
-                        )
-                    } else {
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.24f),
-                                Color.White.copy(alpha = 0.08f),
-                                Color.White.copy(alpha = 0.03f),
-                                Color.White.copy(alpha = 0.14f),
-                            )
-                        )
-                    }
-                ),
-                shape,
-            )
+            .background(trackColor.copy(alpha = if (enabled) 1f else 0.45f))
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(padding),
         contentAlignment = Alignment.CenterStart,
     ) {
-        // High-contrast Liquid Glass Thumb
         Box(
             modifier = Modifier
                 .offset(x = thumbOffset)
                 .size(thumbSize)
                 .shadow(
-                    elevation = if (checked) 2.dp else 4.dp,
+                    elevation = 2.dp,
                     shape = CircleShape,
-                    ambientColor = Color.Black.copy(alpha = 0.5f),
-                    spotColor = Color.Black.copy(alpha = 0.7f),
+                    ambientColor = Color.Black.copy(alpha = 0.25f),
+                    spotColor = Color.Black.copy(alpha = 0.35f),
                 )
                 .clip(CircleShape)
-                .background(
-                    if (checked) {
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFF1E2130),
-                                Color(0xFF090A10),
-                            )
-                        )
-                    } else {
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFFF1F5F9),
-                                Color(0xFFCBD5E1),
-                            )
-                        )
-                    }
-                )
-                .border(
-                    BorderStroke(
-                        0.75.dp,
-                        if (checked) {
-                            Color.White.copy(alpha = 0.18f)
-                        } else {
-                            Color.White.copy(alpha = 0.65f)
-                        }
-                    ),
-                    CircleShape,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (checked) {
-                Box(
-                    modifier = Modifier
-                        .size(5.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFFBBF24))
-                )
-            }
-        }
+                .background(Color.White),
+        )
     }
 }
 
@@ -5633,7 +5656,7 @@ internal fun SkeuoSlider(
     onValueChange: (Float) -> Unit,
     valueRange: ClosedFloatingPointRange<Float>,
     modifier: Modifier = Modifier,
-    activeColor: Color = Color(0xFFF59E0B),
+    activeColor: Color = Color(0xFF3B82F6),
     enabled: Boolean = true,
 ) {
     Slider(
@@ -5656,97 +5679,63 @@ internal fun SkeuoSlider(
 }
 
 /**
- * Liquid Glass Preset Pill (Desktop Dock UI/UX):
- * - Active: Amber glowing pill with high-contrast text and specular amber highlight
- * - Inactive: Frosted translucent obsidian pill with specular hairline border and hover spring physics
+ * Clean Liquid Frosted Glass Preset Pill (Apple Settings UI/UX)
  */
 @Composable
 internal fun SkeuoPresetChip(
     label: String,
     active: Boolean,
     onClick: () -> Unit,
-    activeColor: Color = Color(0xFFF59E0B),
+    activeColor: Color = Color(0xFF3B82F6),
     modifier: Modifier = Modifier,
 ) {
-    val chipShape = CircleShape
+    val chipShape = RoundedCornerShape(8.dp)
     val inter = remember { MutableInteractionSource() }
     val isHovered by inter.collectIsHoveredAsState()
 
-    val lift by animateDpAsState(
-        targetValue = if (isHovered && !active) (-1.5).dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
-        label = "chip_lift",
-    )
-
     Box(
         modifier = modifier
-            .offset(y = lift)
             .shadow(
-                elevation = if (active) 8.dp else if (isHovered) 4.dp else 1.dp,
+                elevation = if (active) 4.dp else 0.dp,
                 shape = chipShape,
-                ambientColor = if (active) Color(0xFFF59E0B).copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.4f),
-                spotColor = if (active) Color(0xFFF59E0B).copy(alpha = 0.70f) else Color.Black.copy(alpha = 0.6f),
+                ambientColor = Color.Black.copy(alpha = 0.3f),
+                spotColor = if (active) activeColor.copy(alpha = 0.35f) else Color.Transparent,
             )
             .clip(chipShape)
             .background(
-                if (active) {
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xFFFBBF24),
-                            Color(0xFFF59E0B),
-                        )
-                    )
-                } else if (isHovered) {
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.16f),
-                            Color.White.copy(alpha = 0.06f),
-                        )
-                    )
-                } else {
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.12f),
-                            Color.White.copy(alpha = 0.06f),
-                        )
-                    )
+                when {
+                    active -> activeColor.copy(alpha = 0.22f)
+                    isHovered -> Color.White.copy(alpha = 0.12f)
+                    else -> Color.White.copy(alpha = 0.06f)
                 }
             )
             .border(
                 BorderStroke(
-                    1.dp,
-                    if (active) {
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.55f),
-                                Color(0xFFFBBF24).copy(alpha = 0.80f),
-                                Color(0xFFF59E0B),
-                            )
-                        )
-                    } else if (isHovered) {
-                        BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)).brush
-                    } else {
-                        BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)).brush
+                    0.75.dp,
+                    when {
+                        active -> activeColor.copy(alpha = 0.65f)
+                        isHovered -> Color.White.copy(alpha = 0.25f)
+                        else -> Color.White.copy(alpha = 0.12f)
                     }
                 ),
                 chipShape,
             )
             .hoverable(inter)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            color = if (active) Color.Black else if (isHovered) Color.White else Color.White.copy(alpha = 0.80f),
+            color = if (active) activeColor else if (isHovered) Color.White else Color.White.copy(alpha = 0.75f),
             fontSize = 12.sp,
-            fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
             letterSpacing = (-0.1).sp,
         )
     }
 }
 
-// ── Setting Card Component (Dock Frost Liquid Glass UI/UX) ───────────────────
+// ── Setting Card Component (Mizuki glass group) ───────────────────────────
 @Composable
 private fun SettingCard(
     title: String,
@@ -5757,73 +5746,63 @@ private fun SettingCard(
     val cardShape = RoundedCornerShape(20.dp)
 
     Column(modifier = modifier.padding(bottom = 22.dp)) {
-        // Modern Header with glowing accent dot and clean typography
         Row(
+            modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .shadow(4.dp, CircleShape, spotColor = Color.White.copy(alpha = 0.8f))
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.85f)),
+                Modifier
+                    .width(3.5.dp)
+                    .height(if (description.isNotBlank()) 30.dp else 16.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Brush.verticalGradient(listOf(MizukiPlayerTokens.AmberSoft, MizukiPlayerTokens.Amber)))
             )
-            Text(
-                title,
-                color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.2).sp,
-            )
+            Column {
+                Text(
+                    text = title,
+                    color = TEXT,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.2).sp,
+                )
+                if (description.isNotBlank()) {
+                    Text(
+                        text = description,
+                        color = MUTED,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 1.dp),
+                    )
+                }
+            }
         }
-        if (description.isNotBlank()) {
-            Text(
-                description,
-                color = Color.White.copy(alpha = 0.60f),
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
-            )
-        }
-        // Liquid Glass Card Slab matching the Desktop Dock
-        Box(
+
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(
-                    elevation = 18.dp,
-                    shape = cardShape,
-                    ambientColor = Color.Black.copy(alpha = 0.50f),
-                    spotColor = Color.Black.copy(alpha = 0.75f),
-                )
-                .clip(cardShape)
-                .background(DockFrostCardBrush)
-                .border(
-                    BorderStroke(1.dp, DockFrostBorderBrush),
-                    cardShape,
-                )
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .mizukiGlass(shape = cardShape)
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                content()
-            }
+            content()
         }
     }
 }
 
-/** Subtle hairline glass divider between rows inside a [SettingCard] group. */
+/** iOS hairline separator between rows inside a [SettingCard] group. */
 @Composable
 internal fun SettingsRowDivider(modifier: Modifier = Modifier) {
-    HorizontalDivider(
-        modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
-        color = Color.White.copy(alpha = 0.10f),
-        thickness = 0.75.dp
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(0.5.dp)
+            .background(
+                if (AppColors.isDark) Color.White.copy(alpha = 0.11f)
+                else Color.Black.copy(alpha = 0.10f),
+            ),
     )
 }
 
@@ -5833,17 +5812,17 @@ private fun SubDubDefaultSelector(
     onSelect: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val troughShape = RoundedCornerShape(14.dp)
-    val pillShape = RoundedCornerShape(10.dp)
+    val troughShape = RoundedCornerShape(10.dp)
+    val pillShape = RoundedCornerShape(8.dp)
 
     // Inset Frosted Well
     Row(
         modifier = modifier
             .clip(troughShape)
-            .background(Color.White.copy(alpha = 0.08f))
+            .background(Color.White.copy(alpha = 0.06f))
             .border(
-                1.dp,
-                Color.White.copy(alpha = 0.14f),
+                0.75.dp,
+                Color.White.copy(alpha = 0.12f),
                 troughShape,
             )
             .padding(3.dp),
@@ -5859,11 +5838,12 @@ private fun SubDubDefaultSelector(
                                 .shadow(
                                     elevation = 3.dp,
                                     shape = pillShape,
-                                    ambientColor = Color.Black.copy(alpha = 0.4f),
-                                    spotColor = Color.Black.copy(alpha = 0.6f),
+                                    ambientColor = Color.Black.copy(alpha = 0.35f),
+                                    spotColor = Color.Black.copy(alpha = 0.5f),
                                 )
                                 .clip(pillShape)
-                                .background(Color.White)
+                                .background(Color.White.copy(alpha = 0.16f))
+                                .border(0.75.dp, Color.White.copy(alpha = 0.30f), pillShape)
                         } else {
                             Modifier
                                 .clip(pillShape)
@@ -5871,14 +5851,14 @@ private fun SubDubDefaultSelector(
                         }
                     )
                     .clickable { onSelect(key == "dub") }
-                    .padding(horizontal = 18.dp, vertical = 7.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = label,
-                    color = if (isSelected) Color(0xFF0F1017) else Color.White.copy(alpha = 0.65f),
+                    color = if (isSelected) Color.White else Color.White.copy(alpha = 0.55f),
                     fontSize = 12.5.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                 )
             }
         }
@@ -5887,7 +5867,7 @@ private fun SubDubDefaultSelector(
 
 /**
  * Settings list row: title (+ optional caption) on the left, tactile [SkeuoSwitch] on the right.
- * Optional colored icon badge for modern visual hierarchy.
+ * Subtle Apple-style tinted icon badge.
  */
 @Composable
 internal fun SettingsToggleRow(
@@ -5906,76 +5886,62 @@ internal fun SettingsToggleRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (isHovered) Color(0x0CFFFFFF) else Color.Transparent)
+            .background(if (isHovered) Color.White.copy(alpha = 0.03f) else Color.Transparent)
             .hoverable(inter)
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+            .heightIn(min = 44.dp)
+            .padding(vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
-            // Inset Tactile Well for the Icon
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFF0B0C12),
-                                Color(0xFF161722),
-                            )
-                        )
-                    )
-                    .border(
-                        BorderStroke(
-                            0.75.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color(0xFF06070B),
-                                    iconColor.copy(alpha = 0.35f),
-                                )
-                            )
-                        ),
-                        RoundedCornerShape(11.dp),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconColor,
-                    modifier = Modifier.size(19.dp),
-                )
-            }
-        }
+        if (icon != null) SettingsIosGlyph(icon, iconColor)
         Column(Modifier.weight(1f)) {
             Text(
                 title,
                 color = if (enabled) TEXT else MUTED.copy(alpha = 0.55f),
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                lineHeight = 17.sp,
+                // iOS body metrics rather than a dense 13.5sp SemiBold.
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Normal,
+                lineHeight = 21.sp,
             )
             if (!caption.isNullOrBlank()) {
                 Text(
                     caption,
-                    color = MUTED.copy(alpha = 0.8f),
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.sp,
+                    color = MUTED,
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = 1.dp),
                 )
             }
         }
-        // Tactile 3D SkeuoSwitch
         SkeuoSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             enabled = enabled,
-            activeColor = iconColor,
+        )
+    }
+}
+
+/**
+ * iOS Settings icon badge: solid rounded square, white glyph.
+ * The old tinted-plus-bordered treatment is a Material idiom, not an Apple one.
+ */
+@Composable
+private fun SettingsIosGlyph(icon: ImageVector, color: Color) {
+    Box(
+        modifier = Modifier
+            .size(29.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(color),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(17.dp),
         )
     }
 }
@@ -5996,45 +5962,12 @@ internal fun SettingsInlineRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+            .heightIn(min = 44.dp)
+            .padding(vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFF0B0C12),
-                                Color(0xFF161722),
-                            )
-                        )
-                    )
-                    .border(
-                        BorderStroke(
-                            0.75.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color(0xFF06070B),
-                                    iconColor.copy(alpha = 0.35f),
-                                )
-                            )
-                        ),
-                        RoundedCornerShape(11.dp),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconColor,
-                    modifier = Modifier.size(19.dp),
-                )
-            }
-        }
+        if (icon != null) SettingsIosGlyph(icon, iconColor)
         Column(
             modifier = Modifier.weight(1f, fill = true),
             verticalArrangement = Arrangement.Center,
@@ -6042,19 +5975,19 @@ internal fun SettingsInlineRow(
             Text(
                 title,
                 color = TEXT,
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                lineHeight = 17.sp,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Normal,
+                lineHeight = 21.sp,
             )
             if (!caption.isNullOrBlank()) {
                 Text(
                     caption,
-                    color = MUTED.copy(alpha = 0.8f),
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.sp,
+                    color = MUTED,
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = 1.dp),
                 )
             }
         }
@@ -6205,7 +6138,7 @@ private fun GlobalEnhancementSettings(
 
         TextButton(onClick = { showAdvanced = !showAdvanced }) {
             Icon(
-                if (showAdvanced) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                if (showAdvanced) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                 contentDescription = null,
             )
             Spacer(Modifier.width(6.dp))
@@ -6247,7 +6180,7 @@ private fun GlobalEnhancementSettings(
         }
 
         OutlinedButton(onClick = onReset, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.RestartAlt, contentDescription = null)
+            Icon(Icons.Rounded.RestartAlt, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("Reset enhancements")
         }
@@ -6291,7 +6224,7 @@ private fun GlobalPlayerUtilitySettings(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Icon(
-                if (showSubtitleStyle) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                if (showSubtitleStyle) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                 contentDescription = null,
             )
             Spacer(Modifier.width(6.dp))
@@ -6574,30 +6507,47 @@ private fun SettingsChoice(
     onSelected: (String) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val inter = remember { MutableInteractionSource() }
+    val isHovered by inter.collectIsHoveredAsState()
+
     Box(Modifier.fillMaxWidth()) {
-        OutlinedButton(
-            onClick = { expanded = true },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(8.dp),
-            border = BorderStroke(1.dp, BORDER),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (isHovered) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.04f))
+                .border(0.75.dp, if (isHovered) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
+                .clickable(interactionSource = inter, indication = null) { expanded = true }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
                 label,
-                color = TEXT,
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f),
-                textAlign = TextAlign.Start,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                selected,
-                color = MUTED,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 180.dp),
-            )
-            Spacer(Modifier.width(4.dp))
-            Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = MUTED)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    selected,
+                    color = Color.White.copy(alpha = 0.60f),
+                    fontSize = 12.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 180.dp),
+                )
+                Icon(
+                    Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.40f),
+                    modifier = Modifier.size(16.dp),
+                )
+            }
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             values.forEach { (id, title) ->
@@ -6690,7 +6640,7 @@ private fun AppLanguageSelector(
                     label = "arrow_rot",
                 )
                 Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
                     contentDescription = null,
                     tint = if (isHovered) AppColors.text else AppColors.textMuted,
                     modifier = Modifier
@@ -6746,7 +6696,7 @@ private fun AppLanguageSelector(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Check,
+                                        imageVector = Icons.Rounded.Check,
                                         contentDescription = null,
                                         tint = Color(0xFF10B981),
                                         modifier = Modifier.size(14.dp),
@@ -7532,7 +7482,7 @@ private fun AnimeStorageCard(
 
             IconButton(onClick = onDelete) {
                 Icon(
-                    imageVector = Icons.Default.Delete,
+                    imageVector = Icons.Rounded.Delete,
                     contentDescription = "Delete",
                     tint = Color(0xFFE50914)
                 )
@@ -7572,13 +7522,25 @@ private fun MobileStorageContent(
 
                 // Downloads Section
                 if (downloadInfo != null && downloadInfo.animeFolders.isNotEmpty()) {
-                    Text(
-                        "Downloads (${downloadInfo.animeFolders.size} anime)",
-                        color = TEXT,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
+                    Row(
+                        Modifier.padding(bottom = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .width(3.5.dp)
+                                .height(16.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(MizukiPlayerTokens.Amber)
+                        )
+                        Text(
+                            "Downloads · ${downloadInfo.animeFolders.size} anime",
+                            color = TEXT,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
 
                     downloadInfo.animeFolders.forEach { anime ->
                         AnimeStorageCard(
@@ -7592,9 +7554,8 @@ private fun MobileStorageContent(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(BG_CARD)
-                            .padding(24.dp),
+                            .mizukiGlass(shape = RoundedCornerShape(20.dp))
+                            .padding(28.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -7617,7 +7578,7 @@ private fun MobileStorageContent(
                             Color(0xFFE50914).copy(alpha = 0.5f)
                         )
                     ),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(14.dp)
                 ) {
                     Text("Clear Font Cache (${formatBytesCompact(storageInfo.fontCache.size)})")
                 }
@@ -7798,7 +7759,7 @@ private fun ChangePfpButton(
                 )
             } else {
                 Icon(
-                    imageVector = Icons.Default.Edit,
+                    imageVector = Icons.Rounded.Edit,
                     contentDescription = null,
                     tint = MUTED,
                     modifier = Modifier.size(16.dp),
@@ -7821,7 +7782,7 @@ private fun ChangePfpButton(
                 )
             }
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MUTED,
                 modifier = Modifier.size(20.dp),
@@ -7907,7 +7868,7 @@ private fun ProfileSummaryCard(
                             )
                         } else {
                             Icon(
-                                Icons.Default.Add,
+                                Icons.Rounded.Add,
                                 contentDescription = "Change photo",
                                 tint = Color.White,
                                 modifier = Modifier.size(15.dp),
@@ -7964,7 +7925,7 @@ private fun ProfileSummaryCard(
                             fontWeight = FontWeight.Medium,
                         )
                         Icon(
-                            Icons.Default.ContentCopy,
+                            Icons.Rounded.ContentCopy,
                             contentDescription = "Copy UID",
                             tint = MUTED,
                             modifier = Modifier.size(12.dp),
@@ -7994,7 +7955,7 @@ private fun ProfileSummaryCard(
                         .border(0.5.dp, AppColors.border, CircleShape),
                 ) {
                     Icon(
-                        Icons.Default.Settings,
+                        Icons.Rounded.Settings,
                         contentDescription = "Account Settings",
                         tint = TEXT,
                         modifier = Modifier.size(18.dp),
@@ -8100,7 +8061,7 @@ private fun ProfileSummaryCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
-                    Icon(Icons.Default.Edit, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
+                    Icon(Icons.Rounded.Edit, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Edit", color = TEXT, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                 }
@@ -8118,7 +8079,7 @@ private fun ProfileSummaryCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
-                    Icon(Icons.Default.ShoppingBag, contentDescription = null, tint = Color(0xFFEC4899), modifier = Modifier.size(15.dp))
+                    Icon(Icons.Rounded.ShoppingBag, contentDescription = null, tint = Color(0xFFEC4899), modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Frames", color = TEXT, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                 }
@@ -8136,7 +8097,7 @@ private fun ProfileSummaryCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
-                    Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(15.dp))
+                    Icon(Icons.Rounded.Star, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Perks", color = TEXT, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                 }
@@ -8196,7 +8157,7 @@ private fun PremiumProfileCard(
                 )
             } else {
                 Icon(
-                    imageVector = Icons.Default.WorkspacePremium,
+                    imageVector = Icons.Rounded.WorkspacePremium,
                     contentDescription = null,
                     tint = Color(0xFFFFD54F),
                     modifier = Modifier.size(24.dp),
@@ -8223,7 +8184,7 @@ private fun PremiumProfileCard(
             }
             if (!isPremium) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                     contentDescription = null,
                     tint = Color(0xFFFFD54F),
                     modifier = Modifier.size(20.dp),
@@ -8280,7 +8241,7 @@ private fun PremiumBenefitsDropdown() {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Default.WorkspacePremium,
+                    imageVector = Icons.Rounded.WorkspacePremium,
                     contentDescription = null,
                     tint = gold,
                     modifier = Modifier.size(20.dp),
@@ -8313,7 +8274,7 @@ private fun PremiumBenefitsDropdown() {
                 )
             }
             Icon(
-                imageVector = if (expanded.value) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                imageVector = if (expanded.value) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                 contentDescription = null,
                 tint = gold,
                 modifier = Modifier.size(20.dp),
@@ -8419,6 +8380,219 @@ private fun ProfilePfpAndFramesSection(
 }
 
 @Composable
+private fun profileFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = TEXT,
+    unfocusedTextColor = TEXT,
+    focusedBorderColor = MizukiPlayerTokens.Amber,
+    unfocusedBorderColor = MizukiPlayerTokens.Border,
+    cursorColor = MizukiPlayerTokens.Amber,
+    focusedContainerColor = Color.White.copy(alpha = 0.05f),
+    unfocusedContainerColor = Color.White.copy(alpha = 0.03f),
+)
+
+/** Mizuki glass section: icon chip + title/description header, then content. */
+@Composable
+private fun ProfileSectionCard(
+    icon: ImageVector,
+    title: String,
+    description: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .mizukiGlass(shape = RoundedCornerShape(22.dp))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MizukiPlayerTokens.Amber.copy(alpha = 0.16f))
+                    .border(0.5.dp, MizukiPlayerTokens.Amber.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, null, tint = MizukiPlayerTokens.AmberSoft, modifier = Modifier.size(20.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, color = TEXT, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                if (description.isNotBlank()) {
+                    Text(description, color = MUTED, fontSize = 12.sp, lineHeight = 16.sp)
+                }
+            }
+        }
+        content()
+    }
+}
+
+@Composable
+private fun ProfileStatTile(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.05f))
+            .border(0.5.dp, MizukiPlayerTokens.Border, RoundedCornerShape(16.dp))
+            .padding(vertical = 12.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(value, color = valueColor, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        Text(label, color = MUTED, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+@Composable
+private fun ProfileHeroCard(
+    uiState: SettingsUiState,
+    user: com.r3ap3redit.anisurgex.data.models.UserProfile,
+    onPickCustomPfp: () -> Unit,
+) {
+    val shape = RoundedCornerShape(28.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        MizukiPlayerTokens.Amber.copy(alpha = 0.28f),
+                        MizukiPlayerTokens.Amber.copy(alpha = 0.06f),
+                        Color.Transparent,
+                    ),
+                    endY = 520f,
+                )
+            )
+            .border(BorderStroke(1.dp, MizukiPlayerTokens.BorderBright), shape)
+            .padding(horizontal = 20.dp, vertical = 26.dp),
+    ) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .size(132.dp)
+                        .background(
+                            Brush.radialGradient(listOf(MizukiPlayerTokens.Amber.copy(alpha = 0.30f), Color.Transparent)),
+                            CircleShape,
+                        )
+                )
+                com.r3ap3redit.anisurgex.ui.ProfileAvatar(
+                    url = user.effectiveAvatar,
+                    avatarSize = 104.dp,
+                    frameUrl = user.equippedFrameUrl,
+                    frameCacheKey = user.equippedFrameItemId,
+                    showBundledTestFrame = false,
+                    contentDescription = user.displayName,
+                )
+                if (uiState.isUploadingPfp) {
+                    Box(
+                        Modifier.size(104.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.65f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(26.dp), strokeWidth = 2.5.dp)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    user.displayName ?: user.username ?: "Anonymous",
+                    color = TEXT,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.4).sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (user.isPremium) {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(MizukiPlayerTokens.Amber)
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    ) { Text("PRO", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold) }
+                }
+            }
+            user.username?.takeIf { it.isNotBlank() }?.let {
+                Text("@$it", color = MUTED, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            Row(
+                Modifier
+                    .mizukiGlass(shape = RoundedCornerShape(999.dp))
+                    .clickable(enabled = !uiState.isUploadingPfp, onClick = onPickCustomPfp)
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    androidx.compose.material.icons.Icons.Rounded.Edit,
+                    null,
+                    tint = MizukiPlayerTokens.Amber,
+                    modifier = Modifier.size(15.dp),
+                )
+                Text(
+                    if (uiState.isUploadingPfp) "Uploading…" else "Change photo",
+                    color = TEXT,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Text(
+                "PNG, JPG, GIF · max 2.5 MB",
+                color = MUTED.copy(alpha = 0.8f),
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+
+            Spacer(Modifier.height(20.dp))
+
+            // Level progress
+            val total = if (user.xpToNext > 0) user.xp + user.xpToNext else user.xp.coerceAtLeast(1)
+            val progress = (user.xp.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Level ${user.level}", color = TEXT, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (user.xpToNext > 0) "${user.xpToNext} XP to Lvl ${user.level + 1}" else "${user.xp} XP",
+                        color = MUTED,
+                        fontSize = 12.sp,
+                    )
+                }
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.10f))) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(progress)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(Brush.horizontalGradient(listOf(MizukiPlayerTokens.Amber, MizukiPlayerTokens.AmberSoft)))
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ProfileStatTile("Berries", "฿ ${user.coins}", MizukiPlayerTokens.AmberSoft, Modifier.weight(1f))
+                ProfileStatTile("Level", "${user.level}", Color(0xFF38BDF8), Modifier.weight(1f))
+                ProfileStatTile("Total XP", "${user.xp}", TEXT, Modifier.weight(1f))
+            }
+            Text(
+                "Account ID · ${user.email?.substringBefore("@") ?: "guest"}",
+                color = MUTED.copy(alpha = 0.8f),
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        }
+    }
+}
+
+@Composable
 private fun ProfileAccountSection(
     uiState: SettingsUiState,
     onPickCustomPfp: () -> Unit,
@@ -8439,244 +8613,15 @@ private fun ProfileAccountSection(
         uiState.bioDraft.trim() != user.bio.orEmpty() ||
                 uiState.websiteDraft.trim() != user.website.orEmpty()
     val usernameChanged = uiState.usernameDraft.trim() != (user.username ?: "") && uiState.usernameDraft.isNotBlank()
+    val fieldColors = profileFieldColors()
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        // ── 1. Hero Identity & Photo Studio Banner Card ──────────────────────
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            AppColors.accent.copy(alpha = if (AppColors.isDark) 0.26f else 0.14f),
-                            AppColors.surfaceVariant.copy(alpha = if (AppColors.isDark) 0.16f else 0.08f),
-                            SETTINGS_GROUP,
-                        ),
-                    ),
-                )
-                .border(0.75.dp, AppColors.accent.copy(alpha = 0.35f), RoundedCornerShape(26.dp))
-                .padding(22.dp),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                // Large Avatar with Equipped Frame & Change Photo Badge
-                Box(contentAlignment = Alignment.Center) {
-                    com.r3ap3redit.anisurgex.ui.ProfileAvatar(
-                        url = user.effectiveAvatar,
-                        avatarSize = 96.dp,
-                        frameUrl = user.equippedFrameUrl,
-                        frameCacheKey = user.equippedFrameItemId,
-                        showBundledTestFrame = false,
-                        contentDescription = user.displayName,
-                    )
-                    if (uiState.isUploadingPfp) {
-                        Box(
-                            Modifier
-                                .size(96.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.65f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator(
-                                color = Color.White,
-                                modifier = Modifier.size(26.dp),
-                                strokeWidth = 2.5.dp,
-                            )
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(AppColors.accent)
-                                .border(2.dp, SETTINGS_GROUP, CircleShape)
-                                .clickable(onClick = onPickCustomPfp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Default.Add,
-                                contentDescription = "Change photo",
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
-                }
+    val hero: @Composable () -> Unit = { ProfileHeroCard(uiState, user, onPickCustomPfp) }
 
-                Spacer(Modifier.height(14.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        user.displayName ?: user.username ?: "Anonymous",
-                        color = TEXT,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                    if (user.isPremium) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0xFFEAB308))
-                                .padding(horizontal = 7.dp, vertical = 2.dp),
-                        ) {
-                            Text("PRO", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-                        }
-                    }
-                }
-
-                Text(
-                    if (uiState.isUploadingPfp) "Uploading custom photo…" else "Tap + to upload avatar (PNG, JPG, GIF max 2.5 MB)",
-                    color = MUTED,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-
-                Spacer(Modifier.height(18.dp))
-
-                // 3-Column Glass Stats Strip
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (AppColors.isDark) Color.Black.copy(alpha = 0.35f) else AppColors.surfaceVariant.copy(alpha = 0.5f))
-                        .border(0.5.dp, AppColors.border, RoundedCornerShape(16.dp))
-                        .padding(vertical = 12.dp, horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            user.email?.substringBefore("@") ?: "Guest",
-                            color = TEXT,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                        )
-                        Text(
-                            "Account ID",
-                            color = MUTED,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(24.dp)
-                            .background(Color.White.copy(alpha = 0.12f)),
-                    )
-
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            "฿ ${user.coins}",
-                            color = Color(0xFFFFD54F),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                        Text(
-                            "Berries",
-                            color = MUTED,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(24.dp)
-                            .background(Color.White.copy(alpha = 0.12f)),
-                    )
-
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            "Lvl ${user.level}",
-                            color = Color(0xFF38BDF8),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            "${user.xp} XP",
-                            color = MUTED,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-                }
-            }
-        }
-
-        // ── 2. Username & Identity Credentials Card ───────────────────────────
-        SettingCard(
-            title = "Username & Identity",
-            description = "Change your unique username. Stays on Anisurge only and is shown across chat and profile.",
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Username", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    OutlinedTextField(
-                        value = uiState.usernameDraft,
-                        onValueChange = onUsernameChange,
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                        placeholder = { Text(user.username ?: "Enter username", color = MUTED) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = TEXT,
-                            unfocusedTextColor = TEXT,
-                            focusedBorderColor = AppColors.accent,
-                            unfocusedBorderColor = BORDER,
-                            cursorColor = TEXT,
-                            focusedContainerColor = BG_HOVER.copy(alpha = 0.35f),
-                            unfocusedContainerColor = BG_HOVER.copy(alpha = 0.20f),
-                        ),
-                    )
-                    Button(
-                        onClick = onSaveUsername,
-                        enabled = usernameChanged && !uiState.isSavingUsername,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AppColors.accent,
-                            contentColor = AppColors.onAccent,
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.height(52.dp),
-                    ) {
-                        if (uiState.isSavingUsername) {
-                            CircularProgressIndicator(
-                                color = AppColors.onAccent,
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Text("Save", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-        }
-
-        // ── 3. Animated Frames & Cosmetics Studio ────────────────────────────
-        SettingCard(
-            title = "Animated Avatar Frames",
-            description = "Equip an APNG frame from your collection. Equipped frames sync instantly to your profile and live chat avatar.",
-            modifier = Modifier.fillMaxWidth(),
+    val frames: @Composable () -> Unit = {
+        ProfileSectionCard(
+            icon = Icons.Rounded.Palette,
+            title = "Avatar frames",
+            description = "Equipped frames sync instantly to your profile, chat and comments.",
         ) {
             ProfileFramePickerSection(
                 user = user,
@@ -8688,98 +8633,114 @@ private fun ProfileAccountSection(
                 onSelectFrame = onEquipFrame,
             )
         }
+    }
 
-        // ── 4. Chat Profile & About Section ──────────────────────────────────
-        SettingCard(
-            title = "Chat Profile & Bio",
-            description = "Custom bio and links displayed when people tap your avatar in Live Chat.",
-            modifier = Modifier.fillMaxWidth(),
+    val identity: @Composable () -> Unit = {
+        ProfileSectionCard(
+            icon = Icons.Rounded.Person,
+            title = "Username",
+            description = "Unique to Anisurge — shown across chat, comments and your profile.",
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column {
-                    Text("Bio Description", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedTextField(
-                        value = uiState.bioDraft,
-                        onValueChange = onBioChange,
-                        minLines = 3,
-                        maxLines = 5,
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Tell people what you watch, favorite genres, or build…", color = MUTED) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = TEXT,
-                            unfocusedTextColor = TEXT,
-                            focusedBorderColor = AppColors.accent,
-                            unfocusedBorderColor = BORDER,
-                            cursorColor = TEXT,
-                            focusedContainerColor = BG_HOVER.copy(alpha = 0.35f),
-                            unfocusedContainerColor = BG_HOVER.copy(alpha = 0.20f),
-                        ),
-                    )
-                    Text(
-                        "${uiState.bioDraft.length}/280 · Optional",
-                        color = MUTED,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-
-                Column {
-                    Text("Website / Social Link", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedTextField(
-                        value = uiState.websiteDraft,
-                        onValueChange = onWebsiteChange,
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        leadingIcon = {
-                            Icon(Icons.Default.Link, contentDescription = null, tint = MUTED, modifier = Modifier.size(18.dp))
-                        },
-                        placeholder = { Text("https://your-site.com", color = MUTED) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = TEXT,
-                            unfocusedTextColor = TEXT,
-                            focusedBorderColor = AppColors.accent,
-                            unfocusedBorderColor = BORDER,
-                            cursorColor = TEXT,
-                            focusedContainerColor = BG_HOVER.copy(alpha = 0.35f),
-                            unfocusedContainerColor = BG_HOVER.copy(alpha = 0.20f),
-                        ),
-                    )
-                }
-
-                if (profileDetailsChanged) {
-                    Button(
-                        onClick = onSaveProfileDetails,
-                        enabled = !uiState.isSavingProfileDetails,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AppColors.accent,
-                            contentColor = AppColors.onAccent,
-                        ),
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        if (uiState.isSavingProfileDetails) {
-                            CircularProgressIndicator(
-                                color = AppColors.onAccent,
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Text("Save Profile Details", fontWeight = FontWeight.Bold)
-                        }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedTextField(
+                    value = uiState.usernameDraft,
+                    onValueChange = onUsernameChange,
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    leadingIcon = { Text("@", color = MUTED, fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+                    placeholder = { Text(user.username ?: "Enter username", color = MUTED) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
+                )
+                Button(
+                    onClick = onSaveUsername,
+                    enabled = usernameChanged && !uiState.isSavingUsername,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MizukiPlayerTokens.Amber,
+                        contentColor = Color.Black,
+                        disabledContainerColor = Color.White.copy(alpha = 0.08f),
+                        disabledContentColor = MUTED,
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.height(56.dp),
+                ) {
+                    if (uiState.isSavingUsername) {
+                        CircularProgressIndicator(color = Color.Black, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text("Save", fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
+    }
 
-        // ── 5. Chat Profile Privacy ──────────────────────────────────────────
-        SettingCard(
-            title = "Chat Profile Privacy",
-            description = if (user.isPremium) "Control what others see when inspecting your profile in chat." else "Premium required to toggle chat profile privacy.",
-            modifier = Modifier.fillMaxWidth(),
+    val about: @Composable () -> Unit = {
+        ProfileSectionCard(
+            icon = Icons.Rounded.Edit,
+            title = "About you",
+            description = "Bio and link shown when people tap your avatar in Community Chat.",
+        ) {
+            Column {
+                Text("Bio", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = uiState.bioDraft,
+                    onValueChange = onBioChange,
+                    minLines = 3,
+                    maxLines = 5,
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("What you watch, favorite genres…", color = MUTED) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
+                )
+                Text(
+                    "${uiState.bioDraft.length}/280",
+                    color = if (uiState.bioDraft.length > 280) Color(0xFFEF4444) else MUTED,
+                    fontSize = 11.sp,
+                    modifier = Modifier.align(Alignment.End).padding(top = 4.dp),
+                )
+            }
+            Column {
+                Text("Website / social link", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = uiState.websiteDraft,
+                    onValueChange = onWebsiteChange,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    leadingIcon = { Icon(Icons.Rounded.Link, null, tint = MUTED, modifier = Modifier.size(18.dp)) },
+                    placeholder = { Text("https://your-site.com", color = MUTED) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
+                )
+            }
+            if (profileDetailsChanged) {
+                Button(
+                    onClick = onSaveProfileDetails,
+                    enabled = !uiState.isSavingProfileDetails,
+                    colors = ButtonDefaults.buttonColors(containerColor = MizukiPlayerTokens.Amber, contentColor = Color.Black),
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    if (uiState.isSavingProfileDetails) {
+                        CircularProgressIndicator(color = Color.Black, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text("Save changes", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+
+    val privacy: @Composable () -> Unit = {
+        ProfileSectionCard(
+            icon = Icons.Rounded.Security,
+            title = "Privacy",
+            description = if (user.isPremium) "Control what others see when inspecting your chat profile." else "Premium required to change chat profile privacy.",
         ) {
             SettingToggle(
                 checked = user.chatProfilePrivate,
@@ -8788,12 +8749,13 @@ private fun ProfileAccountSection(
                 enabled = user.isPremium && !uiState.isSavingChatProfilePrivacy,
             )
         }
+    }
 
-        // ── 6. Change Password Section ───────────────────────────────────────
-        SettingCard(
-            title = "Change Password",
+    val password: @Composable () -> Unit = {
+        ProfileSectionCard(
+            icon = Icons.Rounded.Security,
+            title = "Password",
             description = "Update the password for this Anisurge account.",
-            modifier = Modifier.fillMaxWidth(),
         ) {
             ChangePasswordSection(
                 uiState = uiState,
@@ -8803,8 +8765,34 @@ private fun ProfileAccountSection(
                 onChangePassword = onChangePassword,
             )
         }
+    }
 
-        Spacer(Modifier.height(80.dp))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 900.dp) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    hero()
+                    frames()
+                }
+                Column(Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    identity()
+                    about()
+                    privacy()
+                    password()
+                    Spacer(Modifier.height(80.dp))
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                hero()
+                identity()
+                frames()
+                about()
+                privacy()
+                password()
+                Spacer(Modifier.height(80.dp))
+            }
+        }
     }
 }
 
@@ -8841,10 +8829,12 @@ private fun ChangePasswordSection(
             onClick = onChangePassword,
             enabled = canSubmit,
             colors = ButtonDefaults.buttonColors(
-                containerColor = AppColors.accent,
-                contentColor = AppColors.onAccent,
+                containerColor = MizukiPlayerTokens.Amber,
+                contentColor = Color.Black,
+                disabledContainerColor = Color.White.copy(alpha = 0.08f),
+                disabledContentColor = MUTED,
             ),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth().height(44.dp),
         ) {
             if (uiState.isChangingPassword) {
@@ -8879,23 +8869,15 @@ private fun SettingsPasswordField(
         trailingIcon = {
             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                 Icon(
-                    imageVector = if (passwordVisible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                    imageVector = if (passwordVisible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
                     contentDescription = if (passwordVisible) "Hide password" else "Show password",
                     tint = MUTED,
                     modifier = Modifier.size(19.dp),
                 )
             }
         },
-        shape = RoundedCornerShape(12.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = TEXT,
-            unfocusedTextColor = TEXT,
-            focusedBorderColor = AppColors.accent,
-            unfocusedBorderColor = BORDER,
-            cursorColor = Color.White,
-            focusedContainerColor = BG_HOVER.copy(alpha = 0.35f),
-            unfocusedContainerColor = BG_HOVER.copy(alpha = 0.20f),
-        ),
+        shape = RoundedCornerShape(14.dp),
+        colors = profileFieldColors(),
     )
 }
 
@@ -8906,24 +8888,50 @@ private fun MobileProfileAccountDetail(
     onBack: () -> Unit,
 ) {
     val pickPfp = com.r3ap3redit.anisurgex.platform.rememberProfileImagePicker(viewModel::onCustomPfpPicked)
+    val accountScrollState = rememberScrollState()
+    var isHeaderVisible by remember { mutableStateOf(true) }
+    var lastScrollOffset by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(accountScrollState) {
+        snapshotFlow { accountScrollState.value }
+            .distinctUntilChanged()
+            .collect { currentOffset ->
+                val delta = currentOffset - lastScrollOffset
+                if (currentOffset <= 20) {
+                    isHeaderVisible = true
+                } else if (delta > 8) {
+                    isHeaderVisible = false
+                } else if (delta < -8) {
+                    isHeaderVisible = true
+                }
+                lastScrollOffset = currentOffset
+            }
+    }
+
     Column(
         Modifier
             .fillMaxSize()
             .background(BG)
     ) {
-        IosPageHeader(
-            title = "Account",
-            subtitle = "Email, photo, and username stay on Anisurge only",
-            icon = Icons.Default.Person,
-            iconColor = settingsIconColor(SettingsTab.Profile),
-            onBack = onBack,
-        )
+        AnimatedVisibility(
+            visible = isHeaderVisible,
+            enter = expandVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
+            exit = shrinkVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeOut(tween(180)),
+        ) {
+            IosPageHeader(
+                title = "Account",
+                subtitle = "Email, photo, and username stay on Anisurge only",
+                icon = Icons.Rounded.Person,
+                iconColor = settingsIconColor(SettingsTab.Profile),
+                onBack = onBack,
+            )
+        }
 
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(accountScrollState)
                 .padding(horizontal = 20.dp, vertical = 16.dp)
                 .padding(bottom = 32.dp),
         ) {
@@ -8976,42 +8984,42 @@ private fun SettingsTopDock(
             SettingsTopDockItem(
                 key = "overview",
                 label = "Overview",
-                icon = Icons.Default.GridView,
+                icon = Icons.Rounded.GridView,
                 isSelected = isDashboard,
                 onClick = onOverview,
             ),
             SettingsTopDockItem(
                 key = "preferences",
                 label = "Preferences",
-                icon = Icons.Default.Tune,
+                icon = Icons.Rounded.Tune,
                 isSelected = !showProfileAccount && selectedTab is SettingsTab.Preferences,
                 onClick = { onTabSelect(SettingsTab.Preferences) },
             ),
             SettingsTopDockItem(
                 key = "appearance",
                 label = "Appearance",
-                icon = Icons.Default.Palette,
+                icon = Icons.Rounded.Palette,
                 isSelected = !showProfileAccount && selectedTab is SettingsTab.Appearance,
                 onClick = { onTabSelect(SettingsTab.Appearance) },
             ),
             SettingsTopDockItem(
                 key = "servers",
                 label = "Servers",
-                icon = Icons.Default.Dns,
+                icon = Icons.Rounded.Dns,
                 isSelected = !showProfileAccount && selectedTab is SettingsTab.Servers,
                 onClick = { onTabSelect(SettingsTab.Servers) },
             ),
             SettingsTopDockItem(
                 key = "extensions",
                 label = "Extensions",
-                icon = Icons.Default.Extension,
+                icon = Icons.Rounded.Extension,
                 isSelected = !showProfileAccount && selectedTab is SettingsTab.Extensions,
                 onClick = { onTabSelect(SettingsTab.Extensions) },
             ),
             SettingsTopDockItem(
                 key = "store",
                 label = "Store",
-                icon = Icons.Default.ShoppingBag,
+                icon = Icons.Rounded.ShoppingBag,
                 isSelected = !showProfileAccount && selectedTab is SettingsTab.Shop,
                 onClick = { onTabSelect(SettingsTab.Shop) },
             ),
@@ -9025,28 +9033,28 @@ private fun SettingsTopDock(
             SettingsTopDockItem(
                 key = "sync",
                 label = "Sync",
-                icon = Icons.Default.Sync,
+                icon = Icons.Rounded.Sync,
                 isSelected = !showProfileAccount && selectedTab is SettingsTab.Sync,
                 onClick = { onTabSelect(SettingsTab.Sync) },
             ),
             SettingsTopDockItem(
                 key = "storage",
                 label = "Storage",
-                icon = Icons.Default.Storage,
+                icon = Icons.Rounded.Storage,
                 isSelected = !showProfileAccount && selectedTab is SettingsTab.Storage,
                 onClick = { onTabSelect(SettingsTab.Storage) },
             ),
             SettingsTopDockItem(
                 key = "sessions",
                 label = "Sessions",
-                icon = Icons.Default.Devices,
+                icon = Icons.Rounded.Devices,
                 isSelected = !showProfileAccount && selectedTab is SettingsTab.Sessions,
                 onClick = { onTabSelect(SettingsTab.Sessions) },
             ),
             SettingsTopDockItem(
                 key = "account",
                 label = "Account",
-                icon = Icons.Default.Person,
+                icon = Icons.Rounded.Person,
                 isDividerBefore = true,
                 isSelected = showProfileAccount,
                 onClick = onOpenAccount,
@@ -9369,7 +9377,7 @@ private fun BentoNavCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
                         tint = if (hovered) Color.White else AppColors.textMuted.copy(alpha = 0.7f),
                         modifier = Modifier.size(15.dp),
@@ -9502,7 +9510,7 @@ private fun DesktopBentoDashboard(
                                 .background(Color.White.copy(alpha = 0.12f))
                                 .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape),
                         ) {
-                            Icon(Icons.Default.Settings, contentDescription = "Edit Profile", tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.Settings, contentDescription = "Edit Profile", tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     }
 
@@ -9513,11 +9521,11 @@ private fun DesktopBentoDashboard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White.copy(alpha = 0.08f))
+                            .background(Color.Black.copy(alpha = 0.35f))
                             .border(
                                 BorderStroke(
                                     1.dp,
-                                    Color.White.copy(alpha = 0.15f)
+                                    Color.White.copy(alpha = 0.08f)
                                 ),
                                 RoundedCornerShape(16.dp),
                             )
@@ -9553,8 +9561,8 @@ private fun DesktopBentoDashboard(
                                 .weight(1f)
                                 .height(38.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(Color.White.copy(alpha = 0.14f))
-                                .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(999.dp))
+                                .background(Color.White.copy(alpha = 0.06f))
+                                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
                                 .clickable { onOpenAccount() },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -9565,8 +9573,8 @@ private fun DesktopBentoDashboard(
                                 .weight(1f)
                                 .height(38.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(Color.White.copy(alpha = 0.10f))
-                                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(999.dp))
+                                .background(Color.White.copy(alpha = 0.04f))
+                                .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(999.dp))
                                 .clickable { onTabSelect(SettingsTab.Shop) },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -9577,8 +9585,8 @@ private fun DesktopBentoDashboard(
                                 .weight(1f)
                                 .height(38.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(Color.White.copy(alpha = 0.10f))
-                                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(999.dp))
+                                .background(Color.White.copy(alpha = 0.04f))
+                                .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(999.dp))
                                 .clickable { onTabSelect(SettingsTab.Level) },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -9597,7 +9605,7 @@ private fun DesktopBentoDashboard(
                     BentoNavCard(
                         title = "Store",
                         subtitle = "Frames & Stickers",
-                        icon = Icons.Default.ShoppingBag,
+                        icon = Icons.Rounded.ShoppingBag,
                         iconColor = Color(0xFFEC4899),
                         onClick = { onTabSelect(SettingsTab.Shop) },
                         modifier = Modifier.weight(1f),
@@ -9605,7 +9613,7 @@ private fun DesktopBentoDashboard(
                     BentoNavCard(
                         title = "Berries",
                         subtitle = "Balance & Claim",
-                        icon = Icons.Default.Star,
+                        icon = Icons.Rounded.Star,
                         iconColor = Color(0xFFF59E0B),
                         onClick = { onTabSelect(SettingsTab.Berries) },
                         modifier = Modifier.weight(1f),
@@ -9615,7 +9623,7 @@ private fun DesktopBentoDashboard(
                     BentoNavCard(
                         title = "Level",
                         subtitle = "Rank & Leaderboard",
-                        icon = Icons.Default.EmojiEvents,
+                        icon = Icons.Rounded.EmojiEvents,
                         iconColor = Color(0xFFEAB308),
                         onClick = { onTabSelect(SettingsTab.Level) },
                         modifier = Modifier.weight(1f),
@@ -9623,7 +9631,7 @@ private fun DesktopBentoDashboard(
                     BentoNavCard(
                         title = "Sessions",
                         subtitle = "Active Devices",
-                        icon = Icons.Default.Devices,
+                        icon = Icons.Rounded.Devices,
                         iconColor = Color(0xFF8B5CF6),
                         onClick = { onTabSelect(SettingsTab.Sessions) },
                         modifier = Modifier.weight(1f),
@@ -9643,7 +9651,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Servers",
                 subtitle = "Source Priority",
-                icon = Icons.Default.Dns,
+                icon = Icons.Rounded.Dns,
                 iconColor = Color(0xFF3B82F6),
                 onClick = { onTabSelect(SettingsTab.Servers) },
                 modifier = Modifier.weight(1f),
@@ -9651,7 +9659,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Extensions",
                 subtitle = "ASX Engines & Repos",
-                icon = Icons.Default.Extension,
+                icon = Icons.Rounded.Extension,
                 iconColor = Color(0xFF06B6D4),
                 onClick = { onTabSelect(SettingsTab.Extensions) },
                 modifier = Modifier.weight(1f),
@@ -9659,7 +9667,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Preferences",
                 subtitle = "Playback & Audio",
-                icon = Icons.Default.Settings,
+                icon = Icons.Rounded.Settings,
                 iconColor = Color(0xFFA855F7),
                 onClick = { onTabSelect(SettingsTab.Preferences) },
                 modifier = Modifier.weight(1f),
@@ -9667,7 +9675,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Appearance",
                 subtitle = "Theme & Layout",
-                icon = Icons.Default.Visibility,
+                icon = Icons.Rounded.Visibility,
                 iconColor = Color(0xFF6366F1),
                 onClick = { onTabSelect(SettingsTab.Appearance) },
                 modifier = Modifier.weight(1f),
@@ -9685,7 +9693,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Sync",
                 subtitle = "MAL & AniList",
-                icon = Icons.Default.Sync,
+                icon = Icons.Rounded.Sync,
                 iconColor = Color(0xFF14B8A6),
                 onClick = { onTabSelect(SettingsTab.Sync) },
                 modifier = Modifier.weight(1f),
@@ -9693,7 +9701,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Backup",
                 subtitle = "Restore & Export",
-                icon = Icons.Default.Storage,
+                icon = Icons.Rounded.Storage,
                 iconColor = Color(0xFF0EA5E9),
                 onClick = { onTabSelect(SettingsTab.Backup) },
                 modifier = Modifier.weight(1f),
@@ -9701,7 +9709,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Discord",
                 subtitle = "Rich Presence",
-                icon = Icons.Default.Link,
+                icon = Icons.Rounded.Link,
                 iconColor = Color(0xFF5865F2),
                 onClick = { onTabSelect(SettingsTab.Discord) },
                 modifier = Modifier.weight(1f),
@@ -9709,7 +9717,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Storage",
                 subtitle = "Cache & Downloads",
-                icon = Icons.Default.Storage,
+                icon = Icons.Rounded.Storage,
                 iconColor = Color(0xFF64748B),
                 onClick = { onTabSelect(SettingsTab.Storage) },
                 modifier = Modifier.weight(1f),
@@ -9727,7 +9735,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Security",
                 subtitle = "App Lock & Password",
-                icon = Icons.Default.Security,
+                icon = Icons.Rounded.Security,
                 iconColor = Color(0xFFEF4444),
                 onClick = { onTabSelect(SettingsTab.Security) },
                 modifier = Modifier.weight(1f),
@@ -9735,7 +9743,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Notifications",
                 subtitle = "Episode Alerts",
-                icon = Icons.Default.Notifications,
+                icon = Icons.Rounded.Notifications,
                 iconColor = Color(0xFFF43F5E),
                 onClick = { onTabSelect(SettingsTab.Notifications) },
                 modifier = Modifier.weight(1f),
@@ -9743,7 +9751,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Status",
                 subtitle = "Service Health",
-                icon = Icons.Default.Info,
+                icon = Icons.Rounded.Info,
                 iconColor = Color(0xFF10B981),
                 onClick = { onTabSelect(SettingsTab.Status) },
                 modifier = Modifier.weight(1f),
@@ -9751,7 +9759,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Developer",
                 subtitle = "Debug Tools & Logs",
-                icon = Icons.Default.BugReport,
+                icon = Icons.Rounded.BugReport,
                 iconColor = Color(0xFFE11D48),
                 onClick = { onTabSelect(SettingsTab.Developer) },
                 modifier = Modifier.weight(1f),
@@ -9824,7 +9832,7 @@ private fun DesktopBentoDashboard(
                         )
                     } else {
                         Icon(
-                            Icons.Default.WorkspacePremium,
+                            Icons.Rounded.WorkspacePremium,
                             contentDescription = null,
                             tint = Color(0xFFFBBF24),
                             modifier = Modifier.size(26.dp),
@@ -9947,8 +9955,8 @@ private fun DesktopBentoDashboard(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color.White.copy(alpha = 0.10f))
-                                .border(1.dp, Color(0xFF5865F2).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                                .background(Color(0xFF5865F2).copy(alpha = 0.12f))
+                                .border(1.dp, Color(0xFF5865F2).copy(alpha = 0.40f), RoundedCornerShape(12.dp))
                                 .clickable { uriHandler.openUri(ANISURGE_DISCORD_URL) }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
@@ -9967,7 +9975,7 @@ private fun DesktopBentoDashboard(
                                     Text("Discord", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Icon(
-                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = Color(0xFF5865F2),
                                     modifier = Modifier.size(14.dp),
@@ -9979,8 +9987,8 @@ private fun DesktopBentoDashboard(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color.White.copy(alpha = 0.10f))
-                                .border(1.dp, Color(0xFF24A1DE).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                                .background(Color(0xFF24A1DE).copy(alpha = 0.12f))
+                                .border(1.dp, Color(0xFF24A1DE).copy(alpha = 0.40f), RoundedCornerShape(12.dp))
                                 .clickable { uriHandler.openUri(ANISURGE_TELEGRAM_URL) }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
@@ -9999,7 +10007,7 @@ private fun DesktopBentoDashboard(
                                     Text("Telegram", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Icon(
-                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = Color(0xFF24A1DE),
                                     modifier = Modifier.size(14.dp),
@@ -10031,12 +10039,12 @@ private fun DesktopBentoDashboard(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(Color.White.copy(alpha = 0.12f))
-                            .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(10.dp)),
+                            .background(Color(0xFFF59E0B).copy(alpha = 0.15f))
+                            .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.Info,
+                            Icons.Rounded.Info,
                             contentDescription = null,
                             tint = Color(0xFFF59E0B),
                             modifier = Modifier.size(17.dp),
@@ -10085,7 +10093,7 @@ private fun DesktopBentoDashboard(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.Favorite,
+                            Icons.Rounded.Favorite,
                             contentDescription = null,
                             tint = Color(0xFFFF4081),
                             modifier = Modifier.size(17.dp),
@@ -10154,7 +10162,7 @@ private fun DesktopBentoDashboard(
                         )
                     } else {
                         Icon(
-                            Icons.AutoMirrored.Filled.ExitToApp,
+                            Icons.AutoMirrored.Rounded.ExitToApp,
                             contentDescription = null,
                             tint = Color(0xFFFF3B30),
                             modifier = Modifier.size(18.dp),
@@ -10167,6 +10175,8 @@ private fun DesktopBentoDashboard(
                 }
             }
         }
+
+        Spacer(Modifier.height(32.dp))
     }
 }
 
@@ -10304,31 +10314,31 @@ private fun ProfileTab(
                         onSelectFrame = onEquipFrame,
                     )
                 }
-            }
 
-            if (!user.bio.isNullOrBlank() || !user.website.isNullOrBlank()) {
-                Spacer(Modifier.height(24.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(BG_CARD)
-                        .padding(24.dp),
-                ) {
-                    Column {
-                        Text("About", color = TEXT, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(8.dp))
-                        if (!user.bio.isNullOrBlank()) {
-                            Text(user.bio, color = MUTED, fontSize = 14.sp, lineHeight = 20.sp)
-                        }
-                        user.website?.takeIf { it.isNotBlank() }?.let {
-                            Spacer(Modifier.height(10.dp))
-                            Text(
-                                it.removePrefix("https://").removePrefix("http://"),
-                                color = Color(0xFFBF80FF),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
+                if (!user.bio.isNullOrBlank() || !user.website.isNullOrBlank()) {
+                    Spacer(Modifier.height(24.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(BG_CARD)
+                            .padding(24.dp),
+                    ) {
+                        Column {
+                            Text("About", color = TEXT, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(8.dp))
+                            if (!user.bio.isNullOrBlank()) {
+                                Text(user.bio, color = MUTED, fontSize = 14.sp, lineHeight = 20.sp)
+                            }
+                            user.website?.takeIf { it.isNotBlank() }?.let {
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    it.removePrefix("https://").removePrefix("http://"),
+                                    color = Color(0xFFBF80FF),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
                         }
                     }
                 }
@@ -10386,49 +10396,26 @@ private fun TrackingServiceRow(
         modifier = Modifier
             .fillMaxWidth()
             .shadow(
-                elevation = 6.dp,
+                elevation = 12.dp,
                 shape = shape,
                 ambientColor = Color.Black.copy(alpha = 0.45f),
-                spotColor = Color.Black.copy(alpha = 0.70f),
+                spotColor = Color.Black.copy(alpha = 0.65f),
             )
             .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        if (connected) brandColor.copy(alpha = 0.18f) else Color(0xEB141726),
-                        if (connected) brandColor.copy(alpha = 0.06f) else Color(0xF8080910),
-                    )
-                )
-            )
+            .background(DockFrostCardBrush)
             .border(
-                BorderStroke(
-                    1.dp,
-                    if (connected) {
-                        Brush.verticalGradient(
-                            listOf(
-                                brandColor.copy(alpha = 0.85f),
-                                Color.White.copy(alpha = 0.20f),
-                                brandColor.copy(alpha = 0.35f),
-                            )
-                        )
-                    } else {
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.24f),
-                                Color.White.copy(alpha = 0.08f),
-                                Color.White.copy(alpha = 0.03f),
-                                Color.White.copy(alpha = 0.14f),
-                            )
-                        )
-                    }
-                ),
+                if (connected) {
+                    BorderStroke(1.dp, brandColor.copy(alpha = 0.50f))
+                } else {
+                    BorderStroke(1.dp, DockFrostBorderBrush)
+                },
                 shape,
             )
             .combinedClickable(
                 onClick = { if (!connected && !isLoading) onConnect() },
                 onLongClick = { if (connected) onDisconnect() }
             )
-            .padding(18.dp)
+            .padding(16.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -10439,47 +10426,40 @@ private fun TrackingServiceRow(
                 // Inset Well for Icon
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color(0xEB121522),
-                                    Color(0xF8080910),
-                                )
-                            )
-                        )
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(brandColor.copy(alpha = 0.14f))
                         .border(
-                            1.dp,
-                            if (connected) brandColor.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.12f),
-                            RoundedCornerShape(12.dp),
+                            0.75.dp,
+                            brandColor.copy(alpha = 0.35f),
+                            RoundedCornerShape(10.dp),
                         ),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = icon.take(2),
-                        color = if (connected) brandColor else Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        color = brandColor,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = icon,
                             color = TEXT,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                         if (connected) {
                             Spacer(Modifier.width(8.dp))
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(CircleShape)
                                     .background(Color(0xFF10B981).copy(alpha = 0.15f))
-                                    .border(0.5.dp, Color(0xFF10B981).copy(alpha = 0.4f), RoundedCornerShape(6.dp))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    .border(0.5.dp, Color(0xFF10B981).copy(alpha = 0.35f), CircleShape)
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
                             ) {
                                 Text("CONNECTED", color = Color(0xFF10B981), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
@@ -10492,14 +10472,14 @@ private fun TrackingServiceRow(
                             else -> "Tap to connect"
                         },
                         color = MUTED,
-                        fontSize = 12.5.sp,
+                        fontSize = 12.sp,
                         modifier = Modifier.padding(top = 2.dp),
                     )
                     if (connected) {
                         Text(
                             text = "Long press to disconnect",
                             color = Color(0xFFEF4444).copy(alpha = 0.75f),
-                            fontSize = 10.sp,
+                            fontSize = 10.5.sp,
                             modifier = Modifier.padding(top = 2.dp),
                         )
                     }
@@ -10514,34 +10494,27 @@ private fun TrackingServiceRow(
             } else if (!connected) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color(0xFF262838),
-                                    Color(0xFF181926),
-                                )
-                            )
-                        )
-                        .border(0.75.dp, Color(0x35FFFFFF), RoundedCornerShape(999.dp))
-                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.10f))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.20f), CircleShape)
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
                 ) {
                     Text("Connect", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             } else {
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(28.dp)
                         .clip(CircleShape)
                         .background(Color(0xFF10B981).copy(alpha = 0.15f))
                         .border(0.5.dp, Color(0xFF10B981).copy(alpha = 0.4f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Check,
+                        imageVector = Icons.Rounded.Check,
                         contentDescription = "Connected",
                         tint = Color(0xFF10B981),
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
@@ -10650,7 +10623,7 @@ private fun MobileProfileContent(
                 Spacer(modifier = Modifier.height(10.dp))
                 OutlinedButton(onClick = onEditProfile) {
                     Icon(
-                        imageVector = Icons.Default.Edit,
+                        imageVector = Icons.Rounded.Edit,
                         contentDescription = null,
                         tint = TEXT,
                         modifier = Modifier.size(16.dp),
@@ -10830,7 +10803,7 @@ private fun VerifiedBadge(size: Dp) {
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = Icons.Default.Check,
+            imageVector = Icons.Rounded.Check,
             contentDescription = "Verified",
             tint = Color.Black,
             modifier = Modifier.size(size * 0.65f)
@@ -11029,29 +11002,8 @@ private fun ConnectTab(
                     .width(360.dp)
                     .shadow(16.dp, dialogShape, ambientColor = Color.Black.copy(alpha = 0.7f), spotColor = Color.Black.copy(alpha = 0.85f))
                     .clip(dialogShape)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xEB141726),
-                                Color(0xF20D0F18),
-                                Color(0xF8080910),
-                            )
-                        )
-                    )
-                    .border(
-                        BorderStroke(
-                            1.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.28f),
-                                    Color.White.copy(alpha = 0.10f),
-                                    Color.White.copy(alpha = 0.04f),
-                                    Color.White.copy(alpha = 0.18f),
-                                )
-                            )
-                        ),
-                        dialogShape
-                    )
+                    .background(DockFrostCardBrush)
+                    .border(BorderStroke(1.dp, DockFrostBorderBrush), dialogShape)
                     .padding(24.dp)
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -11154,29 +11106,8 @@ private fun ConnectTab(
                     .fillMaxWidth()
                     .shadow(12.dp, connCardShape, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.65f))
                     .clip(connCardShape)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xEB141726),
-                                Color(0xF20D0F18),
-                                Color(0xF8080910),
-                            )
-                        )
-                    )
-                    .border(
-                        BorderStroke(
-                            1.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.24f),
-                                    Color.White.copy(alpha = 0.08f),
-                                    Color.White.copy(alpha = 0.03f),
-                                    Color.White.copy(alpha = 0.14f),
-                                )
-                            )
-                        ),
-                        connCardShape
-                    )
+                    .background(DockFrostCardBrush)
+                    .border(BorderStroke(1.dp, DockFrostBorderBrush), connCardShape)
                     .padding(18.dp)
             ) {
                 Column {
@@ -11333,29 +11264,8 @@ private fun ConnectTab(
                     .fillMaxWidth()
                     .shadow(12.dp, connCardShape, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.65f))
                     .clip(connCardShape)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xEB141726),
-                                Color(0xF20D0F18),
-                                Color(0xF8080910),
-                            )
-                        )
-                    )
-                    .border(
-                        BorderStroke(
-                            1.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.24f),
-                                    Color.White.copy(alpha = 0.08f),
-                                    Color.White.copy(alpha = 0.03f),
-                                    Color.White.copy(alpha = 0.14f),
-                                )
-                            )
-                        ),
-                        connCardShape
-                    )
+                    .background(DockFrostCardBrush)
+                    .border(BorderStroke(1.dp, DockFrostBorderBrush), connCardShape)
                     .clickable { showConnectReanimeDialog = true }
                     .padding(18.dp)
             ) {
@@ -11392,8 +11302,9 @@ private fun ConnectTab(
         Text(
             "Discord",
             color = TEXT,
-            fontSize = 18.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.1).sp,
             modifier = Modifier.padding(bottom = 8.dp)
         )
         if (uiState.userProfile?.discordConnected == true) {
@@ -11402,29 +11313,8 @@ private fun ConnectTab(
                     .fillMaxWidth()
                     .shadow(12.dp, connCardShape, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.65f))
                     .clip(connCardShape)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xEB141726),
-                                Color(0xF20D0F18),
-                                Color(0xF8080910),
-                            )
-                        )
-                    )
-                    .border(
-                        BorderStroke(
-                            1.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.24f),
-                                    Color.White.copy(alpha = 0.08f),
-                                    Color.White.copy(alpha = 0.03f),
-                                    Color.White.copy(alpha = 0.14f),
-                                )
-                            )
-                        ),
-                        connCardShape
-                    )
+                    .background(DockFrostCardBrush)
+                    .border(BorderStroke(1.dp, DockFrostBorderBrush), connCardShape)
                     .padding(18.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -11501,29 +11391,8 @@ private fun ConnectTab(
                     .fillMaxWidth()
                     .shadow(12.dp, connCardShape, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.65f))
                     .clip(connCardShape)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xEB141726),
-                                Color(0xF20D0F18),
-                                Color(0xF8080910),
-                            )
-                        )
-                    )
-                    .border(
-                        BorderStroke(
-                            1.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.24f),
-                                    Color.White.copy(alpha = 0.08f),
-                                    Color.White.copy(alpha = 0.03f),
-                                    Color.White.copy(alpha = 0.14f),
-                                )
-                            )
-                        ),
-                        connCardShape
-                    )
+                    .background(DockFrostCardBrush)
+                    .border(BorderStroke(1.dp, DockFrostBorderBrush), connCardShape)
                     .clickable { if (!uiState.isConnectingDiscordAccount) onConnectDiscord() }
                     .padding(18.dp)
             ) {
@@ -11586,8 +11455,9 @@ private fun ConnectTab(
         Text(
             "LunarAnime",
             color = TEXT,
-            fontSize = 18.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.1).sp,
             modifier = Modifier.padding(bottom = 8.dp)
         )
         if (uiState.lunarConnected) {
@@ -11596,29 +11466,8 @@ private fun ConnectTab(
                     .fillMaxWidth()
                     .shadow(12.dp, connCardShape, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.65f))
                     .clip(connCardShape)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xEB141726),
-                                Color(0xF20D0F18),
-                                Color(0xF8080910),
-                            )
-                        )
-                    )
-                    .border(
-                        BorderStroke(
-                            1.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.24f),
-                                    Color.White.copy(alpha = 0.08f),
-                                    Color.White.copy(alpha = 0.03f),
-                                    Color.White.copy(alpha = 0.14f),
-                                )
-                            )
-                        ),
-                        connCardShape
-                    )
+                    .background(DockFrostCardBrush)
+                    .border(BorderStroke(1.dp, DockFrostBorderBrush), connCardShape)
                     .padding(18.dp)
             ) {
                 Column {
@@ -11736,29 +11585,8 @@ private fun ConnectTab(
                     .fillMaxWidth()
                     .shadow(12.dp, connCardShape, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.65f))
                     .clip(connCardShape)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xEB141726),
-                                Color(0xF20D0F18),
-                                Color(0xF8080910),
-                            )
-                        )
-                    )
-                    .border(
-                        BorderStroke(
-                            1.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.24f),
-                                    Color.White.copy(alpha = 0.08f),
-                                    Color.White.copy(alpha = 0.03f),
-                                    Color.White.copy(alpha = 0.14f),
-                                )
-                            )
-                        ),
-                        connCardShape
-                    )
+                    .background(DockFrostCardBrush)
+                    .border(BorderStroke(1.dp, DockFrostBorderBrush), connCardShape)
                     .clickable { if (!uiState.isConnectingLunar) onConnectLunar() }
                     .padding(18.dp)
             ) {
@@ -11814,8 +11642,9 @@ private fun ServiceLogo(
 ) {
     Box(
         modifier = modifier
-            .clip(CircleShape)
-            .background(backgroundColor),
+            .clip(RoundedCornerShape(10.dp))
+            .background(backgroundColor.copy(alpha = 0.18f))
+            .border(0.8.dp, backgroundColor.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
         contentAlignment = Alignment.Center
     ) {
         if (!model.isNullOrBlank()) {

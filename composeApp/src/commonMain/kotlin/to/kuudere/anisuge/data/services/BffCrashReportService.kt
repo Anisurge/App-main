@@ -16,19 +16,43 @@ class BffCrashReportService(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
+    /**
+     * Files an already-sanitized playback report through the existing `/crash-report` endpoint
+     * (free-form `body`, stored for staff); the `body` is prefixed so it's filterable from real crashes.
+     */
+    suspend fun sendPlaybackReport(
+        reportText: String,
+        deviceModel: String,
+        osVersion: String,
+        appVersion: String,
+    ): Result<Unit> = sendRaw(
+        CrashReportBody(
+            body = "PLAYBACK REPORT\n$reportText",
+            stackTrace = "",
+            deviceModel = deviceModel,
+            osVersion = osVersion,
+            appVersion = appVersion,
+        ),
+    )
+
     suspend fun sendReport(
         stackTrace: String,
         deviceModel: String,
         osVersion: String,
         appVersion: String,
     ): Result<Unit> {
-        val body = CrashReportBody(
-            body = "In-app crash report",
-            stackTrace = stackTrace,
-            deviceModel = deviceModel,
-            osVersion = osVersion,
-            appVersion = appVersion,
+        return sendRaw(
+            CrashReportBody(
+                body = "In-app crash report",
+                stackTrace = stackTrace,
+                deviceModel = deviceModel,
+                osVersion = osVersion,
+                appVersion = appVersion,
+            ),
         )
+    }
+
+    private suspend fun sendRaw(body: CrashReportBody): Result<Unit> {
         return try {
             val response = httpClient.post("${AnisurgeApi.v1Base}/crash-report") {
                 contentType(ContentType.Application.Json)

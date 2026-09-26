@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.Clock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -218,6 +219,7 @@ class AuthService(
      */
     suspend fun startTvCloudPair(): com.r3ap3redit.anisurgex.data.models.TvCloudPairStartResponse {
         val response = httpClient.post("${AnisurgeApi.v1Base}/auth/tv/pair/start") {
+            contentType(ContentType.Application.Json)
             AnisurgeApi.run { applyDeviceSessionHeaders() }
         }
         if (response.status != HttpStatusCode.OK) {
@@ -322,6 +324,8 @@ class AuthService(
         }
 
         if (!sessionStore.isValid(stored)) {
+            println("[AuthService] invalid session format — clearing local store; user must log in again")
+            sessionStore.clear()
             _authState.value = SessionCheckResult.Expired
             return SessionCheckResult.Expired
         }
@@ -329,13 +333,21 @@ class AuthService(
         return fetchMe(stored)
     }
 
+    suspend fun handleSessionExpired() {
+        println("[AuthService] handleSessionExpired: clearing stored session and notifying auth state")
+        sessionStore.clear()
+        _authState.value = SessionCheckResult.Expired
+    }
+
     suspend fun logout() {
         try {
-            val stored = sessionStore.get()
-            if (stored != null && !stored.anisurgeToken.isNullOrBlank()) {
-                notificationService.unregisterCurrentDevice()
-                httpClient.post("${AnisurgeApi.v1Base}/auth/logout") {
-                    applyAnisurgeAuth(stored)
+            withTimeoutOrNull(2500L) {
+                val stored = sessionStore.get()
+                if (stored != null && !stored.anisurgeToken.isNullOrBlank()) {
+                    runCatching { notificationService.unregisterCurrentDevice() }
+                    httpClient.post("${AnisurgeApi.v1Base}/auth/logout") {
+                        applyAnisurgeAuth(stored)
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -390,6 +402,8 @@ class AuthService(
                 authScope.launch { integrationsSyncService.restoreFromServer() }
                 result
             } else if (response.status == HttpStatusCode.Unauthorized) {
+                println("[AuthService] fetchMe HTTP 401 Unauthorized — clearing expired session")
+                sessionStore.clear()
                 SessionCheckResult.Expired.also { _authState.value = it }
             } else {
                 SessionCheckResult.NetworkError.also { _authState.value = it }

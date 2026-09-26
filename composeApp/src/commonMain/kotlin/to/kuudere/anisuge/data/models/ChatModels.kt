@@ -394,6 +394,54 @@ data class ChatModerationListResponse(
     val entries: List<ChatModerationEntry> = emptyList(),
 )
 
+/** A currently-connected room member, for the online-members roster sheet. */
+@Serializable
+data class ChatOnlineMember(
+    @SerialName("userId") val userId: String = "",
+    val username: String = "",
+    @SerialName("avatarUrl") val avatarUrl: String? = null,
+    @SerialName("isStaff") val isStaff: Boolean = false,
+    @SerialName("isDev") val isDev: Boolean = false,
+    @SerialName("isBot") val isBot: Boolean = false,
+)
+
+@Serializable
+data class ChatOnlineMembersResponse(
+    val members: List<ChatOnlineMember> = emptyList(),
+    val count: Int = 0,
+)
+
+@Serializable
+data class ChatReportRequest(
+    val reason: String = "",
+)
+
+/** A member-filed report on a chat message, reviewed by staff. */
+@Serializable
+data class ChatReportEntry(
+    val id: String = "",
+    @SerialName("messageId") val messageId: String = "",
+    @SerialName("messageBody") val messageBody: String = "",
+    @SerialName("reporterId") val reporterId: String = "",
+    @SerialName("reporterUsername") val reporterUsername: String = "",
+    @SerialName("reportedUserId") val reportedUserId: String? = null,
+    @SerialName("reportedUsername") val reportedUsername: String? = null,
+    val reason: String = "",
+    val status: String = "",
+    @SerialName("createdAt") val createdAt: String = "",
+)
+
+@Serializable
+data class ChatFileReportResponse(
+    val ok: Boolean = true,
+    val report: ChatReportEntry? = null,
+)
+
+@Serializable
+data class ChatReportsListResponse(
+    val reports: List<ChatReportEntry> = emptyList(),
+)
+
 sealed class ChatLiveEvent {
     data class Message(val message: ChatMessage) : ChatLiveEvent()
     data class Delete(val messageId: String) : ChatLiveEvent()

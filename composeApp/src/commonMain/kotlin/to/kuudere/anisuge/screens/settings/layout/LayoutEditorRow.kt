@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DragIndicator
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.DragIndicator
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.border
@@ -96,7 +96,7 @@ fun LayoutEditorRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
-            Icons.Default.DragIndicator,
+            Icons.Rounded.DragIndicator,
             contentDescription = null,
             tint = AppColors.textMuted,
             modifier = Modifier
@@ -135,7 +135,7 @@ fun LayoutEditorRow(
                 .size(32.dp)
                 .semantics { if (index == 0) disabled() },
         ) {
-            Icon(Icons.Default.KeyboardArrowUp, contentDescription = strings.moveUp, tint = AppColors.text, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = strings.moveUp, tint = AppColors.text, modifier = Modifier.size(18.dp))
         }
         IconButton(
             onClick = onMoveDown,
@@ -144,7 +144,7 @@ fun LayoutEditorRow(
                 .size(32.dp)
                 .semantics { if (index == total - 1) disabled() },
         ) {
-            Icon(Icons.Default.KeyboardArrowDown, contentDescription = strings.moveDown, tint = AppColors.text, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = strings.moveDown, tint = AppColors.text, modifier = Modifier.size(18.dp))
         }
     }
 }

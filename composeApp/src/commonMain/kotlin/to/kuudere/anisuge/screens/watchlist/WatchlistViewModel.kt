@@ -232,4 +232,10 @@ class WatchlistViewModel : ViewModel() {
             _uiState.update { it.copy(isUpdating = false) }
         }
     }
+
+    fun clear() {
+        searchJob?.cancel()
+        loadedToken = null
+        _uiState.update { WatchlistState() }
+    }
 }

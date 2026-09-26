@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
+import com.r3ap3redit.anisurgex.theme.AppColors
 import kotlinx.coroutines.delay
 
 data class WatchlistOption(
@@ -79,14 +80,14 @@ fun WatchlistBottomSheet(
                     .width(if (isTv) 480.dp else 360.dp)
                     .wrapContentHeight()
                     .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xFF16161C))
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
+                    .background(AppColors.surface)
+                    .border(1.dp, AppColors.border, RoundedCornerShape(22.dp))
                     .clickable(enabled = false, onClick = {})
                     .padding(horizontal = 24.dp, vertical = 24.dp),
             ) {
                 Text(
                     "Add to list",
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = if (isTv) 24.sp else 20.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -94,7 +95,7 @@ fun WatchlistBottomSheet(
                 Text(
                     if (isTv) "Move with remote  ·  OK to confirm"
                     else "Choose a status for this anime",
-                    color = Color.White.copy(alpha = 0.45f),
+                    color = AppColors.textMuted,
                     fontSize = 13.sp,
                     maxLines = 1,
                 )
@@ -149,7 +150,7 @@ fun WatchlistBottomSheet(
                         }
                         Text(
                             option.display,
-                            color = if (isRemove) Color(0xFFFF8A8A) else Color.White,
+                            color = if (isRemove) AppColors.error else AppColors.text,
                             fontSize = if (isTv) 16.sp else 15.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                             modifier = Modifier.weight(1f),
@@ -206,15 +207,15 @@ fun AudioLangPickerDialog(
                 modifier = Modifier
                     .width(if (isTv) 560.dp else 380.dp)
                     .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xFF16161C))
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
+                    .background(AppColors.surface)
+                    .border(1.dp, AppColors.border, RoundedCornerShape(22.dp))
                     .clickable(enabled = false, onClick = {})
                     .padding(horizontal = 28.dp, vertical = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
                     "Watch now",
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = if (isTv) 26.sp else 22.sp,
                     fontWeight = FontWeight.Bold,
                 )

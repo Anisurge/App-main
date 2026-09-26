@@ -1,30 +1,31 @@
 package com.r3ap3redit.anisurgex.screens.w2g
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -33,8 +34,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -43,10 +46,16 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
 import com.r3ap3redit.anisurgex.data.models.W2gRoomCreateRequest
-import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
+import com.r3ap3redit.anisurgex.screens.watch.MizukiSheetHeader
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
+import kotlinx.coroutines.launch
+
+/*
+ * New room sheet — standard app sheet: Mizuki glass container, MizukiSheetHeader,
+ * 20dp horizontal padding, 14dp section rhythm, Dock Frost cards for the groups.
+ */
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,10 +69,30 @@ fun W2gCreateRoomSheet(
     val focusManager = LocalFocusManager.current
 
     var roomName by remember { mutableStateOf("") }
+    var enablePasscode by remember { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
+    var strictHostControl by remember { mutableStateOf(true) }
     var isLoading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+
+    fun submit() {
+        if (roomName.isBlank()) { error = "Give the room a name."; return }
+        if (enablePasscode && password.isBlank()) { error = "Set a passcode or turn it off."; return }
+        focusManager.safeClearFocus(force = true)
+        isLoading = true
+        error = null
+        scope.launch {
+            val code = viewModel.createRoom(
+                W2gRoomCreateRequest(
+                    roomName = roomName.trim(),
+                    password = if (enablePasscode) password.takeIf { it.isNotBlank() } else null,
+                ),
+            )
+            isLoading = false
+            if (code != null) onRoomCreated(code) else error = "Couldn't create the room. Try again."
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = {
@@ -71,152 +100,194 @@ fun W2gCreateRoomSheet(
             onDismiss()
         },
         sheetState = sheetState,
-        containerColor = AppColors.surface,
-        dragHandle = {
-            Box(
-                Modifier
-                    .padding(vertical = 10.dp)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(AppColors.border),
-            )
-        },
+        containerColor = MizukiPlayerTokens.Glass,
+        scrimColor = Color.Black.copy(alpha = 0.62f),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = MizukiPlayerTokens.TextTertiary) },
     ) {
+        val sheetScroll = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .verticalScroll(sheetScroll)
+                .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(
-                "New room",
-                color = AppColors.text,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "You're the host. Pick anime after creating.",
-                color = AppColors.textMuted,
-                fontSize = 13.sp,
+            MizukiSheetHeader(
+                title = "New Watch Room",
+                subtitle = "Playback, episodes and chat stay in sync for everyone who joins",
+                icon = W2gIcons.Tv,
+                onClose = {
+                    focusManager.safeClearFocus(force = true)
+                    onDismiss()
+                },
             )
 
-            Spacer(Modifier.height(20.dp))
-
-            OutlinedTextField(
-                value = roomName,
-                onValueChange = {
-                    roomName = it
-                    error = null
-                },
-                placeholder = { Text("Room name", color = AppColors.textDim) },
-                leadingIcon = {
-                    Icon(Icons.Outlined.Group, null, tint = AppColors.textDim, modifier = Modifier.size(18.dp))
-                },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                colors = createRoomFieldColors(),
-            )
-
-            Spacer(Modifier.height(10.dp))
-
-            OutlinedTextField(
-                value = password,
-                onValueChange = {
-                    password = it
-                    error = null
-                },
-                placeholder = { Text("Password (optional)", color = AppColors.textDim) },
-                supportingText = { Text("Blank = public room", color = AppColors.textDim, fontSize = 11.sp) },
-                leadingIcon = {
-                    Icon(Icons.Outlined.Lock, null, tint = AppColors.textDim, modifier = Modifier.size(18.dp))
-                },
-                trailingIcon = {
-                    if (password.isNotEmpty()) {
-                        IconButton(onClick = { showPassword = !showPassword }) {
-                            Icon(
-                                if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                contentDescription = if (showPassword) "Hide password" else "Show password",
-                                tint = AppColors.textMuted,
-                            )
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                colors = createRoomFieldColors(),
-            )
-
-            if (error != null) {
+            // ── Room name ─────────────────────────────────────────────────────────
+            W2gCard {
+                W2gSectionHeader(W2gIcons.Tv, "Room name")
+                Spacer(Modifier.height(12.dp))
+                W2gInlineField(
+                    value = roomName,
+                    onValueChange = { if (it.length <= 40) { roomName = it; error = null } },
+                    placeholder = "Saturday Anime Night",
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                )
                 Spacer(Modifier.height(8.dp))
-                Text(error!!, color = AppColors.error, fontSize = 13.sp)
+                Text(
+                    "Shown to anyone browsing open rooms.",
+                    color = W2Muted,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                )
             }
 
-            Spacer(Modifier.height(20.dp))
-
-            Button(
-                onClick = {
-                    if (roomName.isBlank()) {
-                        error = "Room name is required"
-                        return@Button
-                    }
-                    isLoading = true
-                    error = null
-                    scope.launch {
-                        val request = W2gRoomCreateRequest(
-                            roomName = roomName.trim(),
-                            password = password.takeIf { it.isNotBlank() },
+            // ── Privacy ───────────────────────────────────────────────────────────
+            W2gCard {
+                W2gSectionHeader(W2gIcons.Lock, "Privacy")
+                Spacer(Modifier.height(12.dp))
+                W2gToggleRow(
+                    icon = W2gIcons.Lock,
+                    title = "Require a passcode",
+                    subtitle = if (enablePasscode)
+                        "Only people with the passcode and the room code can join."
+                    else
+                        "Anyone with the room code can join.",
+                    checked = enablePasscode,
+                    onCheckedChange = {
+                        enablePasscode = it
+                        if (!it) password = ""
+                        error = null
+                    },
+                )
+                AnimatedVisibility(
+                    visible = enablePasscode,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    Column {
+                        W2gRowDivider()
+                        W2gInlineField(
+                            value = password,
+                            onValueChange = { password = it; error = null },
+                            placeholder = "Passcode",
+                            visualTransformation = if (showPassword) VisualTransformation.None
+                            else PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Done,
+                            ),
+                            keyboardActions = KeyboardActions(onDone = { focusManager.safeClearFocus() }),
+                            trailing = {
+                                if (password.isNotEmpty()) {
+                                    Icon(
+                                        if (showPassword) W2gIcons.Hidden
+                                        else W2gIcons.Visible,
+                                        contentDescription = if (showPassword) "Hide passcode" else "Show passcode",
+                                        tint = W2Muted,
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .clickable { showPassword = !showPassword },
+                                    )
+                                }
+                            },
                         )
-                        val code = viewModel.createRoom(request)
-                        isLoading = false
-                        if (code != null) {
-                            onRoomCreated(code)
-                        } else {
-                            error = "Failed to create room"
-                        }
                     }
-                },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AppColors.accent,
-                    contentColor = AppColors.onAccent,
-                    disabledContainerColor = AppColors.accent.copy(alpha = 0.45f),
-                    disabledContentColor = AppColors.onAccent.copy(alpha = 0.72f),
-                ),
-                enabled = !isLoading,
-            ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = AppColors.onAccent,
-                    )
-                    Spacer(Modifier.width(8.dp))
                 }
-                Text(if (isLoading) "Creating…" else "Create", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
+
+            // ── Playback ──────────────────────────────────────────────────────────
+            // Host-only playback is currently always on and not configurable: the
+            // create payload carries just room_name + password, and the server gates
+            // play/pause/seek/change_episode on host unconditionally. Shown as a fact,
+            // not a switch.
+            W2gCard {
+                W2gSectionHeader(W2gIcons.Shield, "Playback control")
+                Spacer(Modifier.height(12.dp))
+                W2gRow(
+                    title = "You control playback",
+                    subtitle = "Only the host can play, pause, seek and change episodes.",
+                    icon = W2gIcons.Play,
+                    iconColor = W2Host,
+                    trailing = { W2gStatusPill("Always on", W2Live, showDot = false) },
+                )
+            }
+
+            W2gComingSoon(
+                note = "Shared playback control needs server support.",
+            ) {
+                W2gCard {
+                    W2gSectionHeader(W2gIcons.Group, "Let everyone control")
+                    Spacer(Modifier.height(12.dp))
+                    W2gRow(
+                        title = "Anyone can pause or seek",
+                        subtitle = "Hand playback to the whole room instead of just the host.",
+                        icon = W2gIcons.Group,
+                        trailing = {
+                            Switch(
+                                checked = false,
+                                onCheckedChange = null,
+                                colors = SwitchDefaults.colors(
+                                    uncheckedThumbColor = W2Muted,
+                                    uncheckedTrackColor = W2SurfaceHi,
+                                    uncheckedBorderColor = W2Border,
+                                ),
+                            )
+                        },
+                    )
+                }
+            }
+
+            error?.let {
+                Text(it, color = W2Error, fontSize = 13.sp, lineHeight = 17.sp)
+            }
+
+            W2gPrimaryButton(
+                label = if (isLoading) "Creating room…" else "Create Watch Room",
+                onClick = { submit() },
+                enabled = roomName.isNotBlank() && (!enablePasscode || password.isNotBlank()),
+                loading = isLoading,
+                icon = W2gIcons.Play,
+            )
         }
     }
 }
 
+/** Toggle row matching the settings/security card rows. */
 @Composable
-private fun createRoomFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = AppColors.text,
-    unfocusedTextColor = AppColors.text,
-    focusedLabelColor = AppColors.accent,
-    unfocusedLabelColor = AppColors.textMuted,
-    focusedBorderColor = AppColors.accent,
-    unfocusedBorderColor = AppColors.border,
-    focusedSupportingTextColor = AppColors.textDim,
-    unfocusedSupportingTextColor = AppColors.textDim,
-    cursorColor = AppColors.accent,
-    focusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.5f),
-    unfocusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.3f),
-)
+private fun W2gToggleRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    iconColor: Color = W2Accent,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        W2gIconBadge(icon, iconColor)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = W2Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(2.dp))
+            Text(subtitle, color = W2Muted, fontSize = 12.sp, lineHeight = 16.sp)
+        }
+        Spacer(Modifier.width(8.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = W2OnAccent,
+                checkedTrackColor = W2Accent,
+                checkedBorderColor = Color.Transparent,
+                uncheckedThumbColor = W2Muted,
+                uncheckedTrackColor = W2SurfaceHi,
+                uncheckedBorderColor = W2Border,
+            ),
+        )
+    }
+}

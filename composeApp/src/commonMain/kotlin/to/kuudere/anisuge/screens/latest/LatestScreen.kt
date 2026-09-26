@@ -1,11 +1,14 @@
 package com.r3ap3redit.anisurgex.screens.latest
 
 import androidx.compose.animation.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
@@ -16,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.r3ap3redit.anisurgex.theme.MizukiUi
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.OfflineState
 import com.r3ap3redit.anisurgex.ui.AnimeCard
@@ -42,34 +46,18 @@ fun LatestEpisodesScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        "Latest Episodes",
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Color.White
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = AppColors.background
-                )
+            com.r3ap3redit.anisurgex.ui.MizukiPageHeader(
+                title = "Latest Episodes",
+                subtitle = "Freshly aired, newest first",
+                onBack = onBack,
             )
         },
-        containerColor = AppColors.background
+        containerColor = Color.Transparent
     ) { paddingValues ->
         Column(
             Modifier
                 .fillMaxSize()
+                .background(MizukiUi.Black)
                 .padding(paddingValues)
         ) {
             // Filter row
@@ -80,29 +68,25 @@ fun LatestEpisodesScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 LangFilter.values().forEach { filter ->
-                    FilterChip(
-                        selected = state.selectedFilter == filter,
-                        onClick = { viewModel.setFilter(filter) },
-                        label = {
-                            Text(
-                                filter.name,
-                                fontSize = 13.sp,
-                                fontWeight = if (state.selectedFilter == filter) FontWeight.Bold else FontWeight.Normal
+                    val isSelected = state.selectedFilter == filter
+                    Box(
+                        modifier = Modifier
+                            .clip(MizukiUi.CornerPill)
+                            .background(if (isSelected) MizukiUi.Blue.copy(alpha = 0.22f) else MizukiUi.SurfaceElevated)
+                            .border(
+                                BorderStroke(if (isSelected) 1.dp else 0.5.dp, if (isSelected) MizukiUi.Blue.copy(alpha = 0.75f) else MizukiUi.Separator),
+                                MizukiUi.CornerPill
                             )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = AppColors.accent.copy(alpha = 0.3f),
-                            containerColor = Color.White.copy(alpha = 0.08f),
-                            labelColor = Color.White.copy(alpha = 0.9f),
-                            selectedLabelColor = Color.White,
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            borderColor = Color.White.copy(alpha = 0.15f),
-                            selectedBorderColor = AppColors.accent,
-                            enabled = true,
-                            selected = state.selectedFilter == filter,
-                        ),
-                    )
+                            .clickable { viewModel.setFilter(filter) }
+                            .padding(horizontal = 16.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            filter.name,
+                            color = if (isSelected) MizukiUi.LabelPrimary else MizukiUi.LabelSecondary,
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                        )
+                    }
                 }
             }
 
@@ -121,13 +105,14 @@ fun LatestEpisodesScreen(
                 } else if (state.error != null && state.results.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(state.error!!, color = Color.White.copy(alpha = 0.7f))
+                            Text(state.error!!, color = MizukiUi.LabelSecondary)
                             Spacer(Modifier.height(12.dp))
                             Button(
                                 onClick = { viewModel.refresh() },
-                                colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent)
+                                shape = MizukiUi.CornerInput,
+                                colors = ButtonDefaults.buttonColors(containerColor = MizukiUi.Blue, contentColor = AppColors.onAccent)
                             ) {
-                                Text("Retry")
+                                Text("Retry", fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -153,7 +138,7 @@ fun LatestEpisodesScreen(
                                     .height(200.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                CircularProgressIndicator(color = Color.White)
+                                CircularProgressIndicator(color = MizukiUi.Blue)
                             }
                         }
                     } else if (state.results.isEmpty()) {
@@ -167,15 +152,16 @@ fun LatestEpisodesScreen(
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
                                         "No episodes to show.",
-                                        color = Color.White.copy(alpha = 0.7f),
+                                        color = MizukiUi.LabelSecondary,
                                         fontSize = 14.sp
                                     )
                                     Spacer(Modifier.height(12.dp))
                                     Button(
                                         onClick = { viewModel.refresh() },
-                                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent)
+                                        shape = MizukiUi.CornerInput,
+                                        colors = ButtonDefaults.buttonColors(containerColor = MizukiUi.Blue, contentColor = AppColors.onAccent)
                                     ) {
-                                        Text("Retry")
+                                        Text("Retry", fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -200,7 +186,7 @@ fun LatestEpisodesScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 CircularProgressIndicator(
-                                    color = Color.White,
+                                    color = MizukiUi.Blue,
                                     modifier = Modifier.size(28.dp),
                                     strokeWidth = 2.dp
                                 )

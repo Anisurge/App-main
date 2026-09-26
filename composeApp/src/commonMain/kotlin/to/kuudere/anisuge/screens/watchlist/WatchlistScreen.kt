@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
@@ -29,8 +30,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import com.r3ap3redit.anisurgex.theme.MizukiUi
+import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -90,7 +95,7 @@ fun WatchlistScreen(
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(AppColors.background)
+            .background(MizukiUi.Black)
             .statusBarsPadding()
     ) {
         val isSmall = maxWidth < 800.dp
@@ -130,7 +135,25 @@ fun WatchlistScreen(
                 verticalArrangement = Arrangement.spacedBy(itemSpacing),
                 modifier = Modifier.fillMaxSize()
             ) {
-                // 1. iOS Search Bar
+                // 0. Page title
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column(Modifier.padding(top = 6.dp, bottom = 2.dp)) {
+                        Text(
+                            "Library",
+                            color = MizukiUi.LabelPrimary,
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.8).sp,
+                        )
+                        Text(
+                            "Your watchlist, organised by status",
+                            color = MizukiUi.LabelSecondary,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+
+                // 1. Search Bar
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     IosSearchBar(
                         value = searchQuery,
@@ -145,6 +168,13 @@ fun WatchlistScreen(
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     IosFolderPills(
                         selectedKey = selectedList,
+                        counts = mapOf(
+                            "WATCHING" to currentList.size,
+                            "PLANNING" to planningList.size,
+                            "COMPLETED" to completedList.size,
+                            "PAUSED" to onHoldList.size,
+                            "DROPPED" to droppedList.size,
+                        ),
                         onFolderSelected = { folder ->
                             viewModel.onFolderChange(if (folder == "ALL") "All" else folder)
                         }
@@ -265,38 +295,73 @@ fun WatchlistScreen(
                         }
                     } else if (!hasAnyItems && !state.isLoading) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            Box(Modifier.fillMaxWidth().height(280.dp), Alignment.Center) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .mizukiGlass(shape = RoundedCornerShape(24.dp))
+                                        .padding(vertical = 30.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp),
                                 ) {
                                     Box(
                                         modifier = Modifier
                                             .size(64.dp)
                                             .clip(CircleShape)
-                                            .background(AppColors.surfaceVariant)
-                                            .border(0.5.dp, AppColors.border, CircleShape),
+                                            .background(MizukiUi.SurfaceElevated)
+                                            .border(BorderStroke(0.5.dp, MizukiUi.Separator), CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.BookmarkBorder,
                                             contentDescription = null,
-                                            tint = AppColors.textMuted,
+                                            tint = MizukiUi.LabelSecondary,
                                             modifier = Modifier.size(28.dp),
                                         )
                                     }
                                     Text(
                                         text = "Nothing in this list",
-                                        color = AppColors.text,
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        color = MizukiUi.LabelPrimary,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = (-0.3).sp
                                     )
                                     Text(
-                                        text = "Add anime to your watchlist to track them here.",
-                                        color = AppColors.textMuted,
+                                        text = if (searchQuery.isNotEmpty() || hasActiveFilters(state)) {
+                                            "No anime match your active filters in this folder."
+                                        } else {
+                                            "Add anime to your watchlist to track them here."
+                                        },
+                                        color = MizukiUi.LabelSecondary,
                                         fontSize = 13.sp,
                                         textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(horizontal = 32.dp),
                                     )
+                                    if (searchQuery.isNotEmpty() || hasActiveFilters(state)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(MizukiUi.CornerInput)
+                                                .background(MizukiUi.Blue)
+                                                .clickable {
+                                                    searchQuery = ""
+                                                    viewModel.onSearchQueryChange("")
+                                                    viewModel.resetAllFilters()
+                                                }
+                                                .padding(horizontal = 20.dp, vertical = 10.dp)
+                                        ) {
+                                            Text(
+                                                text = "Reset Filters",
+                                                color = AppColors.onAccent,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -316,7 +381,7 @@ fun WatchlistScreen(
     }
 }
 
-// ─── 1. iOS Search Bar Component for Watchlist ────────────────────────────────
+// ─── 1. iOS 18 Search Bar Component for Watchlist ─────────────────────────────
 @Composable
 private fun IosSearchBar(
     value: String,
@@ -325,6 +390,17 @@ private fun IosSearchBar(
     onOpenFilters: () -> Unit,
     activeFilterCount: Int
 ) {
+    var isFocused by remember { mutableStateOf(false) }
+    val interClear = remember { MutableInteractionSource() }
+    val clearHovered by interClear.collectIsHoveredAsState()
+    val interFilter = remember { MutableInteractionSource() }
+    val filterHovered by interFilter.collectIsHoveredAsState()
+
+    val searchBarBorder = BorderStroke(
+        0.5.dp,
+        if (isFocused) MizukiUi.Blue else MizukiUi.Separator
+    )
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -335,111 +411,127 @@ private fun IosSearchBar(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(48.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(AppColors.surface)
-                .border(0.5.dp, AppColors.border, RoundedCornerShape(24.dp))
-                .padding(horizontal = 16.dp),
+                .height(52.dp)
+                .mizukiGlass(shape = RoundedCornerShape(999.dp))
+                .then(
+                    if (isFocused) Modifier.border(1.dp, MizukiUi.Blue.copy(alpha = 0.75f), RoundedCornerShape(999.dp))
+                    else Modifier
+                )
+                .padding(horizontal = 18.dp),
             contentAlignment = Alignment.CenterStart
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = null,
+                    tint = if (isFocused) MizukiUi.Blue else MizukiUi.LabelSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) {
                         Text(
-                            text = "Search watchlist...",
-                            color = AppColors.textMuted,
-                            fontSize = 14.sp
+                            text = "Search your watchlist…",
+                            color = MizukiUi.LabelTertiary,
+                            fontSize = 15.sp
                         )
                     }
                     BasicTextField(
                         value = value,
                         onValueChange = onValueChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        textStyle = TextStyle(color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { isFocused = it.isFocused },
+                        textStyle = TextStyle(
+                            color = MizukiUi.LabelPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                         singleLine = true,
-                        cursorBrush = SolidColor(AppColors.accent)
+                        cursorBrush = SolidColor(MizukiUi.Blue)
                     )
                 }
 
                 if (value.isNotEmpty()) {
+                    Spacer(Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
-                            .size(24.dp)
+                            .size(20.dp)
                             .clip(CircleShape)
-                            .background(AppColors.surfaceVariant)
+                            .background(if (clearHovered) MizukiUi.SurfaceInteractive else MizukiUi.SurfaceElevated)
+                            .border(BorderStroke(0.5.dp, MizukiUi.Separator), CircleShape)
+                            .hoverable(interClear)
                             .clickable { onValueChange("") },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             Icons.Default.Close,
                             contentDescription = "Clear",
-                            tint = AppColors.textMuted,
-                            modifier = Modifier.size(14.dp)
+                            tint = MizukiUi.LabelSecondary,
+                            modifier = Modifier.size(11.dp)
                         )
                     }
-                    Spacer(Modifier.width(8.dp))
                 }
-
-                Icon(
-                    Icons.Default.Search,
-                    contentDescription = null,
-                    tint = AppColors.textMuted,
-                    modifier = Modifier.size(20.dp)
-                )
             }
         }
 
         // Filter button with badge
+        val hasFilters = activeFilterCount > 0
+        val filterBorder = BorderStroke(
+            0.5.dp,
+            if (hasFilters) MizukiUi.Blue else MizukiUi.Separator
+        )
+        val filterBg = if (hasFilters) {
+            MizukiUi.Blue
+        } else if (filterHovered) {
+            MizukiUi.SurfaceInteractive
+        } else {
+            MizukiUi.SurfaceElevated
+        }
+
         Box(
             modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(if (activeFilterCount > 0) AppColors.accent.copy(alpha = 0.20f) else AppColors.surface)
-                .border(
-                    width = if (activeFilterCount > 0) 1.dp else 0.5.dp,
-                    color = if (activeFilterCount > 0) AppColors.accent.copy(alpha = 0.60f) else AppColors.border,
-                    shape = CircleShape
+                .height(52.dp)
+                .then(
+                    if (hasFilters) Modifier.clip(RoundedCornerShape(999.dp)).background(filterBg)
+                    else Modifier.mizukiGlass(shape = RoundedCornerShape(999.dp))
                 )
-                .clickable(onClick = onOpenFilters),
+                .hoverable(interFilter)
+                .clickable(onClick = onOpenFilters)
+                .padding(horizontal = 18.dp),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                Icons.Default.Tune,
-                contentDescription = "Filters",
-                tint = if (activeFilterCount > 0) AppColors.accent else AppColors.textMuted,
-                modifier = Modifier.size(20.dp)
-            )
-            if (activeFilterCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 2.dp, y = (-2).dp)
-                        .size(16.dp)
-                        .clip(CircleShape)
-                        .background(AppColors.accent),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = activeFilterCount.toString(),
-                        color = AppColors.onAccent,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    Icons.Default.Tune,
+                    contentDescription = "Filters",
+                    tint = if (hasFilters) AppColors.onAccent else MizukiUi.LabelSecondary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = if (hasFilters) "$activeFilterCount" else "Filters",
+                    color = if (hasFilters) AppColors.onAccent else MizukiUi.LabelPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         }
     }
 }
 
-// ─── 2. iOS Folder Pills ──────────────────────────────────────────────────────
+// ─── 2. iOS 18 Folder Pills ───────────────────────────────────────────────────
 @Composable
 private fun IosFolderPills(
     selectedKey: String,
+    counts: Map<String, Int> = emptyMap(),
     onFolderSelected: (String) -> Unit
 ) {
     val scrollState = rememberScrollState()
@@ -452,29 +544,64 @@ private fun IosFolderPills(
     ) {
         libraryFolderTabs.forEach { tab ->
             val isSelected = selectedKey == tab.key
-            val bg = if (isSelected) AppColors.accent else AppColors.surface
-            val textColor = if (isSelected) AppColors.onAccent else AppColors.text
+            val inter = remember { MutableInteractionSource() }
+            val hovered by inter.collectIsHoveredAsState()
+
+            val tone = when (tab.key) {
+                "WATCHING" -> MizukiUi.Green
+                "PLANNING" -> MizukiUi.Teal
+                "COMPLETED" -> MizukiUi.Purple
+                "PAUSED" -> MizukiUi.Orange
+                "DROPPED" -> MizukiUi.Red
+                else -> MizukiUi.Blue
+            }
+            val bg = if (isSelected) tone.copy(alpha = 0.22f)
+            else if (hovered) MizukiUi.SurfaceInteractive
+            else MizukiUi.SurfaceElevated
+
+            val border = BorderStroke(
+                if (isSelected) 1.dp else 0.5.dp,
+                if (isSelected) tone.copy(alpha = 0.75f) else MizukiUi.Separator
+            )
+
+            val textColor = if (isSelected) MizukiUi.LabelPrimary else MizukiUi.LabelSecondary
+            val iconTint = if (isSelected) tone else MizukiUi.LabelTertiary
 
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(MizukiUi.CornerPill)
                     .background(bg)
-                    .border(
-                        width = if (isSelected) 0.dp else 0.5.dp,
-                        color = AppColors.border,
-                        shape = RoundedCornerShape(22.dp)
-                    )
+                    .border(border, MizukiUi.CornerPill)
+                    .hoverable(inter)
                     .clickable { onFolderSelected(tab.key) }
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = tab.label,
-                    color = textColor,
-                    fontSize = 14.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    letterSpacing = (-0.2).sp
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = tab.icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = tab.label,
+                        color = textColor,
+                        fontSize = 13.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                    )
+                    counts[tab.key]?.takeIf { it > 0 }?.let { n ->
+                        Text(
+                            text = n.toString(),
+                            color = if (isSelected) tone else MizukiUi.LabelTertiary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
             }
         }
     }
@@ -486,16 +613,19 @@ private fun ActiveWatchlistFilterChipsRow(
     state: WatchlistState,
     viewModel: WatchlistViewModel
 ) {
+    val interClear = remember { MutableInteractionSource() }
+    val clearHovered by interClear.collectIsHoveredAsState()
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = "Active:",
-            color = AppColors.textMuted,
+            color = MizukiUi.LabelTertiary,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold
         )
@@ -515,16 +645,18 @@ private fun ActiveWatchlistFilterChipsRow(
 
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(AppColors.surfaceVariant)
+                .clip(MizukiUi.CornerSmall)
+                .background(if (clearHovered) MizukiUi.SurfaceInteractive else MizukiUi.SurfaceElevated)
+                .border(BorderStroke(0.5.dp, MizukiUi.Separator), MizukiUi.CornerSmall)
+                .hoverable(interClear)
                 .clickable { viewModel.resetAllFilters() }
-                .padding(horizontal = 10.dp, vertical = 5.dp)
+                .padding(horizontal = 11.dp, vertical = 6.dp)
         ) {
             Text(
                 text = "Clear all",
-                color = AppColors.textMuted,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
+                color = MizukiUi.LabelSecondary,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium
             )
         }
     }
@@ -534,20 +666,25 @@ private fun ActiveWatchlistFilterChipsRow(
 private fun ActiveWatchlistChip(label: String, onRemove: () -> Unit) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(AppColors.accent.copy(alpha = 0.18f))
-            .border(0.5.dp, AppColors.accent.copy(alpha = 0.40f), RoundedCornerShape(14.dp))
+            .clip(MizukiUi.CornerSmall)
+            .background(MizukiUi.SurfaceElevated)
+            .border(BorderStroke(0.5.dp, MizukiUi.Separator), MizukiUi.CornerSmall)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(text = label, color = AppColors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(
+            text = label,
+            color = MizukiUi.Blue,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold
+        )
         Icon(
             imageVector = Icons.Default.Close,
             contentDescription = "Remove",
-            tint = AppColors.accent,
+            tint = MizukiUi.LabelSecondary,
             modifier = Modifier
-                .size(14.dp)
+                .size(12.dp)
                 .clickable(onClick = onRemove)
         )
     }
@@ -571,7 +708,7 @@ private fun WatchlistFilterModalSheet(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.60f))
+                .background(Color.Black.copy(alpha = 0.65f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -582,27 +719,29 @@ private fun WatchlistFilterModalSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 500.dp)
-                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .background(AppColors.surface)
-                    .border(0.5.dp, AppColors.border, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .widthIn(max = 520.dp)
+                    .clip(MizukiUi.CornerSheet)
+                    .background(MizukiUi.SurfaceGrouped)
+                    .border(BorderStroke(0.5.dp, MizukiUi.Separator), MizukiUi.CornerSheet)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {}
                     )
-                    .padding(20.dp),
+                    .padding(horizontal = 22.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                // Drag handle
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
                         .width(36.dp)
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(AppColors.border)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(MizukiUi.SurfaceInteractive)
                 )
 
+                // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -610,23 +749,33 @@ private fun WatchlistFilterModalSheet(
                 ) {
                     Text(
                         text = "Filters",
-                        color = AppColors.text,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
+                        color = MizukiUi.LabelPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.3).sp
                     )
                     Text(
                         text = "Reset Filters",
-                        color = AppColors.accent,
+                        color = MizukiUi.Blue,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clickable { viewModel.resetAllFilters() }
                     )
                 }
 
+                // Divider
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(0.5.dp)
+                        .background(MizukiUi.Separator)
+                )
+
+                // Vertical scroll container for filter options
                 Column(
                     modifier = Modifier
                         .weight(1f, fill = false)
-                        .heightIn(max = 420.dp)
+                        .heightIn(max = 440.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -644,6 +793,22 @@ private fun WatchlistFilterModalSheet(
                             )
                         }
                     }
+
+                    // Divider
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = 0.06f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
 
                     // Genres
                     FilterGroupTitle("GENRES")
@@ -666,6 +831,22 @@ private fun WatchlistFilterModalSheet(
                         }
                     }
 
+                    // Divider
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = 0.06f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+
                     // Format
                     FilterGroupTitle("FORMAT")
                     FlowRow(
@@ -680,6 +861,22 @@ private fun WatchlistFilterModalSheet(
                             )
                         }
                     }
+
+                    // Divider
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = 0.06f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
 
                     // Status
                     FilterGroupTitle("STATUS")
@@ -697,20 +894,21 @@ private fun WatchlistFilterModalSheet(
                     }
                 }
 
+                // Apply button
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(AppColors.accent)
-                        .clickable(onClick = onDismiss)
-                        .padding(vertical = 14.dp),
+                        .height(46.dp)
+                        .clip(MizukiUi.CornerInput)
+                        .background(MizukiUi.Blue)
+                        .clickable(onClick = onDismiss),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "Apply Filters",
-                        color = AppColors.onAccent,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -722,11 +920,11 @@ private fun WatchlistFilterModalSheet(
 private fun FilterGroupTitle(title: String) {
     Text(
         text = title.uppercase(),
-        color = AppColors.textMuted,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.8.sp,
-        modifier = Modifier.padding(bottom = 4.dp)
+        color = MizukiUi.LabelTertiary,
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.5.sp,
+        modifier = Modifier.padding(bottom = 2.dp)
     )
 }
 
@@ -736,23 +934,36 @@ private fun FilterSelectChip(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+
+    val bg = if (isSelected) {
+        MizukiUi.Blue
+    } else if (hovered) {
+        MizukiUi.SurfaceInteractive
+    } else {
+        MizukiUi.SurfaceElevated
+    }
+
+    val border = BorderStroke(
+        0.5.dp,
+        if (isSelected) MizukiUi.Blue else MizukiUi.Separator
+    )
+
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (isSelected) AppColors.accent else AppColors.surfaceVariant)
-            .border(
-                width = if (isSelected) 0.dp else 0.5.dp,
-                color = AppColors.border,
-                shape = RoundedCornerShape(16.dp)
-            )
+            .clip(MizukiUi.CornerSmall)
+            .background(bg)
+            .border(border, MizukiUi.CornerSmall)
+            .hoverable(inter)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .padding(horizontal = 13.dp, vertical = 7.dp)
     ) {
         Text(
             text = label,
-            color = if (isSelected) AppColors.onAccent else AppColors.text,
+            color = if (isSelected) AppColors.onAccent else MizukiUi.LabelSecondary,
             fontSize = 13.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
         )
     }
 }
@@ -763,15 +974,44 @@ fun WatchlistSectionHeader(title: String, count: Int) {
         modifier = Modifier.padding(bottom = 8.dp, top = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, color = AppColors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.width(12.dp))
+        Box(
+            Modifier
+                .width(3.5.dp)
+                .height(18.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(MizukiUi.Blue)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = title,
+            color = MizukiUi.LabelPrimary,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.3).sp
+        )
+        Spacer(Modifier.width(10.dp))
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(AppColors.surfaceVariant)
-                .padding(horizontal = 8.dp, vertical = 2.dp)
+                .mizukiGlass(shape = MizukiUi.CornerPill)
+                .padding(horizontal = 10.dp, vertical = 3.5.dp)
         ) {
-            Text(count.toString(), color = AppColors.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(MizukiUi.Blue)
+                )
+                Text(
+                    text = count.toString(),
+                    color = MizukiUi.LabelSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
     }
 }
@@ -779,15 +1019,16 @@ fun WatchlistSectionHeader(title: String, count: Int) {
 private data class LibraryFolderTab(
     val key: String,
     val label: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
 )
 
 private val libraryFolderTabs = listOf(
-    LibraryFolderTab("ALL", "All"),
-    LibraryFolderTab("WATCHING", "Watching"),
-    LibraryFolderTab("PLANNING", "Plan to Watch"),
-    LibraryFolderTab("COMPLETED", "Completed"),
-    LibraryFolderTab("PAUSED", "On Hold"),
-    LibraryFolderTab("DROPPED", "Dropped"),
+    LibraryFolderTab("ALL", "All", Icons.Default.ViewList),
+    LibraryFolderTab("WATCHING", "Watching", Icons.Default.PlayArrow),
+    LibraryFolderTab("PLANNING", "Plan to Watch", Icons.Default.Bookmark),
+    LibraryFolderTab("COMPLETED", "Completed", Icons.Default.CheckCircle),
+    LibraryFolderTab("PAUSED", "On Hold", Icons.Default.Pause),
+    LibraryFolderTab("DROPPED", "Dropped", Icons.Default.Cancel),
 )
 
 private fun normalizeLibraryFolder(folder: String): String =

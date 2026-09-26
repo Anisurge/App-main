@@ -57,7 +57,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val NOTIFICATION_REMINDER_MINUTES_KEY = intPreferencesKey("notification_reminder_minutes")
         val FLOATING_BOTTOM_NAV_KEY = booleanPreferencesKey("floating_bottom_nav")
         val LIQUID_GLASS_BOTTOM_NAV_KEY = booleanPreferencesKey("liquid_glass_bottom_nav")
-        val EXPANDED_HERO_CAROUSEL_KEY = booleanPreferencesKey("expanded_hero_carousel")
         val QUICK_ACTION_MENU_KEY = booleanPreferencesKey("quick_action_menu")
         val HOME_DESIGN_KEY = stringPreferencesKey("home_design")
         val APP_LOCALE_KEY = stringPreferencesKey("app_locale")
@@ -75,7 +74,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         // Extra Dantotsu-inspired UI design toggles
         val COMPACT_CARDS_KEY = booleanPreferencesKey("compact_cards")
         val SHOW_SCORE_BADGES_KEY = booleanPreferencesKey("show_score_badges")
-        val SLEEK_HOME_KEY = booleanPreferencesKey("sleek_home")
         val AI_CHAT_HISTORY_KEY = stringPreferencesKey("ai_chat_history")
         val PLAYER_ENHANCEMENTS_KEY = stringPreferencesKey("player_enhancements_v1")
         val PLAYER_UTILITIES_KEY = stringPreferencesKey("player_utilities_v1")
@@ -87,6 +85,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val BFF_API_URL_KEY = stringPreferencesKey("bff_api_url")
         val APP_LOCK_ENABLED_KEY = booleanPreferencesKey("app_lock_enabled")
         val DEBUG_CAPTURE_ENABLED_KEY = booleanPreferencesKey("debug_capture_enabled")
+        /** Build number the "What's New" reveal was last shown/acknowledged for (0 = never recorded, i.e. fresh install). */
+        val LAST_SEEN_APP_BUILD_KEY = intPreferencesKey("last_seen_app_build")
         /** Last community chat message id the user has scrolled past (unread resume). */
         val CHAT_LAST_SEEN_MESSAGE_ID_KEY = stringPreferencesKey("chat_last_seen_message_id")
         val READ_ANIME_NOTIFICATION_IDS_KEY = stringPreferencesKey("read_anime_notification_ids_v1")
@@ -99,6 +99,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val CHAT_CUSTOM_REACTIONS_KEY = stringPreferencesKey("chat_custom_reactions_v1")
         val CHAT_FAVORITE_EMOJIS_KEY = stringPreferencesKey("chat_favorite_emojis_v1")
         val CHAT_RECENT_EMOJIS_KEY = stringPreferencesKey("chat_recent_emojis_v1")
+        /** Community chat: external user ids the local user has blocked (client-local only, no backend). */
+        val CHAT_BLOCKED_USER_IDS_KEY = stringPreferencesKey("chat_blocked_user_ids_v1")
         val SKIP_EXTERNAL_PLAYER_HINT_KEY = booleanPreferencesKey("skip_external_player_hint")
         val LAST_EXTERNAL_PLAYER_ID_KEY = stringPreferencesKey("last_external_player_id")
 
@@ -139,6 +141,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     val chatLastSeenMessageIdFlow: Flow<String> = prefsData.map {
         it[CHAT_LAST_SEEN_MESSAGE_ID_KEY].orEmpty()
     }
+    val lastSeenAppBuildFlow: Flow<Int> = prefsData.map { it[LAST_SEEN_APP_BUILD_KEY] ?: 0 }
     val chatWallpaperPresetFlow: Flow<String> = prefsData.map {
         it[CHAT_WALLPAPER_PRESET_KEY]?.trim()?.takeIf { id -> id.isNotEmpty() } ?: "default"
     }
@@ -169,6 +172,14 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             runCatching { json.decodeFromString<List<String>>(raw) }.getOrDefault(emptyList())
         }
     }.distinctUntilChanged()
+    val chatBlockedUserIdsFlow: Flow<Set<String>> = prefsData.map { prefs ->
+        val raw = prefs[CHAT_BLOCKED_USER_IDS_KEY]
+        if (raw.isNullOrBlank()) {
+            emptySet()
+        } else {
+            runCatching { json.decodeFromString<List<String>>(raw) }.getOrDefault(emptyList()).toSet()
+        }
+    }.distinctUntilChanged()
     val notificationsEnabledFlow: Flow<Boolean> = prefsData.map { it[NOTIFICATIONS_ENABLED_KEY] ?: true }
     val notificationsNewEpisodeFlow: Flow<Boolean> = prefsData.map { it[NOTIFICATIONS_NEW_EPISODE_KEY] ?: true }
     val notificationsAnnouncementFlow: Flow<Boolean> = prefsData.map { it[NOTIFICATIONS_ANNOUNCEMENT_KEY] ?: true }
@@ -177,12 +188,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     }
     val floatingBottomNavFlow: Flow<Boolean> = prefsData.map { it[FLOATING_BOTTOM_NAV_KEY] ?: true }
     val liquidGlassBottomNavFlow: Flow<Boolean> = prefsData.map { it[LIQUID_GLASS_BOTTOM_NAV_KEY] ?: false }
-    val expandedHeroCarouselFlow: Flow<Boolean> = prefsData.map { it[EXPANDED_HERO_CAROUSEL_KEY] ?: false }
     val quickActionMenuFlow: Flow<Boolean> = prefsData.map { it[QUICK_ACTION_MENU_KEY] ?: true }
     val homeDesignFlow: Flow<String> = prefsData.map { it[HOME_DESIGN_KEY] ?: "classic" }
     val compactCardsFlow: Flow<Boolean> = prefsData.map { it[COMPACT_CARDS_KEY] ?: false }
     val showScoreBadgesFlow: Flow<Boolean> = prefsData.map { it[SHOW_SCORE_BADGES_KEY] ?: true }
-    val sleekHomeFlow: Flow<Boolean> = prefsData.map { it[SLEEK_HOME_KEY] ?: false }
     val appLocaleFlow: Flow<String> = prefsData.map { it[APP_LOCALE_KEY] ?: "en" }
     val preferRomajiAnimeTitlesFlow: Flow<Boolean> = prefsData.map { it[PREFER_ROMAJI_ANIME_TITLES_KEY] ?: false }
     val showFullAnimeTitlesFlow: Flow<Boolean> = prefsData.map { it[SHOW_FULL_ANIME_TITLES_KEY] ?: false }
@@ -390,6 +399,24 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    suspend fun setLastSeenAppBuild(build: Int) {
+        dataStore.edit { prefs -> prefs[LAST_SEEN_APP_BUILD_KEY] = build }
+    }
+
+    suspend fun setChatUserBlocked(userId: String, blocked: Boolean) {
+        if (userId.isBlank()) return
+        dataStore.edit { prefs ->
+            val raw = prefs[CHAT_BLOCKED_USER_IDS_KEY]
+            val current = if (raw.isNullOrBlank()) {
+                emptySet()
+            } else {
+                runCatching { json.decodeFromString<List<String>>(raw) }.getOrDefault(emptyList()).toSet()
+            }
+            val next = if (blocked) current + userId else current - userId
+            prefs[CHAT_BLOCKED_USER_IDS_KEY] = json.encodeToString(next.toList())
+        }
+    }
+
     suspend fun setChatCustomReactions(emojis: List<String>) {
         dataStore.edit { prefs ->
             prefs[CHAT_CUSTOM_REACTIONS_KEY] = json.encodeToString(emojis.filter { it.isNotBlank() }.distinct().take(12))
@@ -547,10 +574,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[LIQUID_GLASS_BOTTOM_NAV_KEY] = enabled }
     }
 
-    suspend fun setExpandedHeroCarousel(enabled: Boolean) {
-        dataStore.edit { it[EXPANDED_HERO_CAROUSEL_KEY] = enabled }
-    }
-
     suspend fun setHomeDesign(design: String) {
         dataStore.edit { it[HOME_DESIGN_KEY] = design }
     }
@@ -565,10 +588,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setShowScoreBadges(enabled: Boolean) {
         dataStore.edit { it[SHOW_SCORE_BADGES_KEY] = enabled }
-    }
-
-    suspend fun setSleekHome(enabled: Boolean) {
-        dataStore.edit { it[SLEEK_HOME_KEY] = enabled }
     }
 
     suspend fun setAppLocale(localeCode: String) {

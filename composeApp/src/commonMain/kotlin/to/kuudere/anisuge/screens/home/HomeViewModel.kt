@@ -122,6 +122,7 @@ class HomeViewModel(
                         latestAired = homeData?.latestAired ?: emptyList(),
                         newOnSite = homeData?.newOnSite ?: emptyList(),
                         upcoming = homeData?.upcoming ?: emptyList(),
+                        trendingWeek = (homeData?.trending ?: emptyList()).ifEmpty { it.trendingWeek },
                     )
                 }
             } catch (e: Exception) {
@@ -438,7 +439,14 @@ class HomeViewModel(
             try {
                 authService.logout()
             } finally {
-                _uiState.update { it.copy(isLoggingOut = false) }
+                _uiState.update {
+                    it.copy(
+                        userProfile = null,
+                        continueWatching = emptyList(),
+                        continueWatchingAll = emptyList(),
+                        isLoggingOut = false,
+                    )
+                }
                 onComplete()
             }
         }

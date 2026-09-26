@@ -91,6 +91,7 @@ fun PlayerControls(
     nextEpisodeThumbnail: String? = null,
     onCaptionsClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
+    onReportClick: (() -> Unit)? = null,
     onInfoClick: () -> Unit = {},
     onEpisodesClick: () -> Unit = {},
     onCommentsClick: () -> Unit = {},
@@ -132,6 +133,9 @@ fun PlayerControls(
      * (same language as the "Anikage → Anitaku" chip).
      */
     streamServerLabel: String? = null,
+    allowPlaybackControl: Boolean = true,
+    onChatClick: (() -> Unit)? = null,
+    chatActive: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     // Desktop: slightly longer idle before chrome hides so the bottom bar is usable.
@@ -382,7 +386,7 @@ fun PlayerControls(
                         }
                     },
                     onDoubleTap = { offset ->
-                        if (playerState.isLocked) return@detectTapGestures
+                        if (playerState.isLocked || !allowPlaybackControl) return@detectTapGestures
                         val width = size.width
                         val side = if (offset.x < width / 3) "left"
                         else if (offset.x > width * 2 / 3) "right"
@@ -803,6 +807,32 @@ fun PlayerControls(
                                     }
                                 }
 
+                                if (onReportClick != null && !simple) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(if (compactControls) 40.dp else 34.dp)
+                                            .then(
+                                                if (compactControls) Modifier.mizukiGlass(shape = CircleShape, topBorderAlpha = 0.35f)
+                                                else Modifier.clip(CircleShape)
+                                            )
+                                            .chromeActivate(
+                                                tv = false,
+                                                onClick = {
+                                                    recordInteraction(forceShow = false)
+                                                    onReportClick()
+                                                },
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Default.BugReport,
+                                            contentDescription = "Report a playback problem",
+                                            tint = chromeIcon,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+
                                 Box(
                                     modifier = Modifier
                                         .size(
@@ -904,150 +934,175 @@ fun PlayerControls(
                                     strokeCap = StrokeCap.Round,
                                 )
                             }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(
-                                    when {
-                                        simple -> 40.dp
-                                        compactControls -> 36.dp
-                                        else -> 56.dp
-                                    }
-                                ),
-                            ) {
-                                // Replay 10s — Frosted Liquid Glass circle
-                                Box(
-                                    modifier = Modifier
-                                        .size(if (simple) 56.dp else 48.dp)
-                                        .mizukiGlass(
-                                            shape = CircleShape,
-                                            fill = MizukiChrome.GlassElevated,
-                                            topBorderAlpha = 0.35f,
-                                            bottomBorderAlpha = 0.08f,
-                                        )
-                                        .chromeActivate(
-                                            tv = simple,
-                                            focusRequester = frSeekBack,
-                                            focusProps = {
-                                                right = frPlay
-                                                up = frClose
-                                                // TV: down → Episodes row (not scrub seek).
-                                                down = if (simple) frEpisodes else frScrub
-                                                left = FocusRequester.Cancel
-                                            },
-                                            onClick = {
-                                                val nPos = (playerState.position - 10).coerceAtLeast(0.0)
-                                                playerState.seekTarget = nPos
-                                                expectedPosition = nPos
-                                                recordInteraction(forceShow = false)
-                                            },
-                                        ),
-                                    contentAlignment = Alignment.Center
+                            if (allowPlaybackControl) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(
+                                        when {
+                                            simple -> 40.dp
+                                            compactControls -> 36.dp
+                                            else -> 56.dp
+                                        }
+                                    ),
                                 ) {
-                                    Icon(
-                                        Icons.Default.Replay10,
-                                        contentDescription = "Back 10s",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(
-                                            when {
-                                                simple -> 32.dp
-                                                compactControls -> 26.dp
-                                                else -> 30.dp
-                                            }
-                                        ),
-                                    )
-                                }
-
-                                // Mizuki large liquid-glass play/pause
-                                Box(
-                                    modifier = Modifier
-                                        .size(
-                                            when {
-                                                simple -> 76.dp
-                                                compactControls -> 60.dp
-                                                else -> 68.dp
-                                            }
-                                        )
-                                        .mizukiGlass(
-                                            shape = CircleShape,
-                                            fill = MizukiChrome.GlassElevated,
-                                            topBorderAlpha = 0.50f,
-                                            bottomBorderAlpha = 0.12f,
-                                        )
-                                        .chromeActivate(
-                                            tv = simple,
-                                            focusRequester = frPlay,
-                                            focusProps = {
-                                                left = frSeekBack
-                                                right = frSeekFwd
-                                                // Prefer Settings only from +10; Play goes to Close.
-                                                up = frClose
-                                                down = if (simple) frEpisodes else frScrub
-                                            },
-                                            onClick = {
-                                                if (castSession.isCasting) {
-                                                    playerState.pauseRequested = playerState.isPlaying
-                                                } else {
-                                                    playerState.pauseRequested = !playerState.isPaused
+                                    // Replay 10s — Frosted Liquid Glass circle
+                                    Box(
+                                        modifier = Modifier
+                                            .size(if (simple) 56.dp else 48.dp)
+                                            .mizukiGlass(
+                                                shape = CircleShape,
+                                                fill = MizukiChrome.GlassElevated,
+                                                topBorderAlpha = 0.35f,
+                                                bottomBorderAlpha = 0.08f,
+                                            )
+                                            .chromeActivate(
+                                                tv = simple,
+                                                focusRequester = frSeekBack,
+                                                focusProps = {
+                                                    right = frPlay
+                                                    up = frClose
+                                                    // TV: down → Episodes row (not scrub seek).
+                                                    down = if (simple) frEpisodes else frScrub
+                                                    left = FocusRequester.Cancel
+                                                },
+                                                onClick = {
+                                                    val nPos = (playerState.position - 10).coerceAtLeast(0.0)
+                                                    playerState.seekTarget = nPos
+                                                    expectedPosition = nPos
+                                                    recordInteraction(forceShow = false)
+                                                },
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Replay10,
+                                            contentDescription = "Back 10s",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(
+                                                when {
+                                                    simple -> 32.dp
+                                                    compactControls -> 26.dp
+                                                    else -> 30.dp
                                                 }
-                                                recordInteraction(forceShow = false)
-                                            },
-                                        ),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        if (showPlayIcon) Icons.Default.PlayArrow else Icons.Default.Pause,
-                                        contentDescription = if (showPlayIcon) "Play" else "Pause",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(
-                                            when {
-                                                simple -> 42.dp
-                                                compactControls -> 28.dp
-                                                else -> 34.dp
-                                            }
-                                        ),
-                                    )
-                                }
-
-                                // Forward 10s — Frosted Liquid Glass circle
-                                Box(
-                                    modifier = Modifier
-                                        .size(if (simple) 56.dp else 48.dp)
-                                        .mizukiGlass(
-                                            shape = CircleShape,
-                                            fill = MizukiChrome.GlassElevated,
-                                            topBorderAlpha = 0.35f,
-                                            bottomBorderAlpha = 0.08f,
+                                            ),
                                         )
-                                        .chromeActivate(
-                                            tv = simple,
-                                            focusRequester = frSeekFwd,
-                                            focusProps = {
-                                                left = frPlay
-                                                up = frSettings
-                                                down = if (simple) frEpisodes else frScrub
-                                                right = FocusRequester.Cancel
-                                            },
-                                            onClick = {
-                                                val nPos = (playerState.position + 10)
-                                                    .coerceAtMost(duration.coerceAtLeast(0.0))
-                                                playerState.seekTarget = nPos
-                                                expectedPosition = nPos
-                                                recordInteraction(forceShow = false)
-                                            },
-                                        ),
-                                    contentAlignment = Alignment.Center
+                                    }
+
+                                    // Mizuki large liquid-glass play/pause
+                                    Box(
+                                        modifier = Modifier
+                                            .size(
+                                                when {
+                                                    simple -> 76.dp
+                                                    compactControls -> 60.dp
+                                                    else -> 68.dp
+                                                }
+                                            )
+                                            .mizukiGlass(
+                                                shape = CircleShape,
+                                                fill = MizukiChrome.GlassElevated,
+                                                topBorderAlpha = 0.50f,
+                                                bottomBorderAlpha = 0.12f,
+                                            )
+                                            .chromeActivate(
+                                                tv = simple,
+                                                focusRequester = frPlay,
+                                                focusProps = {
+                                                    left = frSeekBack
+                                                    right = frSeekFwd
+                                                    // Prefer Settings only from +10; Play goes to Close.
+                                                    up = frClose
+                                                    down = if (simple) frEpisodes else frScrub
+                                                },
+                                                onClick = {
+                                                    if (castSession.isCasting) {
+                                                        playerState.pauseRequested = playerState.isPlaying
+                                                    } else {
+                                                        playerState.pauseRequested = !playerState.isPaused
+                                                    }
+                                                    recordInteraction(forceShow = false)
+                                                },
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            if (showPlayIcon) Icons.Default.PlayArrow else Icons.Default.Pause,
+                                            contentDescription = if (showPlayIcon) "Play" else "Pause",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(
+                                                when {
+                                                    simple -> 42.dp
+                                                    compactControls -> 28.dp
+                                                    else -> 34.dp
+                                                }
+                                            ),
+                                        )
+                                    }
+
+                                    // Forward 10s — Frosted Liquid Glass circle
+                                    Box(
+                                        modifier = Modifier
+                                            .size(if (simple) 56.dp else 48.dp)
+                                            .mizukiGlass(
+                                                shape = CircleShape,
+                                                fill = MizukiChrome.GlassElevated,
+                                                topBorderAlpha = 0.35f,
+                                                bottomBorderAlpha = 0.08f,
+                                            )
+                                            .chromeActivate(
+                                                tv = simple,
+                                                focusRequester = frSeekFwd,
+                                                focusProps = {
+                                                    left = frPlay
+                                                    up = frSettings
+                                                    down = if (simple) frEpisodes else frScrub
+                                                    right = FocusRequester.Cancel
+                                                },
+                                                onClick = {
+                                                    val nPos = (playerState.position + 10)
+                                                        .coerceAtMost(duration.coerceAtLeast(0.0))
+                                                    playerState.seekTarget = nPos
+                                                    expectedPosition = nPos
+                                                    recordInteraction(forceShow = false)
+                                                },
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Forward10,
+                                            contentDescription = "Forward 10s",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(
+                                                when {
+                                                    simple -> 32.dp
+                                                    compactControls -> 26.dp
+                                                    else -> 30.dp
+                                                }
+                                            ),
+                                        )
+                                    }
+                                }
+                            } else {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(Color(0xD910121A))
+                                        .border(BorderStroke(1.dp, Color(0x33F59E0B)), RoundedCornerShape(999.dp))
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
                                 ) {
-                                    Icon(
-                                        Icons.Default.Forward10,
-                                        contentDescription = "Forward 10s",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(
-                                            when {
-                                                simple -> 32.dp
-                                                compactControls -> 26.dp
-                                                else -> 30.dp
-                                            }
-                                        ),
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFF10B981)),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        "Synchronized with Host",
+                                        color = Color.White,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
                                     )
                                 }
                             }
@@ -1182,47 +1237,54 @@ fun PlayerControls(
                                             Modifier
                                         }
                                     )
-                                    .pointerInput(duration) {
-                                        detectTapGestures(
-                                            onTap = { offset ->
-                                                if (duration <= 0) return@detectTapGestures
-                                                val tapValue =
-                                                    ((offset.x / size.width) * duration).coerceIn(0.0, duration)
-                                                playerState.seekTarget = tapValue
-                                                expectedPosition = tapValue
-                                                recordInteraction(forceShow = false)
-                                            },
-                                        )
-                                    }
-                                    .pointerInput(duration) {
-                                        detectDragGestures(
-                                            onDragStart = { offset ->
-                                                if (duration <= 0) return@detectDragGestures
-                                                isSeeking = true
-                                                controlsVisible = true
-                                                recordInteraction(forceShow = false)
-                                                seekValue = ((offset.x / size.width) * duration).toFloat()
-                                                    .coerceIn(0f, duration.toFloat())
-                                            },
-                                            onDrag = { change, _ ->
-                                                if (duration <= 0) return@detectDragGestures
-                                                seekValue = ((change.position.x / size.width) * duration).toFloat()
-                                                    .coerceIn(0f, duration.toFloat())
-                                            },
-                                            onDragEnd = {
-                                                if (duration > 0) {
-                                                    playerState.seekTarget = seekValue.toDouble()
-                                                    expectedPosition = seekValue.toDouble()
-                                                    isSeeking = false
-                                                    recordInteraction(forceShow = false)
+                                    .then(
+                                        if (allowPlaybackControl) {
+                                            Modifier
+                                                .pointerInput(duration) {
+                                                    detectTapGestures(
+                                                        onTap = { offset ->
+                                                            if (duration <= 0) return@detectTapGestures
+                                                            val tapValue =
+                                                                ((offset.x / size.width) * duration).coerceIn(0.0, duration)
+                                                            playerState.seekTarget = tapValue
+                                                            expectedPosition = tapValue
+                                                            recordInteraction(forceShow = false)
+                                                        },
+                                                    )
                                                 }
-                                            },
-                                            onDragCancel = {
-                                                isSeeking = false
-                                                recordInteraction(forceShow = false)
-                                            },
-                                        )
-                                    },
+                                                .pointerInput(duration) {
+                                                    detectDragGestures(
+                                                        onDragStart = { offset ->
+                                                            if (duration <= 0) return@detectDragGestures
+                                                            isSeeking = true
+                                                            controlsVisible = true
+                                                            recordInteraction(forceShow = false)
+                                                            seekValue = ((offset.x / size.width) * duration).toFloat()
+                                                                .coerceIn(0f, duration.toFloat())
+                                                        },
+                                                        onDrag = { change, _ ->
+                                                            if (duration <= 0) return@detectDragGestures
+                                                            seekValue = ((change.position.x / size.width) * duration).toFloat()
+                                                                .coerceIn(0f, duration.toFloat())
+                                                        },
+                                                        onDragEnd = {
+                                                            if (duration > 0) {
+                                                                playerState.seekTarget = seekValue.toDouble()
+                                                                expectedPosition = seekValue.toDouble()
+                                                                isSeeking = false
+                                                                recordInteraction(forceShow = false)
+                                                            }
+                                                        },
+                                                        onDragCancel = {
+                                                            isSeeking = false
+                                                            recordInteraction(forceShow = false)
+                                                        },
+                                                    )
+                                                }
+                                        } else {
+                                            Modifier
+                                        }
+                                    ),
                                 contentAlignment = Alignment.CenterStart,
                             ) {
                                 val bufferedProgress =
@@ -1336,6 +1398,15 @@ fun PlayerControls(
                                     )
                                     Spacer(Modifier.weight(1f))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (onChatClick != null) {
+                                            MizukiGlassIconButton(
+                                                icon = Icons.AutoMirrored.Filled.Chat,
+                                                contentDescription = if (chatActive) "Hide chat" else "Show chat",
+                                                active = chatActive,
+                                                iconSize = 18.dp,
+                                                onClick = { onChatClick(); recordInteraction(forceShow = false) },
+                                            )
+                                        }
                                         MizukiGlassIconButton(
                                             icon = getCCIcon(),
                                             contentDescription = "Captions",
@@ -1472,6 +1543,16 @@ fun PlayerControls(
                                 if (mizukiLandscape) {
                                     // Bottom-right glass utility dock (Mizuki landscape).
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (onChatClick != null) {
+                                            MizukiGlassIconButton(
+                                                icon = Icons.AutoMirrored.Filled.Chat,
+                                                contentDescription = if (chatActive) "Hide chat" else "Show chat",
+                                                active = chatActive,
+                                                buttonSize = 38.dp,
+                                                iconSize = 18.dp,
+                                                onClick = { onChatClick(); recordInteraction(forceShow = false) },
+                                            )
+                                        }
                                         MizukiGlassIconButton(
                                             icon = getCCIcon(),
                                             contentDescription = "Captions",

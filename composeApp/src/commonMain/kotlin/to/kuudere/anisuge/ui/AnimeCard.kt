@@ -1,15 +1,18 @@
 package com.r3ap3redit.anisurgex.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -40,11 +44,12 @@ import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.data.models.AnimeItem
 import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.theme.MizukiUi
 
 /**
- * Pure, pristine, ultra-minimalist Anime Card across Phone, Desktop, and TV.
- * Uncluttered cover artwork, hairline glass borders, subtle score rating,
- * and clean typography hierarchy.
+ * Pure, pristine, ultra-minimalist Apple-style Anime Card across Phone, Desktop, and TV.
+ * Uncluttered cover artwork, hairline 0.5dp borders, subtle score rating,
+ * and clean iOS 18 typography hierarchy.
  */
 @Composable
 fun AnimeCard(
@@ -64,17 +69,28 @@ fun AnimeCard(
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
+    val pressed by inter.collectIsPressedAsState()
 
-    // Smooth hover elevation lift & scale
+    // Smooth hover elevation lift & tactile press physics
     val lift by animateDpAsState(
-        targetValue = if (hovered) 4.dp else 0.dp,
+        targetValue = if (hovered && !pressed) 4.dp else 0.dp,
         animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
         label = "card_lift",
     )
+    val targetScale = when {
+        pressed -> 0.96f
+        hovered -> 1.035f
+        else -> 1f
+    }
     val cardScale by animateFloatAsState(
-        targetValue = if (hovered) 1.03f else 1f,
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        targetValue = targetScale,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
         label = "card_scale",
+    )
+    val innerImgScale by animateFloatAsState(
+        targetValue = if (hovered && !pressed) 1.05f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        label = "card_img_scale",
     )
 
     // Optional enter pop
@@ -83,10 +99,22 @@ fun AnimeCard(
         if (animateEnter) entered = true
     }
     val enterScale by animateFloatAsState(
-        targetValue = if (entered) 1f else 0.92f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessHigh),
+        targetValue = if (entered) 1f else 0.90f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "anime_card_enter",
     )
+    val enterAlpha by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+        label = "anime_card_alpha",
+    )
+
+    val posterShape = MizukiUi.CornerCard
+    val posterBorder = if (hovered) {
+        BorderStroke(1.dp, Color.White.copy(alpha = 0.45f))
+    } else {
+        BorderStroke(0.5.dp, MizukiUi.Separator)
+    }
 
     Column(
         modifier = modifier
@@ -95,6 +123,7 @@ fun AnimeCard(
                     Modifier.graphicsLayer {
                         scaleX = enterScale
                         scaleY = enterScale
+                        alpha = enterAlpha
                     }
                 } else {
                     Modifier
@@ -104,6 +133,7 @@ fun AnimeCard(
             .tvFocusableClick(
                 focusRequester = focusRequester,
                 focusProps = focusProps,
+                interactionSource = inter,
                 onDpad = onDpad,
                 onClick = onClick,
             )
@@ -113,18 +143,20 @@ fun AnimeCard(
                 scaleY = cardScale
             }
     ) {
-        // ── Pure Poster Box ──────────────────────────────────────────────────
+        // ── Apple TV / iOS Poster Box ─────────────────────────────────────────
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(3f / 4.4f)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF121218))
-                .border(
-                    width = if (hovered) 1.5.dp else 0.5.dp,
-                    color = if (hovered) AppColors.accent.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.08f),
-                    shape = RoundedCornerShape(14.dp),
+                .shadow(
+                    elevation = if (hovered) 16.dp else 4.dp,
+                    shape = posterShape,
+                    ambientColor = Color.Black.copy(alpha = 0.5f),
+                    spotColor = Color.Black.copy(alpha = 0.7f),
                 )
+                .clip(posterShape)
+                .background(MizukiUi.SurfaceGrouped)
+                .border(posterBorder, posterShape)
         ) {
             val url = when {
                 item.imageUrl.startsWith("http") -> item.imageUrl
@@ -135,16 +167,36 @@ fun AnimeCard(
                 model = url,
                 contentDescription = item.resolveDisplayTitle(),
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = innerImgScale
+                        scaleY = innerImgScale
+                    },
+            )
+
+            // Subtle Apple Bottom Vignette
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.45f),
+                            ),
+                            startY = 120f,
+                        )
+                    )
             )
 
             // ── Minimal Floating Top-Start Pill (Rank, Score, or Badge) ──────
             if (rankIndex != null) {
                 val (rankBg, rankText) = when (rankIndex) {
-                    0 -> Brush.linearGradient(listOf(Color(0xFFFFD700), Color(0xFFFFA500))) to Color.Black
-                    1 -> Brush.linearGradient(listOf(Color(0xFFE2E8F0), Color(0xFF94A3B8))) to Color.Black
-                    2 -> Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFB45309))) to Color.White
-                    else -> Brush.linearGradient(listOf(Color.Black.copy(0.70f), Color.Black.copy(0.70f))) to Color.White
+                    0 -> Brush.linearGradient(listOf(Color(0xFFFFD60A), Color(0xFFFF9F0A))) to Color.Black
+                    1 -> Brush.linearGradient(listOf(Color(0xFFE5E5EA), Color(0xFFAEB2B8))) to Color.Black
+                    2 -> Brush.linearGradient(listOf(Color(0xFFFF9F0A), Color(0xFFC97600))) to Color.White
+                    else -> Brush.linearGradient(listOf(Color(0xD91C1C1E), Color(0xD91C1C1E))) to Color.White
                 }
                 Box(
                     modifier = Modifier
@@ -152,6 +204,7 @@ fun AnimeCard(
                         .padding(6.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(rankBg)
+                        .border(0.5.dp, MizukiUi.Separator, RoundedCornerShape(6.dp))
                         .padding(horizontal = 6.dp, vertical = 2.5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -168,14 +221,14 @@ fun AnimeCard(
                         .align(Alignment.TopStart)
                         .padding(6.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(Color.Black.copy(alpha = 0.70f))
-                        .border(0.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(6.dp))
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .border(0.5.dp, MizukiUi.Separator, RoundedCornerShape(6.dp))
                         .padding(horizontal = 5.dp, vertical = 2.5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = badgeText,
-                        color = Color.White,
+                        color = MizukiUi.LabelPrimary,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -190,58 +243,59 @@ fun AnimeCard(
                         .align(Alignment.TopStart)
                         .padding(6.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(Color.Black.copy(alpha = 0.70f))
-                        .border(0.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 5.dp, vertical = 2.5.dp),
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .border(0.5.dp, MizukiUi.Separator, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.5.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Icon(
                         Icons.Default.Star,
                         contentDescription = null,
-                        tint = Color(0xFFFFB800),
+                        tint = MizukiUi.Orange,
                         modifier = Modifier.size(10.dp),
                     )
                     Text(
                         text = formattedScore,
-                        color = Color.White,
+                        color = MizukiUi.LabelPrimary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
             }
 
-            // ── Minimal Play Overlay on Hover / TV Focus ─────────────────────
+            // ── Apple TV Frosted Glass Play Overlay on Hover / Focus ─────────
             val overlayAlpha by animateFloatAsState(
                 targetValue = if (hovered) 1f else 0f,
                 animationSpec = tween(160),
                 label = "overlay_alpha",
             )
             val playScale by animateFloatAsState(
-                targetValue = if (hovered) 1f else 0.8f,
-                animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+                targetValue = if (hovered) 1f else 0.72f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
                 label = "play_scale",
             )
             if (overlayAlpha > 0f) {
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.40f * overlayAlpha)),
+                        .background(Color.Black.copy(alpha = 0.36f * overlayAlpha)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(42.dp)
                             .scale(playScale)
+                            .shadow(12.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.8f))
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.92f)),
+                            .background(Color.White.copy(alpha = 0.96f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Default.PlayArrow,
                             contentDescription = "Play",
                             tint = Color.Black,
-                            modifier = Modifier.size(20.dp).offset(x = 1.dp),
+                            modifier = Modifier.size(22.dp).offset(x = 1.dp),
                         )
                     }
                 }
@@ -250,7 +304,7 @@ fun AnimeCard(
 
         Spacer(Modifier.height(7.dp))
 
-        // ── Clean Minimal Typography ─────────────────────────────────────────
+        // ── Clean Apple Typography ───────────────────────────────────────────
         Column(
             Modifier
                 .fillMaxWidth()
@@ -258,9 +312,10 @@ fun AnimeCard(
         ) {
             Text(
                 text = item.resolveDisplayTitle(),
-                color = AppColors.text,
+                color = MizukiUi.LabelPrimary,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.2).sp,
                 maxLines = if (showFullTitle) Int.MAX_VALUE else 2,
                 overflow = if (showFullTitle) TextOverflow.Clip else TextOverflow.Ellipsis,
                 lineHeight = 16.5.sp,
@@ -287,8 +342,8 @@ fun AnimeCard(
             if (metaText.isNotBlank()) {
                 Text(
                     text = metaText,
-                    color = AppColors.textMuted,
-                    fontSize = 11.sp,
+                    color = MizukiUi.LabelSecondary,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

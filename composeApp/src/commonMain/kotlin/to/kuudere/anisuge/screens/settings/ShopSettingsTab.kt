@@ -2,6 +2,7 @@ package com.r3ap3redit.anisurgex.screens.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,8 +24,8 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -174,8 +175,6 @@ private fun ShopHeader(
     showPageHeader: Boolean = true,
 ) {
     val isStickers = kind == "sticker"
-    val cardBg = if (AppColors.isDark) Color(0xFF14141F) else AppColors.surface
-    val cardBorder = if (AppColors.isDark) Color.White.copy(alpha = 0.08f) else AppColors.border
     val headerIconColor = if (AppColors.isDark) Color(0xFFEC4899) else AppColors.accent
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -183,7 +182,7 @@ private fun ShopHeader(
             SettingsPageHeader(
                 title = if (isStickers) "Stickers" else "Store",
                 subtitle = if (isStickers) "For chat and comments" else "APNG frames for profile & chat",
-                icon = Icons.Default.ShoppingBag,
+                icon = Icons.Rounded.ShoppingBag,
                 iconColor = headerIconColor,
                 trailing = {
                     IconButton(
@@ -202,7 +201,7 @@ private fun ShopHeader(
                             )
                         } else {
                             Icon(
-                                Icons.Default.Refresh,
+                                Icons.Rounded.Refresh,
                                 contentDescription = "Refresh store",
                                 tint = AppColors.text,
                                 modifier = Modifier.size(18.dp),
@@ -218,8 +217,8 @@ private fun ShopHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(26.dp))
-                .background(cardBg)
-                .border(1.dp, cardBorder, RoundedCornerShape(26.dp))
+                .background(DockFrostCardBrush)
+                .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(26.dp))
                 .padding(16.dp),
         ) {
             Column {
@@ -255,7 +254,7 @@ private fun ShopHeader(
                                 )
                             } else {
                                 Icon(
-                                    Icons.Default.Refresh,
+                                    Icons.Rounded.Refresh,
                                     contentDescription = "Refresh store",
                                     tint = AppColors.text,
                                     modifier = Modifier.size(16.dp),
@@ -267,45 +266,13 @@ private fun ShopHeader(
 
                 Spacer(Modifier.height(14.dp))
 
-                // Toggle Pills (Frames | Stickers)
-                Row(
+                // Segmented control (Frames | Stickers)
+                SettingsSegmentControl(
+                    options = listOf("avatar_frame" to "Frames", "sticker" to "Stickers"),
+                    selectedKey = if (isStickers) "sticker" else "avatar_frame",
+                    onSelect = onKindChange,
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    val isFramesSelected = !isStickers
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .background(if (isFramesSelected) AppColors.accent else AppColors.surfaceVariant)
-                            .clickable { onKindChange("avatar_frame") }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            "Frames",
-                            color = if (isFramesSelected) AppColors.onAccent else AppColors.text,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .background(if (isStickers) AppColors.accent else AppColors.surfaceVariant)
-                            .clickable { onKindChange("sticker") }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            "Stickers",
-                            color = if (isStickers) AppColors.onAccent else AppColors.text,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                    }
-                }
+                )
             }
         }
 
@@ -336,7 +303,8 @@ private fun ShopLoadMoreFooter(
             Box(
                 Modifier
                     .clip(CircleShape)
-                    .background(AppColors.surfaceVariant)
+                    .background(DockFrostCardBrush)
+                    .border(1.dp, DockFrostBorderBrush, CircleShape)
                     .clickable(onClick = onLoadMore)
                     .padding(horizontal = 24.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
@@ -372,21 +340,32 @@ private fun ShopItemCard(
 ) {
     val canAfford = balance >= item.priceCoins
     val originalPrice = item.priceCoinsOriginal?.takeIf { it > item.priceCoins }
-    val cardBg = if (AppColors.isDark) Color(0xFF14141F) else AppColors.surface
-    val cardBorder = if (AppColors.isDark) Color.White.copy(alpha = 0.08f) else AppColors.border
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(cardBg)
-            .border(1.dp, cardBorder, RoundedCornerShape(24.dp))
+            .background(DockFrostCardBrush)
+            .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(24.dp))
             .padding(14.dp),
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth(),
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(
+                        Brush.radialGradient(
+                            listOf(AppColors.accent.copy(alpha = 0.20f), DockFrostWellBg),
+                        ),
+                    )
+                    .border(DockFrostWellBorder, RoundedCornerShape(18.dp))
+                    .padding(vertical = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
             if (kind == "sticker" || item.kind == "sticker") {
                 StickerMedia(
                     sticker = StickerMessage(
@@ -410,6 +389,22 @@ private fun ShopItemCard(
                     contentDescription = item.name,
                     modifier = Modifier.padding(4.dp),
                 )
+            }
+                if (originalPrice != null) {
+                    val pct = (100 - (item.priceCoins * 100 / originalPrice)).coerceIn(1, 99)
+                    Text(
+                        "-$pct%",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xFFEF4444))
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    )
+                }
             }
             Spacer(Modifier.height(10.dp))
             Text(
@@ -435,6 +430,11 @@ private fun ShopItemCard(
                     color = Color(0xFFFACC15),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color(0xFFFACC15).copy(alpha = 0.12f))
+                        .border(0.6.dp, Color(0xFFFACC15).copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
                 )
                 if (originalPrice != null) {
                     Spacer(Modifier.width(6.dp))
@@ -455,8 +455,9 @@ private fun ShopItemCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(CircleShape)
-                            .background(Color(0xFF22C55E).copy(alpha = 0.18f))
-                            .padding(vertical = 8.dp),
+                            .background(Color(0xFF22C55E).copy(alpha = 0.14f))
+                            .border(0.8.dp, Color(0xFF22C55E).copy(alpha = 0.40f), CircleShape)
+                            .padding(vertical = 9.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -472,12 +473,13 @@ private fun ShopItemCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(CircleShape)
-                            .background(AppColors.surfaceVariant)
-                            .padding(vertical = 8.dp),
+                            .background(AppColors.text.copy(alpha = 0.05f))
+                            .border(0.8.dp, AppColors.border, CircleShape)
+                            .padding(vertical = 9.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            "Need ฿",
+                            "Need ${formatBerries(item.priceCoins - balance)} ฿ more",
                             color = AppColors.textMuted,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,

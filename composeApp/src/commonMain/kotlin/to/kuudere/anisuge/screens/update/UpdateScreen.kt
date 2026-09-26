@@ -30,10 +30,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.r3ap3redit.anisurgex.theme.Background
+import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.theme.KuudereRed
 import com.r3ap3redit.anisurgex.theme.Muted
-import com.r3ap3redit.anisurgex.theme.Surface
 import com.r3ap3redit.anisurgex.platform.openUrl
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 
@@ -66,7 +65,7 @@ fun UpdateScreen(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Background),
+            .background(AppColors.backgroundGradient),
         contentAlignment = Alignment.Center
     ) {
         val isWide = maxWidth > 800.dp
@@ -216,7 +215,7 @@ private fun UpdateHeader(
                 .align(Alignment.CenterHorizontally)
                 .size(64.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(Surface)
+                .background(AppColors.surface)
                 .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(20.dp))
         ) {
             Icon(
@@ -279,7 +278,7 @@ private fun ChangelogCard(state: UpdateState) {
             .fillMaxWidth()
             .heightIn(max = 400.dp)
             .clip(RoundedCornerShape(24.dp)),
-        color = Surface.copy(alpha = 0.4f),
+        color = AppColors.surface.copy(alpha = 0.4f),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f))
     ) {
         Column(modifier = Modifier.padding(24.dp)) {

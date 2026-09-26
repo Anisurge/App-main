@@ -1,16 +1,21 @@
 package com.r3ap3redit.anisurgex.screens.home
 
 import com.r3ap3redit.anisurgex.ui.OfflineState
+import com.r3ap3redit.anisurgex.theme.MizukiUi
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.data.models.UserProfile
 import com.r3ap3redit.anisurgex.data.models.Announcement
 import com.r3ap3redit.anisurgex.screens.announcements.AnnouncementsUiState
 import androidx.compose.material.icons.outlined.Person
+import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
+import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
+import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -18,6 +23,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedContent
@@ -41,11 +47,13 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,6 +62,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -87,7 +96,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -151,9 +162,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
@@ -164,7 +177,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Shadow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
@@ -172,6 +189,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -388,7 +406,10 @@ fun HomeScreen(
         )
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(AppColors.background)) {
+    // Share Home's blur source with Mizuki glass surfaces (tabs, sheets, cards) so mizukiGlass
+    // gets real background blur instead of the flat-gradient fallback.
+    CompositionLocalProvider(LocalMizukiHazeState provides hazeState) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(MizukiUi.Black)) {
         val isDesktop = maxWidth >= 800.dp
 
         Column(Modifier.fillMaxSize()) {
@@ -433,11 +454,11 @@ fun HomeScreen(
                                 onExit = onExit,
                             )
                         } else {
-                            // Short fade only — scale + 220ms dual anims felt clanky under Haze.
                             AnimatedContent(
                                 targetState = currentTab,
                                 transitionSpec = {
-                                    fadeIn(tween(90)) togetherWith fadeOut(tween(70))
+                                    (fadeIn(tween(180, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.99f, animationSpec = tween(180, easing = FastOutSlowInEasing)))
+                                        .togetherWith(fadeOut(tween(110)))
                                 },
                                 label = "desktop_tab",
                             ) { tab ->
@@ -481,6 +502,10 @@ fun HomeScreen(
                             onDownloadClick = {
                                 prevTabIndex = AnisugTab.entries.indexOf(currentTab)
                                 currentTab = AnisugTab.Downloads
+                            },
+                            onSearchClick = {
+                                prevTabIndex = AnisugTab.entries.indexOf(currentTab)
+                                currentTab = AnisugTab.Search
                             },
                             onProfileClick = {
                                 settingsViewModel.openMobileSettingsDetail(SettingsTab.Profile)
@@ -623,6 +648,10 @@ fun HomeScreen(
                                 prevTabIndex = AnisugTab.entries.indexOf(currentTab)
                                 currentTab = AnisugTab.Downloads
                             },
+                            onSearchClick = {
+                                prevTabIndex = AnisugTab.entries.indexOf(currentTab)
+                                currentTab = AnisugTab.Search
+                            },
                             onProfileClick = {
                                 settingsViewModel.openMobileSettingsDetail(SettingsTab.Profile)
                                 settingsViewModel.onTabSelected(SettingsTab.Profile)
@@ -707,6 +736,7 @@ fun HomeScreen(
                 onDismiss = { showLogoutConfirm = false }
             )
         }
+    }
     }
 }
 
@@ -860,7 +890,7 @@ private fun HomeContent(
             .collect { onScrollOffsetChange(it) }
     }
 
-    val innerContent: @Composable () -> Unit = {
+    val innerContent: @Composable (viewportHeight: Dp) -> Unit = { viewportHeight ->
         if (useMinimalistic) {
             MinimalisticHomeContent(
                 state = state,
@@ -889,39 +919,29 @@ private fun HomeContent(
             Column(Modifier.fillMaxSize().verticalScroll(scrollState)) {
                 Box(Modifier.fillMaxWidth()) {
                     val heroItems = remember(state.latestAired, state.trendingWeek, state.recommended) {
-                        (state.latestAired.ifEmpty { state.trendingWeek }.ifEmpty { state.recommended }).filter { it.activeSlug.isNotBlank() }
+                        (state.trendingWeek.ifEmpty { state.recommended }.ifEmpty { state.latestAired }).filter { it.activeSlug.isNotBlank() }
                     }
                     if (heroItems.isNotEmpty()) {
                         // ── Hero Carousel ──────────────────────────────────────────────
-                        HeroCarousel(
+                        if (useExpandedCarousel) {
+                            ExpandedHero(
+                                items = heroItems.take(8),
+                                onAnimeClick = { onAnimeClick(it.activeSlug) },
+                                onWatchClick = { item, lang, ep -> onWatchClick(item.activeSlug, lang, ep, null, null) },
+                            )
+                        } else HeroCarousel(
                             items = heroItems,
                             onAnimeClick = { onAnimeClick(it.activeSlug) },
                             onWatchClick = { item, lang, ep -> onWatchClick(item.activeSlug, lang, ep, null, null) },
                             onWatchlistClick = onWatchlistClick,
-                            expandedCarousel = useExpandedCarousel
+                            expandedCarousel = useExpandedCarousel,
+                            height = viewportHeight,
+                            scrollOffsetProvider = { scrollState.value },
                         )
                     } else if (state.isLoading) {
-                        HeroSkeleton()
+                        HeroSkeleton(height = viewportHeight)
                     }
                 }
-
-                Spacer(Modifier.height(if (isDesktopPlatform) 8.dp else 4.dp))
-
-                // Quick discovery bento chips strip
-                HomeQuickActionsBar(
-                    onRandomClick = {
-                        val candidates = (state.latestAired + state.trendingWeek + state.recommended).filter { it.activeSlug.isNotBlank() }
-                        if (candidates.isNotEmpty()) {
-                            val pick = candidates.random()
-                            onAnimeClick(pick.activeSlug)
-                        }
-                    },
-                    onLatestClick = onViewLatestEpisodesMore,
-                    onNewOnClick = onViewNewOnAppMore,
-                    onCustomizeClick = onOpenLayoutEditor,
-                )
-
-                Spacer(Modifier.height(if (isDesktopPlatform) 10.dp else 6.dp))
 
                 val orderedRows = state.layout.rows.filter { it.visible }.map { it.id }
                 val nonEmptyRows = orderedRows.filter { state.hasDataForRow(it) }
@@ -1011,14 +1031,15 @@ private fun HomeContent(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val isDesktop = maxWidth >= 1024.dp
+        val isDesktop = maxWidth >= 768.dp
+        val viewportHeight = maxHeight
         if (isDesktop) {
             Box(
                 Modifier
                     .fillMaxSize()
                     .background(AppColors.background),
             ) {
-                innerContent()
+                innerContent(viewportHeight)
             }
         } else {
             val pullState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
@@ -1035,7 +1056,7 @@ private fun HomeContent(
                     )
                 }
             ) {
-                innerContent()
+                innerContent(viewportHeight)
             }
         }
     }
@@ -1078,19 +1099,59 @@ private fun EmptyLayoutPlaceholder(onOpenEditor: () -> Unit) {
     }
 }
 
+// ── Tactile Interaction Helper ───────────────────────────────────────────────
 
 @Composable
-private fun HeroSkeleton() {
+private fun Modifier.bouncyClick(
+    enabled: Boolean = true,
+    pressedScale: Float = 0.94f,
+    hoverScale: Float = 1.03f,
+    onClick: () -> Unit,
+): Modifier {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val scale by animateFloatAsState(
+        targetValue = when {
+            !enabled -> 1.0f
+            isPressed -> pressedScale
+            isHovered -> hoverScale
+            else -> 1.0f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "hero_bouncy_scale",
+    )
+    return this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .hoverable(interactionSource)
+        .clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            enabled = enabled,
+            onClick = onClick
+        )
+}
+
+// ── Hero Skeleton Loading State ────────────────────────────────────────────
+
+@Composable
+private fun HeroSkeleton(height: Dp? = null) {
     val density = LocalDensity.current
     val windowSize = LocalWindowInfo.current.containerSize
     val screenHeightDp = with(density) { windowSize.height.toDp() }
-    val heroHeight = (screenHeightDp * 0.52f).coerceIn(380.dp, 520.dp)
+    val heroHeight = height ?: (if (isDesktopPlatform) screenHeightDp.coerceAtLeast(620.dp) else screenHeightDp.coerceAtLeast(540.dp))
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(heroHeight)
-            .background(Color(0xFF0A0C12))
+            .background(AppColors.surfaceVariant)
     ) {
         Box(
             modifier = Modifier
@@ -1107,37 +1168,64 @@ private fun HeroSkeleton() {
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 20.dp)
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 28.dp)
         ) {
-            // Netflix / Spec badge shimmer
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.width(96.dp).height(22.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.10f)))
-                Box(Modifier.width(52.dp).height(22.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = 0.08f)))
-                Box(Modifier.width(72.dp).height(22.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = 0.08f)))
-            }
-            Spacer(Modifier.height(8.dp))
-            // Subtitle shimmer
-            Box(Modifier.width(130.dp).height(12.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFFF59E0B).copy(alpha = 0.30f)))
-            Spacer(Modifier.height(6.dp))
-            // Main title shimmer
-            Box(Modifier.width(240.dp).height(28.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.16f)))
+            // Sleek status capsule shimmer
+            Box(
+                Modifier
+                    .width(130.dp)
+                    .height(24.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.10f))
+            )
+            Spacer(Modifier.height(12.dp))
+            // Title shimmer
+            Box(
+                Modifier
+                    .width(280.dp)
+                    .height(34.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White.copy(alpha = 0.16f))
+            )
             Spacer(Modifier.height(10.dp))
-            // Metadata shimmer
-            Box(Modifier.width(180.dp).height(14.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.08f)))
-            Spacer(Modifier.height(14.dp))
-            // Button shimmer
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.width(160.dp).height(44.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.22f)))
-                Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.14f)))
-                Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.14f)))
+            // Inline meta shimmer
+            Box(
+                Modifier
+                    .width(200.dp)
+                    .height(16.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+            )
+            Spacer(Modifier.height(18.dp))
+            // Tactile buttons shimmer
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    Modifier
+                        .width(136.dp)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color.White.copy(alpha = 0.22f))
+                )
+                Box(
+                    Modifier
+                        .width(108.dp)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color.White.copy(alpha = 0.12f))
+                )
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color.White.copy(alpha = 0.12f))
+                )
             }
         }
     }
 }
 
-
-// ── Hero Carousel ──────────────────────────────────────────────────────────
+// ── Remade Cinematic Hero Carousel ─────────────────────────────────────────
 
 @Composable
 private fun HeroCarousel(
@@ -1146,490 +1234,677 @@ private fun HeroCarousel(
     onWatchClick: (AnimeItem, String, Int) -> Unit,
     onWatchlistClick: (AnimeItem) -> Unit,
     expandedCarousel: Boolean = false,
+    height: Dp? = null,
+    scrollOffsetProvider: () -> Int = { 0 },
 ) {
-    var currentIndex by remember { mutableStateOf(0) }
-    val item = items[currentIndex]
+    val displayItems = remember(items) {
+        items.filter { it.activeSlug.isNotBlank() }.take(8)
+    }
+    if (displayItems.isEmpty()) return
+
+    var currentIndex by remember { mutableIntStateOf(0) }
+    val coroutineScope = rememberCoroutineScope()
     val preferredWatchLang = rememberPreferredWatchLang()
 
     val density = LocalDensity.current
     val windowSize = LocalWindowInfo.current.containerSize
     val screenHeightDp = with(density) { windowSize.height.toDp() }
-    // Slightly shorter hero — more content above the fold (Apple TV / macOS feel)
-    val carouselHeight = screenHeightDp * 0.54f
 
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val isDesktop = maxWidth >= 1024.dp
-        val isLargeDevice = maxWidth >= 1300.dp
+    // Hover-to-pause and auto-advance progress
+    val heroInteractionSource = remember { MutableInteractionSource() }
+    val isContainerHovered by heroInteractionSource.collectIsHoveredAsState()
+    var progressFraction by remember { mutableFloatStateOf(0f) }
 
-        val posterWidth = if (isLargeDevice) 200.dp else 148.dp
-        val bannerWidth = if (isLargeDevice) 320.dp else 220.dp
-        val titleSize = if (isLargeDevice) 36.sp else 28.sp
-        val titleLineHeight = if (isLargeDevice) 42.sp else 34.sp
-        val paddingAmount = if (isLargeDevice) 48.dp else 32.dp
-        val rowSpacing = if (isLargeDevice) 32.dp else 20.dp
-        val descLines = if (isLargeDevice) 3 else 2
+    // Auto-advance loop with smooth 5.5s countdown (pauses on hover)
+    LaunchedEffect(currentIndex, isContainerHovered, displayItems.size) {
+        if (displayItems.size <= 1) return@LaunchedEffect
+        if (isContainerHovered) return@LaunchedEffect
 
-        if (!isDesktop) {
-            if (expandedCarousel) {
-                HeroCarouselExpanded(
-                    items = items,
-                    currentIndex = currentIndex,
-                    onIndexChange = { currentIndex = it },
-                    onWatchClick = onWatchClick,
-                    onAnimeClick = onAnimeClick,
-                    onWatchlistClick = onWatchlistClick,
-                )
-            } else {
-                FanCarousel(
-                    items = items,
-                    currentIndex = currentIndex,
-                    onIndexChange = { currentIndex = it },
-                    onWatchClick = onWatchClick,
-                    onAnimeClick = onAnimeClick,
-                    onWatchlistClick = onWatchlistClick,
-                )
+        val durationMs = 5500L
+        val startProgress = progressFraction
+        val remainingMs = ((1f - startProgress) * durationMs).toLong().coerceAtLeast(100L)
+
+        val anim = Animatable(startProgress)
+        try {
+            anim.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(remainingMs.toInt(), easing = LinearEasing)
+            ) {
+                progressFraction = value
             }
-        } else {
-            // ── Desktop: macOS / Apple TV style hero ─────────────────────
-            val bgColor = AppColors.background
-            val isLightTheme = !AppColors.isDark
-            // On light theme, text over art needs a dark readability scrim so labels stay white.
-            val heroText = if (isLightTheme) Color.White else Color.White
-            val heroMuted = Color.White.copy(alpha = if (isLightTheme) 0.72f else 0.55f)
-            val heroDim = Color.White.copy(alpha = if (isLightTheme) 0.65f else 0.58f)
+            // Auto advance to next slide
+            progressFraction = 0f
+            currentIndex = (currentIndex + 1) % displayItems.size
+        } catch (_: CancellationException) {
+            // Cancelled when hovered or page changed manually
+        }
+    }
+
+    LaunchedEffect(currentIndex) {
+        progressFraction = 0f
+    }
+
+    // Gentle ambient breathing zoom on the hero artwork
+    val infiniteTransition = rememberInfiniteTransition(label = "hero_ambient_drift")
+    val ambientZoom by infiniteTransition.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.034f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(9500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "hero_ambient_zoom"
+    )
+
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .hoverable(heroInteractionSource)
+    ) {
+        val isDesktop = maxWidth >= 768.dp
+        val isLargeDevice = maxWidth >= 1200.dp
+        val heroHeight = height ?: (if (isDesktop) screenHeightDp.coerceAtLeast(620.dp) else screenHeightDp.coerceAtLeast(540.dp))
+
+        val paddingStart = if (isLargeDevice) 48.dp else if (isDesktop) 36.dp else 20.dp
+        val paddingEnd = if (isLargeDevice) 48.dp else if (isDesktop) 36.dp else 20.dp
+        val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val mobileIndicatorBottom = 82.dp + navBarBottom
+        val mobileContentBottom = if (displayItems.size > 1) 112.dp + navBarBottom else 88.dp + navBarBottom
+        val paddingBottom = if (isDesktop) 76.dp else mobileContentBottom
+
+        val heroHeightPx = with(density) { heroHeight.toPx() }
+        val isLightTheme = !AppColors.isDark
+        val bgColor = AppColors.background
+
+        // Horizontal drag gesture for mobile swipe
+        var dragAccumulator by remember { mutableFloatStateOf(0f) }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(heroHeight)
+                .clipToBounds()
+                .background(bgColor)
+                .draggable(
+                    orientation = Orientation.Horizontal,
+                    state = rememberDraggableState { delta ->
+                        dragAccumulator += delta
+                    },
+                    onDragStopped = {
+                        if (dragAccumulator < -40f) {
+                            currentIndex = (currentIndex + 1) % displayItems.size
+                            progressFraction = 0f
+                        } else if (dragAccumulator > 40f) {
+                            currentIndex = (currentIndex - 1 + displayItems.size) % displayItems.size
+                            progressFraction = 0f
+                        }
+                        dragAccumulator = 0f
+                    }
+                )
+        ) {
+            // ── 1. Cinematic Crossfade Backdrop Layer ───────────────────────
+            AnimatedContent(
+                targetState = currentIndex,
+                transitionSpec = {
+                    (fadeIn(animationSpec = tween(650, easing = FastOutSlowInEasing)) +
+                     scaleIn(initialScale = 1.04f, animationSpec = tween(750, easing = FastOutSlowInEasing)))
+                        .togetherWith(
+                            fadeOut(animationSpec = tween(500, easing = FastOutLinearInEasing)) +
+                            scaleOut(targetScale = 0.98f, animationSpec = tween(500, easing = FastOutLinearInEasing))
+                        )
+                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { clip = true },
+                label = "hero_bg_crossfade"
+            ) { page ->
+                val item = displayItems[page]
+                val bannerUrl = item.bannerUrl?.takeIf { it.isNotBlank() }
+                    ?: (if (item.imageUrl.startsWith("http")) item.imageUrl else "https://api.reanime.to/img/poster/${item.imageUrl}")
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable { onAnimeClick(item) }
+                ) {
+                    // Artwork with ambient Ken Burns breathing zoom and scroll parallax
+                    AsyncImage(
+                        model = bannerUrl,
+                        contentDescription = item.resolveDisplayTitle(),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val scroll = scrollOffsetProvider().toFloat()
+                                translationY = (scroll * 0.28f).coerceIn(0f, heroHeightPx * 0.08f)
+                                scaleX = ambientZoom
+                                scaleY = ambientZoom
+                            },
+                    )
+                }
+            }
+
+            // ── 2. Theme-Adaptive Vignette & Readability Scrims (Permanent Overlay) ──
             Box(
                 Modifier
+                    .fillMaxSize()
+                    .drawWithCache {
+                        val topGradient = Brush.verticalGradient(
+                            0.0f to Color.Black.copy(alpha = 0.50f),
+                            0.25f to Color.Transparent,
+                        )
+                        val bottomGradient = Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.22f to Color.Transparent,
+                            0.48f to (if (isLightTheme) Color.Black.copy(alpha = 0.40f) else bgColor.copy(alpha = 0.50f)),
+                            0.68f to (if (isLightTheme) Color.Black.copy(alpha = 0.80f) else bgColor.copy(alpha = 0.88f)),
+                            0.82f to bgColor,
+                            1.0f to bgColor,
+                        )
+                        val leftGradient = Brush.horizontalGradient(
+                            0.0f to (if (isLightTheme) Color.Black.copy(alpha = 0.88f) else bgColor.copy(alpha = 0.92f)),
+                            0.38f to (if (isLightTheme) Color.Black.copy(alpha = 0.55f) else bgColor.copy(alpha = 0.65f)),
+                            0.70f to Color.Transparent,
+                            1.0f to Color.Transparent,
+                        )
+                        val radialSpotlight = Brush.radialGradient(
+                            center = Offset(size.width * 0.75f, size.height * 0.40f),
+                            radius = size.width * 0.60f,
+                            colors = listOf(
+                                AppColors.accent.copy(alpha = 0.16f),
+                                Color.Transparent,
+                            ),
+                        )
+                        onDrawBehind {
+                            drawRect(brush = topGradient, size = size)
+                            if (isDesktop) drawRect(brush = radialSpotlight, size = size)
+                            if (isDesktop) drawRect(brush = leftGradient, size = size)
+                            drawRect(brush = bottomGradient, size = size)
+                            val scroll = scrollOffsetProvider().toFloat()
+                            val scrollDarken = (scroll / (heroHeightPx * 0.45f).coerceAtLeast(1f)).coerceIn(0f, 0.70f)
+                            if (scrollDarken > 0f) {
+                                drawRect(color = bgColor.copy(alpha = scrollDarken), size = size)
+                            }
+                        }
+                    }
+            )
+
+            // Dedicated solid bottom transition bar to 100% guarantee no subpixel leak
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(carouselHeight)
+                    .height(24.dp)
                     .background(bgColor)
+            )
+
+            // ── 3. Cinematic Typography & Content Stack ─────────────────────
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth(if (isDesktop) (if (isLargeDevice) 0.54f else 0.50f) else 1f)
+                    .graphicsLayer {
+                        val scroll = scrollOffsetProvider().toFloat()
+                        val scrollFraction = (scroll / (heroHeightPx * 0.42f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                        alpha = (1f - scrollFraction * 1.15f).coerceIn(0f, 1f)
+                        translationY = -scroll * 0.26f
+                        scaleX = 1f - (scrollFraction * 0.04f)
+                        scaleY = 1f - (scrollFraction * 0.04f)
+                    }
+                    .padding(
+                        start = paddingStart,
+                        end = paddingEnd,
+                        bottom = paddingBottom,
+                    )
             ) {
                 AnimatedContent(
                     targetState = currentIndex,
                     transitionSpec = {
-                        (fadeIn(animationSpec = tween(320)) + slideInHorizontally(
-                            animationSpec = tween(320),
-                            initialOffsetX = { 80 })) togetherWith
-                                fadeOut(animationSpec = tween(240))
+                        (fadeIn(animationSpec = tween(400, delayMillis = 80)) +
+                         slideInVertically(animationSpec = tween(450, easing = FastOutSlowInEasing)) { 25 })
+                            .togetherWith(
+                                fadeOut(animationSpec = tween(200))
+                            )
                     },
-                    modifier = Modifier.fillMaxSize()
-                ) { targetIndex ->
-                    val animItem = items[targetIndex]
-                    val imageUrl = animItem.bannerUrl ?: animItem.imageUrl
-                    Box(Modifier.fillMaxSize()) {
+                    label = "hero_text_transition"
+                ) { page ->
+                    val item = displayItems[page]
+                    val rank = (page % 10) + 1
+                    val formatBadge = (item.format ?: item.type ?: "TV").uppercase()
+                    val audioBadge = if (item.dubbed > 0 && item.subbed > 0) "SUB • DUB" else if (item.dubbed > 0) "DUB" else "SUB"
 
-                        AsyncImage(
-                            model = imageUrl,
-                            contentDescription = animItem.resolveDisplayTitle(),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
+                    Column {
+                        // Status Pill with Animated Glowing Pulse Dot
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color.White.copy(alpha = 0.14f))
+                                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(999.dp))
+                                .padding(horizontal = 12.dp, vertical = 5.dp)
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(AppColors.accent)
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                text = "TOP #$rank IN ANIME TODAY • $formatBadge • $audioBadge",
+                                color = Color.White,
+                                fontSize = if (isDesktop) 11.sp else 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.7.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+
+                        Spacer(Modifier.height(8.dp))
+
+                        // Bold Cinematic Title
+                        Text(
+                            text = item.resolveDisplayTitle(),
+                            color = Color.White,
+                            fontSize = if (isDesktop) (if (isLargeDevice) 38.sp else 32.sp) else 24.sp,
+                            fontWeight = FontWeight.Black,
+                            lineHeight = if (isDesktop) (if (isLargeDevice) 44.sp else 38.sp) else 30.sp,
+                            letterSpacing = (-0.6).sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(
+                                shadow = Shadow(
+                                    color = Color.Black.copy(alpha = 0.85f),
+                                    offset = Offset(0f, 3f),
+                                    blurRadius = 12f,
+                                )
+                            )
                         )
 
-                        // Theme-aware scrims: light mode uses a dark left/bottom wash so
-                        // white type stays readable, then fades into light background.
-                        Box(
-                            Modifier.fillMaxSize().drawWithCache {
-                                val verticalGradient = if (isLightTheme) {
-                                    Brush.verticalGradient(
-                                        0.2f to Color.Transparent,
-                                        0.55f to Color.Black.copy(alpha = 0.35f),
-                                        0.78f to Color.Black.copy(alpha = 0.55f),
-                                        0.92f to bgColor.copy(alpha = 0.88f),
-                                        1.0f to bgColor,
+                        Spacer(Modifier.height(8.dp))
+
+                        // Unified Metadata Row
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            val rawScore: Double? = (item.malScore ?: item.score)?.toDouble()
+                            if (rawScore != null && rawScore > 0.0) {
+                                val scoreFormatted = if (rawScore > 10.0) rawScore / 10.0 else rawScore
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(AppColors.accent.copy(alpha = 0.20f))
+                                        .border(0.8.dp, AppColors.accent.copy(alpha = 0.40f), RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text("★", color = AppColors.accent, fontSize = 11.sp)
+                                    Spacer(Modifier.width(3.dp))
+                                    Text(
+                                        formatFloat(scoreFormatted, 1),
+                                        color = AppColors.accent,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
                                     )
-                                } else {
-                                    Brush.verticalGradient(
-                                        0.15f to Color.Transparent,
-                                        0.55f to bgColor.copy(alpha = 0.35f),
-                                        0.82f to bgColor.copy(alpha = 0.88f),
-                                        1.0f to bgColor,
-                                    )
-                                }
-                                val horizontalGradient = if (isLightTheme) {
-                                    Brush.horizontalGradient(
-                                        0.0f to Color.Black.copy(alpha = 0.72f),
-                                        0.4f to Color.Black.copy(alpha = 0.35f),
-                                        0.75f to Color.Transparent,
-                                    )
-                                } else {
-                                    Brush.horizontalGradient(
-                                        0.0f to bgColor.copy(alpha = 0.72f),
-                                        0.45f to bgColor.copy(alpha = 0.28f),
-                                        1.0f to Color.Transparent,
-                                    )
-                                }
-                                // Center spotlight radial vignette
-                                val radialSpotlight = Brush.radialGradient(
-                                    center = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.38f),
-                                    radius = size.width * 0.72f,
-                                    colorStops = arrayOf(
-                                        0.0f to Color.Transparent,
-                                        0.52f to Color.Transparent,
-                                        0.82f to Color.Black.copy(alpha = 0.22f),
-                                        1.0f to Color.Black.copy(alpha = 0.48f),
-                                    ),
-                                )
-                                onDrawBehind {
-                                    drawRect(brush = horizontalGradient, size = size)
-                                    drawRect(brush = verticalGradient, size = size)
-                                    drawRect(brush = radialSpotlight, size = size)
                                 }
                             }
-                        )
-
-                        Row(
-                            Modifier
-                                .align(Alignment.BottomStart)
-                                .fillMaxWidth()
-                                .padding(
-                                    start = paddingAmount,
-                                    bottom = paddingAmount + 24.dp,
-                                    end = paddingAmount,
-                                ),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            Column(Modifier.weight(1f, fill = false).widthIn(max = 680.dp).padding(bottom = 4.dp)) {
-                                val rawScore: Double? = (animItem.malScore ?: animItem.score)?.toDouble()
-                                val scoreDouble: Double? = if (rawScore != null && rawScore > 0.0) {
-                                    if (rawScore > 10.0) rawScore / 10.0 else rawScore
-                                } else null
-
-                                // Netflix & Apple TV Dynamic Spec Badges
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(bottom = 8.dp),
-                                ) {
-                                    val rank = (targetIndex % 10) + 1
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(Color(0xFFE50914).copy(alpha = 0.22f))
-                                            .border(1.dp, Color(0xFFE50914).copy(alpha = 0.55f), RoundedCornerShape(6.dp))
-                                            .padding(horizontal = 9.dp, vertical = 3.5.dp),
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Text("🔥", fontSize = 11.sp)
-                                            Text(
-                                                "#$rank IN ANIME TODAY",
-                                                color = Color.White,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Black,
-                                                letterSpacing = 0.5.sp,
-                                            )
-                                        }
-                                    }
-
-                                    val formatBadge = (animItem.format ?: animItem.type ?: "TV").uppercase()
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(5.dp))
-                                            .background(Color.White.copy(alpha = 0.12f))
-                                            .border(0.5.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(5.dp))
-                                            .padding(horizontal = 7.dp, vertical = 3.dp),
-                                    ) {
-                                        Text(
-                                            formatBadge,
-                                            color = Color.White.copy(alpha = 0.95f),
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 0.4.sp,
-                                        )
-                                    }
-
-                                    val audioBadge = if (animItem.dubbed > 0 && animItem.subbed > 0) "SUB • DUB" else if (animItem.dubbed > 0) "DUB" else "SUB"
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(5.dp))
-                                            .background(Color.White.copy(alpha = 0.12f))
-                                            .border(0.5.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(5.dp))
-                                            .padding(horizontal = 7.dp, vertical = 3.dp),
-                                    ) {
-                                        Text(
-                                            audioBadge,
-                                            color = Color.White.copy(alpha = 0.95f),
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 0.4.sp,
-                                        )
-                                    }
-
-                                    if (scoreDouble != null) {
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(5.dp))
-                                                .background(Color(0xFFF59E0B).copy(alpha = 0.20f))
-                                                .border(0.5.dp, Color(0xFFF59E0B).copy(alpha = 0.45f), RoundedCornerShape(5.dp))
-                                                .padding(horizontal = 7.dp, vertical = 3.dp),
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                            ) {
-                                                Text("⭐", fontSize = 10.sp)
-                                                Text(
-                                                    "${((scoreDouble * 10).toInt() / 10.0)}",
-                                                    color = Color(0xFFFBBF24),
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Glowing arc subtitle
-                                val arcSubtitle = remember(animItem) {
-                                    val season = animItem.season?.takeIf { it.isNotBlank() } ?: animItem.status?.takeIf { it.isNotBlank() } ?: "SIMULCAST"
-                                    val yearStr = animItem.year?.takeIf { it > 0 }?.let { " • $it" } ?: ""
-                                    "$season$yearStr".uppercase()
-                                }
+                            val year = item.year?.takeIf { it > 0 }
+                            if (year != null) {
                                 Text(
-                                    text = arcSubtitle,
-                                    color = Color(0xFFF59E0B),
+                                    year.toString(),
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text("•", color = Color.White.copy(alpha = 0.35f), fontSize = 11.sp)
+                            }
+                            val epCount = item.epCount?.takeIf { it > 0 } ?: item.subbed.takeIf { it > 0 }
+                            if (epCount != null && epCount > 0) {
+                                Text(
+                                    "$epCount Eps",
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text("•", color = Color.White.copy(alpha = 0.35f), fontSize = 11.sp)
+                            }
+                            val genres = item.genres.take(if (isDesktop) 3 else 2).joinToString(" • ")
+                            if (genres.isNotBlank()) {
+                                Text(
+                                    genres,
+                                    color = Color.White.copy(alpha = 0.65f),
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 2.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                                Spacer(Modifier.height(4.dp))
+                            }
+                        }
 
-                                Text(
-                                    text = animItem.resolveDisplayTitle(),
-                                    color = heroText,
-                                    fontSize = titleSize,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = (-0.6).sp,
-                                    lineHeight = titleLineHeight,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                        // Desktop Concise Synopsis
+                        if (isDesktop && item.description.isNotBlank()) {
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = stripHtmlTags(item.description).replace("\n", " ").replace("  ", " ").trim(),
+                                color = Color.White.copy(alpha = 0.72f),
+                                fontSize = 13.5.sp,
+                                lineHeight = 20.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 620.dp),
+                            )
+                        }
 
-                                Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(if (isDesktop) 16.dp else 12.dp))
 
-                                // Match & Metadata row
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(bottom = 6.dp),
-                                ) {
-                                    if (scoreDouble != null) {
-                                        val matchPct = (scoreDouble * 10).toInt().coerceIn(70, 99)
-                                        Text(
-                                            "$matchPct% Match",
-                                            color = Color(0xFF46D369),
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.ExtraBold,
+                        // Tactile Action Buttons
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            // Primary "Watch Now" Pill
+                            Box(
+                                modifier = Modifier
+                                    .height(if (isDesktop) 46.dp else 42.dp)
+                                    .shadow(12.dp, RoundedCornerShape(999.dp), spotColor = Color.White.copy(alpha = 0.28f))
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color.White,
+                                                Color(0xFFE2E8F0),
+                                            )
                                         )
-                                        Text("•", color = Color.White.copy(alpha = 0.35f), fontSize = 12.sp)
+                                    )
+                                    .border(
+                                        1.dp,
+                                        Brush.verticalGradient(
+                                            listOf(Color.White, Color.White.copy(alpha = 0.50f))
+                                        ),
+                                        RoundedCornerShape(999.dp)
+                                    )
+                                    .bouncyClick {
+                                        onWatchClick(item, preferredWatchLang, 1)
                                     }
-                                    val year = animItem.year?.takeIf { it > 0 }?.toString()
-                                    if (!year.isNullOrBlank()) {
-                                        Text(
-                                            year,
-                                            color = Color.White.copy(alpha = 0.85f),
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Medium,
-                                        )
-                                        Text("•", color = Color.White.copy(alpha = 0.35f), fontSize = 12.sp)
-                                    }
-                                    val epCount = animItem.epCount?.takeIf { it > 0 } ?: animItem.subbed.takeIf { it > 0 }
-                                    if (epCount != null && epCount > 0) {
-                                        Text(
-                                            "$epCount Episodes",
-                                            color = Color.White.copy(alpha = 0.85f),
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Medium,
-                                        )
-                                    }
-                                }
-
-                                // Genre pills row (desktop)
-                                val desktopGenres = animItem.genres.take(4)
-                                if (desktopGenres.isNotEmpty()) {
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(bottom = 2.dp),
-                                    ) {
-                                        desktopGenres.forEach { genre ->
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .background(Color.White.copy(alpha = 0.14f))
-                                                    .border(0.5.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(8.dp))
-                                                    .padding(horizontal = 9.dp, vertical = 4.dp),
-                                            ) {
-                                                Text(
-                                                    genre,
-                                                    color = Color.White.copy(alpha = 0.92f),
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                    maxLines = 1,
+                                    .padding(horizontal = if (isDesktop) 24.dp else 20.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                // Top Specular Hairline
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .align(Alignment.TopCenter)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    Color.Transparent,
+                                                    Color.White.copy(alpha = 0.80f),
+                                                    Color.Transparent,
                                                 )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                Spacer(Modifier.height(12.dp))
-
-                                Text(
-                                    text = stripHtmlTags(animItem.description).replace("\n", " ")
-                                        .replace("  ", " ").trim(),
-                                    color = heroDim,
-                                    fontSize = 14.sp,
-                                    lineHeight = 21.sp,
-                                    maxLines = descLines,
-                                    overflow = TextOverflow.Ellipsis
+                                            )
+                                        )
                                 )
 
-                                Spacer(Modifier.height(18.dp))
-
-                                // Frosted material actions with Apple TV interactions
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                                 ) {
-                                    val playInter = remember { MutableInteractionSource() }
-                                    val playHovered by playInter.collectIsHoveredAsState()
-                                    val playScale by animateFloatAsState(
-                                        if (playHovered) 1.035f else 1f,
-                                        spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
-                                        label = "play_btn_scale"
+                                    Icon(
+                                        Icons.Filled.PlayArrow,
+                                        contentDescription = null,
+                                        tint = Color.Black,
+                                        modifier = Modifier.size(20.dp),
                                     )
-                                    Button(
-                                        onClick = { onWatchClick(animItem, preferredWatchLang, 1) },
-                                        interactionSource = playInter,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color.White,
-                                            contentColor = Color.Black
-                                        ),
-                                        shape = RoundedCornerShape(12.dp),
-                                        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
-                                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                                        modifier = Modifier.graphicsLayer {
-                                            scaleX = playScale
-                                            scaleY = playScale
-                                        }
-                                    ) {
-                                        Icon(
-                                            Icons.Default.PlayArrow,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(19.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Play Now", fontSize = 14.sp, fontWeight = FontWeight.Black)
-                                    }
+                                    Text(
+                                        "Watch Now",
+                                        color = Color.Black,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
 
-                                    val wlInter = remember { MutableInteractionSource() }
-                                    val wlHovered by wlInter.collectIsHoveredAsState()
-                                    val wlScale by animateFloatAsState(
-                                        if (wlHovered) 1.035f else 1f,
-                                        spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
-                                        label = "wl_btn_scale"
-                                    )
-                                    Button(
-                                        onClick = { onWatchlistClick(animItem) },
-                                        interactionSource = wlInter,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = if (wlHovered) Color.White.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.14f),
-                                            contentColor = Color.White
+                            // Watchlist Frosted Glass Pill
+                            Box(
+                                modifier = Modifier
+                                    .height(if (isDesktop) 46.dp else 42.dp)
+                                    .shadow(8.dp, RoundedCornerShape(999.dp), spotColor = Color.Black.copy(alpha = 0.4f))
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(MizukiPlayerTokens.Glass)
+                                    .border(
+                                        1.dp,
+                                        Brush.verticalGradient(
+                                            listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))
                                         ),
-                                        shape = RoundedCornerShape(12.dp),
-                                        border = BorderStroke(1.dp, if (wlHovered) Color.White.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.20f)),
-                                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
-                                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                                        modifier = Modifier.graphicsLayer {
-                                            scaleX = wlScale
-                                            scaleY = wlScale
-                                        }
-                                    ) {
-                                        Icon(
-                                            Icons.Outlined.BookmarkBorder,
-                                            contentDescription = "Watchlist",
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Watchlist", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        RoundedCornerShape(999.dp)
+                                    )
+                                    .bouncyClick {
+                                        onWatchlistClick(item)
                                     }
-
-                                    val infoInter = remember { MutableInteractionSource() }
-                                    val infoHovered by infoInter.collectIsHoveredAsState()
-                                    val infoScale by animateFloatAsState(
-                                        if (infoHovered) 1.035f else 1f,
-                                        spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
-                                        label = "info_btn_scale"
-                                    )
-                                    Button(
-                                        onClick = { onAnimeClick(animItem) },
-                                        interactionSource = infoInter,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = if (infoHovered) Color.White.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.14f),
-                                            contentColor = Color.White
-                                        ),
-                                        shape = RoundedCornerShape(12.dp),
-                                        border = BorderStroke(1.dp, if (infoHovered) Color.White.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.20f)),
-                                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
-                                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                                        modifier = Modifier.graphicsLayer {
-                                            scaleX = infoScale
-                                            scaleY = infoScale
-                                        }
-                                    ) {
-                                        Icon(
-                                            Icons.Outlined.Info,
-                                            contentDescription = "Info",
-                                            modifier = Modifier.size(18.dp)
+                                    .padding(horizontal = if (isDesktop) 20.dp else 16.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                // Top Specular Hairline
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .align(Alignment.TopCenter)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    Color.Transparent,
+                                                    Color.White.copy(alpha = 0.40f),
+                                                    Color.Transparent,
+                                                )
+                                            )
                                         )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Details", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                )
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.BookmarkBorder,
+                                        contentDescription = "Watchlist",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    if (isDesktop) {
+                                        Text(
+                                            "Watchlist",
+                                            color = Color.White,
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Details Frosted Glass Pill
+                            Box(
+                                modifier = Modifier
+                                    .height(if (isDesktop) 46.dp else 42.dp)
+                                    .shadow(8.dp, RoundedCornerShape(999.dp), spotColor = Color.Black.copy(alpha = 0.4f))
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(MizukiPlayerTokens.Glass)
+                                    .border(
+                                        1.dp,
+                                        Brush.verticalGradient(
+                                            listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))
+                                        ),
+                                        RoundedCornerShape(999.dp)
+                                    )
+                                    .bouncyClick {
+                                        onAnimeClick(item)
+                                    }
+                                    .padding(horizontal = if (isDesktop) 18.dp else 14.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                // Top Specular Hairline
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .align(Alignment.TopCenter)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    Color.Transparent,
+                                                    Color.White.copy(alpha = 0.40f),
+                                                    Color.Transparent,
+                                                )
+                                            )
+                                        )
+                                )
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Info,
+                                        contentDescription = "Details",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    if (isDesktop) {
+                                        Text(
+                                            "Details",
+                                            color = Color.White,
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
                                     }
                                 }
                             }
                         }
                     }
                 }
+            }
 
-                Row(
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = paddingAmount, bottom = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    CarouselNavBtn(Icons.AutoMirrored.Filled.ArrowBack) {
-                        currentIndex = (currentIndex - 1 + items.size) % items.size
-                    }
-                    CarouselNavBtn(Icons.AutoMirrored.Filled.ArrowForward) {
-                        currentIndex = (currentIndex + 1) % items.size
-                    }
-                }
-
-                // Apple-style slim page indicator
-                Row(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    items.forEachIndexed { index, _ ->
-                        val isSelected = index == currentIndex
-                        val width = animateDpAsState(if (isSelected) 16.dp else 5.dp, tween(220)).value
-                        val color = animateColorAsState(
-                            if (isSelected) Color.White else Color.White.copy(alpha = 0.28f),
-                            tween(220),
-                        ).value
-                        Box(
-                            Modifier
-                                .height(4.dp)
-                                .width(width)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(color)
-                                .clickable { currentIndex = index }
+            // ── 3. Apple TV+ Desktop Preview Rail & Controls ────────────────
+            if (displayItems.size > 1) {
+                if (isDesktop) {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .graphicsLayer {
+                                val scroll = scrollOffsetProvider().toFloat()
+                                val scrollFraction = (scroll / (heroHeightPx * 0.42f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                alpha = (1f - scrollFraction * 1.15f).coerceIn(0f, 1f)
+                                translationY = -scroll * 0.22f
+                            }
+                            .padding(end = paddingEnd, bottom = paddingBottom)
+                            .widthIn(max = if (isLargeDevice) 560.dp else 440.dp),
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        HeroThumbnailRail(
+                            items = displayItems,
+                            currentIndex = currentIndex,
+                            progressFraction = progressFraction,
+                            isLargeDevice = isLargeDevice,
+                            onSelectPage = { idx ->
+                                currentIndex = idx
+                                progressFraction = 0f
+                            }
                         )
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        ) {
+                            displayItems.forEachIndexed { idx, _ ->
+                                val isCurrent = idx == currentIndex
+                                val capsuleWidth by animateDpAsState(
+                                    targetValue = if (isCurrent) 28.dp else 7.dp,
+                                    animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
+                                    label = "hero_capsule_w",
+                                )
+
+                                Box(
+                                    modifier = Modifier
+                                        .height(4.dp)
+                                        .width(capsuleWidth)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(Color.White.copy(alpha = 0.22f))
+                                        .clickable {
+                                            currentIndex = idx
+                                            progressFraction = 0f
+                                        }
+                                ) {
+                                    if (isCurrent) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .fillMaxWidth(progressFraction)
+                                                .background(AppColors.accent)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.width(10.dp))
+
+                            CarouselNavBtn(Icons.AutoMirrored.Filled.ArrowBack) {
+                                currentIndex = (currentIndex - 1 + displayItems.size) % displayItems.size
+                                progressFraction = 0f
+                            }
+                            CarouselNavBtn(Icons.AutoMirrored.Filled.ArrowForward) {
+                                currentIndex = (currentIndex + 1) % displayItems.size
+                                progressFraction = 0f
+                            }
+                        }
+                    }
+                } else {
+                    // Mobile: Clean bottom-centered progressive capsules
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .graphicsLayer {
+                                val scroll = scrollOffsetProvider().toFloat()
+                                val scrollFraction = (scroll / (heroHeightPx * 0.42f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                alpha = (1f - scrollFraction * 1.15f).coerceIn(0f, 1f)
+                                translationY = -scroll * 0.12f
+                            }
+                            .padding(bottom = mobileIndicatorBottom),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        displayItems.forEachIndexed { idx, _ ->
+                            val isCurrent = idx == currentIndex
+                            val capsuleWidth by animateDpAsState(
+                                targetValue = if (isCurrent) 28.dp else 7.dp,
+                                animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
+                                label = "hero_capsule_w_mob",
+                            )
+
+                            Box(
+                                modifier = Modifier
+                                    .height(3.5.dp)
+                                    .width(capsuleWidth)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(Color.White.copy(alpha = 0.25f))
+                                    .clickable {
+                                        currentIndex = idx
+                                        progressFraction = 0f
+                                    }
+                            ) {
+                                if (isCurrent) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .fillMaxWidth(progressFraction)
+                                            .background(AppColors.accent)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1637,11 +1912,297 @@ private fun HeroCarousel(
     }
 }
 
-// ── Small screens carousel ────────────────────────────────────────────────
+// ── Apple TV+ Thumbnail Preview Rail ────────────────────────────────────────
 
-private const val FAKE_PAGE_COUNT = 10_000  // large enough for "infinite" circular scroll
+@Composable
+private fun HeroThumbnailRail(
+    items: List<AnimeItem>,
+    currentIndex: Int,
+    progressFraction: Float,
+    isLargeDevice: Boolean,
+    onSelectPage: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(currentIndex) {
+        listState.animateScrollToItem((currentIndex - 1).coerceAtLeast(0))
+    }
 
-// Expanded full-bleed hero (toggled via Settings → Appearance)
+    LazyRow(
+        state = listState,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier,
+    ) {
+        itemsIndexed(items) { idx, item ->
+            HeroThumbnailCard(
+                item = item,
+                rank = idx + 1,
+                isActive = idx == currentIndex,
+                progressFraction = if (idx == currentIndex) progressFraction else 0f,
+                isLargeDevice = isLargeDevice,
+                onClick = { onSelectPage(idx) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeroThumbnailCard(
+    item: AnimeItem,
+    rank: Int,
+    isActive: Boolean,
+    progressFraction: Float,
+    isLargeDevice: Boolean,
+    onClick: () -> Unit,
+) {
+    val cardWidth = if (isLargeDevice) 132.dp else 118.dp
+    val cardHeight = if (isLargeDevice) 76.dp else 68.dp
+    val bannerUrl = item.bannerUrl?.takeIf { it.isNotBlank() }
+        ?: (if (item.imageUrl.startsWith("http")) item.imageUrl else "https://api.reanime.to/img/poster/${item.imageUrl}")
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val scale by animateFloatAsState(
+        targetValue = when {
+            isPressed -> 0.95f
+            isHovered -> 1.06f
+            isActive -> 1.02f
+            else -> 1.0f
+        },
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "hero_thumb_scale",
+    )
+
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            isActive -> AppColors.accent
+            isHovered -> Color.White.copy(alpha = 0.60f)
+            else -> Color.White.copy(alpha = 0.18f)
+        },
+        animationSpec = tween(200),
+        label = "hero_thumb_border",
+    )
+
+    Box(
+        modifier = Modifier
+            .size(width = cardWidth, height = cardHeight)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color.Black)
+            .border(if (isActive) 2.dp else 1.dp, borderColor, RoundedCornerShape(10.dp))
+            .hoverable(interactionSource)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+    ) {
+        AsyncImage(
+            model = bannerUrl,
+            contentDescription = item.resolveDisplayTitle(),
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+
+        // Dim overlay for inactive items
+        if (!isActive) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = if (isHovered) 0.15f else 0.45f))
+            )
+        }
+
+        // Bottom text gradient scrim
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.30f to Color.Transparent,
+                        1.0f to Color.Black.copy(alpha = 0.90f),
+                    )
+                )
+        )
+
+        // Rank indicator
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(5.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(if (isActive) AppColors.accent else Color.Black.copy(alpha = 0.70f))
+                .padding(horizontal = 4.5.dp, vertical = 1.5.dp)
+        ) {
+            Text(
+                text = "#$rank",
+                color = if (isActive) Color.Black else Color.White,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Black,
+            )
+        }
+
+        // Title at bottom
+        Text(
+            text = item.resolveDisplayTitle(),
+            color = Color.White,
+            fontSize = 10.sp,
+            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 5.dp)
+        )
+
+        // Active countdown progress bar at bottom
+        if (isActive) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth(progressFraction)
+                    .height(2.5.dp)
+                    .background(AppColors.accent)
+            )
+        }
+    }
+}
+
+// ── Expanded hero: wide peeking card carousel (homeDesign = "expanded") ──────────────────────────
+
+@Composable
+private fun ExpandedHero(
+    items: List<AnimeItem>,
+    onAnimeClick: (AnimeItem) -> Unit,
+    onWatchClick: (AnimeItem, String, Int) -> Unit,
+) {
+    if (items.isEmpty()) return
+    val pagerState = rememberPagerState(pageCount = { items.size })
+    val preferredWatchLang = rememberPreferredWatchLang()
+
+    LaunchedEffect(pagerState, items.size) {
+        if (items.size <= 1) return@LaunchedEffect
+        while (true) {
+            delay(6000)
+            if (!pagerState.isScrollInProgress) {
+                pagerState.animateScrollToPage((pagerState.currentPage + 1) % items.size)
+            }
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = if (isDesktopPlatform) 76.dp else 84.dp)) {
+        val wide = maxWidth >= 768.dp
+        val heroHeight = if (wide) 440.dp else 380.dp
+        Column {
+            HorizontalPager(
+                state = pagerState,
+                contentPadding = PaddingValues(horizontal = if (wide) 40.dp else 20.dp),
+                pageSpacing = 14.dp,
+                modifier = Modifier.fillMaxWidth().height(heroHeight),
+            ) { page ->
+                val item = items[page]
+                val img = item.bannerUrl?.takeIf { it.isNotBlank() } ?: item.imageUrl
+                val focused = page == pagerState.currentPage
+                val alpha by animateFloatAsState(if (focused) 1f else 0.55f, label = "expanded_hero_alpha")
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { this.alpha = alpha }
+                        .clip(RoundedCornerShape(28.dp))
+                        .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(28.dp))
+                        .clickable { onAnimeClick(item) }
+                ) {
+                    AsyncImage(
+                        model = if (img.startsWith("http")) img else "https://api.reanime.to/img/poster/$img",
+                        contentDescription = item.resolveDisplayTitle(),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(0.3f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.82f))
+                        )
+                    )
+                    Column(
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(if (wide) 28.dp else 18.dp)
+                            .widthIn(max = 560.dp)
+                    ) {
+                        Text(
+                            "#${page + 1} SPOTLIGHT",
+                            color = MizukiPlayerTokens.AmberSoft,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.4.sp,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            item.resolveDisplayTitle(),
+                            color = Color.White,
+                            fontSize = if (wide) 34.sp else 26.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = if (wide) 38.sp else 30.sp,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            item.malScore?.takeIf { it > 0 }?.let { MalScoreBadge(it.toDouble()) }
+                            val meta = listOfNotNull(item.year?.toString(), item.status?.takeIf { it.isNotBlank() }).joinToString("  •  ")
+                            if (meta.isNotBlank()) Text(meta, color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = { onWatchClick(item, preferredWatchLang, 1) },
+                                colors = ButtonDefaults.buttonColors(containerColor = MizukiPlayerTokens.Amber, contentColor = Color.Black),
+                                shape = RoundedCornerShape(999.dp),
+                                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+                            ) {
+                                Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Watch", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .mizukiGlass(shape = RoundedCornerShape(999.dp))
+                                    .clickable { onAnimeClick(item) }
+                                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                            ) {
+                                Icon(Icons.Filled.Info, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Details", color = Color.White, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                            }
+                        }
+                    }
+                }
+            }
+            if (items.size > 1) {
+                Row(
+                    Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    repeat(items.size) { i ->
+                        val active = i == pagerState.currentPage
+                        Box(
+                            Modifier
+                                .size(width = if (active) 22.dp else 6.dp, height = 6.dp)
+                                .clip(CircleShape)
+                                .background(if (active) MizukiPlayerTokens.Amber else Color.White.copy(alpha = 0.25f))
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+// Stubs for backward compatibility if any legacy call sites exist
 @Composable
 private fun HeroCarouselExpanded(
     items: List<AnimeItem>,
@@ -1651,281 +2212,14 @@ private fun HeroCarouselExpanded(
     onAnimeClick: (AnimeItem) -> Unit,
     onWatchlistClick: (AnimeItem) -> Unit,
 ) {
-    if (items.isEmpty()) return
-    val preferredWatchLang = rememberPreferredWatchLang()
-
-    // Fake-infinite pager: start in the middle so user can scroll both directions
-    val startPage = (FAKE_PAGE_COUNT / 2) - ((FAKE_PAGE_COUNT / 2) % items.size) + currentIndex
-    val pagerState = rememberPagerState(
-        initialPage = startPage,
-        pageCount = { FAKE_PAGE_COUNT }
+    HeroCarousel(
+        items = items,
+        onAnimeClick = onAnimeClick,
+        onWatchClick = onWatchClick,
+        onWatchlistClick = onWatchlistClick,
+        expandedCarousel = true,
     )
-
-    // Map fake page index → real item index
-    fun realIndex(fakePage: Int): Int = ((fakePage % items.size) + items.size) % items.size
-
-    // Sync pager changes back to parent
-    androidx.compose.runtime.LaunchedEffect(pagerState.currentPage) {
-        val real = realIndex(pagerState.currentPage)
-        if (real != currentIndex) {
-            onIndexChange(real)
-        }
-    }
-
-    // Auto-scroll every 4 seconds, pauses during user interaction
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        while (true) {
-            delay(4000)
-            if (!pagerState.isScrollInProgress && items.isNotEmpty()) {
-                pagerState.animateScrollToPage(pagerState.currentPage + 1)
-            }
-        }
-    }
-
-    val density = LocalDensity.current
-    val windowSize = LocalWindowInfo.current.containerSize
-    val screenHeightDp = with(density) { windowSize.height.toDp() }
-    val heroHeight = screenHeightDp * 0.60f
-
-    Column(Modifier.fillMaxWidth()) {
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.fillMaxWidth().height(heroHeight)
-        ) { fakePage ->
-            val pageOffset = (
-                    (pagerState.currentPage - fakePage) + pagerState.currentPageOffsetFraction
-                    ).absoluteValue
-            val contentAlpha = (1f - pageOffset * 1.8f).coerceIn(0f, 1f)
-            val item = items[realIndex(fakePage)]
-            val heroUrl = item.bannerUrl?.takeIf { it.isNotBlank() }
-                ?: if (item.imageUrl.startsWith("http")) item.imageUrl
-                else "https://api.reanime.to/img/poster/${item.imageUrl}"
-
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .clickable { if (pageOffset < 0.5f) onAnimeClick(item) }
-            ) {
-                AsyncImage(
-                    model = heroUrl,
-                    contentDescription = item.resolveDisplayTitle(),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-
-                // Gradient overlay: transparent top → dark bottom
-                Box(
-                    Modifier.fillMaxSize().drawWithCache {
-                        val gradient = Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.08f),
-                            0.28f to Color.Transparent,
-                            0.58f to Color.Black.copy(alpha = 0.42f),
-                            0.82f to Color.Black.copy(alpha = 0.80f),
-                            1.0f to AppColors.background
-                        )
-                        onDrawBehind { drawRect(gradient) }
-                    }
-                )
-
-                // Episode count badge — top start
-                val subCount = item.subbed.let { if (it > 0) it else item.epCount ?: 0 }
-                if (subCount > 0) {
-                    Row(
-                        Modifier
-                            .align(Alignment.TopStart)
-                            .padding(top = 16.dp, start = 16.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.Black.copy(alpha = 0.55f))
-                            .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Layers,
-                            null,
-                            tint = Color.White.copy(alpha = 0.8f),
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Text("EP $subCount", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-
-                // Bottom info overlay — fades in/out with page
-                Column(
-                    Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 18.dp)
-                        .graphicsLayer { alpha = contentAlpha }
-                ) {
-                    // Type + score chips
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (!item.type.isNullOrBlank()) {
-                            Box(
-                                Modifier
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .background(Color.White.copy(alpha = 0.18f))
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            ) {
-                                Text(
-                                    item.type,
-                                    color = Color.White,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                        val score = item.score
-                        if (score != null && score > 0) {
-                            Row(
-                                Modifier
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .background(Color(0xFFfbbf24).copy(alpha = 0.18f))
-                                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Star,
-                                    null,
-                                    tint = Color(0xFFfbbf24),
-                                    modifier = Modifier.size(11.dp)
-                                )
-                                Text(
-                                    formatFloat(score.toDouble(), 1),
-                                    color = Color(0xFFfbbf24),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(8.dp))
-
-                    // Title
-                    Text(
-                        text = item.resolveDisplayTitle(),
-                        color = Color.White,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        lineHeight = 28.sp
-                    )
-
-                    // Genres
-                    val genresStr = item.genres.take(3).joinToString(" • ")
-                    if (genresStr.isNotEmpty()) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = genresStr,
-                            color = Color.White.copy(alpha = 0.60f),
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-
-                    // Action buttons
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Button(
-                            onClick = { onWatchClick(item, preferredWatchLang, 1) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
-                                contentColor = Color.Black
-                            ),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f).height(44.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp)
-                        ) {
-                            Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                "Watch Now",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.sp,
-                                letterSpacing = 0.3.sp
-                            )
-                        }
-
-                        Box(
-                            Modifier
-                                .height(44.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                .clickable { onAnimeClick(item) }
-                                .padding(horizontal = 14.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(Icons.Outlined.Info, null, tint = Color.White, modifier = Modifier.size(17.dp))
-                                Text("Details", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            }
-                        }
-
-                        Box(
-                            Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                .clickable { onWatchlistClick(item) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Outlined.BookmarkBorder,
-                                null,
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Page indicator — pill dots
-        Spacer(Modifier.height(14.dp))
-        val activeReal = realIndex(pagerState.currentPage)
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            for (i in items.indices) {
-                val isActive = activeReal == i
-                val dotWidth by animateDpAsState(if (isActive) 20.dp else 5.dp, tween(250))
-                val dotColor by animateColorAsState(
-                    if (isActive) Color.White else Color.White.copy(alpha = 0.28f),
-                    tween(250)
-                )
-                Box(
-                    Modifier
-                        .width(dotWidth)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(dotColor)
-                )
-                if (i < items.size - 1) Spacer(Modifier.width(4.dp))
-            }
-        }
-    }
 }
-
-
-// ── Mobile hero carousel (immersive card, Netflix / Apple TV–style) ────────
 
 @Composable
 private fun FanCarousel(
@@ -1936,393 +2230,49 @@ private fun FanCarousel(
     onAnimeClick: (AnimeItem) -> Unit,
     onWatchlistClick: (AnimeItem) -> Unit,
 ) {
-    if (items.isEmpty()) return
-    val preferredWatchLang = rememberPreferredWatchLang()
-    val bg = AppColors.background
-
-    val startPage = (FAKE_PAGE_COUNT / 2) - ((FAKE_PAGE_COUNT / 2) % items.size) + currentIndex
-    val pagerState = rememberPagerState(
-        initialPage = startPage,
-        pageCount = { FAKE_PAGE_COUNT },
+    HeroCarousel(
+        items = items,
+        onAnimeClick = onAnimeClick,
+        onWatchClick = onWatchClick,
+        onWatchlistClick = onWatchlistClick,
+        expandedCarousel = false,
     )
+}
 
-    fun realIndex(fakePage: Int): Int = ((fakePage % items.size) + items.size) % items.size
+@Composable
+private fun Modifier.smoothRowDrag(
+    listState: LazyListState,
+    coroutineScope: CoroutineScope,
+): Modifier {
+    var flingJob by remember { mutableStateOf<Job?>(null) }
 
-    androidx.compose.runtime.LaunchedEffect(pagerState.currentPage) {
-        val real = realIndex(pagerState.currentPage)
-        if (real != currentIndex) onIndexChange(real)
-    }
-
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        while (true) {
-            delay(4500)
-            if (!pagerState.isScrollInProgress && items.isNotEmpty()) {
-                pagerState.animateScrollToPage(pagerState.currentPage + 1)
+    return this.draggable(
+        orientation = Orientation.Horizontal,
+        onDragStarted = {
+            flingJob?.cancel()
+        },
+        state = rememberDraggableState { delta ->
+            coroutineScope.launch {
+                listState.scrollBy(-delta)
             }
-        }
-    }
-
-    val density = LocalDensity.current
-    val windowSize = LocalWindowInfo.current.containerSize
-    val screenWidthDp = with(density) { windowSize.width.toDp() }
-    val screenHeightDp = with(density) { windowSize.height.toDp() }
-    // Tall enough to feel cinematic, short enough to leave room for rows + bottom nav
-    val heroHeight = (screenHeightDp * 0.52f).coerceIn(380.dp, 520.dp)
-
-    Column(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(heroHeight)
-                .background(bg),
-        ) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize(),
-                beyondViewportPageCount = 1,
-            ) { fakePage ->
-                val item = items[realIndex(fakePage)]
-                val pageOffset = (
-                    (pagerState.currentPage - fakePage) + pagerState.currentPageOffsetFraction
-                    ).absoluteValue
-                val banner = item.bannerUrl?.takeIf { it.isNotBlank() }
-                    ?: (if (item.imageUrl.startsWith("http")) item.imageUrl
-                    else "https://api.reanime.to/img/poster/${item.imageUrl}")
-                val poster = if (item.imageUrl.startsWith("http")) item.imageUrl
-                else "https://api.reanime.to/img/poster/${item.imageUrl}"
-
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            // Subtle parallax / dim for off-center pages
-                            alpha = 1f - (pageOffset.coerceIn(0f, 1f) * 0.25f)
-                        }
-                        .clickable {
-                            if (fakePage == pagerState.currentPage) onAnimeClick(item)
-                        },
-                ) {
-                    AsyncImage(
-                        model = banner,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+        },
+        onDragStopped = { velocity ->
+            flingJob?.cancel()
+            val targetVelocity = -velocity
+            if (kotlin.math.abs(targetVelocity) > 80f) {
+                flingJob = coroutineScope.launch {
+                    val distance = (targetVelocity * 0.40f).coerceIn(-1600f, 1600f)
+                    listState.animateScrollBy(
+                        value = distance,
+                        animationSpec = tween(
+                            durationMillis = 650,
+                            easing = FastOutSlowInEasing,
+                        )
                     )
-
-                    // ── Center spotlight radial glow (focus the mid-image) ──────
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .drawWithCache {
-                                val radial = Brush.radialGradient(
-                                    center = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.38f),
-                                    radius = size.width * 0.7f,
-                                    colorStops = arrayOf(
-                                        0.0f to Color.Transparent,
-                                        0.55f to Color.Transparent,
-                                        0.85f to Color.Black.copy(alpha = 0.28f),
-                                        1.0f to Color.Black.copy(alpha = 0.55f),
-                                    ),
-                                )
-                                onDrawBehind { drawRect(brush = radial, size = size) }
-                            },
-                    )
-
-                    // Readability scrims (vertical + horizontal)
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    0.0f to Color.Black.copy(alpha = 0.30f),
-                                    0.22f to Color.Transparent,
-                                    0.50f to Color.Black.copy(alpha = 0.18f),
-                                    0.72f to Color.Black.copy(alpha = 0.68f),
-                                    1.0f to bg,
-                                ),
-                            ),
-                    )
-                    // Bottom content stack
-                    Column(
-                        Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp)
-                            .padding(bottom = 16.dp),
-                    ) {
-                        val rawScore: Double? = (item.malScore ?: item.score)?.toDouble()
-                        val scoreDouble: Double? = if (rawScore != null && rawScore > 0.0) {
-                            if (rawScore > 10.0) rawScore / 10.0 else rawScore
-                        } else null
-
-                        // ── Netflix & Apple TV Hybrid Spec Badges ──────────────
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(bottom = 6.dp),
-                        ) {
-                            val rank = (realIndex(fakePage) % 10) + 1
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(0xFFE50914).copy(alpha = 0.22f))
-                                    .border(1.dp, Color(0xFFE50914).copy(alpha = 0.55f), RoundedCornerShape(6.dp))
-                                    .padding(horizontal = 7.dp, vertical = 2.5.dp),
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Text("🔥", fontSize = 10.sp)
-                                    Text(
-                                        "#$rank in Anime Today",
-                                        color = Color.White,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = 0.4.sp,
-                                    )
-                                }
-                            }
-
-                            val formatBadge = (item.format ?: item.type ?: "TV").uppercase()
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .background(Color.White.copy(alpha = 0.12f))
-                                    .border(0.5.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(5.dp))
-                                    .padding(horizontal = 6.dp, vertical = 2.5.dp),
-                            ) {
-                                Text(
-                                    formatBadge,
-                                    color = Color.White.copy(alpha = 0.95f),
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.3.sp,
-                                )
-                            }
-
-                            val audioBadge = if (item.dubbed > 0 && item.subbed > 0) "SUB • DUB" else if (item.dubbed > 0) "DUB" else "SUB"
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .background(Color.White.copy(alpha = 0.12f))
-                                    .border(0.5.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(5.dp))
-                                    .padding(horizontal = 6.dp, vertical = 2.5.dp),
-                            ) {
-                                Text(
-                                    audioBadge,
-                                    color = Color.White.copy(alpha = 0.95f),
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.3.sp,
-                                )
-                            }
-
-                            if (scoreDouble != null) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(5.dp))
-                                        .background(Color(0xFFF59E0B).copy(alpha = 0.20f))
-                                        .border(0.5.dp, Color(0xFFF59E0B).copy(alpha = 0.45f), RoundedCornerShape(5.dp))
-                                        .padding(horizontal = 6.dp, vertical = 2.5.dp),
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text("⭐", fontSize = 9.sp)
-                                        Text(
-                                            "${((scoreDouble * 10).toInt() / 10.0)}",
-                                            color = Color(0xFFFBBF24),
-                                            fontSize = 9.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        // Glowing arc subtitle
-                        val arcSubtitle = remember(item) {
-                            val season = item.season?.takeIf { it.isNotBlank() } ?: item.status?.takeIf { it.isNotBlank() } ?: "SIMULCAST"
-                            val yearStr = item.year?.takeIf { it > 0 }?.let { " • $it" } ?: ""
-                            "$season$yearStr".uppercase()
-                        }
-                        Text(
-                            text = arcSubtitle,
-                            color = Color(0xFFF59E0B),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.5.sp,
-                        )
-                        Spacer(Modifier.height(2.dp))
-
-                        Text(
-                            text = item.resolveDisplayTitle(),
-                            color = Color.White,
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = (-0.5).sp,
-                            lineHeight = 30.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-
-                        // ── Match & Metadata row ──────────────────────────
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
-                        ) {
-                            if (scoreDouble != null) {
-                                val matchPct = (scoreDouble * 10).toInt().coerceIn(70, 99)
-                                Text(
-                                    "$matchPct% Match",
-                                    color = Color(0xFF46D369),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
-                                Text("•", color = Color.White.copy(alpha = 0.35f), fontSize = 11.sp)
-                            }
-                            val year = item.year?.takeIf { it > 0 }?.toString()
-                            if (!year.isNullOrBlank()) {
-                                Text(
-                                    year,
-                                    color = Color.White.copy(alpha = 0.85f),
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                                Text("•", color = Color.White.copy(alpha = 0.35f), fontSize = 11.sp)
-                            }
-                            val epCount = item.epCount?.takeIf { it > 0 } ?: item.subbed.takeIf { it > 0 }
-                            if (epCount != null && epCount > 0) {
-                                Text(
-                                    "$epCount Episodes",
-                                    color = Color.White.copy(alpha = 0.85f),
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                                Text("•", color = Color.White.copy(alpha = 0.35f), fontSize = 11.sp)
-                            }
-                            val genres = item.genres.take(2).joinToString(" • ")
-                            if (genres.isNotBlank()) {
-                                Text(
-                                    genres,
-                                    color = Color.White.copy(alpha = 0.85f),
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(10.dp))
-
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Button(
-                                onClick = { onWatchClick(item, preferredWatchLang, 1) },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color.White,
-                                    contentColor = Color.Black,
-                                ),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(44.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp),
-                                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                            ) {
-                                Icon(
-                                    Icons.Default.PlayArrow,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(19.dp),
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    "Watch Now",
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = 14.5.sp,
-                                )
-                            }
-                            Box(
-                                Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Color.White.copy(alpha = 0.16f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
-                                    .clickable { onAnimeClick(item) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Info,
-                                    contentDescription = "Info",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(19.dp),
-                                )
-                            }
-                            Box(
-                                Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Color.White.copy(alpha = 0.16f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
-                                    .clickable { onWatchlistClick(item) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    Icons.Outlined.BookmarkBorder,
-                                    contentDescription = "Watchlist",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(19.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Fixed page indicator — stays anchored while slides swipe
-            if (items.size > 1) {
-                val activeReal = realIndex(pagerState.currentPage)
-                Row(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 10.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    for (i in items.indices) {
-                        val isActive = activeReal == i
-                        val dotWidth by animateDpAsState(
-                            if (isActive) 16.dp else 5.dp,
-                            tween(200),
-                            label = "hero_dot_w",
-                        )
-                        val dotColor by animateColorAsState(
-                            if (isActive) Color.White else Color.White.copy(alpha = 0.28f),
-                            tween(200),
-                            label = "hero_dot_c",
-                        )
-                        Box(
-                            Modifier
-                                .width(dotWidth)
-                                .height(3.5.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(dotColor),
-                        )
-                        if (i < items.size - 1) Spacer(Modifier.width(4.dp))
-                    }
                 }
             }
         }
-        // Soft handoff into feed
-        Spacer(Modifier.height(4.dp))
-    }
+    )
 }
 
 // ── Continue Watching Row ──────────────────────────────────────────────────
@@ -2342,35 +2292,58 @@ private fun ContinueWatchingRow(
         state = listState,
         contentPadding = PaddingValues(horizontal = if (mobile) 16.dp else 20.dp),
         horizontalArrangement = Arrangement.spacedBy(if (mobile) 12.dp else 14.dp),
-        modifier = Modifier.draggable(
-            orientation = Orientation.Horizontal,
-            state = rememberDraggableState { delta ->
-                coroutineScope.launch {
-                    listState.scrollBy(-delta)
-                }
-            },
-        ),
+        modifier = Modifier.smoothRowDrag(listState, coroutineScope),
     ) {
-        itemsIndexed(items) { _, item ->
+        itemsIndexed(
+            items = items,
+            key = { _, item -> item.effectiveAnimeId.ifBlank { item.animeId } + "_" + item.displayEpisode },
+        ) { _, item ->
             val inter = remember { MutableInteractionSource() }
             val hovered by inter.collectIsHoveredAsState()
+            val pressed by inter.collectIsPressedAsState()
             val animeId = item.effectiveAnimeId.ifBlank { item.animeId }
             val lang = item.language?.takeIf { it.equals("sub", true) || it.equals("dub", true) }
                 ?: preferredWatchLang
             val server = item.server
             val episode = item.displayEpisode.coerceAtLeast(1)
             val cardScale by animateFloatAsState(
-                if (hovered) 1.025f else 1f,
-                spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+                targetValue = when {
+                    pressed -> 0.95f
+                    hovered -> 1.04f
+                    else -> 1f
+                },
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
                 label = "cw_scale",
+            )
+            val lift by animateDpAsState(
+                targetValue = if (hovered && !pressed) 4.dp else 0.dp,
+                animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+                label = "cw_lift",
+            )
+            val innerImgScale by animateFloatAsState(
+                targetValue = if (hovered && !pressed) 1.07f else 1.0f,
+                animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+                label = "cw_inner_img_scale"
+            )
+            val playBubbleScale by animateFloatAsState(
+                targetValue = if (hovered) 1.14f else 1.0f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+                label = "cw_play_scale"
             )
             val cardW = if (mobile) 184.dp else 220.dp
             val corner = 14.dp
             val progress = if (item.duration > 0) (item.progress / item.duration).toFloat().coerceIn(0f, 1f) else 0f
+            val animatedProgress by animateFloatAsState(
+                targetValue = progress,
+                animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+                label = "cw_progress_anim"
+            )
 
             Column(
                 Modifier
                     .width(cardW)
+                    .animateItem()
+                    .offset(y = -lift)
                     .graphicsLayer {
                         scaleX = cardScale
                         scaleY = cardScale
@@ -2387,14 +2360,14 @@ private fun ContinueWatchingRow(
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
                         .clip(RoundedCornerShape(corner))
-                        .background(Color(0xFF12141C))
+                        .background(AppColors.surfaceVariant)
                         .border(
                             BorderStroke(
-                                1.dp,
+                                if (hovered) 1.5.dp else 1.dp,
                                 Brush.verticalGradient(
                                     listOf(
-                                        if (hovered) Color(0xFFF59E0B).copy(alpha = 0.45f) else Color.White.copy(alpha = 0.16f),
-                                        if (hovered) Color(0xFFF59E0B).copy(alpha = 0.20f) else Color.White.copy(alpha = 0.05f),
+                                        if (hovered) MizukiPlayerTokens.Amber.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.18f),
+                                        if (hovered) MizukiPlayerTokens.Amber.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.05f),
                                     )
                                 )
                             ),
@@ -2405,7 +2378,12 @@ private fun ContinueWatchingRow(
                         model = item.imageUrl.ifBlank { item.cover },
                         contentDescription = item.resolveDisplayTitle(),
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = innerImgScale
+                                scaleY = innerImgScale
+                            },
                     )
 
                     // Scrim
@@ -2462,12 +2440,16 @@ private fun ContinueWatchingRow(
                     Box(
                         Modifier
                             .align(Alignment.Center)
-                            .size(38.dp)
+                            .size(40.dp)
+                            .graphicsLayer {
+                                scaleX = playBubbleScale
+                                scaleY = playBubbleScale
+                            }
                             .clip(CircleShape)
-                            .background(Color(0xAA10121A))
+                            .background(Color(0xCC10121A))
                             .border(
                                 1.dp,
-                                if (hovered) Color(0xFFF59E0B).copy(alpha = 0.75f) else Color.White.copy(alpha = 0.35f),
+                                if (hovered) MizukiPlayerTokens.Amber.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.35f),
                                 CircleShape
                             ),
                         contentAlignment = Alignment.Center,
@@ -2475,7 +2457,7 @@ private fun ContinueWatchingRow(
                         Icon(
                             Icons.Default.PlayArrow,
                             contentDescription = "Play",
-                            tint = if (hovered) Color(0xFFF59E0B) else Color.White,
+                            tint = if (hovered) MizukiPlayerTokens.Amber else Color.White,
                             modifier = Modifier.size(20.dp).offset(x = 1.dp),
                         )
                     }
@@ -2511,20 +2493,20 @@ private fun ContinueWatchingRow(
                     ) {
                         Box(
                             Modifier
-                                .fillMaxWidth(progress)
+                                .fillMaxWidth(animatedProgress)
                                 .fillMaxSize()
                                 .background(
                                     Brush.horizontalGradient(
                                         listOf(
-                                            Color(0xFFF59E0B),
-                                            Color(0xFFFBBF24),
+                                            MizukiPlayerTokens.Amber,
+                                            MizukiPlayerTokens.AmberSoft,
                                         )
                                     )
                                 )
                         )
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(7.dp))
                 Text(
                     item.resolveDisplayTitle(),
                     color = Color.White,
@@ -2539,7 +2521,7 @@ private fun ContinueWatchingRow(
                 val remainingText = if (remainingSec > 60) "${(remainingSec / 60).toInt()}m left" else ""
                 Text(
                     if (remainingText.isNotBlank()) "$pct% completed · $remainingText" else "$pct% completed · Episode $episode",
-                    color = Color(0xFF94A3B8),
+                    color = MizukiPlayerTokens.TextSecondary,
                     fontSize = 11.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -2557,25 +2539,41 @@ private fun NetflixTop10Card(
     item: AnimeItem,
     cardWidth: Dp,
     onItemClick: (AnimeItem) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
+    val pressed by inter.collectIsPressedAsState()
     val lift by animateDpAsState(
-        targetValue = if (hovered) 6.dp else 0.dp,
+        targetValue = if (hovered && !pressed) 6.dp else 0.dp,
         animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
         label = "netflix_top10_lift"
     )
     val cardScale by animateFloatAsState(
-        targetValue = if (hovered) 1.04f else 1f,
+        targetValue = when {
+            pressed -> 0.96f
+            hovered -> 1.04f
+            else -> 1f
+        },
         animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
         label = "netflix_top10_scale"
+    )
+    val innerImgScale by animateFloatAsState(
+        targetValue = if (hovered && !pressed) 1.06f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        label = "netflix_top10_img_scale"
+    )
+    val numOffsetX by animateDpAsState(
+        targetValue = if (hovered) (-8).dp else (-4).dp,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        label = "netflix_top10_num_offset"
     )
     val numberOverlap = if (cardWidth > 150.dp) 52.dp else 40.dp
     val totalWidth = cardWidth + numberOverlap
     val posterHeight = cardWidth * (4.4f / 3f)
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .width(totalWidth)
             .offset(y = -lift)
             .graphicsLayer {
@@ -2611,14 +2609,14 @@ private fun NetflixTop10Card(
                 ),
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .offset(x = (-4).dp, y = 14.dp)
+                    .offset(x = numOffsetX, y = 14.dp)
             )
             // Giant Netflix Number: High-contrast white/amber outline
             Text(
                 text = rankNumber,
                 fontSize = numFontSize,
                 fontWeight = FontWeight.Black,
-                color = if (hovered) Color(0xFFF59E0B) else Color.White.copy(alpha = 0.45f),
+                color = if (hovered) AppColors.accent else AppColors.textMuted,
                 style = TextStyle(
                     drawStyle = Stroke(
                         width = if (cardWidth > 150.dp) 4.5f else 3.5f,
@@ -2627,7 +2625,7 @@ private fun NetflixTop10Card(
                 ),
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .offset(x = (-4).dp, y = 14.dp)
+                    .offset(x = numOffsetX, y = 14.dp)
             )
 
             // The Poster Box
@@ -2637,10 +2635,10 @@ private fun NetflixTop10Card(
                     .width(cardWidth)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFF121218))
+                    .background(AppColors.surfaceVariant)
                     .border(
                         width = if (hovered) 2.dp else 0.5.dp,
-                        color = if (hovered) Color(0xFFF59E0B).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.12f),
+                        color = if (hovered) AppColors.accent.copy(alpha = 0.85f) else AppColors.border,
                         shape = RoundedCornerShape(14.dp)
                     )
             ) {
@@ -2653,7 +2651,12 @@ private fun NetflixTop10Card(
                     model = url,
                     contentDescription = item.resolveDisplayTitle(),
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = innerImgScale
+                            scaleY = innerImgScale
+                        }
                 )
 
                 // Match score badge
@@ -2684,21 +2687,21 @@ private fun NetflixTop10Card(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.35f)),
+                            .background(Color.Black.copy(alpha = 0.40f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(Color.White),
+                                .background(Color.White.copy(alpha = 0.92f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 Icons.Default.PlayArrow,
-                                contentDescription = null,
+                                contentDescription = "Play",
                                 tint = Color.Black,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(22.dp).offset(x = 1.dp)
                             )
                         }
                     }
@@ -2709,26 +2712,29 @@ private fun NetflixTop10Card(
         Spacer(Modifier.height(8.dp))
         Column(
             modifier = Modifier
-                .align(Alignment.End)
-                .width(cardWidth)
+                .fillMaxWidth()
+                .padding(start = numberOverlap)
         ) {
             Text(
                 text = item.resolveDisplayTitle(),
-                color = Color.White,
-                fontSize = 13.sp,
+                color = AppColors.text,
+                fontSize = 13.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                lineHeight = 16.5.sp,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth()
             )
-            val typeText = item.type ?: "TV"
-            val subCount = item.epCount ?: item.subbed
-            val subText = if (subCount > 0) "$typeText • $subCount eps" else typeText
-            Text(
-                text = subText,
-                color = Color.White.copy(alpha = 0.55f),
-                fontSize = 11.sp,
+            item.genres?.firstOrNull()?.let { genre ->
+                Text(
+                    text = genre,
+                    color = AppColors.textMuted,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } ?: Text(
+                text = "Top Anime",
+                color = AppColors.accent,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(top = 2.dp)
             )
@@ -2755,21 +2761,18 @@ private fun TopRankedAnimeSection(
                 state = listState,
                 contentPadding = PaddingValues(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.draggable(
-                    orientation = Orientation.Horizontal,
-                    state = rememberDraggableState { delta ->
-                        coroutineScope.launch {
-                            listState.scrollBy(-delta)
-                        }
-                    }
-                )
+                modifier = Modifier.smoothRowDrag(listState, coroutineScope),
             ) {
-                itemsIndexed(items.take(10)) { index, item ->
+                itemsIndexed(
+                    items = items.take(10),
+                    key = { _, item -> item.id.ifBlank { item.activeSlug } },
+                ) { index, item ->
                     NetflixTop10Card(
                         index = index,
                         item = item,
                         cardWidth = cardWidth,
-                        onItemClick = onItemClick
+                        onItemClick = onItemClick,
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -2800,23 +2803,22 @@ private fun AnimeSection(
                 state = listState,
                 contentPadding = PaddingValues(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.draggable(
-                    orientation = Orientation.Horizontal,
-                    state = rememberDraggableState { delta ->
-                        coroutineScope.launch {
-                            listState.scrollBy(-delta)
-                        }
-                    }
-                )
+                modifier = Modifier.smoothRowDrag(listState, coroutineScope),
             ) {
-                itemsIndexed(items) { _, item ->
+                itemsIndexed(
+                    items = items,
+                    key = { _, item -> item.id.ifBlank { item.activeSlug } },
+                ) { _, item ->
                     com.r3ap3redit.anisurgex.ui.AnimeCard(
                         item = item,
-                        modifier = Modifier.width(cardWidth),
+                        modifier = Modifier
+                            .width(cardWidth)
+                            .animateItem(),
                         showLatestLangBadge = showLatestLangBadge,
                         showScore = showScore,
                         compact = compact,
-                        onClick = { onItemClick(item) }
+                        animateEnter = true,
+                        onClick = { onItemClick(item) },
                     )
                 }
             }
@@ -2831,11 +2833,14 @@ private fun AnimeSection(
 @Composable
 private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
     val hPad = if (isDesktopPlatform) 20.dp else 16.dp
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+
     Row(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = hPad)
-            .padding(top = 18.dp, bottom = 12.dp),
+            .padding(top = 16.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2848,7 +2853,14 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
                     .width(3.5.dp)
                     .height(16.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(AppColors.accent)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                MizukiPlayerTokens.AmberSoft,
+                                MizukiPlayerTokens.Amber,
+                            )
+                        )
+                    )
             )
             Text(
                 title,
@@ -2859,33 +2871,47 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
             )
         }
         if (onViewMore != null) {
+            val scale by animateFloatAsState(
+                targetValue = if (hovered) 1.04f else 1f,
+                animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+                label = "see_all_scale",
+            )
             Row(
                 Modifier
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .hoverable(inter)
                     .clip(RoundedCornerShape(999.dp))
                     .background(
-                        if (isDesktopPlatform) Color.Transparent
-                        else AppColors.surfaceVariant.copy(alpha = 0.55f),
+                        if (hovered) Color.White.copy(alpha = 0.14f)
+                        else Color.White.copy(alpha = 0.07f)
                     )
                     .border(
                         width = 0.5.dp,
-                        color = Color.White.copy(alpha = 0.08f),
+                        color = if (hovered) MizukiPlayerTokens.Amber.copy(alpha = 0.55f) else MizukiPlayerTokens.BorderBright,
                         shape = RoundedCornerShape(999.dp)
                     )
-                    .clickable { onViewMore() }
-                    .padding(horizontal = if (isDesktopPlatform) 10.dp else 12.dp, vertical = 5.dp),
+                    .clickable(
+                        interactionSource = inter,
+                        indication = null,
+                        onClick = onViewMore,
+                    )
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     "See All",
-                    color = AppColors.textMuted,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
+                    color = if (hovered) Color.White else AppColors.textMuted,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = null,
-                    tint = AppColors.textMuted,
+                    tint = if (hovered) MizukiPlayerTokens.Amber else AppColors.textMuted,
                     modifier = Modifier.size(13.dp),
                 )
             }
@@ -2899,13 +2925,14 @@ private fun SpotlightTag(index: Int) {
     Row(
         Modifier
             .background(Color.White.copy(alpha = 0.1f), RoundedCornerShape(30.dp))
+            .border(0.5.dp, MizukiPlayerTokens.BorderBright, RoundedCornerShape(30.dp))
             .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
                 .size(8.dp)
-                .background(Color(0xFFBF80FF), CircleShape)
+                .background(MizukiPlayerTokens.Amber, CircleShape)
         )
         Spacer(Modifier.width(8.dp))
         Text("#${index + 1} Featured", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -2917,6 +2944,7 @@ private fun MetaTag(text: String, icon: androidx.compose.ui.graphics.vector.Imag
     Row(
         Modifier
             .background(Color.White.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
+            .border(0.5.dp, MizukiPlayerTokens.Border, RoundedCornerShape(8.dp))
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2949,9 +2977,9 @@ private fun HomeQuickActionsBar(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = if (mobile) 16.dp else 20.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF10121A).copy(alpha = 0.55f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(MizukiPlayerTokens.Glass)
+            .border(BorderStroke(1.dp, MizukiPlayerTokens.BorderBright), RoundedCornerShape(16.dp))
             .padding(horizontal = 4.dp, vertical = 4.dp)
     ) {
         Row(
@@ -2962,28 +2990,28 @@ private fun HomeQuickActionsBar(
             QuickActionChip(
                 icon = Icons.Default.AutoAwesome,
                 label = "Random",
-                accentColor = Color(0xFFF59E0B),
+                accentColor = MizukiPlayerTokens.Amber,
                 modifier = Modifier.weight(1f),
                 onClick = onRandomClick,
             )
             QuickActionChip(
                 icon = Icons.Default.PlayArrow,
                 label = "Latest",
-                accentColor = Color(0xFFF59E0B),
+                accentColor = MizukiPlayerTokens.Amber,
                 modifier = Modifier.weight(1f),
                 onClick = onLatestClick,
             )
             QuickActionChip(
                 icon = Icons.Default.Star,
                 label = "New",
-                accentColor = Color(0xFFF59E0B),
+                accentColor = MizukiPlayerTokens.Amber,
                 modifier = Modifier.weight(1f),
                 onClick = onNewOnClick,
             )
             QuickActionChip(
                 icon = Icons.Default.Layers,
                 label = "Customize",
-                accentColor = Color(0xFFF59E0B),
+                accentColor = MizukiPlayerTokens.Amber,
                 modifier = Modifier.weight(1f),
                 onClick = onCustomizeClick,
             )
@@ -3002,8 +3030,8 @@ private fun QuickActionChip(
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
     val scale by animateFloatAsState(
-        if (hovered) 1.03f else 1f,
-        spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (hovered) 1.035f else 1f,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
         label = "chip_scale",
     )
 
@@ -3016,10 +3044,10 @@ private fun QuickActionChip(
             .hoverable(inter)
             .clip(RoundedCornerShape(12.dp))
             .background(
-                if (hovered) Color.White.copy(alpha = 0.12f)
+                if (hovered) Color.White.copy(alpha = 0.14f)
                 else Color.Transparent
             )
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = inter, indication = null, onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -3027,13 +3055,13 @@ private fun QuickActionChip(
         Icon(
             icon,
             contentDescription = null,
-            tint = accentColor,
+            tint = if (hovered) MizukiPlayerTokens.AmberSoft else accentColor,
             modifier = Modifier.size(15.dp),
         )
         Spacer(Modifier.width(5.dp))
         Text(
             label,
-            color = AppColors.text,
+            color = if (hovered) Color.White else AppColors.text,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -3046,17 +3074,35 @@ private fun QuickActionChip(
 private fun CarouselNavBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (hovered) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        label = "nav_btn_scale",
+    )
     Box(
         Modifier
             .size(36.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .hoverable(inter)
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = if (hovered) 0.45f else 0.32f))
-            .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
-            .clickable(onClick = onClick),
+            .background(MizukiPlayerTokens.Glass)
+            .border(
+                1.dp,
+                if (hovered) AppColors.accent.copy(alpha = 0.75f) else MizukiPlayerTokens.BorderBright,
+                CircleShape
+            )
+            .clickable(interactionSource = inter, indication = null, onClick = onClick),
         Alignment.Center,
     ) {
-        Icon(icon, null, tint = Color.White.copy(alpha = 0.95f), modifier = Modifier.size(16.dp))
+        Icon(
+            icon,
+            null,
+            tint = if (hovered) AppColors.accent else Color.White.copy(alpha = 0.95f),
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
 
@@ -3135,13 +3181,17 @@ private fun MinimalisticHomeContent(
             ?: state.userProfile?.name?.takeIf { it.isNotBlank() }
         if (rawName != null) {
             val first = rawName.split(" ", limit = 2).firstOrNull()?.takeIf { it.isNotBlank() } ?: rawName
-            Text(
-                "Welcome back, $first",
-                color = AppColors.text.copy(alpha = 0.85f),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
-            )
+            Box(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+                Text(
+                    "Welcome back, $first",
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .mizukiGlass(shape = RoundedCornerShape(999.dp))
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                )
+            }
         } else {
             Spacer(Modifier.height(12.dp))
         }
@@ -3295,14 +3345,15 @@ private fun MinimalisticHero(
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
-                                    .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
+                                    .background(MizukiPlayerTokens.Amber.copy(alpha = 0.20f), RoundedCornerShape(6.dp))
+                                    .border(0.5.dp, MizukiPlayerTokens.Amber.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
                                     .padding(horizontal = 8.dp, vertical = 3.dp)
                             ) {
-                                Icon(Icons.Filled.Star, null, tint = Color(0xFFFFC107), modifier = Modifier.size(13.dp))
+                                Icon(Icons.Filled.Star, null, tint = MizukiPlayerTokens.AmberSoft, modifier = Modifier.size(13.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text(
                                     String.format("%.1f", item.malScore),
-                                    color = Color.White,
+                                    color = MizukiPlayerTokens.AmberSoft,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -3330,27 +3381,27 @@ private fun MinimalisticHero(
                         Button(
                             onClick = { onWatchClick(item) },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = AppColors.accent,
-                                contentColor = Color.White
+                                containerColor = Color.White,
+                                contentColor = Color.Black
                             ),
                             shape = RoundedCornerShape(999.dp),
                             contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp)
                         ) {
                             Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Watch", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("Watch", fontWeight = FontWeight.Black, fontSize = 14.sp)
                         }
 
-                        OutlinedButton(
-                            onClick = { onAnimeClick(item) },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.6f)),
-                            shape = RoundedCornerShape(999.dp),
-                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .mizukiGlass(shape = RoundedCornerShape(999.dp))
+                                .clickable { onAnimeClick(item) }
+                                .padding(horizontal = 18.dp, vertical = 10.dp),
                         ) {
-                            Icon(Icons.Filled.Info, null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Filled.Info, null, tint = Color.White, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Details", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                            Text("Details", color = Color.White, fontWeight = FontWeight.Medium, fontSize = 14.sp)
                         }
                     }
                 }
@@ -3362,20 +3413,43 @@ private fun MinimalisticHero(
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 20.dp, bottom = 92.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    .padding(end = 20.dp, bottom = 92.dp)
+                    .mizukiGlass(shape = RoundedCornerShape(999.dp))
+                    .padding(horizontal = 9.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 repeat(items.size) { i ->
                     val active = i == pagerState.currentPage
                     Box(
                         Modifier
-                            .size(if (active) 7.dp else 5.dp)
+                            .size(width = if (active) 16.dp else 5.dp, height = 5.dp)
                             .clip(CircleShape)
-                            .background(if (active) AppColors.accent else Color.White.copy(alpha = 0.4f))
+                            .background(if (active) MizukiPlayerTokens.Amber else Color.White.copy(alpha = 0.4f))
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MizukiSeeAllPill(onClick: () -> Unit) {
+    Row(
+        Modifier
+            .mizukiGlass(shape = RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text("See All", color = Color.White.copy(alpha = 0.92f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Icon(
+            Icons.AutoMirrored.Filled.ArrowForward,
+            contentDescription = null,
+            tint = MizukiPlayerTokens.Amber,
+            modifier = Modifier.size(12.dp),
+        )
     }
 }
 
@@ -3398,44 +3472,17 @@ private fun MinimalisticSectionHeader(title: String, onMore: (() -> Unit)? = nul
                     .width(3.dp)
                     .height(16.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(Color(0xFFF59E0B))
+                    .background(Brush.verticalGradient(listOf(MizukiPlayerTokens.AmberSoft, MizukiPlayerTokens.Amber)))
             )
             Text(
                 title,
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.2).sp,
             )
         }
-        if (onMore != null) {
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
-                    .clickable { onMore() }
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        "See All",
-                        color = Color.White.copy(alpha = 0.9f),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.8f),
-                        modifier = Modifier.size(12.dp)
-                    )
-                }
-            }
-        }
+        if (onMore != null) MizukiSeeAllPill(onMore)
     }
 }
 
@@ -3561,353 +3608,6 @@ private fun SmallBadge(text: String, color: Color = Color.White) {
 
 // ── Sidebar (desktop Windows / Linux rail) ────────────────────────────────
 
-// ─── macOS-style horizontal floating dock (desktop) ─────────────────────────
-
-@Composable
-private fun AnisugBottomDock(
-    avatarUrl: String?,
-    avatarFrameUrl: String? = null,
-    avatarOuterFrameUrl: String? = null,
-    selectedTab: AnisugTab,
-    isLiveChatSelected: Boolean = false,
-    isLoggingOut: Boolean,
-    onTabSelect: (AnisugTab, SettingsTab?) -> Unit,
-    onLiveChatClick: () -> Unit,
-    onAnnouncementsClick: () -> Unit = {},
-    onGamesClick: () -> Unit = {},
-    onAiChatClick: () -> Unit = {},
-    onW2gClick: () -> Unit = {},
-    chatUnreadCount: Int = 0,
-    announcementUnreadCount: Int = 0,
-    onLogout: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    fun tabSelected(tab: AnisugTab) = !isLiveChatSelected && selectedTab == tab
-
-    val downloadTasks by DownloadManager.tasks.collectAsState()
-    val finishedDownloadCount = remember(downloadTasks) {
-        DownloadManager.countFinishedDownloads(downloadTasks)
-    }
-
-    data class DockEntry(
-        val selected: Boolean,
-        val icon: androidx.compose.ui.graphics.vector.ImageVector,
-        val label: String,
-        val badgeCount: Int = 0,
-        val badgeColor: Color = AppColors.accent,
-        val onClick: () -> Unit,
-    )
-
-    val entries = listOf(
-        DockEntry(tabSelected(AnisugTab.Home), Icons.Outlined.Home, "Home") {
-            onTabSelect(AnisugTab.Home, null)
-        },
-        DockEntry(tabSelected(AnisugTab.Search), Icons.Default.Search, "Search") {
-            onTabSelect(AnisugTab.Search, null)
-        },
-        DockEntry(tabSelected(AnisugTab.Bookmarks), Icons.Outlined.Bookmarks, "Watchlist") {
-            onTabSelect(AnisugTab.Bookmarks, null)
-        },
-        DockEntry(tabSelected(AnisugTab.Calendar), Icons.Outlined.CalendarToday, "Schedule") {
-            onTabSelect(AnisugTab.Calendar, null)
-        },
-        DockEntry(
-            tabSelected(AnisugTab.Downloads),
-            Icons.Outlined.Download,
-            "Downloads",
-            badgeCount = finishedDownloadCount,
-        ) { onTabSelect(AnisugTab.Downloads, null) },
-        DockEntry(
-            isLiveChatSelected,
-            Icons.Default.ChatBubbleOutline,
-            "Chat",
-            badgeCount = chatUnreadCount,
-            badgeColor = Color(0xFFE50914),
-        ) { onLiveChatClick() },
-        DockEntry(false, Icons.Default.Notifications, "Notifications", badgeCount = announcementUnreadCount, badgeColor = Color(0xFFE50914)) {
-            onAnnouncementsClick()
-        },
-        DockEntry(false, Icons.Default.AutoAwesome, "AI") { onAiChatClick() },
-        DockEntry(false, Icons.Filled.Star, "Games") { onGamesClick() },
-        DockEntry(tabSelected(AnisugTab.Settings), Icons.Outlined.Settings, "Settings") {
-            onTabSelect(AnisugTab.Settings, null)
-        },
-    )
-
-    var hoveredIndex by remember { mutableStateOf<Int?>(null) }
-    var avatarHovered by remember { mutableStateOf(false) }
-
-    val dockShape = CircleShape
-    // Floating horizontal Liquid OS frosted glass dock bar with magnification wave
-    Box(
-        modifier = modifier
-            .padding(bottom = 12.dp),
-        contentAlignment = Alignment.BottomCenter
-    ) {
-        Row(
-            modifier = Modifier
-                .shadow(
-                    elevation = 28.dp,
-                    shape = dockShape,
-                    ambientColor = Color.Black.copy(alpha = 0.75f),
-                    spotColor = Color.Black.copy(alpha = 0.60f),
-                    clip = false,
-                )
-                .clip(dockShape)
-                .background(Color(0xEB0B0E17))
-                .border(
-                    1.dp,
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.38f),
-                            Color.White.copy(alpha = 0.08f),
-                        )
-                    ),
-                    dockShape
-                )
-                .padding(horizontal = 12.dp, vertical = 7.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Profile avatar with hover scale
-            val avatarScale by animateFloatAsState(
-                targetValue = if (avatarHovered) 1.20f else 1f,
-                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-                label = "avatar_scale"
-            )
-            val avatarLift by animateFloatAsState(
-                targetValue = if (avatarHovered) -4f else 0f,
-                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-                label = "avatar_lift"
-            )
-            val avatarInter = remember { MutableInteractionSource() }
-            val isAvHovered by avatarInter.collectIsHoveredAsState()
-            LaunchedEffect(isAvHovered) { avatarHovered = isAvHovered }
-
-            Box(
-                modifier = Modifier
-                    .graphicsLayer {
-                        scaleX = avatarScale
-                        scaleY = avatarScale
-                        translationY = avatarLift
-                    }
-                    .hoverable(avatarInter)
-                    .clickable { onTabSelect(AnisugTab.Settings, SettingsTab.Profile) }
-                    .padding(end = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                ProfileAvatar(
-                    url = avatarUrl,
-                    frameUrl = avatarFrameUrl,
-                    outerFrameUrl = avatarOuterFrameUrl,
-                    avatarSize = 28.dp,
-                    showBundledTestFrame = false,
-                    contentDescription = "Profile",
-                )
-            }
-
-            // Hairline optical glass separator
-            Box(
-                Modifier
-                    .width(1.dp)
-                    .height(20.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.35f),
-                                Color.White.copy(alpha = 0.08f),
-                            )
-                        )
-                    ),
-            )
-
-            Spacer(Modifier.width(2.dp))
-
-            // Dock icons with magnification wave
-            entries.forEachIndexed { index, entry ->
-                val dist = if (hoveredIndex == null) 999 else kotlin.math.abs(index - hoveredIndex!!)
-                val targetScale = when (dist) {
-                    0 -> 1.36f
-                    1 -> 1.16f
-                    2 -> 1.05f
-                    else -> 1.0f
-                }
-                val targetLift = when (dist) {
-                    0 -> -7f
-                    1 -> -3.5f
-                    2 -> -1f
-                    else -> 0f
-                }
-
-                DockWaveIcon(
-                    icon = entry.icon,
-                    label = entry.label,
-                    isSelected = entry.selected,
-                    badgeCount = entry.badgeCount,
-                    badgeColor = entry.badgeColor,
-                    scale = targetScale,
-                    liftY = targetLift,
-                    isDirectlyHovered = dist == 0,
-                    onHoverChange = { isHovered ->
-                        hoveredIndex = if (isHovered) index else if (hoveredIndex == index) null else hoveredIndex
-                    },
-                    onClick = entry.onClick,
-                )
-            }
-
-            Spacer(Modifier.width(2.dp))
-
-            // Hairline optical glass separator
-            Box(
-                Modifier
-                    .width(1.dp)
-                    .height(20.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.35f),
-                                Color.White.copy(alpha = 0.08f),
-                            )
-                        )
-                    ),
-            )
-
-            // Logout
-            Spacer(Modifier.width(2.dp))
-            LogoutButton(isLoggingOut = isLoggingOut, onLogout = onLogout)
-        }
-    }
-}
-
-@Composable
-private fun DockWaveIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    isSelected: Boolean,
-    badgeCount: Int = 0,
-    badgeColor: Color = AppColors.accent,
-    scale: Float = 1f,
-    liftY: Float = 0f,
-    isDirectlyHovered: Boolean = false,
-    onHoverChange: (Boolean) -> Unit = {},
-    onClick: () -> Unit = {},
-) {
-    val inter = remember { MutableInteractionSource() }
-    val hovered by inter.collectIsHoveredAsState()
-    LaunchedEffect(hovered) { onHoverChange(hovered) }
-
-    val pillShape = CircleShape
-
-    val animScale by animateFloatAsState(
-        targetValue = scale,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-        label = "dock_wave_scale",
-    )
-    val animLiftY by animateFloatAsState(
-        targetValue = liftY,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-        label = "dock_wave_lift",
-    )
-    val animatedBg by animateColorAsState(
-        targetValue = when {
-            isSelected -> Color.White
-            isDirectlyHovered -> Color.White.copy(alpha = 0.16f)
-            else -> Color.Transparent
-        },
-        animationSpec = tween(durationMillis = 160),
-        label = "dock_bg",
-    )
-    val animatedIconTint by animateColorAsState(
-        targetValue = when {
-            isSelected -> Color.Black
-            isDirectlyHovered -> Color.White
-            else -> Color.White.copy(alpha = 0.60f)
-        },
-        animationSpec = tween(durationMillis = 160),
-        label = "dock_tint",
-    )
-
-    Box(
-        modifier = Modifier
-            .size(38.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        // Floating Tooltip above hovered icon
-        if (isDirectlyHovered) {
-            Box(
-                modifier = Modifier
-                    .offset(y = (-38).dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xF0121520))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    label,
-                    color = Color.White,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                )
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .graphicsLayer {
-                    scaleX = animScale
-                    scaleY = animScale
-                    translationY = animLiftY
-                }
-                .hoverable(inter)
-                .clip(pillShape)
-                .background(animatedBg)
-                .border(
-                    width = 0.5.dp,
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            if (isSelected) Color.White else if (isDirectlyHovered) Color.White.copy(alpha = 0.35f) else Color.Transparent,
-                            if (isSelected) Color.White.copy(alpha = 0.8f) else if (isDirectlyHovered) Color.White.copy(alpha = 0.10f) else Color.Transparent,
-                        )
-                    ),
-                    shape = pillShape
-                )
-                .clickable(interactionSource = inter, indication = null, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                icon,
-                contentDescription = label,
-                tint = animatedIconTint,
-                modifier = Modifier.size(18.5.dp),
-            )
-
-            // Badge
-            if (badgeCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 2.dp, y = (-2).dp)
-                        .size(14.dp)
-                        .clip(CircleShape)
-                        .background(badgeColor),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        if (badgeCount > 9) "9+" else badgeCount.toString(),
-                        color = Color.White,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-        }
-    }
-}
-
-
 @Composable
 private fun LogoutButton(isLoggingOut: Boolean, onLogout: () -> Unit) {
     val strings = LocalAppStrings.current
@@ -3951,7 +3651,7 @@ private fun LogoutButton(isLoggingOut: Boolean, onLogout: () -> Unit) {
 private fun DownloadCountBadge(
     count: Int,
     modifier: Modifier = Modifier,
-    badgeColor: Color = Color(0xFFBF80FF),
+    badgeColor: Color = MizukiPlayerTokens.Amber,
 ) {
     if (count <= 0) return
     val label = if (count > 9) "9+" else count.toString()
@@ -3962,7 +3662,7 @@ private fun DownloadCountBadge(
             .defaultMinSize(minWidth = if (wide) 16.dp else 14.dp)
             .clip(CircleShape)
             .background(badgeColor)
-            .border(1.5.dp, Color(0xFF0D0D12), CircleShape)
+            .border(1.5.dp, AppColors.background, CircleShape)
             .padding(horizontal = if (wide) 4.dp else 2.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -3984,7 +3684,7 @@ private fun HeaderIconButton(
     onClick: () -> Unit,
     isActive: Boolean = false,
     badgeCount: Int = 0,
-    badgeColor: Color = Color(0xFFA855F7),
+    badgeColor: Color = MizukiPlayerTokens.Amber,
     modifier: Modifier = Modifier,
 ) {
     val inter = remember { MutableInteractionSource() }
@@ -4065,6 +3765,7 @@ private fun MobileTopBar(
     onDownloadClick: () -> Unit,
     onProfileClick: () -> Unit,
     onLiveChatClick: () -> Unit,
+    onSearchClick: () -> Unit = {},
     onAnnouncementsClick: () -> Unit = {},
     onGamesClick: () -> Unit = {},
     onAiChatClick: () -> Unit = {},
@@ -4074,7 +3775,7 @@ private fun MobileTopBar(
     notificationItems: List<NotificationPreview> = emptyList(),
     useQuickActionMenu: Boolean = true,
     hazeState: HazeState,
-    /** 0 = fully clear over hero (no black strip); 1 = black→transparent readability scrim. */
+    /** 0 = fully clear over hero (no black strip); 1 = fully opaque frosted chrome. */
     scrimProgress: Float = 1f,
     onExit: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -4089,250 +3790,286 @@ private fun MobileTopBar(
         DownloadManager.countFinishedDownloads(downloadTasks)
     }
     val p = scrimProgress.coerceIn(0f, 1f)
-    val scrimBrush = Brush.verticalGradient(
-        colors = listOf(
-            Color.Black.copy(alpha = 0.85f * p),
-            Color.Black.copy(alpha = 0.50f * p),
-            Color.Black.copy(alpha = 0.15f * p),
-            Color.Transparent,
-        )
-    )
 
+    // Apple-style: translucent frosted surface that fades in as you scroll
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(scrimBrush)
             .then(
-                if (p > 0.08f) {
-                    Modifier.hazeEffect(
-                        state = hazeState,
-                        style = HazeStyle(
-                            tints = listOf(HazeTint(Color.Black.copy(alpha = 0.35f * p))),
-                            blurRadius = 40.dp,
-                            noiseFactor = 0.02f,
-                        )
-                    )
-                } else {
+                if (p > 0.05f) {
                     Modifier
-                }
+                        .background(Color.Black.copy(alpha = 0.60f * p))
+                        .hazeEffect(
+                            state = hazeState,
+                            style = HazeStyle(
+                                tints = listOf(HazeTint(Color(0xFF0A0B0F).copy(alpha = 0.70f * p))),
+                                blurRadius = 52.dp,
+                                noiseFactor = 0.012f,
+                            )
+                        )
+                } else Modifier
             )
             .windowInsetsPadding(WindowInsets.statusBars)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 18.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 20.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Brand Logo
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                androidx.compose.foundation.Image(
-                    painter = painterResource(Res.drawable.logo_txt),
-                    contentDescription = "Mizuki",
-                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                    modifier = Modifier.height(24.dp),
-                )
-            }
+            // ── Brand Logo (left) ──────────────────────────────────────────
+            androidx.compose.foundation.Image(
+                painter = painterResource(Res.drawable.logo_txt),
+                contentDescription = "Mizuki",
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier
+                    .height(20.dp)
+                    .graphicsLayer { alpha = 0.90f + 0.10f * p },
+            )
 
-            // Right side: interactive glass pills cluster
+            // ── Action Icons (right) ───────────────────────────────────────
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                // Notifications button — kept directly before chat so the inbox is easy to reach.
+                // Search
+                AppleNavIcon(
+                    icon = Icons.Default.Search,
+                    contentDescription = "Search",
+                    onClick = onSearchClick,
+                )
+
+                // Notifications
                 Box(contentAlignment = Alignment.TopEnd) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(if (notificationsExpanded) AppColors.accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f))
-                            .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape)
-                            .clickable { notificationsExpanded = !notificationsExpanded },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.Default.Notifications,
-                            contentDescription = "Notifications",
-                            tint = if (notificationsExpanded) AppColors.accent else Color.White.copy(alpha = 0.92f),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
+                    AppleNavIcon(
+                        icon = Icons.Default.Notifications,
+                        contentDescription = "Notifications",
+                        isActive = notificationsExpanded,
+                        onClick = { notificationsExpanded = !notificationsExpanded },
+                    )
                     if (announcementUnreadCount > 0) {
                         Box(
                             modifier = Modifier
-                                .padding(top = 2.dp, end = 2.dp)
-                                .size(8.dp)
+                                .padding(top = 8.dp, end = 8.dp)
+                                .size(6.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFFF3B30))
-                                .border(1.5.dp, Color.Black.copy(alpha = 0.4f), CircleShape),
+                                .background(Color(0xFFFF453A))
                         )
                     }
                 }
 
+                // Notifications dropdown
                 DropdownMenu(
                     expanded = notificationsExpanded,
                     onDismissRequest = { notificationsExpanded = false },
-                    offset = DpOffset(x = (-244).dp, y = 6.dp),
+                    offset = DpOffset(x = (-240).dp, y = 4.dp),
                     modifier = Modifier
                         .width(280.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color.White.copy(alpha = 0.045f), RoundedCornerShape(14.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xF01C1C28))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
                         .hazeEffect(
                             state = hazeState,
-                            style = HazeStyle(tints = emptyList(), blurRadius = 28.dp, noiseFactor = 0.01f),
+                            style = HazeStyle(
+                                tints = listOf(HazeTint(Color(0xFF0E0E14).copy(alpha = 0.80f))),
+                                blurRadius = 40.dp,
+                                noiseFactor = 0.01f,
+                            )
                         ),
                 ) {
-                    Column(modifier = Modifier.padding(8.dp).heightIn(max = 360.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Notifications", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { notificationsExpanded = false; onAnnouncementsClick() }) { Text("View all", color = AppColors.accent) }
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "Notifications",
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = (-0.3).sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                "View all",
+                                color = AppColors.accent,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        notificationsExpanded = false
+                                        onAnnouncementsClick()
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        // Category pills
+                        Row(
+                            Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             notificationCategories.forEach { category ->
                                 val selected = selectedNotificationCategory == category
-                                Text(category, color = if (selected) Color.Black else Color.White.copy(alpha = 0.62f), fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(if (selected) AppColors.accent else Color.White.copy(alpha = 0.06f)).clickable { selectedNotificationCategory = category }.padding(horizontal = 8.dp, vertical = 5.dp))
+                                Text(
+                                    category,
+                                    color = if (selected) Color.White else Color.White.copy(alpha = 0.45f),
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(
+                                            if (selected) AppColors.accent.copy(alpha = 0.20f)
+                                            else Color.White.copy(alpha = 0.05f)
+                                        )
+                                        .border(
+                                            0.5.dp,
+                                            if (selected) AppColors.accent.copy(alpha = 0.45f)
+                                            else Color.White.copy(alpha = 0.06f),
+                                            RoundedCornerShape(999.dp),
+                                        )
+                                        .clickable { selectedNotificationCategory = category }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                )
                             }
                         }
-                        val selectedItems = notificationPreview.filter { it.category == selectedNotificationCategory }.take(4)
-                        Column(Modifier.heightIn(max = 325.dp).verticalScroll(rememberScrollState()).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        // Notification items
+                        val selectedItems = notificationPreview
+                            .filter { it.category == selectedNotificationCategory }.take(5)
+                        Column(
+                            Modifier
+                                .heightIn(max = 320.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             if (selectedItems.isEmpty()) {
-                                Text("Nothing new", color = Color.White.copy(alpha = 0.42f), fontSize = 10.sp)
+                                Text(
+                                    "Nothing new",
+                                    color = Color.White.copy(alpha = 0.35f),
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(vertical = 12.dp),
+                                )
                             } else selectedItems.forEach { item ->
-                                Row(Modifier.fillMaxWidth().alpha(if (item.isRead) 0.52f else 1f).clickable { notificationsExpanded = false; item.onClick() }, verticalAlignment = Alignment.Top) {
-                                    item.imageUrl?.takeIf { it.isNotBlank() }?.let { imageUrl -> AsyncImage(model = imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.padding(end = 7.dp).size(width = 32.dp, height = 42.dp).clip(RoundedCornerShape(5.dp))) }
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .alpha(if (item.isRead) 0.45f else 1f)
+                                        .clickable { notificationsExpanded = false; item.onClick() }
+                                        .padding(vertical = 6.dp),
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    item.imageUrl?.takeIf { it.isNotBlank() }?.let { imageUrl ->
+                                        AsyncImage(
+                                            model = imageUrl,
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .size(width = 30.dp, height = 40.dp)
+                                                .clip(RoundedCornerShape(6.dp)),
+                                        )
+                                    }
                                     Column(Modifier.weight(1f)) {
-                                        Text(item.title.ifBlank { "Notification" }, color = Color.White, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                        Text(item.body, color = Color.White.copy(alpha = 0.58f), fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            item.title.ifBlank { "Notification" },
+                                            color = Color.White,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            item.body,
+                                            color = Color.White.copy(alpha = 0.50f),
+                                            fontSize = 10.sp,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
                                 }
                             }
-                            }
                         }
                     }
+                }
 
-                // Live Chat button
+                // Live Chat
                 Box(contentAlignment = Alignment.TopEnd) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape)
-                            .clickable(onClick = onLiveChatClick),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.Default.ChatBubbleOutline,
-                            contentDescription = "Community chat",
-                            tint = Color.White.copy(alpha = 0.92f),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
+                    AppleNavIcon(
+                        icon = Icons.Default.ChatBubbleOutline,
+                        contentDescription = "Community chat",
+                        onClick = onLiveChatClick,
+                    )
                     if (chatUnreadCount > 0) {
                         Box(
                             modifier = Modifier
-                                .padding(top = 2.dp, end = 2.dp)
-                                .size(8.dp)
+                                .padding(top = 8.dp, end = 8.dp)
+                                .size(6.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFFF3B30))
-                                .border(1.5.dp, Color.Black.copy(alpha = 0.4f), CircleShape),
+                                .background(Color(0xFFFF453A)),
                         )
                     }
                 }
 
-                // Quick Actions trigger
+                // Quick Actions / Downloads trigger
                 if (useQuickActionMenu) {
                     Box(modifier = Modifier.zIndex(2f)) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape)
-                                .clickable { quickMenuExpanded = !quickMenuExpanded },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                if (quickMenuExpanded) Icons.Default.Close else Icons.Default.Menu,
-                                contentDescription = if (quickMenuExpanded) "Close" else "Quick menu",
-                                tint = if (quickMenuExpanded) AppColors.accent else Color.White.copy(alpha = 0.90f),
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
+                        AppleNavIcon(
+                            icon = if (quickMenuExpanded) Icons.Default.Close else Icons.Default.Menu,
+                            contentDescription = if (quickMenuExpanded) "Close" else "Quick menu",
+                            isActive = quickMenuExpanded,
+                            onClick = { quickMenuExpanded = !quickMenuExpanded },
+                        )
 
                         DropdownMenu(
                             expanded = quickMenuExpanded,
                             onDismissRequest = { quickMenuExpanded = false },
-                            offset = DpOffset(x = (-170).dp, y = 10.dp),
+                            offset = DpOffset(x = (-160).dp, y = 4.dp),
                             modifier = Modifier
                                 .width(220.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(Color(0xF21C1C28))
-                                .border(
-                                    BorderStroke(
-                                        0.5.dp,
-                                        Color.White.copy(alpha = 0.12f),
-                                    ),
-                                    RoundedCornerShape(16.dp),
-                                )
+                                .background(Color(0xF01C1C28))
+                                .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
                                 .hazeEffect(
                                     state = hazeState,
                                     style = HazeStyle(
-                                        tints = listOf(HazeTint(Color.White.copy(alpha = 0.06f))),
+                                        tints = listOf(HazeTint(Color(0xFF0E0E14).copy(alpha = 0.80f))),
                                         blurRadius = 48.dp,
-                                        noiseFactor = 0.02f,
+                                        noiseFactor = 0.015f,
                                     )
                                 ),
                         ) {
-                            Column(
-                                modifier = Modifier.padding(0.dp),
-                            ) {
+                            Column {
                                 QuickMenuRow(
                                     text = "Surge AI",
                                     icon = Icons.Default.AutoAwesome,
-                                    iconColor = Color(0xFFBF5AF2),
+                                    iconColor = Color(0xFF64D2FF),
                                     showDivider = true,
-                                    onClick = {
-                                        quickMenuExpanded = false
-                                        onAiChatClick()
-                                    },
+                                    onClick = { quickMenuExpanded = false; onAiChatClick() },
                                 )
                                 QuickMenuRow(
                                     text = "Surge2Gether",
                                     icon = Icons.Outlined.Group,
                                     iconColor = Color(0xFF0A84FF),
                                     showDivider = true,
-                                    onClick = {
-                                        quickMenuExpanded = false
-                                        onW2gClick()
-                                    },
+                                    onClick = { quickMenuExpanded = false; onW2gClick() },
                                 )
                                 QuickMenuRow(
                                     text = "Games",
                                     icon = Icons.Filled.Star,
                                     iconColor = Color(0xFFFF9F0A),
                                     showDivider = true,
-                                    onClick = {
-                                        quickMenuExpanded = false
-                                        onGamesClick()
-                                    },
+                                    onClick = { quickMenuExpanded = false; onGamesClick() },
                                 )
                                 QuickMenuRow(
                                     text = "Downloads",
                                     icon = Icons.Outlined.Download,
                                     iconColor = Color(0xFF30D158),
                                     badgeCount = finishedDownloadCount,
-                                    badgeColor = Color(0xFFA855F7),
+                                    badgeColor = MizukiPlayerTokens.Amber,
                                     showDivider = true,
-                                    onClick = {
-                                        quickMenuExpanded = false
-                                        onDownloadClick()
-                                    },
+                                    onClick = { quickMenuExpanded = false; onDownloadClick() },
                                 )
                                 QuickMenuRow(
                                     text = "Announcements",
@@ -4341,57 +4078,39 @@ private fun MobileTopBar(
                                     badgeCount = announcementUnreadCount,
                                     badgeColor = Color(0xFFFF3B30),
                                     showDivider = false,
-                                    onClick = {
-                                        quickMenuExpanded = false
-                                        onAnnouncementsClick()
-                                    },
+                                    onClick = { quickMenuExpanded = false; onAnnouncementsClick() },
                                 )
                             }
                         }
                     }
                 } else {
-                    // No quick menu: show bare chat icon + download
+                    // No quick menu: bare download icon
                     Box(contentAlignment = Alignment.TopEnd) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .clickable(onClick = onDownloadClick),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Outlined.Download,
-                                contentDescription = "Downloads",
-                                tint = Color.White.copy(alpha = 0.90f),
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
+                        AppleNavIcon(
+                            icon = Icons.Outlined.Download,
+                            contentDescription = "Downloads",
+                            onClick = onDownloadClick,
+                        )
                         if (finishedDownloadCount > 0) {
                             Box(
                                 modifier = Modifier
-                                    .padding(top = 6.dp, end = 6.dp)
-                                    .size(8.dp)
+                                    .padding(top = 8.dp, end = 8.dp)
+                                    .size(6.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFFA855F7))
-                                    .border(1.5.dp, Color.Black.copy(alpha = 0.3f), CircleShape),
+                                    .background(MizukiPlayerTokens.Amber),
                             )
                         }
                     }
                 }
 
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(2.dp))
 
-                // Profile avatar — clean circle, minimal border
+                // Profile Avatar
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(32.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.10f))
-                        .border(
-                            1.dp,
-                            Color.White.copy(alpha = 0.25f),
-                            CircleShape,
-                        )
+                        .border(0.8.dp, Color.White.copy(alpha = 0.18f + 0.12f * p), CircleShape)
                         .clickable(onClick = onProfileClick),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -4399,15 +4118,89 @@ private fun MobileTopBar(
                         url = avatarUrl,
                         frameUrl = avatarFrameUrl,
                         outerFrameUrl = avatarOuterFrameUrl,
-                        avatarSize = 34.dp,
+                        avatarSize = 32.dp,
                         showBundledTestFrame = false,
                         contentDescription = "Profile",
                     )
                 }
             }
         }
+
+        // Apple-style hairline bottom divider — only visible when opaque (scrolled)
+        if (p > 0.15f) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(0.5.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            0f to Color.Transparent,
+                            0.08f to Color.White.copy(alpha = 0.08f * p),
+                            0.92f to Color.White.copy(alpha = 0.08f * p),
+                            1f to Color.Transparent,
+                        )
+                    )
+            )
+        }
     }
 }
+
+/** Apple-style minimal icon button: 40dp hit target, subtle press overlay, clean tint. */
+@Composable
+private fun AppleNavIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    isActive: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val bgAlpha by animateFloatAsState(
+        targetValue = when {
+            isActive -> 0.12f
+            isPressed || isHovered -> 0.08f
+            else -> 0f
+        },
+        animationSpec = tween(160),
+        label = "nav_icon_bg",
+    )
+    val iconAlpha by animateFloatAsState(
+        targetValue = if (isActive) 1f else if (isPressed || isHovered) 0.95f else 0.75f,
+        animationSpec = tween(160),
+        label = "nav_icon_alpha",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.88f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessHigh),
+        label = "nav_icon_scale",
+    )
+
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = bgAlpha))
+            .hoverable(interactionSource)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = (if (isActive) AppColors.accent else Color.White).copy(alpha = iconAlpha),
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+
+
 
 /** iOS UIMenu-style row: label left, icon right, hairline separator, 44dp height */
 @Composable
@@ -4417,7 +4210,7 @@ private fun QuickMenuRow(
     iconColor: Color,
     showDivider: Boolean,
     badgeCount: Int = 0,
-    badgeColor: Color = Color(0xFFA855F7),
+    badgeColor: Color = MizukiPlayerTokens.Amber,
     onClick: () -> Unit,
 ) {
     val inter = remember { MutableInteractionSource() }
@@ -4490,7 +4283,7 @@ private fun QuickMenuItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     iconBg: Brush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.08f))),
     badgeCount: Int = 0,
-    badgeColor: Color = Color(0xFFA855F7),
+    badgeColor: Color = MizukiPlayerTokens.Amber,
     isGradientIcon: Boolean = false,
     onClick: () -> Unit,
 ) {
@@ -4565,18 +4358,58 @@ private fun AnisugBottomBar(
         return
     }
 
-    val barTabs = remember {
+    // Mizuki-spec floating dock (previously built but never wired in — see FloatingDock.kt).
+    val downloadTasks by DownloadManager.tasks.collectAsState()
+    val activeDownloadCount = remember(downloadTasks) {
+        downloadTasks.count { it.status != "Finished" && it.status != "Failed" }
+    }
+    val dockItems = remember(selectedTab, activeDownloadCount) {
         listOf(
-            AnisugTab.Home,
-            AnisugTab.Calendar,
-            AnisugTab.Search,
-            AnisugTab.Bookmarks,
-            AnisugTab.Settings,
+            FloatingDockItem(
+                key = "home",
+                label = "Home",
+                icon = Icons.Outlined.Home,
+                selected = selectedTab == AnisugTab.Home,
+                onClick = { onTabSelect(AnisugTab.Home) },
+            ),
+            FloatingDockItem(
+                key = "search",
+                label = "Search",
+                icon = Icons.Default.Search,
+                selected = selectedTab == AnisugTab.Search,
+                onClick = { onTabSelect(AnisugTab.Search) },
+            ),
+            FloatingDockItem(
+                key = "watchlist",
+                label = "Watchlist",
+                icon = Icons.Outlined.Bookmarks,
+                selected = selectedTab == AnisugTab.Bookmarks,
+                onClick = { onTabSelect(AnisugTab.Bookmarks) },
+            ),
+            FloatingDockItem(
+                key = "schedule",
+                label = "Schedule",
+                icon = Icons.Outlined.CalendarToday,
+                selected = selectedTab == AnisugTab.Calendar,
+                onClick = { onTabSelect(AnisugTab.Calendar) },
+            ),
+            FloatingDockItem(
+                key = "downloads",
+                label = "Downloads",
+                icon = Icons.Outlined.Download,
+                selected = selectedTab == AnisugTab.Downloads,
+                badgeCount = activeDownloadCount,
+                onClick = { onTabSelect(AnisugTab.Downloads) },
+            ),
+            FloatingDockItem(
+                key = "settings",
+                label = "Settings",
+                icon = Icons.Outlined.Settings,
+                selected = selectedTab == AnisugTab.Settings,
+                onClick = { onTabSelect(AnisugTab.Settings) },
+            ),
         )
     }
-    val selectedIndex = barTabs.indexOf(selectedTab).coerceAtLeast(0)
-    val focusRequesters = remember { List(barTabs.size) { FocusRequester() } }
-    val navShape = CircleShape
 
     Box(
         modifier = modifier
@@ -4586,59 +4419,10 @@ private fun AnisugBottomBar(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .widthIn(max = 310.dp)
-                .height(56.dp)
-                .shadow(
-                    elevation = 20.dp,
-                    shape = navShape,
-                    ambientColor = Color.Black.copy(alpha = 0.50f),
-                    spotColor = Color.Black.copy(alpha = 0.40f),
-                    clip = false,
-                )
-                .clip(navShape)
-                .hazeEffect(
-                    state = hazeState,
-                    style = HazeStyle(
-                        tints = listOf(
-                            HazeTint(Color(0xFF3A3A3C).copy(alpha = 0.45f)),
-                            HazeTint(Color.White.copy(alpha = 0.12f)),
-                        ),
-                        blurRadius = 40.dp,
-                        noiseFactor = 0.02f,
-                    )
-                )
-                .background(Color(0xFF2C2C2E).copy(alpha = 0.55f))
-                .border(
-                    width = 1.dp,
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.35f),
-                            Color.White.copy(alpha = 0.10f),
-                        )
-                    ),
-                    shape = navShape,
-                )
-                .focusGroup()
-                .padding(horizontal = 5.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                barTabs.forEachIndexed { index, tab ->
-                    BottomBarIcon(
-                        tabIndex = index,
-                        isSelected = index == selectedIndex,
-                        liquidGlass = liquidGlass,
-                        modifier = Modifier.navFocusChain(index, focusRequesters, horizontal = true),
-                        onClick = { onTabSelect(tab) },
-                    )
-                }
-            }
-        }
+        FloatingDock(
+            items = dockItems,
+            hazeState = hazeState,
+        )
     }
 }
 
@@ -4649,16 +4433,21 @@ private fun NormalAnisugBottomBar(
     hazeState: HazeState,
     modifier: Modifier = Modifier
 ) {
+    val downloadTasks by DownloadManager.tasks.collectAsState()
+    val activeDownloadCount = remember(downloadTasks) {
+        downloadTasks.count { it.status != "Finished" && it.status != "Failed" }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(AppColors.surface)
+            .background(MizukiPlayerTokens.OledBlack)
             .hazeEffect(
                 state = hazeState,
                 style = HazeStyle(
-                    tints = listOf(HazeTint(Color.Black.copy(alpha = 0.62f))),
+                    tints = listOf(HazeTint(AppColors.surface.copy(alpha = 0.75f))),
                     blurRadius = 40.dp,
-                    noiseFactor = 0.08f
+                    noiseFactor = 0.02f,
                 )
             )
             .pointerInput(Unit) { /* Consume clicks to prevent pass-through */ }
@@ -4678,9 +4467,10 @@ private fun NormalAnisugBottomBar(
         val barTabs = remember {
             listOf(
                 Triple(AnisugTab.Home, Icons.Outlined.Home, "Home"),
-                Triple(AnisugTab.Calendar, Icons.Outlined.CalendarToday, "Schedule"),
-                Triple(AnisugTab.Search, Icons.Default.Add, "Search"),
+                Triple(AnisugTab.Search, Icons.Default.Search, "Search"),
                 Triple(AnisugTab.Bookmarks, Icons.Outlined.Bookmarks, "Watchlist"),
+                Triple(AnisugTab.Calendar, Icons.Outlined.CalendarToday, "Schedule"),
+                Triple(AnisugTab.Downloads, Icons.Outlined.Download, "Downloads"),
                 Triple(AnisugTab.Settings, Icons.Outlined.Settings, "Settings"),
             )
         }
@@ -4689,7 +4479,7 @@ private fun NormalAnisugBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .padding(horizontal = 4.dp, vertical = 4.dp)
                 .height(60.dp)
                 .focusGroup(),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -4700,6 +4490,7 @@ private fun NormalAnisugBottomBar(
                     icon = icon,
                     label = label,
                     isSelected = selectedTab == tab,
+                    badgeCount = if (tab == AnisugTab.Downloads) activeDownloadCount else 0,
                     modifier = Modifier.navFocusChain(index, focusRequesters, horizontal = true),
                     onClick = { onTabSelect(tab) },
                 )
@@ -4713,15 +4504,16 @@ private fun RowScope.BottomNavItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     isSelected: Boolean,
+    badgeCount: Int = 0,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val tint by animateColorAsState(
-        targetValue = if (isSelected) AppColors.accent else AppColors.textMuted,
+        targetValue = if (isSelected) MizukiPlayerTokens.Amber else AppColors.textMuted,
         animationSpec = tween(220)
     )
     val bgColor by animateColorAsState(
-        targetValue = if (isSelected) AppColors.accent.copy(alpha = 0.13f) else Color.Transparent,
+        targetValue = if (isSelected) MizukiPlayerTokens.Amber.copy(alpha = 0.14f) else Color.Transparent,
         animationSpec = tween(220)
     )
 
@@ -4736,7 +4528,16 @@ private fun RowScope.BottomNavItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
+        Box {
+            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
+            if (badgeCount > 0) {
+                DownloadCountBadge(
+                    count = badgeCount,
+                    badgeColor = Color(0xFFE50914),
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp),
+                )
+            }
+        }
         Spacer(Modifier.height(3.dp))
         Text(
             text = label,
@@ -4747,185 +4548,6 @@ private fun RowScope.BottomNavItem(
             textAlign = TextAlign.Center,
             letterSpacing = 0.sp
         )
-    }
-}
-
-@Composable
-private fun BottomBarIcon(
-    tabIndex: Int,
-    isSelected: Boolean,
-    liquidGlass: Boolean = false,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit = {}
-) {
-    val animatedBg by animateColorAsState(
-        targetValue = if (isSelected) Color.White else Color.White.copy(alpha = 0.18f),
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
-        label = "dockBg"
-    )
-
-    val animatedTint by animateColorAsState(
-        targetValue = if (isSelected) Color.Black else Color.White.copy(alpha = 0.92f),
-        animationSpec = tween(durationMillis = 180),
-        label = "dockTint"
-    )
-
-    val animatedScale by animateFloatAsState(
-        targetValue = if (isSelected) 1.08f else 1f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-        label = "dockScale"
-    )
-
-    Box(
-        modifier = modifier
-            .size(46.dp)
-            .graphicsLayer {
-                scaleX = animatedScale
-                scaleY = animatedScale
-            }
-            .clip(CircleShape)
-            .background(animatedBg)
-            .tvFocusableClick(shape = CircleShape, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        when (tabIndex) {
-            0 -> DockHomeIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
-            1 -> DockCalendarIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
-            2 -> DockSearchIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
-            3 -> DockBookmarkIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
-            else -> DockGearIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
-        }
-    }
-}
-
-// ── Custom iOS Line Vector Icons ─────────────────────────────────────────────
-
-@Composable
-private fun DockHomeIcon(tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val path = Path().apply {
-            moveTo(w * 0.50f, h * 0.18f)
-            lineTo(w * 0.82f, h * 0.44f)
-            lineTo(w * 0.76f, h * 0.44f)
-            lineTo(w * 0.76f, h * 0.80f)
-            cubicTo(w * 0.76f, h * 0.82f, w * 0.74f, h * 0.82f, w * 0.70f, h * 0.82f)
-            lineTo(w * 0.30f, h * 0.82f)
-            cubicTo(w * 0.26f, h * 0.82f, w * 0.24f, h * 0.82f, w * 0.24f, h * 0.80f)
-            lineTo(w * 0.24f, h * 0.44f)
-            lineTo(w * 0.18f, h * 0.44f)
-            close()
-        }
-        drawPath(path, color = tint, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        val door = Path().apply {
-            moveTo(w * 0.42f, h * 0.82f)
-            lineTo(w * 0.42f, h * 0.58f)
-            lineTo(w * 0.58f, h * 0.58f)
-            lineTo(w * 0.58f, h * 0.82f)
-        }
-        drawPath(door, color = tint, style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
-}
-
-@Composable
-private fun DockCalendarIcon(tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val rectPath = Path().apply {
-            moveTo(w * 0.22f, h * 0.30f)
-            lineTo(w * 0.78f, h * 0.30f)
-            cubicTo(w * 0.84f, h * 0.30f, w * 0.84f, h * 0.34f, w * 0.84f, h * 0.40f)
-            lineTo(w * 0.84f, h * 0.76f)
-            cubicTo(w * 0.84f, h * 0.82f, w * 0.78f, h * 0.82f, w * 0.72f, h * 0.82f)
-            lineTo(w * 0.28f, h * 0.82f)
-            cubicTo(w * 0.22f, h * 0.82f, w * 0.16f, h * 0.82f, w * 0.16f, h * 0.76f)
-            lineTo(w * 0.16f, h * 0.40f)
-            cubicTo(w * 0.16f, h * 0.34f, w * 0.22f, h * 0.30f, w * 0.22f, h * 0.30f)
-            close()
-        }
-        drawPath(rectPath, color = tint, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawLine(color = tint, start = Offset(w * 0.36f, h * 0.20f), end = Offset(w * 0.36f, h * 0.30f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
-        drawLine(color = tint, start = Offset(w * 0.64f, h * 0.20f), end = Offset(w * 0.64f, h * 0.30f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
-        drawLine(color = tint, start = Offset(w * 0.16f, h * 0.44f), end = Offset(w * 0.84f, h * 0.44f), strokeWidth = 1.2.dp.toPx())
-    }
-}
-
-@Composable
-private fun DockSearchIcon(tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        drawCircle(
-            color = tint,
-            radius = w * 0.24f,
-            center = Offset(w * 0.44f, h * 0.44f),
-            style = Stroke(width = 1.8.dp.toPx())
-        )
-        drawLine(
-            color = tint,
-            start = Offset(w * 0.60f, h * 0.60f),
-            end = Offset(w * 0.78f, h * 0.78f),
-            strokeWidth = 2.0.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-    }
-}
-
-@Composable
-private fun DockBookmarkIcon(tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val backPath = Path().apply {
-            moveTo(w * 0.36f, h * 0.20f)
-            lineTo(w * 0.74f, h * 0.20f)
-            cubicTo(w * 0.78f, h * 0.20f, w * 0.78f, h * 0.24f, w * 0.78f, h * 0.74f)
-        }
-        drawPath(backPath, color = tint, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        val frontPath = Path().apply {
-            moveTo(w * 0.24f, h * 0.30f)
-            lineTo(w * 0.64f, h * 0.30f)
-            cubicTo(w * 0.68f, h * 0.30f, w * 0.68f, h * 0.34f, w * 0.68f, h * 0.38f)
-            lineTo(w * 0.68f, h * 0.84f)
-            lineTo(w * 0.46f, h * 0.70f)
-            lineTo(w * 0.24f, h * 0.84f)
-            close()
-        }
-        drawPath(frontPath, color = tint, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
-}
-
-@Composable
-private fun DockGearIcon(tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        drawCircle(
-            color = tint,
-            radius = w * 0.30f,
-            center = Offset(w * 0.5f, h * 0.5f),
-            style = Stroke(width = 1.8.dp.toPx())
-        )
-        drawCircle(
-            color = tint,
-            radius = w * 0.12f,
-            center = Offset(w * 0.5f, h * 0.5f),
-            style = Stroke(width = 1.5.dp.toPx())
-        )
-        for (i in 0 until 6) {
-            val angle = (i * 60.0) * (Math.PI / 180.0)
-            val dx = Math.cos(angle).toFloat()
-            val dy = Math.sin(angle).toFloat()
-            drawLine(
-                color = tint,
-                start = Offset(w * 0.5f + dx * w * 0.30f, h * 0.5f + dy * h * 0.30f),
-                end = Offset(w * 0.5f + dx * w * 0.38f, h * 0.5f + dy * h * 0.38f),
-                strokeWidth = 2.0.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-        }
     }
 }
 
@@ -5075,19 +4697,18 @@ fun DownloadsTab(
                             color = AppColors.text,
                             fontSize = if (mobile) 26.sp else 30.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.4).sp,
+                            letterSpacing = (-0.5).sp,
                         )
                         if (finishedCount > 0) {
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(999.dp))
-                                    .background(DownloadsReadyGreen.copy(alpha = 0.12f))
+                                    .background(MizukiPlayerTokens.Glass)
                                     .border(
-                                        1.dp,
-                                        DownloadsReadyGreen.copy(alpha = 0.28f),
+                                        BorderStroke(1.dp, DownloadsReadyGreen.copy(alpha = 0.40f)),
                                         RoundedCornerShape(999.dp),
                                     )
-                                    .padding(horizontal = 11.dp, vertical = 6.dp),
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
@@ -5322,23 +4943,42 @@ private fun DownloadsShelfHeader(
         modifier = modifier
             .fillMaxWidth()
             .padding(bottom = 12.dp),
-        verticalAlignment = Alignment.Bottom,
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
             title,
             color = AppColors.text,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.2).sp,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.3).sp,
         )
         if (!subtitle.isNullOrBlank()) {
-            Text(
-                subtitle,
-                color = AppColors.textDim,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MizukiPlayerTokens.Glass)
+                    .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(AppColors.accent),
+                    )
+                    Text(
+                        subtitle,
+                        color = AppColors.text,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
         }
     }
 }
@@ -5355,6 +4995,7 @@ private fun DownloadsFilterPills(
     Row(
         modifier = modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         DownloadsPill(
             label = "All",
@@ -5377,7 +5018,7 @@ private fun DownloadsFilterPills(
                 label = "Failed · $failedCount",
                 selected = filter == DownloadsFilter.Failed,
                 onClick = { onFilterChange(DownloadsFilter.Failed) },
-                accent = Color(0xFFFF6B6B),
+                accent = AppColors.error,
             )
         }
     }
@@ -5390,33 +5031,58 @@ private fun DownloadsPill(
     onClick: () -> Unit,
     accent: Color = AppColors.accent,
 ) {
-    val bg by animateColorAsState(
-        if (selected) accent.copy(alpha = 0.16f) else AppColors.surfaceVariant,
-        tween(160),
-        label = "pill-bg",
-    )
-    val border by animateColorAsState(
-        if (selected) accent.copy(alpha = 0.35f) else AppColors.border,
-        tween(160),
-        label = "pill-bd",
-    )
-    val fg by animateColorAsState(
-        if (selected) if (accent == AppColors.accent) AppColors.text else accent else AppColors.textMuted,
-        tween(160),
-        label = "pill-fg",
-    )
-    Text(
-        text = label,
-        color = fg,
-        fontSize = 13.sp,
-        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+
+    val bgBrush = if (selected) {
+        Brush.verticalGradient(
+            listOf(
+                accent.copy(alpha = 0.28f),
+                accent.copy(alpha = 0.14f),
+            ),
+        )
+    } else if (hovered) {
+        SolidColor(MizukiPlayerTokens.GlassLight)
+    } else {
+        SolidColor(MizukiPlayerTokens.Glass)
+    }
+
+    val border = if (selected) {
+        BorderStroke(
+            1.dp,
+            Brush.verticalGradient(
+                listOf(
+                    accent.copy(alpha = 0.90f),
+                    accent.copy(alpha = 0.45f),
+                ),
+            ),
+        )
+    } else if (hovered) {
+        BorderStroke(1.dp, MizukiPlayerTokens.BorderBright)
+    } else {
+        BorderStroke(1.dp, MizukiPlayerTokens.Border)
+    }
+
+    val textColor = if (selected) Color.White else AppColors.text.copy(alpha = 0.85f)
+
+    Box(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(bg)
-            .border(1.dp, border, RoundedCornerShape(999.dp))
+            .background(bgBrush)
+            .border(border, RoundedCornerShape(999.dp))
+            .hoverable(inter)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-    )
+            .padding(horizontal = 15.dp, vertical = 8.5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = textColor,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            letterSpacing = (-0.1).sp,
+        )
+    }
 }
 
 @Composable
@@ -5428,16 +5094,16 @@ private fun DownloadsEmptyState(modifier: Modifier = Modifier) {
         Box(
             modifier = Modifier
                 .size(88.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(AppColors.surfaceVariant)
-                .border(1.dp, AppColors.border, RoundedCornerShape(24.dp)),
+                .clip(CircleShape)
+                .background(MizukiPlayerTokens.Glass)
+                .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = androidx.compose.material.icons.Icons.Outlined.Download,
                 contentDescription = null,
-                tint = AppColors.textMuted,
-                modifier = Modifier.size(36.dp),
+                tint = AppColors.accent.copy(alpha = 0.85f),
+                modifier = Modifier.size(38.dp),
             )
         }
         Spacer(Modifier.height(20.dp))
@@ -5445,23 +5111,20 @@ private fun DownloadsEmptyState(modifier: Modifier = Modifier) {
             "Your offline library is empty",
             color = AppColors.text,
             fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.2).sp,
         )
         Spacer(Modifier.height(8.dp))
         Text(
             "Grab episodes from any anime page.\nThey appear here and play without a connection.",
             color = AppColors.textMuted,
-            fontSize = 14.sp,
+            fontSize = 13.5.sp,
             textAlign = TextAlign.Center,
             lineHeight = 20.sp,
         )
     }
 }
 
-/**
- * Full-width featured ready episode — homepage hero density so a single offline
- * download doesn't leave a sparse void under the title.
- */
 @Composable
 private fun DownloadsFeaturedCard(
     task: DownloadTask,
@@ -5472,7 +5135,7 @@ private fun DownloadsFeaturedCard(
     var showConfirm by remember(task.id) { mutableStateOf(false) }
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
-    val corner = if (mobile) 18.dp else 16.dp
+    val corner = if (mobile) 20.dp else 22.dp
 
     fun play() {
         task.localPath?.let {
@@ -5486,7 +5149,14 @@ private fun DownloadsFeaturedCard(
                 .fillMaxWidth()
                 .aspectRatio(if (mobile) 16f / 10f else 21f / 9f)
                 .clip(RoundedCornerShape(corner))
-                .border(1.dp, Color.White.copy(alpha = if (hovered) 0.16f else 0.08f), RoundedCornerShape(corner))
+                .background(MizukiPlayerTokens.Glass)
+                .border(
+                    BorderStroke(
+                        1.dp,
+                        if (hovered) MizukiPlayerTokens.BorderBright else MizukiPlayerTokens.Border,
+                    ),
+                    RoundedCornerShape(corner),
+                )
                 .hoverable(inter)
                 .clickable(onClick = ::play),
         ) {
@@ -5498,7 +5168,7 @@ private fun DownloadsFeaturedCard(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                Box(Modifier.fillMaxSize().background(AppColors.surfaceVariant))
+                Box(Modifier.fillMaxSize().background(MizukiPlayerTokens.Glass))
             }
             // Cinematic scrims
             Box(
@@ -5506,9 +5176,9 @@ private fun DownloadsFeaturedCard(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.15f),
+                            0f to Color.Black.copy(alpha = 0.25f),
                             0.45f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.88f),
+                            1f to Color(0xE8050508),
                         ),
                     ),
             )
@@ -5517,7 +5187,7 @@ private fun DownloadsFeaturedCard(
                     .fillMaxSize()
                     .background(
                         Brush.horizontalGradient(
-                            0f to Color.Black.copy(alpha = 0.45f),
+                            0f to Color.Black.copy(alpha = 0.50f),
                             0.55f to Color.Transparent,
                         ),
                     ),
@@ -5527,7 +5197,7 @@ private fun DownloadsFeaturedCard(
             Row(
                 Modifier
                     .align(Alignment.TopStart)
-                    .padding(12.dp),
+                    .padding(14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
@@ -5537,8 +5207,9 @@ private fun DownloadsFeaturedCard(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.7.sp,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(Color.Black.copy(alpha = 0.55f))
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(DownloadsReadyGreen.copy(alpha = 0.16f))
+                        .border(0.5.dp, DownloadsReadyGreen.copy(alpha = 0.40f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
                 Text(
@@ -5547,8 +5218,9 @@ private fun DownloadsFeaturedCard(
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(Color.Black.copy(alpha = 0.55f))
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.Black.copy(alpha = 0.50f))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
@@ -5557,14 +5229,15 @@ private fun DownloadsFeaturedCard(
             Row(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(10.dp),
+                    .padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Box(
                     Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.5f))
+                        .background(MizukiPlayerTokens.Glass)
+                        .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
                         .clickable {
                             task.localPath?.let {
                                 com.r3ap3redit.anisurgex.utils.openDirectory(it)
@@ -5578,7 +5251,8 @@ private fun DownloadsFeaturedCard(
                     Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.5f))
+                        .background(MizukiPlayerTokens.Glass)
+                        .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
                         .clickable { showConfirm = true },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -5586,55 +5260,66 @@ private fun DownloadsFeaturedCard(
                 }
             }
 
-            // Bottom title + play
-            Row(
-                Modifier
-                    .align(Alignment.BottomStart)
+            // Bottom floating liquid frosted glass panel
+            Box(
+                modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    .align(Alignment.BottomCenter)
+                    .padding(12.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(MizukiPlayerTokens.Glass)
+                    .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(18.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        task.title,
-                        color = Color.White,
-                        fontSize = if (mobile) 17.sp else 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        lineHeight = if (mobile) 22.sp else 26.sp,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        buildString {
-                            append("Episode ${task.episodeNumber}")
-                            if (task.localSizeBytes > 0L) {
-                                append("  ·  ")
-                                append(com.r3ap3redit.anisurgex.utils.formatFileSize(task.localSizeBytes))
-                            }
-                            append("  ·  Ready offline")
-                        },
-                        color = Color.White.copy(alpha = 0.75f),
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Box(
-                    Modifier
-                        .size(if (mobile) 48.dp else 52.dp)
-                        .clip(CircleShape)
-                        .background(Color.White)
-                        .clickable(onClick = ::play),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(
-                        Icons.Default.PlayArrow,
-                        contentDescription = "Play",
-                        tint = Color.Black,
-                        modifier = Modifier.size(28.dp).offset(x = 1.dp),
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            task.title,
+                            color = Color.White,
+                            fontSize = if (mobile) 16.sp else 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            buildString {
+                                append("Episode ${task.episodeNumber}")
+                                if (task.localSizeBytes > 0L) {
+                                    append("  ·  ")
+                                    append(com.r3ap3redit.anisurgex.utils.formatFileSize(task.localSizeBytes))
+                                }
+                                append("  ·  Ready offline")
+                            },
+                            color = Color.White.copy(alpha = 0.75f),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .size(if (mobile) 46.dp else 50.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.White, Color(0xFFE2E8F0)),
+                                ),
+                            )
+                            .clickable(onClick = ::play),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.PlayArrow,
+                            contentDescription = "Play",
+                            tint = Color.Black,
+                            modifier = Modifier.size(26.dp).offset(x = 1.dp),
+                        )
+                    }
                 }
             }
         }
@@ -5702,9 +5387,8 @@ private fun DownloadsReadyCard(
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
     var showConfirm by remember(task.id) { mutableStateOf(false) }
-    // Match Continue Watching card proportions
-    val cardW = if (mobile) 176.dp else 210.dp
-    val corner = if (mobile) 14.dp else 12.dp
+    val cardW = if (mobile) 180.dp else 220.dp
+    val corner = if (mobile) 16.dp else 16.dp
     val scale by animateFloatAsState(
         if (hovered) 1.02f else 1f,
         tween(160),
@@ -5726,9 +5410,12 @@ private fun DownloadsReadyCard(
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .clip(RoundedCornerShape(corner))
+                .background(MizukiPlayerTokens.Glass)
                 .border(
-                    1.dp,
-                    Color.White.copy(alpha = if (hovered) 0.16f else 0.08f),
+                    BorderStroke(
+                        1.dp,
+                        if (hovered) MizukiPlayerTokens.BorderBright else MizukiPlayerTokens.Border,
+                    ),
                     RoundedCornerShape(corner),
                 ),
         ) {
@@ -5740,17 +5427,17 @@ private fun DownloadsReadyCard(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                Box(Modifier.fillMaxSize().background(AppColors.surfaceVariant))
+                Box(Modifier.fillMaxSize().background(MizukiPlayerTokens.Glass))
             }
             // Gradient foot
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(52.dp)
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
+                            listOf(Color.Transparent, Color(0xE8050508)),
                         ),
                     ),
             )
@@ -5765,8 +5452,9 @@ private fun DownloadsReadyCard(
                     .align(Alignment.TopStart)
                     .padding(8.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                    .background(DownloadsReadyGreen.copy(alpha = 0.16f))
+                    .border(0.5.dp, DownloadsReadyGreen.copy(alpha = 0.40f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
             )
             Text(
                 "EP ${task.episodeNumber}",
@@ -5777,7 +5465,8 @@ private fun DownloadsReadyCard(
                     .align(Alignment.BottomStart)
                     .padding(8.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(Color.Black.copy(alpha = 0.5f))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
                     .padding(horizontal = 7.dp, vertical = 3.dp),
             )
             if (hovered || mobile) {
@@ -5808,7 +5497,8 @@ private fun DownloadsReadyCard(
                         Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.55f))
+                            .background(MizukiPlayerTokens.Glass)
+                            .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
                             .clickable(onClick = onFolder),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -5818,7 +5508,8 @@ private fun DownloadsReadyCard(
                         Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.55f))
+                            .background(MizukiPlayerTokens.Glass)
+                            .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
                             .clickable { showConfirm = true },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -5831,11 +5522,11 @@ private fun DownloadsReadyCard(
         Text(
             task.title,
             color = AppColors.text.copy(alpha = 0.92f),
-            fontSize = if (mobile) 12.sp else 13.sp,
+            fontSize = if (mobile) 12.5.sp else 13.5.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            fontWeight = FontWeight.Medium,
-            lineHeight = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            lineHeight = 16.sp,
         )
         Spacer(Modifier.height(2.dp))
         Text(
@@ -5847,7 +5538,7 @@ private fun DownloadsReadyCard(
                 }
             },
             color = AppColors.textDim,
-            fontSize = 11.sp,
+            fontSize = 11.5.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -5882,19 +5573,26 @@ private fun DownloadActiveCard(task: DownloadTask) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (hovered) AppColors.surfaceVariant else AppColors.surface)
-            .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (hovered) MizukiPlayerTokens.GlassLight else MizukiPlayerTokens.Glass)
+            .border(
+                BorderStroke(
+                    1.dp,
+                    if (hovered) MizukiPlayerTokens.BorderBright else MizukiPlayerTokens.Border,
+                ),
+                RoundedCornerShape(18.dp),
+            )
             .hoverable(inter)
-            .padding(12.dp),
+            .padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
-                .size(width = 72.dp, height = 96.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(AppColors.surfaceVariant),
+                .size(width = 68.dp, height = 92.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MizukiPlayerTokens.Glass)
+                .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(12.dp)),
         ) {
             task.coverImage?.let {
                 AsyncImage(
@@ -5909,8 +5607,8 @@ private fun DownloadActiveCard(task: DownloadTask) {
             Text(
                 task.title,
                 color = AppColors.text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -5925,10 +5623,10 @@ private fun DownloadActiveCard(task: DownloadTask) {
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(4.dp)
+                    .height(5.dp)
                     .clip(CircleShape),
                 color = if (task.isPaused) AppColors.textMuted else AppColors.accent,
-                trackColor = AppColors.border,
+                trackColor = Color.White.copy(alpha = 0.08f),
             )
             Spacer(Modifier.height(6.dp))
             Row(
@@ -5952,13 +5650,13 @@ private fun DownloadActiveCard(task: DownloadTask) {
                 )
                 Text(
                     "${(progress * 100).toInt()}%",
-                    color = AppColors.textMuted,
+                    color = AppColors.text.copy(alpha = 0.85f),
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.Bold,
                 )
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             DownloadIconBtn(
                 icon = if (task.isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
                 label = if (task.isPaused) "Resume" else "Pause",
@@ -5998,10 +5696,13 @@ private fun DownloadFailedCard(task: DownloadTask) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(AppColors.surface)
-            .border(1.dp, Color(0xFFFF6B6B).copy(alpha = 0.25f), RoundedCornerShape(16.dp))
-            .padding(12.dp),
+            .clip(RoundedCornerShape(18.dp))
+            .background(MizukiPlayerTokens.Glass)
+            .border(
+                BorderStroke(1.dp, AppColors.error.copy(alpha = 0.35f)),
+                RoundedCornerShape(18.dp),
+            )
+            .padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -6009,7 +5710,8 @@ private fun DownloadFailedCard(task: DownloadTask) {
             Modifier
                 .size(width = 56.dp, height = 74.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(AppColors.surfaceVariant),
+                .background(MizukiPlayerTokens.Glass)
+                .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(10.dp)),
         ) {
             task.coverImage?.let {
                 AsyncImage(
@@ -6024,8 +5726,8 @@ private fun DownloadFailedCard(task: DownloadTask) {
             Text(
                 task.title,
                 color = AppColors.text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -6038,7 +5740,7 @@ private fun DownloadFailedCard(task: DownloadTask) {
             Text(
                 task.status.removePrefix("Failed").trim().trimStart(':', '-', ' ')
                     .ifBlank { "Download failed" },
-                color = Color(0xFFFF6B6B),
+                color = AppColors.error,
                 fontSize = 11.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -6047,7 +5749,7 @@ private fun DownloadFailedCard(task: DownloadTask) {
         DownloadIconBtn(
             icon = Icons.Default.Close,
             label = "Remove",
-            tint = Color(0xFFFF6B6B),
+            tint = AppColors.error,
             onClick = { showConfirm = true },
         )
     }
@@ -6077,9 +5779,9 @@ private fun DownloadSeriesCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(AppColors.surface)
-            .border(1.dp, AppColors.border, RoundedCornerShape(18.dp)),
+            .clip(RoundedCornerShape(20.dp))
+            .background(MizukiPlayerTokens.Glass)
+            .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(20.dp)),
     ) {
         Row(
             modifier = Modifier
@@ -6092,7 +5794,8 @@ private fun DownloadSeriesCard(
                 Modifier
                     .size(56.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(AppColors.surfaceVariant),
+                    .background(MizukiPlayerTokens.Glass)
+                    .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(12.dp)),
             ) {
                 group.coverImage?.let {
                     AsyncImage(
@@ -6108,7 +5811,7 @@ private fun DownloadSeriesCard(
                     group.title,
                     color = AppColors.text,
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -6126,7 +5829,20 @@ private fun DownloadSeriesCard(
             }
         }
 
-        Box(Modifier.fillMaxWidth().height(1.dp).background(AppColors.border))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.08f),
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
+        )
 
         group.tasks.forEachIndexed { index, task ->
             DownloadSeriesEpisodeRow(
@@ -6137,9 +5853,9 @@ private fun DownloadSeriesCard(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 84.dp)
+                        .padding(start = 76.dp)
                         .height(1.dp)
-                        .background(AppColors.border.copy(alpha = 0.5f)),
+                        .background(Color.White.copy(alpha = 0.04f)),
                 )
             }
         }
@@ -6177,8 +5893,9 @@ private fun DownloadSeriesEpisodeRow(
         Box(
             Modifier
                 .size(width = 48.dp, height = 64.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(AppColors.surfaceVariant),
+                .clip(RoundedCornerShape(10.dp))
+                .background(MizukiPlayerTokens.Glass)
+                .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(10.dp)),
         ) {
             task.coverImage?.let {
                 AsyncImage(
@@ -6192,7 +5909,7 @@ private fun DownloadSeriesEpisodeRow(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.55f))
+                    .background(Color.Black.copy(alpha = 0.65f))
                     .padding(vertical = 2.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -6210,7 +5927,7 @@ private fun DownloadSeriesEpisodeRow(
                 "Episode ${task.episodeNumber}",
                 color = AppColors.text,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(2.dp))
             Text(
@@ -6225,7 +5942,7 @@ private fun DownloadSeriesEpisodeRow(
                 },
                 color = when {
                     finished -> DownloadsReadyGreen
-                    failed -> Color(0xFFFF6B6B)
+                    failed -> AppColors.error
                     else -> AppColors.textDim
                 },
                 fontSize = 12.sp,
@@ -6234,14 +5951,14 @@ private fun DownloadSeriesEpisodeRow(
                 Spacer(Modifier.height(6.dp))
                 LinearProgressIndicator(
                     progress = { progress },
-                    modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape),
+                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
                     color = AppColors.accent,
-                    trackColor = AppColors.border,
+                    trackColor = Color.White.copy(alpha = 0.08f),
                 )
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             when {
                 finished -> {
                     DownloadIconBtn(
@@ -6319,10 +6036,17 @@ private fun DownloadIconBtn(
             .clip(CircleShape)
             .background(
                 when {
-                    filled -> tint.copy(alpha = if (hovered) 0.24f else 0.14f)
-                    hovered -> AppColors.text.copy(alpha = 0.08f)
-                    else -> Color.Transparent
+                    filled -> tint.copy(alpha = if (hovered) 0.28f else 0.16f)
+                    hovered -> Color.White.copy(alpha = 0.12f)
+                    else -> Color.White.copy(alpha = 0.05f)
                 },
+            )
+            .border(
+                BorderStroke(
+                    0.5.dp,
+                    if (filled) tint.copy(alpha = 0.40f) else Color.White.copy(alpha = 0.10f),
+                ),
+                CircleShape,
             )
             .hoverable(inter)
             .clickable(onClick = onClick),
@@ -6332,7 +6056,7 @@ private fun DownloadIconBtn(
             imageVector = icon,
             contentDescription = label,
             tint = tint,
-            modifier = Modifier.size(if (filled) 20.dp else 18.dp),
+            modifier = Modifier.size(if (filled) 20.dp else 17.dp),
         )
     }
 }
@@ -6416,23 +6140,13 @@ private fun NeoHomeContent(
 
         // Trending - use AnimeCard (the app's best designed card from ref-inspired UI) for premium feel
         if (state.trendingWeek.isNotEmpty()) {
-            item(key = "neo-trending-header") { NeoSectionHeader("Trending This Week") }
             item(key = "neo-trending-row") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(
-                        items = state.trendingWeek.take(10)
-                    ) { item ->
-                        AnimeCard(
-                            item = item,
-                            modifier = Modifier.width(140.dp),
-                            showScore = showScore,
-                            onClick = { onAnimeClick(item.activeSlug) }
-                        )
-                    }
-                }
+                TopRankedAnimeSection(
+                    title = "Trending This Week",
+                    items = state.trendingWeek,
+                    onItemClick = { onAnimeClick(it.activeSlug) },
+                    showScore = showScore,
+                )
             }
             item(key = "neo-trending-spacer") { Spacer(Modifier.height(28.dp)) }
         }
@@ -6499,100 +6213,102 @@ private fun NeoHero(
     onInfo: () -> Unit
 ) {
     val img = item.bannerUrl?.takeIf { it.isNotBlank() } ?: item.imageUrl.takeIf { it.isNotBlank() } ?: ""
-    val scale = 1f  // animation removed to prevent potential recomposition jank / ANR in some scenarios; can be restored with stable layer update later
+    val model = if (img.isBlank()) null else if (img.startsWith("http")) img else "https://api.reanime.to/img/poster/$img"
 
+    // Inset artwork card with a floating glass info panel (distinct from the full-bleed hero layouts).
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(340.dp)
-            .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
+            .padding(top = 84.dp, start = 16.dp, end = 16.dp)
+            .height(400.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(28.dp))
     ) {
-        val model = if (img.isBlank()) null else if (img.startsWith("http")) img else "https://api.reanime.to/img/poster/$img"
         if (model != null) {
             AsyncImage(
                 model = model,
                 contentDescription = item.resolveDisplayTitle(),
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                    }
+                modifier = Modifier.fillMaxSize()
             )
         } else {
             Box(Modifier.fillMaxSize().background(AppColors.surfaceVariant))
         }
-
-        // Premium dark gradient + glass accent
         Box(
             Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0f to Color.Black.copy(0.25f),
-                        0.4f to Color.Black.copy(0.55f),
-                        0.75f to Color.Black.copy(0.88f),
-                        1f to Color.Black.copy(0.95f)
+                        0.35f to Color.Transparent,
+                        1f to Color.Black.copy(0.7f),
                     )
                 )
         )
 
         Column(
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(20.dp)
+                .align(Alignment.BottomCenter)
+                .padding(12.dp)
+                .fillMaxWidth()
+                .mizukiGlass(shape = RoundedCornerShape(20.dp))
+                .padding(16.dp)
         ) {
             Text(
                 item.resolveDisplayTitle(),
                 color = Color.White,
-                fontSize = 28.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 28.sp,
             )
-
             Spacer(Modifier.height(8.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                item.malScore?.let {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                item.malScore?.takeIf { it > 0 }?.let {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .background(Color.White.copy(0.15f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .background(MizukiPlayerTokens.Amber.copy(alpha = 0.20f), RoundedCornerShape(8.dp))
+                            .border(0.5.dp, MizukiPlayerTokens.Amber.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
                     ) {
-                        Icon(Icons.Filled.Star, null, tint = Color(0xFFFFD700), modifier = Modifier.size(14.dp))
+                        Icon(Icons.Filled.Star, null, tint = MizukiPlayerTokens.AmberSoft, modifier = Modifier.size(13.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(formatFloat(it.toDouble(), 1), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(formatFloat(it.toDouble(), 1), color = MizukiPlayerTokens.AmberSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Text(
                     listOfNotNull(item.year?.toString(), item.status).joinToString(" • "),
-                    color = Color.White.copy(0.7f),
-                    fontSize = 13.sp
+                    color = Color.White.copy(0.75f),
+                    fontSize = 12.5.sp
                 )
             }
-
-            Spacer(Modifier.height(16.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(
                     onClick = onWatch,
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
-                    shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = MizukiPlayerTokens.Amber, contentColor = Color.Black),
+                    shape = RoundedCornerShape(14.dp)
                 ) {
                     Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Watch Now", fontWeight = FontWeight.SemiBold)
+                    Text("Watch Now", fontWeight = FontWeight.Black)
                 }
-                OutlinedButton(
-                    onClick = onInfo,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Color.White.copy(0.5f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.10f))
+                        .border(BorderStroke(1.dp, MizukiPlayerTokens.BorderBright), RoundedCornerShape(14.dp))
+                        .clickable(onClick = onInfo),
                 ) {
-                    Text("More Info")
+                    Icon(Icons.Filled.Info, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("More Info", color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -6608,10 +6324,17 @@ private fun NeoSectionHeader(title: String, onMore: (() -> Unit)? = null) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, color = AppColors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        if (onMore != null) {
-            Text("See all", color = AppColors.accent, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clickable(onClick = onMore))
+        Column {
+            Box(
+                Modifier
+                    .width(28.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Brush.horizontalGradient(listOf(MizukiPlayerTokens.Amber, MizukiPlayerTokens.AmberSoft)))
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(title, color = AppColors.text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)
         }
+        if (onMore != null) MizukiSeeAllPill(onMore)
     }
 }
-// Cache invalidation comment to verify compilation status.

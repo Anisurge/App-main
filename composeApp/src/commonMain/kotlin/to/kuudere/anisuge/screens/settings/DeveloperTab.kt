@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -81,7 +81,7 @@ fun DeveloperTab(
             SettingsPageHeader(
                 title = "Developer",
                 subtitle = "Capture logs and submit debug sessions",
-                icon = Icons.Default.BugReport,
+                icon = Icons.Rounded.BugReport,
                 iconColor = Color(0xFF94A3B8),
             )
         }
@@ -178,7 +178,8 @@ private fun DebugFeedbackDialog(
 ) {
     AlertDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
-        containerColor = AppColors.surface,
+        shape = RoundedCornerShape(18.dp),
+        containerColor = Color(0xFF101116),
         titleContentColor = AppColors.text,
         textContentColor = AppColors.text,
         title = { Text("Submit Debug Session", fontWeight = FontWeight.Bold) },
@@ -267,6 +268,7 @@ private fun DebugFeedbackDialog(
             Button(
                 onClick = onSubmit,
                 enabled = !isSubmitting && whatDidYouDo.isNotBlank(),
+                shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AppColors.accent,
                     contentColor = AppColors.onAccent,
@@ -293,19 +295,14 @@ private fun SettingsCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    val cardShape = RoundedCornerShape(18.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 12.dp,
-                shape = RoundedCornerShape(20.dp),
-                ambientColor = Color.Black.copy(alpha = 0.50f),
-                spotColor = Color.Black.copy(alpha = 0.75f),
-            )
-            .clip(RoundedCornerShape(20.dp))
+            .clip(cardShape)
             .background(DockFrostCardBrush)
-            .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(20.dp))
-            .padding(18.dp),
+            .border(1.dp, DockFrostBorderBrush, cardShape)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         content()
@@ -317,8 +314,9 @@ private fun InfoRow(label: String, value: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = label, color = MUTED, fontSize = 12.sp)
-        Text(text = value, color = TEXT, fontSize = 12.sp)
+        Text(text = label, color = MUTED, fontSize = 13.sp)
+        Text(text = value, color = TEXT, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }

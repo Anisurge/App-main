@@ -13,7 +13,7 @@ import kotlinx.datetime.Clock
 import com.r3ap3redit.anisurgex.data.services.AuthService
 import com.r3ap3redit.anisurgex.data.services.SettingsStore
 
-enum class AuthMode { LOGIN, REGISTER, FORGOT_PASSWORD, RESET_PASSWORD, TOTP_CHALLENGE }
+enum class AuthMode { LOGIN, REGISTER, FORGOT_PASSWORD, RESET_PASSWORD, TOTP_CHALLENGE, QR_CODE }
 
 data class AuthUiState(
     val mode: AuthMode         = AuthMode.LOGIN,
@@ -54,6 +54,11 @@ class AuthViewModel(
             errorMessage = null,
             infoMessage = null,
         )
+        if (mode == AuthMode.QR_CODE) {
+            startTvPairing()
+        } else if (!_uiState.value.tvUsePasswordLogin && !com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform) {
+            stopTvPairing()
+        }
     }
 
     fun toggleMode() {
@@ -86,6 +91,9 @@ class AuthViewModel(
                 com.r3ap3redit.anisurgex.data.services.AnisurgeApi.setBaseUrl(saved)
                 _uiState.value = _uiState.value.copy(isCustomDomain = true, customDomainLabel = saved)
             }
+        }
+        if (authService.authState.value is com.r3ap3redit.anisurgex.data.models.SessionCheckResult.Expired) {
+            _uiState.value = _uiState.value.copy(infoMessage = "Session expired — please sign in again")
         }
     }
 
@@ -224,6 +232,10 @@ class AuthViewModel(
             _uiState.value = state.copy(isLoading = true, errorMessage = null, infoMessage = null)
             try {
                 when (state.mode) {
+                    AuthMode.QR_CODE -> {
+                        startTvPairing()
+                        _uiState.value = _uiState.value.copy(isLoading = false)
+                    }
                     AuthMode.LOGIN -> {
                         if (state.identifier.isBlank() || state.password.isBlank()) {
                             throw Exception("Please fill in all fields")

@@ -22,6 +22,30 @@
     native <methods>;
 }
 
+# ── libmpv (dev.jdtech.mpv) — Android video playback ─────────────────────────
+# The whole player runs on libmpv via JNI, and JNI crosses in BOTH directions:
+#
+#   Java → native : MPVLib.create/init/command/setPropertyString/... (native methods)
+#   native → Java : libmpv resolves MPVLib by its literal name with
+#                   FindClass("dev/jdtech/mpv/MPVLib") and invokes static callbacks
+#                   (event / eventProperty overloads / logMessage) plus the
+#                   EventObserver + LogObserver interfaces.
+#
+# Nothing in Kotlin calls those callbacks, so R8 treats them as unreachable and
+# strips or renames them — and renaming the class breaks the FindClass lookup
+# outright. Release builds then initialise mpv but never receive a single event,
+# so playback silently never starts. It's silent rather than a crash because every
+# MPVLib call in VideoPlayerSurface.kt is wrapped in runCatching {}.
+#
+# Debug builds are unaffected (isMinifyEnabled = false), which is the giveaway:
+# if video plays via :composeApp:installPhoneDebug but not in release, this is why.
+-keep class dev.jdtech.mpv.** { *; }
+-keepclassmembers class dev.jdtech.mpv.** { *; }
+-keepclasseswithmembernames class dev.jdtech.mpv.MPVLib {
+    native <methods>;
+}
+-dontwarn dev.jdtech.mpv.**
+
 # CloudStream library — keep all API classes for runtime plugin loading
 -keep class com.lagradost.cloudstream3.** { *; }
 -keep class com.lagradost.api.** { *; }

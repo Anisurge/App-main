@@ -107,12 +107,10 @@ data class SettingsUiState(
     val playerUtilities: PlayerUtilitySettings = PlayerUtilitySettings.DEFAULT,
     val floatingBottomNav: Boolean = true,
     val liquidGlassBottomNav: Boolean = true,
-    val expandedHeroCarousel: Boolean = false,
     val quickActionMenu: Boolean = true,
     // Dantotsu / extra UI design tweaks
     val compactCards: Boolean = false,
     val showScoreBadges: Boolean = true,
-    val sleekHome: Boolean = false,
     val homeDesign: String = "classic",
     val appLocale: AppLocale = AppLocale.default,
     val preferRomajiAnimeTitles: Boolean = false,
@@ -595,15 +593,6 @@ class SettingsViewModel(
             }
         }
         viewModelScope.launch {
-            settingsStore.expandedHeroCarouselFlow.collect { v ->
-                _uiState.update {
-                    it.copy(
-                        expandedHeroCarousel = v
-                    )
-                }
-            }
-        }
-        viewModelScope.launch {
             settingsStore.homeDesignFlow.collect { v ->
                 _uiState.update { it.copy(homeDesign = v) }
             }
@@ -625,11 +614,6 @@ class SettingsViewModel(
         viewModelScope.launch {
             settingsStore.showScoreBadgesFlow.collect { v ->
                 _uiState.update { it.copy(showScoreBadges = v) }
-            }
-        }
-        viewModelScope.launch {
-            settingsStore.sleekHomeFlow.collect { v ->
-                _uiState.update { it.copy(sleekHome = v) }
             }
         }
         viewModelScope.launch {
@@ -1490,36 +1474,8 @@ class SettingsViewModel(
         viewModelScope.launch { settingsStore.setLiquidGlassBottomNav(enabled) }
     }
 
-    fun setExpandedHeroCarousel(enabled: Boolean) {
-        viewModelScope.launch { settingsStore.setExpandedHeroCarousel(enabled) }
-    }
-
     fun setHomeDesign(design: String) {
-        viewModelScope.launch {
-            settingsStore.setHomeDesign(design)
-            // Sync legacy flags for compatibility
-            when (design) {
-                "expanded" -> {
-                    settingsStore.setExpandedHeroCarousel(true)
-                    settingsStore.setSleekHome(false)
-                }
-
-                "minimalistic" -> {
-                    settingsStore.setExpandedHeroCarousel(false)
-                    settingsStore.setSleekHome(true)
-                }
-
-                "neo" -> {
-                    settingsStore.setExpandedHeroCarousel(false)
-                    settingsStore.setSleekHome(false)
-                }
-
-                else -> { // classic
-                    settingsStore.setExpandedHeroCarousel(false)
-                    settingsStore.setSleekHome(false)
-                }
-            }
-        }
+        viewModelScope.launch { settingsStore.setHomeDesign(design) }
     }
 
     fun setQuickActionMenu(enabled: Boolean) {
@@ -1532,10 +1488,6 @@ class SettingsViewModel(
 
     fun setShowScoreBadges(enabled: Boolean) {
         viewModelScope.launch { settingsStore.setShowScoreBadges(enabled) }
-    }
-
-    fun setSleekHome(enabled: Boolean) {
-        viewModelScope.launch { settingsStore.setSleekHome(enabled) }
     }
 
     fun setAppLocale(locale: AppLocale) {

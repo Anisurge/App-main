@@ -51,6 +51,7 @@ fun Modifier.tvFocusableClick(
     scaleOnFocus: Float = TvTheme.focusScale,
     focusRequester: FocusRequester? = null,
     focusProps: (FocusProperties.() -> Unit)? = null,
+    interactionSource: MutableInteractionSource? = null,
     /**
      * Optional forced D-pad jumps when Compose focus search fails across
      * [focusGroup] boundaries (e.g. TV rail → home content). Return true if handled.
@@ -59,7 +60,7 @@ fun Modifier.tvFocusableClick(
     onClick: () -> Unit,
 ): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
-    val interactionSource = remember { MutableInteractionSource() }
+    val effectiveInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
     val ring = focusColor ?: TvTheme.focusRingColor()
     val glow = glowColor ?: TvTheme.focusGlowColor()
     val scale by animateFloatAsState(
@@ -108,10 +109,10 @@ fun Modifier.tvFocusableClick(
                 else -> false
             }
         }
-        .focusable(enabled = enabled, interactionSource = interactionSource)
+        .focusable(enabled = enabled, interactionSource = effectiveInteractionSource)
         .clickable(
             enabled = enabled,
-            interactionSource = interactionSource,
+            interactionSource = effectiveInteractionSource,
             indication = null,
             onClick = onClick,
         )

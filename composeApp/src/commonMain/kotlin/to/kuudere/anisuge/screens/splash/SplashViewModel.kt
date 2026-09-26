@@ -45,39 +45,48 @@ class SplashViewModel(
     private fun performInitialChecks() = viewModelScope.launch {
         _status.value = "Starting…"
 
-        // Warm / returning users: valid local tokens → leave splash immediately.
-        // Network verify + update check continue in the background (do not block UI).
+        // Always hold on splash for at least 2 seconds so the user actually sees it.
+        val startMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        fun remainingMs(): Long = (2_000L - (kotlinx.datetime.Clock.System.now().toEpochMilliseconds() - startMs)).coerceAtLeast(0L)
+
         val stored = runCatching { sessionStore.get() }.getOrNull()
-        if (stored != null &&
-            sessionStore.isValid(stored) &&
-            !sessionStore.requiresBffRelogin(stored)
-        ) {
-            _status.value = "Welcome back"
-            _destination.value = SplashDestination.GoHome
-            viewModelScope.launch {
-                runCatching { withTimeout(12_000) { authService.checkSession() } }
-            }
-            viewModelScope.launch {
-                runCatching { withTimeout(12_000) { updateService.checkUpdate() } }
-            }
+        if (stored == null) {
+            _status.value = "Welcome"
+            kotlinx.coroutines.delay(remainingMs())
+            _destination.value = SplashDestination.GoAuth
             return@launch
         }
 
-        // First open / expired / no session: verify quickly, never wait on updates.
+        if (sessionStore.requiresBffRelogin(stored) || !sessionStore.isValid(stored)) {
+            sessionStore.clear()
+            _status.value = "Session expired"
+            kotlinx.coroutines.delay(remainingMs())
+            _destination.value = SplashDestination.GoAuth
+            return@launch
+        }
+
+        // We have a stored session: verify validity with server
         _status.value = "Checking session…"
         val authResult = runCatching {
-            withTimeout(10_000) { authService.checkSession() }
+            withTimeout(4_000L) { authService.checkSession() }
         }.getOrElse { authService.authState.value }
 
-        // Update check is non-blocking — forced update UI can open after home if needed.
-        viewModelScope.launch {
+        // Update check is non-blocking — run on appScope so it's not cancelled when splash closes
+        com.r3ap3redit.anisurgex.AppComponent.appScope.launch {
             runCatching { withTimeout(12_000) { updateService.checkUpdate() } }
         }
+
+        // Ensure minimum display time is always respected.
+        kotlinx.coroutines.delay(remainingMs())
 
         _status.value = "Ready"
         _destination.value = when (authResult) {
             is SessionCheckResult.Valid -> SplashDestination.GoHome
             is SessionCheckResult.NetworkError -> SplashDestination.GoHomeOffline
+            is SessionCheckResult.Expired, is SessionCheckResult.NoSession -> {
+                sessionStore.clear()
+                SplashDestination.GoAuth
+            }
             else -> SplashDestination.GoAuth
         }
     }

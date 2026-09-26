@@ -129,6 +129,8 @@ data class WatchUiState(
     val syncSnackbar: String? = null,
     val berriesToast: String? = null,
     val reportSnackbar: String? = null,
+    /** One-tap playback report dialog (sanitized diagnostics snapshot). */
+    val playbackReportOpen: Boolean = false,
     val servers: List<ServerInfo> = emptyList(),
     /** Preferences → Include Hentai. */
     val includeHentai: Boolean = false,
@@ -3154,6 +3156,31 @@ class WatchViewModel(
             val ok = infoService.reportMegaplayMissing(anilistId, episode)
             _uiState.update {
                 it.copy(reportSnackbar = if (ok) "MegaPlay report sent" else "MegaPlay report failed")
+            }
+        }
+    }
+
+    fun openPlaybackReport() {
+        _uiState.update { it.copy(playbackReportOpen = true, showSettingsOverlay = false) }
+    }
+
+    fun dismissPlaybackReport() {
+        _uiState.update { it.copy(playbackReportOpen = false) }
+    }
+
+    /** [sanitizedReport] must already be scrubbed (see [PlaybackReport]) — it is sent verbatim. */
+    fun submitPlaybackReport(sanitizedReport: String) {
+        _uiState.update { it.copy(playbackReportOpen = false, reportSnackbar = "Sending playback report...") }
+        viewModelScope.launch {
+            val result = com.r3ap3redit.anisurgex.AppComponent.bffCrashReportService.sendPlaybackReport(
+                reportText = sanitizedReport,
+                deviceModel = com.r3ap3redit.anisurgex.platform.PlatformName,
+                osVersion = "",
+                appVersion = "${com.r3ap3redit.anisurgex.platform.AppVersion} (${com.r3ap3redit.anisurgex.platform.AppBuildNumber})",
+            )
+            _uiState.update {
+                it.copy(reportSnackbar = if (result.isSuccess) "Playback report sent — thank you"
+                else "Couldn't send report (${result.exceptionOrNull()?.message?.take(80) ?: "unknown error"}) — try Copy instead")
             }
         }
     }

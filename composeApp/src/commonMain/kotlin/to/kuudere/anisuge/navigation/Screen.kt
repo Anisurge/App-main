@@ -90,4 +90,10 @@ sealed class Screen(val route: String) {
             const val route = "update?next={next}"
         }
     }
+    /** One-time post-update reveal shown when the app was just updated to a newer build. */
+    data class WhatsNew(val nextRoute: String) : Screen("whats-new?next=${nextRoute.replace("/", "_")}") {
+        companion object {
+            const val route = "whats-new?next={next}"
+        }
+    }
 }

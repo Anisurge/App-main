@@ -48,12 +48,14 @@ class GamesViewModel(
                     if (token == null) {
                         lastSessionToken = null
                         state = state.copy(
+                            isSignedIn = false,
                             loading = false,
                             status = null,
                             error = null,
                         )
                         return@collect
                     }
+                    state = state.copy(isSignedIn = true)
                     if (token != lastSessionToken || state.status == null) {
                         lastSessionToken = token
                         loadStatus(quiet = state.status != null)
@@ -69,11 +71,11 @@ class GamesViewModel(
     fun ensureLoaded() {
         viewModelScope.launch {
             val token = sessionStore.get()?.anisurgeToken?.takeIf { it.isNotBlank() }
+            val signedIn = token != null
+            state = state.copy(isSignedIn = signedIn)
             if (token == null) {
-                // Session still restoring — keep quiet; sessionFlow will fire load.
-                if (state.status == null) {
-                    state = state.copy(loading = true, error = null)
-                }
+                // Not signed in — clear loading so lobby can be viewed
+                state = state.copy(loading = false, error = null)
                 return@launch
             }
             lastSessionToken = token
@@ -89,18 +91,17 @@ class GamesViewModel(
             if (!quiet) state = state.copy(loading = true, error = null)
             bffGamesService.fetchStatus().fold(
                 onSuccess = { status ->
-                    state = state.copy(loading = false, status = status, error = null)
+                    state = state.copy(loading = false, isSignedIn = true, status = status, error = null)
                 },
                 onFailure = { e ->
                     val msg = e.message.orEmpty()
                     val notSignedIn = msg.contains("Not signed in", ignoreCase = true) ||
                         msg.contains("Missing Anisurge", ignoreCase = true)
-                    // If JWT vanished mid-flight, sessionFlow will reload — don't sticky-error.
                     if (notSignedIn) {
-                        val stillSignedIn = sessionStore.get()?.anisurgeToken?.isNotBlank() == true
                         state = state.copy(
-                            loading = stillSignedIn && state.status == null,
-                            error = if (stillSignedIn) msg else null,
+                            loading = false,
+                            isSignedIn = false,
+                            error = null,
                         )
                     } else {
                         state = state.copy(loading = false, error = msg.ifBlank { "Failed to load games" })
@@ -222,7 +223,6 @@ class GamesViewModel(
                     )
                     if (ended) {
                         loadStatus(quiet = true)
-                        hideMinesAfterFlash(mines.gameId)
                     }
                 },
                 onFailure = { e -> fail(e.message) },
@@ -259,28 +259,12 @@ class GamesViewModel(
                         },
                     )
                     loadStatus(quiet = true)
-                    hideMinesAfterFlash(mines.gameId)
                 },
                 onFailure = { e -> fail(e.message) },
             )
         }
     }
 
-    /** Briefly show mine locations (minesweeper-style), then hide. */
-    private fun hideMinesAfterFlash(gameId: String) {
-        viewModelScope.launch {
-            delay(900)
-            val current = state.minesState
-            if (current?.gameId == gameId && current.flashMines) {
-                state = state.copy(
-                    minesState = current.copy(
-                        flashMines = false,
-                        mineTiles = emptySet(),
-                    ),
-                )
-            }
-        }
-    }
 
     fun startCrash(bet: Int) {
         state = state.copy(busyAction = "crash-start", crashState = null, crashResult = null, error = null)
@@ -357,12 +341,16 @@ class GamesViewModel(
         viewModelScope.launch {
             bffGamesService.answerHigherLower(game.gameId, answer).fold(
                 onSuccess = { result ->
+                    val actualScore = result.actual.filter { it.isDigit() }.toIntOrNull()
+                    val resolvedNext = (result.next ?: game.next).let { item ->
+                        if (actualScore != null) item.copy(score = actualScore) else item
+                    }
                     state = state.copy(
                         busyAction = null,
                         higherLowerResult = result,
                         higherLowerState = game.copy(
                             current = result.current,
-                            next = result.next ?: result.next ?: game.next,
+                            next = resolvedNext,
                             streak = result.streak,
                             state = result.state,
                         ),
@@ -632,6 +620,7 @@ data class TriviaGameState(
 
 data class GamesUiState(
     val loading: Boolean = true,
+    val isSignedIn: Boolean = false,
     val status: BffGameStatusResponse? = null,
     val error: String? = null,
     val toast: String? = null,

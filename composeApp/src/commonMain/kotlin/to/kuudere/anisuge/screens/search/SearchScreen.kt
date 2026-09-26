@@ -7,8 +7,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +32,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import com.r3ap3redit.anisurgex.theme.MizukiUi
+import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.geometry.Offset as GeomOffset
@@ -95,12 +103,12 @@ fun SearchScreen(
     }
 
     Scaffold(
-        containerColor = AppColors.background
+        containerColor = Color.Transparent
     ) { paddingValues ->
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .background(AppColors.background)
+                .background(MizukiUi.Black)
                 // Respect status bar / scaffold insets (Search previously ignored paddingValues).
                 .padding(paddingValues)
         ) {
@@ -126,7 +134,25 @@ fun SearchScreen(
                     horizontalArrangement = Arrangement.spacedBy(itemSpacing),
                     verticalArrangement = Arrangement.spacedBy(itemSpacing)
                 ) {
-                    // 1. iOS Search Bar
+                    // 0. Page title
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Column(Modifier.padding(top = 6.dp, bottom = 2.dp)) {
+                            Text(
+                                "Discover",
+                                color = MizukiUi.LabelPrimary,
+                                fontSize = 30.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.8).sp,
+                            )
+                            Text(
+                                "Search anime, browse genres and trending picks",
+                                color = MizukiUi.LabelSecondary,
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
+
+                    // 1. Search Bar
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         IosSearchBar(
                             value = state.keyword,
@@ -180,32 +206,51 @@ fun SearchScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 8.dp, bottom = 4.dp),
+                                .padding(top = 12.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = if (state.keyword.isNotBlank() || hasActiveFilters(state)) strings.search else "Spotlight",
-                                color = AppColors.text,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(
+                                    Modifier
+                                        .width(3.5.dp)
+                                        .height(18.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(MizukiUi.Blue)
+                                )
+                                Text(
+                                    text = if (state.keyword.isNotBlank() || hasActiveFilters(state)) strings.search else "Spotlight",
+                                    color = MizukiUi.LabelPrimary,
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.3).sp
+                                )
+                            }
 
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(AppColors.accent.copy(alpha = 0.15f))
-                                    .border(0.5.dp, AppColors.accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .mizukiGlass(shape = MizukiUi.CornerPill)
+                                    .padding(horizontal = 12.dp, vertical = 5.dp)
                             ) {
-                                Text(
-                                    text = strings.resultsCount(
-                                        if (state.total > 0) state.total else state.results.size
-                                    ),
-                                    color = AppColors.accent,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(MizukiUi.Blue)
+                                    )
+                                    Text(
+                                        text = strings.resultsCount(
+                                            if (state.total > 0) state.total else state.results.size
+                                        ),
+                                        color = MizukiUi.LabelPrimary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
                         }
                     }
@@ -227,45 +272,50 @@ fun SearchScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 36.dp),
+                                    .padding(vertical = 48.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .mizukiGlass(shape = RoundedCornerShape(24.dp))
+                                        .padding(vertical = 30.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp),
                                 ) {
                                     Box(
                                         modifier = Modifier
                                             .size(64.dp)
                                             .clip(CircleShape)
-                                            .background(AppColors.surfaceVariant)
-                                            .border(0.5.dp, AppColors.border, CircleShape),
+                                            .background(MizukiUi.SurfaceElevated)
+                                            .border(BorderStroke(0.5.dp, MizukiUi.Separator), CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Search,
                                             contentDescription = null,
-                                            tint = AppColors.textMuted,
+                                            tint = MizukiUi.LabelSecondary,
                                             modifier = Modifier.size(28.dp),
                                         )
                                     }
                                     Text(
                                         text = strings.noResultsFound,
-                                        color = AppColors.text,
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        color = MizukiUi.LabelPrimary,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = (-0.2).sp
                                     )
                                     Text(
                                         text = strings.tryAdjustingFilters,
-                                        color = AppColors.textMuted,
+                                        color = MizukiUi.LabelSecondary,
                                         fontSize = 13.sp,
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier.padding(horizontal = 32.dp),
                                     )
                                     Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(AppColors.accent)
+                                            .clip(MizukiUi.CornerInput)
+                                            .background(MizukiUi.Blue)
                                             .clickable { viewModel.clearFilters(); viewModel.onKeywordChange("") }
                                             .padding(horizontal = 18.dp, vertical = 10.dp)
                                     ) {
@@ -273,7 +323,7 @@ fun SearchScreen(
                                             text = "Reset Search",
                                             color = AppColors.onAccent,
                                             fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                     }
                                 }
@@ -338,6 +388,30 @@ private fun IosSearchBar(
     activeFilterCount: Int
 ) {
     val strings = LocalAppStrings.current
+    var isFocused by remember { mutableStateOf(false) }
+    val interClear = remember { MutableInteractionSource() }
+    val clearHovered by interClear.collectIsHoveredAsState()
+    val interFilter = remember { MutableInteractionSource() }
+    val filterHovered by interFilter.collectIsHoveredAsState()
+    val filterPressed by interFilter.collectIsPressedAsState()
+    val filterScale by animateFloatAsState(
+        targetValue = when {
+            filterPressed -> 0.92f
+            filterHovered -> 1.04f
+            else -> 1.0f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "searchFilterScale",
+    )
+
+    val searchBarBorder = BorderStroke(
+        0.5.dp,
+        if (isFocused) MizukiUi.Blue else MizukiUi.Separator
+    )
+
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -348,10 +422,12 @@ private fun IosSearchBar(
                 modifier = Modifier
                     .weight(1f)
                     .height(52.dp)
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(AppColors.surface)
-                    .border(0.5.dp, AppColors.border, RoundedCornerShape(26.dp))
-                    .padding(horizontal = 16.dp),
+                    .mizukiGlass(shape = RoundedCornerShape(999.dp))
+                    .then(
+                        if (isFocused) Modifier.border(1.dp, MizukiUi.Blue.copy(alpha = 0.75f), RoundedCornerShape(999.dp))
+                        else Modifier
+                    )
+                    .padding(horizontal = 18.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 Row(
@@ -361,27 +437,33 @@ private fun IosSearchBar(
                     Icon(
                         Icons.Default.Search,
                         contentDescription = null,
-                        tint = AppColors.textMuted,
-                        modifier = Modifier.size(20.dp)
+                        tint = if (isFocused) MizukiUi.Blue else MizukiUi.LabelSecondary,
+                        modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(10.dp))
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                         if (value.isEmpty()) {
                             Text(
-                                text = "Search anime...",
-                                color = AppColors.textMuted,
+                                text = "Search anime, studios, genres…",
+                                color = MizukiUi.LabelTertiary,
                                 fontSize = 15.sp
                             )
                         }
                         BasicTextField(
                             value = value,
                             onValueChange = onValueChange,
-                            modifier = Modifier.fillMaxWidth(),
-                            textStyle = TextStyle(color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onFocusChanged { isFocused = it.isFocused },
+                            textStyle = TextStyle(
+                                color = MizukiUi.LabelPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            ),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                             singleLine = true,
-                            cursorBrush = SolidColor(AppColors.accent)
+                            cursorBrush = SolidColor(MizukiUi.Blue)
                         )
                     }
 
@@ -389,17 +471,22 @@ private fun IosSearchBar(
                         Spacer(Modifier.width(8.dp))
                         Box(
                             modifier = Modifier
-                                .size(24.dp)
+                                .size(20.dp)
                                 .clip(CircleShape)
-                                .background(AppColors.surfaceVariant)
+                                .background(
+                                    if (clearHovered) MizukiUi.SurfaceInteractive
+                                    else MizukiUi.SurfaceElevated
+                                )
+                                .border(BorderStroke(0.5.dp, MizukiUi.Separator), CircleShape)
+                                .hoverable(interClear)
                                 .clickable { onValueChange("") },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 Icons.Default.Close,
                                 contentDescription = "Clear",
-                                tint = AppColors.textMuted,
-                                modifier = Modifier.size(14.dp)
+                                tint = MizukiUi.LabelSecondary,
+                                modifier = Modifier.size(11.dp)
                             )
                         }
                     }
@@ -408,21 +495,36 @@ private fun IosSearchBar(
 
             // Filter button
             val hasFilters = activeFilterCount > 0
+            val filterBorder = BorderStroke(
+                0.5.dp,
+                if (hasFilters) MizukiUi.Blue else MizukiUi.Separator
+            )
+            val filterBg = if (hasFilters) {
+                MizukiUi.Blue
+            } else if (filterHovered) {
+                MizukiUi.SurfaceInteractive
+            } else {
+                MizukiUi.SurfaceElevated
+            }
+
             Box(
                 modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = filterScale
+                        scaleY = filterScale
+                    }
                     .height(52.dp)
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(
-                        if (hasFilters) AppColors.accent.copy(alpha = 0.16f)
-                        else AppColors.surface
+                    .then(
+                        if (hasFilters) Modifier.clip(RoundedCornerShape(999.dp)).background(filterBg)
+                        else Modifier.mizukiGlass(shape = RoundedCornerShape(999.dp))
                     )
-                    .border(
-                        width = if (hasFilters) 1.dp else 0.5.dp,
-                        color = if (hasFilters) AppColors.accent.copy(alpha = 0.60f) else AppColors.border,
-                        shape = RoundedCornerShape(26.dp)
+                    .hoverable(interFilter)
+                    .clickable(
+                        interactionSource = interFilter,
+                        indication = null,
+                        onClick = onOpenFilters,
                     )
-                    .clickable(onClick = onOpenFilters)
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 18.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
@@ -432,12 +534,12 @@ private fun IosSearchBar(
                     Icon(
                         Icons.Default.Tune,
                         contentDescription = strings.filters,
-                        tint = if (hasFilters) AppColors.accent else AppColors.textMuted,
-                        modifier = Modifier.size(18.dp)
+                        tint = if (hasFilters) AppColors.onAccent else MizukiUi.LabelSecondary,
+                        modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = if (hasFilters) "$activeFilterCount" else "Filters",
-                        color = if (hasFilters) AppColors.accent else AppColors.textMuted,
+                        color = if (hasFilters) AppColors.onAccent else MizukiUi.LabelPrimary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -483,33 +585,62 @@ private fun IosCategoryPills(
         categories.forEach { cat ->
             val isSelected = isCategorySelected(cat, state)
             val resolvedColor = if (cat.activeColor != Color.Unspecified) cat.activeColor else AppColors.accent
-            val bg = if (isSelected) resolvedColor else AppColors.surface
-            val textColor = if (isSelected) Color.White else AppColors.text
-            val iconTint = if (isSelected) Color.White else resolvedColor
+            val inter = remember { MutableInteractionSource() }
+            val hovered by inter.collectIsHoveredAsState()
+            val isPressed by inter.collectIsPressedAsState()
+            val pillScale by animateFloatAsState(
+                targetValue = when {
+                    isPressed -> 0.92f
+                    isSelected -> 1.05f
+                    hovered -> 1.02f
+                    else -> 1.0f
+                },
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+                label = "searchCategoryPillScale",
+            )
+
+            val bg = if (isSelected) resolvedColor.copy(alpha = 0.22f)
+            else if (hovered) MizukiUi.SurfaceInteractive
+            else MizukiUi.SurfaceElevated
+
+            val border = BorderStroke(
+                if (isSelected) 1.dp else 0.5.dp,
+                if (isSelected) resolvedColor.copy(alpha = 0.75f) else MizukiUi.Separator
+            )
+
+            val textColor = if (isSelected) MizukiUi.LabelPrimary else MizukiUi.LabelSecondary
+            val iconTint = if (isSelected) resolvedColor else MizukiUi.LabelSecondary
 
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(22.dp))
+                    .graphicsLayer {
+                        scaleX = pillScale
+                        scaleY = pillScale
+                    }
+                    .clip(MizukiUi.CornerPill)
                     .background(bg)
-                    .border(
-                        width = if (isSelected) 0.dp else 0.5.dp,
-                        color = if (isSelected) Color.Transparent else AppColors.border,
-                        shape = RoundedCornerShape(22.dp)
-                    )
-                    .clickable { applyCategoryFilter(cat, viewModel) }
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                    .border(border, MizukiUi.CornerPill)
+                    .hoverable(inter)
+                    .clickable(
+                        interactionSource = inter,
+                        indication = null,
+                    ) { applyCategoryFilter(cat, viewModel) }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     if (cat.icon != null) {
                         Icon(
                             cat.icon,
                             contentDescription = null,
                             tint = iconTint,
-                            modifier = Modifier.size(14.dp),
+                            modifier = Modifier.size(15.dp),
                         )
                     }
                     Text(
@@ -578,23 +709,73 @@ private fun applyCategoryFilter(cat: CategoryPillData, viewModel: SearchViewMode
 private fun IosPresetCardsSection(
     viewModel: SearchViewModel
 ) {
+    val interPopular = remember { MutableInteractionSource() }
+    val popHovered by interPopular.collectIsHoveredAsState()
+    val popPressed by interPopular.collectIsPressedAsState()
+    val popScale by animateFloatAsState(
+        targetValue = when {
+            popPressed -> 0.94f
+            popHovered -> 1.03f
+            else -> 1.0f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "popCardScale",
+    )
+
+    val interMovies = remember { MutableInteractionSource() }
+    val movHovered by interMovies.collectIsHoveredAsState()
+    val movPressed by interMovies.collectIsPressedAsState()
+    val movScale by animateFloatAsState(
+        targetValue = when {
+            movPressed -> 0.94f
+            movHovered -> 1.03f
+            else -> 1.0f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "movCardScale",
+    )
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Popular Anime — orange/red flame gradient
+        // Popular Anime — flame ember bento card
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(120.dp)
+                .height(124.dp)
+                .graphicsLayer {
+                    scaleX = popScale
+                    scaleY = popScale
+                }
                 .clip(RoundedCornerShape(22.dp))
                 .background(
                     Brush.linearGradient(
-                        listOf(Color(0xFFFF6B00), Color(0xFFEF4444))
+                        listOf(
+                            Color(0xFFFF5722),
+                            Color(0xFFE63946),
+                            Color(0xFF9E0038)
+                        )
                     )
                 )
-                .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(22.dp))
-                .clickable {
+                .border(
+                    BorderStroke(
+                        1.dp,
+                        if (popHovered) Color.White.copy(alpha = 0.40f) else Color.White.copy(alpha = 0.22f)
+                    ),
+                    RoundedCornerShape(22.dp)
+                )
+                .hoverable(interPopular)
+                .clickable(
+                    interactionSource = interPopular,
+                    indication = null,
+                ) {
                     val current = viewModel.uiState.value
                     viewModel.applyPreset(
                         keyword = current.keyword,
@@ -618,7 +799,8 @@ private fun IosPresetCardsSection(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.18f)),
+                        .background(Color.Black.copy(alpha = 0.22f))
+                        .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -628,12 +810,20 @@ private fun IosPresetCardsSection(
                         modifier = Modifier.size(20.dp),
                     )
                 }
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.8f),
-                    modifier = Modifier.size(16.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.White.copy(alpha = 0.20f))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        "Trending",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
             Column(
                 modifier = Modifier.align(Alignment.BottomStart),
@@ -641,33 +831,51 @@ private fun IosPresetCardsSection(
                 Text(
                     "Popular",
                     color = Color.White,
-                    fontSize = 16.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.3).sp,
                 )
                 Text(
                     "Top Airings & Hits",
-                    color = Color.White.copy(alpha = 0.78f),
-                    fontSize = 11.sp,
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(top = 1.dp),
                 )
             }
         }
 
-        // Feature Movies — purple/indigo gradient
+        // Feature Movies — violet / indigo bento card
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(120.dp)
+                .height(124.dp)
+                .graphicsLayer {
+                    scaleX = movScale
+                    scaleY = movScale
+                }
                 .clip(RoundedCornerShape(22.dp))
                 .background(
                     Brush.linearGradient(
-                        listOf(Color(0xFF6366F1), Color(0xFF8B5CF6))
+                        listOf(
+                            Color(0xFF6366F1),
+                            Color(0xFF8B5CF6),
+                            Color(0xFF4338CA)
+                        )
                     )
                 )
-                .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(22.dp))
-                .clickable {
+                .border(
+                    BorderStroke(
+                        1.dp,
+                        if (movHovered) Color.White.copy(alpha = 0.40f) else Color.White.copy(alpha = 0.22f)
+                    ),
+                    RoundedCornerShape(22.dp)
+                )
+                .hoverable(interMovies)
+                .clickable(
+                    interactionSource = interMovies,
+                    indication = null,
+                ) {
                     val current = viewModel.uiState.value
                     val newFormat = if (current.selectedType == "Movie") null else "Movie"
                     viewModel.applyPreset(
@@ -692,7 +900,8 @@ private fun IosPresetCardsSection(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.18f)),
+                        .background(Color.Black.copy(alpha = 0.22f))
+                        .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -706,12 +915,13 @@ private fun IosPresetCardsSection(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .background(Color.White.copy(alpha = 0.20f))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 7.dp, vertical = 3.dp),
                 ) {
                     Text(
                         "Top",
                         color = Color.White,
-                        fontSize = 11.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -722,14 +932,14 @@ private fun IosPresetCardsSection(
                 Text(
                     "Movies",
                     color = Color.White,
-                    fontSize = 16.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.3).sp,
                 )
                 Text(
                     "High Rated Films",
-                    color = Color.White.copy(alpha = 0.78f),
-                    fontSize = 11.sp,
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(top = 1.dp),
                 )
@@ -750,18 +960,41 @@ private fun PresetCard(
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
+    val isPressed by inter.collectIsPressedAsState()
+    val cardScale by animateFloatAsState(
+        targetValue = when {
+            isPressed -> 0.94f
+            hovered -> 1.03f
+            else -> 1.0f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "presetCardScale",
+    )
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(AppColors.surface)
+            .graphicsLayer {
+                scaleX = cardScale
+                scaleY = cardScale
+            }
+            .clip(MizukiUi.CornerCard)
+            .background(if (hovered) MizukiUi.SurfaceElevated else MizukiUi.SurfaceGrouped)
             .border(
-                width = if (hovered) 1.dp else 0.5.dp,
-                color = if (hovered) AppColors.accent.copy(alpha = 0.50f) else AppColors.border,
-                shape = RoundedCornerShape(20.dp)
+                BorderStroke(
+                    0.5.dp,
+                    if (hovered) MizukiUi.Separator.copy(alpha = 0.35f) else MizukiUi.Separator
+                ),
+                MizukiUi.CornerCard
             )
             .hoverable(inter)
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = inter,
+                indication = null,
+                onClick = onClick,
+            )
             .padding(16.dp)
     ) {
         Column(
@@ -774,30 +1007,31 @@ private fun PresetCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
-                        .background(AppColors.surfaceVariant),
+                        .background(MizukiUi.SurfaceElevated)
+                        .border(BorderStroke(0.5.dp, MizukiUi.Separator), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
                         tint = iconColor,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
 
                 if (badgeText != null) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(AppColors.accent)
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .clip(MizukiUi.CornerSmall)
+                            .background(MizukiUi.Blue)
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = badgeText,
-                            color = AppColors.onAccent,
-                            fontSize = 11.sp,
+                            color = Color.White,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -807,14 +1041,14 @@ private fun PresetCard(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = title,
-                    color = AppColors.text,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.3).sp
+                    color = MizukiUi.LabelPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.2).sp
                 )
                 Text(
                     text = subtitle,
-                    color = AppColors.textMuted,
+                    color = MizukiUi.LabelSecondary,
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -844,6 +1078,19 @@ private fun IosDiscoverHeroBanner(
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
+    val isPressed by inter.collectIsPressedAsState()
+    val bannerScale by animateFloatAsState(
+        targetValue = when {
+            isPressed -> 0.96f
+            hovered -> 1.02f
+            else -> 1.0f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "heroBannerScale",
+    )
 
     Column(
         modifier = Modifier
@@ -853,8 +1100,8 @@ private fun IosDiscoverHeroBanner(
     ) {
         Text(
             text = "Spotlight",
-            color = AppColors.text,
-            fontSize = 20.sp,
+            color = MizukiUi.LabelPrimary,
+            fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-0.4).sp
         )
@@ -862,16 +1109,26 @@ private fun IosDiscoverHeroBanner(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(220.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(AppColors.surfaceVariant)
+                .height(230.dp)
+                .graphicsLayer {
+                    scaleX = bannerScale
+                    scaleY = bannerScale
+                }
+                .clip(MizukiUi.CornerCard)
+                .background(MizukiUi.SurfaceGrouped)
                 .border(
-                    width = if (hovered) 1.dp else 0.5.dp,
-                    color = if (hovered) AppColors.accent.copy(alpha = 0.50f) else AppColors.border,
-                    shape = RoundedCornerShape(24.dp)
+                    BorderStroke(
+                        0.5.dp,
+                        if (hovered) MizukiUi.Separator.copy(alpha = 0.35f) else MizukiUi.Separator
+                    ),
+                    MizukiUi.CornerCard
                 )
                 .hoverable(inter)
-                .clickable(onClick = onClick)
+                .clickable(
+                    interactionSource = inter,
+                    indication = null,
+                    onClick = onClick,
+                )
         ) {
             val url = when {
                 item.imageUrl.startsWith("http") -> item.imageUrl
@@ -886,26 +1143,7 @@ private fun IosDiscoverHeroBanner(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Center radial spotlight vignette
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.radialGradient(
-                            center = androidx.compose.ui.geometry.Offset(Float.MAX_VALUE / 2, Float.MAX_VALUE / 2 * 0.8f),
-                            radius = 800f,
-                            colorStops = arrayOf(
-                                0.0f to Color.Transparent,
-                                0.48f to Color.Transparent,
-                                0.82f to Color.Black.copy(alpha = 0.26f),
-                                1.0f to Color.Black.copy(alpha = 0.50f),
-                            ),
-                        )
-                    ),
-            )
-
-
-            // Gradient Overlay
+            // Ambient dark gradient overlay
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -913,22 +1151,23 @@ private fun IosDiscoverHeroBanner(
                         Brush.verticalGradient(
                             listOf(
                                 Color.Transparent,
-                                Color.Black.copy(alpha = 0.80f)
+                                Color(0x60000000),
+                                Color(0xE0050508)
                             )
                         )
                     )
             )
 
-            // Bottom info area
+            // Bottom floating panel
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
-                    .padding(14.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.Black.copy(alpha = 0.60f))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .padding(12.dp)
+                    .clip(MizukiUi.CornerInput)
+                    .background(MizukiUi.SurfaceGrouped.copy(alpha = 0.88f))
+                    .border(BorderStroke(0.5.dp, MizukiUi.Separator), MizukiUi.CornerInput)
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -940,9 +1179,9 @@ private fun IosDiscoverHeroBanner(
                     ) {
                         Text(
                             text = item.resolveDisplayTitle(),
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
+                            color = MizukiUi.LabelPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -959,20 +1198,32 @@ private fun IosDiscoverHeroBanner(
                             chips.forEach { chip ->
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(5.dp))
-                                        .background(Color.White.copy(alpha = 0.14f))
-                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                        .clip(MizukiUi.CornerSmall)
+                                        .background(MizukiUi.SurfaceElevated)
+                                        .border(BorderStroke(0.5.dp, MizukiUi.Separator), MizukiUi.CornerSmall)
+                                        .padding(horizontal = 7.dp, vertical = 2.5.dp),
                                 ) {
-                                    Text(chip, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        chip,
+                                        color = MizukiUi.LabelSecondary,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
                                 }
                             }
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .background(AppColors.accent.copy(alpha = 0.22f))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    .clip(MizukiUi.CornerSmall)
+                                    .background(MizukiUi.Blue.copy(alpha = 0.15f))
+                                    .border(BorderStroke(0.5.dp, MizukiUi.Blue.copy(alpha = 0.40f)), MizukiUi.CornerSmall)
+                                    .padding(horizontal = 7.dp, vertical = 2.5.dp),
                             ) {
-                                Text("Sub & Dub", color = AppColors.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Sub & Dub",
+                                    color = MizukiUi.Blue,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
                             }
                         }
                     }
@@ -980,26 +1231,29 @@ private fun IosDiscoverHeroBanner(
                     if ((item.score ?: 0) > 0) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFFFACC15).copy(alpha = 0.18f))
-                                .border(0.5.dp, Color(0xFFFACC15).copy(alpha = 0.40f), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 10.dp, vertical = 7.dp)
+                                .clip(MizukiUi.CornerSmall)
+                                .background(MizukiUi.Orange.copy(alpha = 0.15f))
+                                .border(BorderStroke(0.5.dp, MizukiUi.Orange.copy(alpha = 0.40f)), MizukiUi.CornerSmall)
+                                .padding(horizontal = 8.dp, vertical = 5.dp)
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
                                 Icon(
                                     Icons.Default.Star,
                                     contentDescription = null,
-                                    tint = Color(0xFFFACC15),
-                                    modifier = Modifier.size(14.dp)
+                                    tint = MizukiUi.Orange,
+                                    modifier = Modifier.size(13.dp)
                                 )
                                 Text(
                                     text = (item.score?.toDouble() ?: 0.0).let { d ->
                                         val i = d.toInt()
                                         if (d == i.toDouble()) "$i.0" else "${(d * 10).toInt() / 10.0}"
                                     },
-                                    color = Color(0xFFFACC15),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
+                                    color = MizukiUi.LabelPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
@@ -1016,11 +1270,14 @@ private fun ActiveFilterChipsRow(
     state: SearchUiState,
     viewModel: SearchViewModel
 ) {
+    val interClear = remember { MutableInteractionSource() }
+    val clearHovered by interClear.collectIsHoveredAsState()
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -1051,16 +1308,18 @@ private fun ActiveFilterChipsRow(
 
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(AppColors.surfaceVariant)
+                .clip(MizukiUi.CornerPill)
+                .background(if (clearHovered) MizukiUi.SurfaceInteractive else MizukiUi.SurfaceElevated)
+                .border(BorderStroke(0.5.dp, MizukiUi.Separator), MizukiUi.CornerPill)
+                .hoverable(interClear)
                 .clickable { viewModel.clearFilters() }
-                .padding(horizontal = 10.dp, vertical = 5.dp)
+                .padding(horizontal = 12.dp, vertical = 6.dp)
         ) {
             Text(
                 text = "Clear all",
-                color = AppColors.textMuted,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
+                color = MizukiUi.LabelSecondary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
             )
         }
     }
@@ -1070,20 +1329,25 @@ private fun ActiveFilterChipsRow(
 private fun ActiveChip(label: String, onRemove: () -> Unit) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(AppColors.accent.copy(alpha = 0.18f))
-            .border(0.5.dp, AppColors.accent.copy(alpha = 0.40f), RoundedCornerShape(14.dp))
+            .clip(MizukiUi.CornerPill)
+            .background(MizukiUi.Blue.copy(alpha = 0.15f))
+            .border(BorderStroke(0.5.dp, MizukiUi.Blue.copy(alpha = 0.5f)), MizukiUi.CornerPill)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(text = label, color = AppColors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(
+            text = label,
+            color = MizukiUi.Blue,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold
+        )
         Icon(
             imageVector = Icons.Default.Close,
             contentDescription = "Remove",
-            tint = AppColors.accent,
+            tint = MizukiUi.Blue,
             modifier = Modifier
-                .size(14.dp)
+                .size(13.dp)
                 .clickable(onClick = onRemove)
         )
     }
@@ -1108,7 +1372,7 @@ private fun IosFilterModalSheet(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.60f))
+                .background(Color.Black.copy(alpha = 0.65f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -1119,16 +1383,16 @@ private fun IosFilterModalSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 500.dp)
-                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .background(AppColors.surface)
-                    .border(0.5.dp, AppColors.border, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .widthIn(max = 520.dp)
+                    .clip(MizukiUi.CornerSheet)
+                    .background(MizukiUi.SurfaceGrouped)
+                    .border(BorderStroke(0.5.dp, MizukiUi.Separator), MizukiUi.CornerSheet)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {}
                     )
-                    .padding(20.dp),
+                    .padding(horizontal = 22.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Drag handle
@@ -1136,9 +1400,9 @@ private fun IosFilterModalSheet(
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
                         .width(36.dp)
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(AppColors.border)
+                        .height(4.dp)
+                        .clip(MizukiUi.CornerPill)
+                        .background(MizukiUi.SurfaceInteractive)
                 )
 
                 // Header
@@ -1149,24 +1413,27 @@ private fun IosFilterModalSheet(
                 ) {
                     Text(
                         text = strings.filters,
-                        color = AppColors.text,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
+                        color = MizukiUi.LabelPrimary,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp
                     )
                     Text(
                         text = strings.resetFilters,
-                        color = AppColors.accent,
+                        color = MizukiUi.Blue,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clickable { viewModel.clearFilters() }
                     )
                 }
+
+                HorizontalDivider(color = MizukiUi.Separator, thickness = 0.5.dp)
 
                 // Vertical scroll container for filter options
                 Column(
                     modifier = Modifier
                         .weight(1f, fill = false)
-                        .heightIn(max = 420.dp)
+                        .heightIn(max = 440.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -1185,6 +1452,22 @@ private fun IosFilterModalSheet(
                         }
                     }
 
+                    // Divider
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = 0.06f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+
                     // Genres
                     FilterGroupTitle(strings.genres)
                     FlowRow(
@@ -1200,6 +1483,22 @@ private fun IosFilterModalSheet(
                         }
                     }
 
+                    // Divider
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = 0.06f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+
                     // Format
                     FilterGroupTitle(strings.format)
                     FlowRow(
@@ -1214,6 +1513,22 @@ private fun IosFilterModalSheet(
                             )
                         }
                     }
+
+                    // Divider
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = 0.06f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
 
                     // Season
                     FilterGroupTitle(strings.season)
@@ -1235,17 +1550,17 @@ private fun IosFilterModalSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(AppColors.accent)
-                        .clickable(onClick = onDismiss)
-                        .padding(vertical = 14.dp),
+                        .height(46.dp)
+                        .clip(MizukiUi.CornerInput)
+                        .background(MizukiUi.Blue)
+                        .clickable(onClick = onDismiss),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "Apply Filters",
-                        color = AppColors.onAccent,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -1257,11 +1572,11 @@ private fun IosFilterModalSheet(
 private fun FilterGroupTitle(title: String) {
     Text(
         text = title.uppercase(),
-        color = AppColors.textMuted,
+        color = MizukiUi.LabelTertiary,
         fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.8.sp,
-        modifier = Modifier.padding(bottom = 4.dp)
+        modifier = Modifier.padding(bottom = 2.dp)
     )
 }
 
@@ -1271,23 +1586,36 @@ private fun FilterSelectChip(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+
+    val bg = if (isSelected) {
+        MizukiUi.Blue
+    } else if (hovered) {
+        MizukiUi.SurfaceInteractive
+    } else {
+        MizukiUi.SurfaceElevated
+    }
+
+    val border = BorderStroke(
+        0.5.dp,
+        if (isSelected) MizukiUi.Blue else MizukiUi.Separator
+    )
+
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (isSelected) AppColors.accent else AppColors.surfaceVariant)
-            .border(
-                width = if (isSelected) 0.dp else 0.5.dp,
-                color = AppColors.border,
-                shape = RoundedCornerShape(16.dp)
-            )
+            .clip(MizukiUi.CornerPill)
+            .background(bg)
+            .border(border, MizukiUi.CornerPill)
+            .hoverable(inter)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .padding(horizontal = 14.dp, vertical = 7.dp)
     ) {
         Text(
             text = label,
-            color = if (isSelected) AppColors.onAccent else AppColors.text,
+            color = if (isSelected) AppColors.onAccent else MizukiUi.LabelPrimary,
             fontSize = 13.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
         )
     }
 }

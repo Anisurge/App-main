@@ -1,8 +1,11 @@
 package com.r3ap3redit.anisurgex.theme
 
+import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 enum class AppThemeId(val id: String, val label: String, val description: String) {
@@ -26,6 +29,7 @@ enum class AppThemeId(val id: String, val label: String, val description: String
 // These used to be fixed colours. They are now theme-aware getters that resolve from the
 // active [AppColors] so the few screens importing them follow the selected theme.
 val Background: Color get() = AppColors.background
+val BackgroundGradient: Brush get() = AppColors.backgroundGradient
 val Surface: Color get() = AppColors.surface
 val SurfaceVar: Color get() = AppColors.surfaceVariant
 val DarkSurface: Color get() = AppColors.surface
@@ -35,6 +39,9 @@ val Muted: Color get() = AppColors.textMuted
 val Border: Color get() = AppColors.border
 val Accent: Color get() = AppColors.accent
 val Error: Color get() = AppColors.error
+
+/** Screen background modifier that paints the active theme's atmospheric dark gradient. */
+fun Modifier.appScreenBackground(): Modifier = this.background(AppColors.backgroundGradient)
 
 /** Brand purple — kept fixed for places that intentionally want the Kuudere purple. */
 val KuudereRed = Color(0xFFBF80FF)

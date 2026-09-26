@@ -111,7 +111,7 @@ fun AiChatScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Surface)
+            .background(AppColors.backgroundGradient)
     ) {
         // Subtle radial glow
         Box(
@@ -216,7 +216,7 @@ private fun AiChatTopBar(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(TopBarBg)
+            .background(AppColors.surface.copy(alpha = 0.95f))
             .windowInsetsPadding(WindowInsets.statusBars)
     ) {
         Row(
@@ -612,7 +612,7 @@ private fun AiChatInput(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(TopBarBg)
+            .background(AppColors.surface.copy(alpha = 0.95f))
             .imePadding()
             .windowInsetsPadding(WindowInsets.navigationBars),
         horizontalAlignment = Alignment.CenterHorizontally,

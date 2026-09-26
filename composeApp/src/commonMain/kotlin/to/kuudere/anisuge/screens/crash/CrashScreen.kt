@@ -79,7 +79,7 @@ fun CrashScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF070709))
+            .background(AppColors.backgroundGradient)
             .padding(horizontal = 32.dp, vertical = 24.dp),
         contentAlignment = Alignment.Center,
     ) {

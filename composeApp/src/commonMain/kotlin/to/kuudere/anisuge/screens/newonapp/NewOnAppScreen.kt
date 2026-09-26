@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.newonapp
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -19,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import com.r3ap3redit.anisurgex.theme.MizukiUi
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.AnimeCard
 import com.r3ap3redit.anisurgex.ui.OfflineState
@@ -47,32 +49,18 @@ fun NewOnAppScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        "New on App",
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Color.White,
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.background),
+            com.r3ap3redit.anisurgex.ui.MizukiPageHeader(
+                title = "New on App",
+                subtitle = "Recently added to Anisurge",
+                onBack = onBack,
             )
         },
-        containerColor = AppColors.background,
+        containerColor = Color.Transparent,
     ) { paddingValues ->
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
+                .background(MizukiUi.Black)
                 .padding(paddingValues),
         ) {
             val isSmall = maxWidth < 800.dp
@@ -107,7 +95,7 @@ fun NewOnAppScreen(
                                 .height(200.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            CircularProgressIndicator(color = Color.White)
+                            CircularProgressIndicator(color = MizukiUi.Blue)
                         }
                     }
                 } else if (state.results.isEmpty()) {
@@ -119,13 +107,14 @@ fun NewOnAppScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("Nothing to show yet.", color = Color.White.copy(alpha = 0.7f))
+                                Text("Nothing to show yet.", color = MizukiUi.LabelSecondary)
                                 Spacer(Modifier.height(12.dp))
                                 Button(
                                     onClick = { viewModel.refresh() },
-                                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
+                                    shape = MizukiUi.CornerInput,
+                                    colors = ButtonDefaults.buttonColors(containerColor = MizukiUi.Blue, contentColor = AppColors.onAccent),
                                 ) {
-                                    Text("Retry")
+                                    Text("Retry", fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -149,7 +138,7 @@ fun NewOnAppScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             CircularProgressIndicator(
-                                color = Color.White,
+                                color = MizukiUi.Blue,
                                 modifier = Modifier.size(28.dp),
                                 strokeWidth = 2.dp,
                             )

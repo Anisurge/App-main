@@ -65,6 +65,8 @@ fun ChatMemberSheet(
     member: ChatMemberProfile,
     onDismiss: () -> Unit,
     onAnimeClick: (String) -> Unit = {},
+    isBlocked: Boolean = false,
+    onToggleBlock: (() -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val focusManager = LocalFocusManager.current
@@ -84,9 +86,13 @@ fun ChatMemberSheet(
         member.isBot -> 390.dp
         else -> (
             270 +
+                (if (onToggleBlock != null) 50 else 0) +
+                // Stats row is always shown; the about block only when bio/website are set.
+                80 +
+                (if (!member.bio.isNullOrBlank() || !member.website.isNullOrBlank()) 90 else 0) +
                 if (member.watchHistory.isEmpty()) 62 else 190 +
                 (watchlistRowCount.coerceAtMost(4) * 78)
-            ).dp.coerceIn(410.dp, 700.dp)
+            ).dp.coerceIn(410.dp, 760.dp)
     }
     ModalBottomSheet(
         onDismissRequest = {
@@ -127,6 +133,32 @@ fun ChatMemberSheet(
                 ProfileHeader(member, compact = true)
             }
 
+            if (onToggleBlock != null && !member.isBot) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (isBlocked) Color(0x1AFF453A) else Color.White.copy(alpha = 0.05f))
+                            .border(
+                                0.5.dp,
+                                if (isBlocked) Color(0xFFFF453A).copy(alpha = 0.4f) else Color.White.copy(alpha = 0.10f),
+                                RoundedCornerShape(999.dp),
+                            )
+                            .clickable(onClick = onToggleBlock)
+                            .padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Text(
+                            if (isBlocked) "Unblock this user" else "Block this user",
+                            color = if (isBlocked) Color(0xFFFF453A) else Color.White.copy(alpha = 0.75f),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+
             item { Spacer(Modifier.height(if (isDesktopPlatform) 10.dp else 4.dp)) }
 
             when {
@@ -163,6 +195,10 @@ fun ChatMemberSheet(
                 }
 
                 !member.isBot -> {
+                    item { ProfileAboutBlock(member) }
+
+                    item { ProfileStatsRow(member) }
+
                     item {
                         ProfileSectionTitle("RECENT WATCH HISTORY", "${member.watchHistory.size} recent")
                         if (member.watchHistory.isEmpty()) {
@@ -234,7 +270,19 @@ private fun ProfileHeader(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 2.dp, bottom = 4.dp),
+            .padding(top = 2.dp, bottom = 4.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xFFF59E0B).copy(alpha = 0.22f),
+                        Color(0xFFF59E0B).copy(alpha = 0.05f),
+                        Color.Transparent,
+                    ),
+                ),
+            )
+            .border(0.75.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(24.dp))
+            .padding(horizontal = 14.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
@@ -243,7 +291,7 @@ private fun ProfileHeader(
             frameUrl = member.avatarFrameUrl,
             outerFrameUrl = member.avatarOuterUrl,
             userId = member.userId,
-            avatarSize = 68.dp,
+            avatarSize = 84.dp,
             contentDescription = member.username,
             playVideo = true,
             animateFrames = true,
@@ -259,7 +307,7 @@ private fun ProfileHeader(
         ChatUsernameLabel(
             message = labelMessage,
             isMine = false,
-            fontSize = 17.sp,
+            fontSize = 20.sp,
             fontWeight = FontWeight.ExtraBold,
         )
         FlowRow(

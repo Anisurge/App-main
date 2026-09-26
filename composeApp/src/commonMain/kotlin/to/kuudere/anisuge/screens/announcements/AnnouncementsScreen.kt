@@ -36,6 +36,7 @@ import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.data.models.Announcement
 import com.r3ap3redit.anisurgex.data.models.AnnouncementPoll
 import com.r3ap3redit.anisurgex.platform.rememberChatImagePicker
+import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 import com.r3ap3redit.anisurgex.ui.AppToastCard
 import com.r3ap3redit.anisurgex.ui.inferAppToastKind
@@ -108,7 +109,7 @@ fun AnnouncementsScreen(
         modifier = Modifier
             .fillMaxSize()
             .hazeSource(mizukiHazeState)
-            .background(MizukiNotifTokens.Oled),
+            .background(AppColors.backgroundGradient),
     ) {
         // A restrained ambient glow keeps this screen aligned with the player surfaces.
         Box(

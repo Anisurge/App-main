@@ -43,7 +43,6 @@ class BackupService(
             trackerAutoSync = settingsStore.trackerAutoSyncFlow.first(),
             floatingBottomNav = settingsStore.floatingBottomNavFlow.first(),
             liquidGlassBottomNav = settingsStore.liquidGlassBottomNavFlow.first(),
-            expandedHeroCarousel = settingsStore.expandedHeroCarouselFlow.first(),
             homeDesign = settingsStore.homeDesignFlow.first(),
             quickActionMenu = settingsStore.quickActionMenuFlow.first(),
             appLocale = settingsStore.appLocaleFlow.first(),
@@ -172,7 +171,6 @@ class BackupService(
         settingsStore.setTrackerAutoSync(value.trackerAutoSync)
         settingsStore.setFloatingBottomNav(value.floatingBottomNav)
         settingsStore.setLiquidGlassBottomNav(value.liquidGlassBottomNav)
-        settingsStore.setExpandedHeroCarousel(value.expandedHeroCarousel)
         settingsStore.setHomeDesign(value.homeDesign)
         settingsStore.setQuickActionMenu(value.quickActionMenu)
         settingsStore.setAppLocale(value.appLocale)

@@ -1,12 +1,19 @@
 package com.r3ap3redit.anisurgex.screens.info
 
 import com.r3ap3redit.anisurgex.utils.formatFloat
+import com.r3ap3redit.anisurgex.theme.MizukiUi
 import androidx.compose.animation.*
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -41,8 +48,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
@@ -385,7 +393,7 @@ fun AnimeInfoScreen(
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier = Modifier.fillMaxSize().background(MizukiUi.Black)) {
         if (state.isLoading) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = MizukiInfoTokens.Amber, strokeWidth = 3.dp)
@@ -1458,7 +1466,7 @@ private fun TvLayout(
     val genresLine = anime.genres.take(4).joinToString(" · ")
     val desc = stripHtmlTags(anime.description).trim()
 
-    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF0A0A0F))) {
+    Box(modifier = Modifier.fillMaxSize().background(MizukiUi.Black)) {
         // Ambient glass backdrop
         AsyncImage(
             model = bannerUrl,
@@ -2300,7 +2308,7 @@ private fun MizukiAnimeInfoLayout(
     }
 
     MaterialTheme(typography = MizukiPlayerTypography()) {
-        Box(Modifier.fillMaxSize().background(MizukiInfoTokens.Oled).hazeSource(hazeState)) {
+        Box(Modifier.fillMaxSize().background(MizukiUi.Black).hazeSource(hazeState)) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -2857,14 +2865,44 @@ private fun MizukiInfoWatchButton(
         resolveContinueTarget(anime, state.episodeProgress, state.episodes)
     }
 
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val buttonScale by animateFloatAsState(
+        targetValue = when {
+            isPressed -> 0.95f
+            isHovered -> 1.025f
+            else -> 1.0f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "watchBtnScale",
+    )
+    val playIconScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.88f else if (isHovered) 1.15f else 1.0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioHighBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "playIconScale",
+    )
+
     Button(
         onClick = { onWatchEpisode(target.episodeNumber) },
-        modifier = modifier.heightIn(min = 54.dp),
+        interactionSource = interactionSource,
+        modifier = modifier
+            .heightIn(min = 54.dp)
+            .graphicsLayer {
+                scaleX = buttonScale
+                scaleY = buttonScale
+            },
         shape = RoundedCornerShape(16.dp),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = Color.White,
-            contentColor = Color.Black,
+            containerColor = AppColors.accent,
+            contentColor = AppColors.onAccent,
         ),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 6.dp),
     ) {
@@ -2875,16 +2913,20 @@ private fun MizukiInfoWatchButton(
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(36.dp)
+                    .graphicsLayer {
+                        scaleX = playIconScale
+                        scaleY = playIconScale
+                    }
                     .clip(CircleShape)
-                    .background(Color.Black),
+                    .background(AppColors.onAccent),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Default.PlayArrow,
                     contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp),
+                    tint = AppColors.accent,
+                    modifier = Modifier.size(22.dp),
                 )
             }
 
@@ -2894,7 +2936,7 @@ private fun MizukiInfoWatchButton(
             ) {
                 Text(
                     text = target.mainTitle,
-                    color = Color.Black,
+                    color = AppColors.onAccent,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
@@ -2902,7 +2944,7 @@ private fun MizukiInfoWatchButton(
                 )
                 Text(
                     text = target.subBadge,
-                    color = Color.Black.copy(alpha = 0.65f),
+                    color = AppColors.onAccent.copy(alpha = 0.75f),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -2916,8 +2958,8 @@ private fun MizukiInfoWatchButton(
                             .fillMaxWidth()
                             .height(3.dp)
                             .clip(RoundedCornerShape(999.dp)),
-                        color = Color(0xFFE50914),
-                        trackColor = Color.Black.copy(alpha = 0.12f),
+                        color = AppColors.onAccent,
+                        trackColor = AppColors.onAccent.copy(alpha = 0.25f),
                     )
                 }
             }
@@ -2932,12 +2974,34 @@ private fun MizukiInfoSecondaryButton(
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val btnScale by animateFloatAsState(
+        targetValue = when {
+            isPressed -> 0.93f
+            isHovered -> 1.04f
+            else -> 1.0f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "secondaryBtnScale",
+    )
+
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.height(48.dp),
+        interactionSource = interactionSource,
+        modifier = modifier
+            .height(48.dp)
+            .graphicsLayer {
+                scaleX = btnScale
+                scaleY = btnScale
+            },
         shape = RoundedCornerShape(999.dp),
         border = BorderStroke(1.dp, MizukiInfoTokens.Border),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = AppColors.text),
     ) {
         Icon(icon, null, Modifier.size(19.dp))
         Spacer(Modifier.width(8.dp))
@@ -2970,21 +3034,47 @@ private fun MizukiInfoDock(
                 MizukiInfoTab.Music -> Icons.Default.MusicNote
                 MizukiInfoTab.Download -> Icons.Default.Download
             }
+
+            val interactionSource = remember { MutableInteractionSource() }
+            val isPressed by interactionSource.collectIsPressedAsState()
+            val isHovered by interactionSource.collectIsHoveredAsState()
+            val tabScale by animateFloatAsState(
+                targetValue = when {
+                    isPressed -> 0.90f
+                    active -> 1.04f
+                    isHovered -> 1.02f
+                    else -> 1.0f
+                },
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+                label = "infoDockTabScale",
+            )
+
             Column(
-                Modifier.weight(1f).height(60.dp).clip(RoundedCornerShape(16.dp))
-                    .background(if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else Color.Transparent)
+                Modifier.weight(1f).height(60.dp)
+                    .graphicsLayer {
+                        scaleX = tabScale
+                        scaleY = tabScale
+                    }
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (active) AppColors.accent.copy(alpha = 0.18f) else Color.Transparent)
                     .border(
                         if (active) 1.dp else 0.dp,
-                        if (active) MizukiInfoTokens.Amber.copy(alpha = 0.55f) else Color.Transparent,
+                        if (active) AppColors.accent.copy(alpha = 0.55f) else Color.Transparent,
                         RoundedCornerShape(16.dp),
                     )
-                    .clickable { onSelected(tab) },
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                    ) { onSelected(tab) },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Icon(icon, tab.label, tint = if (active) Color.White else MizukiInfoTokens.Secondary, modifier = Modifier.size(20.dp))
+                Icon(icon, tab.label, tint = if (active) AppColors.accent else MizukiInfoTokens.Secondary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.height(3.dp))
-                Text(tab.label, color = if (active) Color.White else MizukiInfoTokens.Secondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text(tab.label, color = if (active) AppColors.accent else MizukiInfoTokens.Secondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -3429,7 +3519,7 @@ private fun MobileLayout(
 ) {
     val scrollState = rememberScrollState()
 
-    Box(Modifier.fillMaxSize().background(AppColors.background)) {
+    Box(Modifier.fillMaxSize().background(MizukiUi.Black)) {
         Box(Modifier.fillMaxSize().verticalScroll(scrollState)) {
             // Header Background (Image + Gradient) — stays under but is not in the flow
             Box(Modifier.fillMaxWidth().height(250.dp)) {
@@ -3787,7 +3877,7 @@ private fun DesktopLayout(
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaledDensity) {
             val scrollState = rememberScrollState()
 
-            Column(Modifier.fillMaxSize().background(AppColors.background).verticalScroll(scrollState)) {
+            Column(Modifier.fillMaxSize().background(MizukiUi.Black).verticalScroll(scrollState)) {
                 // Hero — Apple TV style (shorter, softer materials)
                 Box(Modifier.fillMaxWidth().height(420.dp)) {
                     val bannerUrl = anime.banner?.takeIf {

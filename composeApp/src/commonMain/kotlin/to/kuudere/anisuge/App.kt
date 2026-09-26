@@ -38,6 +38,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import com.r3ap3redit.anisurgex.navigation.Screen
 import com.r3ap3redit.anisurgex.navigation.NotificationLaunch
 import com.r3ap3redit.anisurgex.navigation.PendingDeepLinkHolder
@@ -102,6 +104,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import com.r3ap3redit.anisurgex.screens.update.UpdateScreen
+import com.r3ap3redit.anisurgex.screens.whatsnew.WhatsNewScreen
+import com.r3ap3redit.anisurgex.platform.AppBuildNumber
 import com.r3ap3redit.anisurgex.screens.update.UpdateViewModel
 import com.r3ap3redit.anisurgex.platform.AppLockController
 import com.r3ap3redit.anisurgex.platform.BiometricLock
@@ -255,6 +259,37 @@ private fun applyResolvedDeepLink(
     }
 }
 
+private val smoothModalEnter = fadeIn(tween(280, easing = FastOutSlowInEasing)) +
+    slideInVertically(tween(300, easing = FastOutSlowInEasing)) { it / 6 } +
+    scaleIn(initialScale = 0.96f, animationSpec = tween(300, easing = FastOutSlowInEasing))
+
+private val smoothModalExit = fadeOut(tween(180, easing = FastOutLinearInEasing)) +
+    slideOutVertically(tween(200, easing = FastOutLinearInEasing)) { it / 8 } +
+    scaleOut(targetScale = 0.96f, animationSpec = tween(200, easing = FastOutLinearInEasing))
+
+private val smoothModalPopEnter = fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+    scaleIn(initialScale = 0.96f, animationSpec = tween(240, easing = FastOutSlowInEasing))
+
+private val smoothModalPopExit = fadeOut(tween(180, easing = FastOutLinearInEasing)) +
+    slideOutVertically(tween(220, easing = FastOutLinearInEasing)) { it / 6 } +
+    scaleOut(targetScale = 0.96f, animationSpec = tween(220, easing = FastOutLinearInEasing))
+
+private val smoothHorizontalEnter = fadeIn(tween(280, easing = FastOutSlowInEasing)) +
+    slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 4 } +
+    scaleIn(initialScale = 0.97f, animationSpec = tween(300, easing = FastOutSlowInEasing))
+
+private val smoothHorizontalExit = fadeOut(tween(180, easing = FastOutLinearInEasing)) +
+    slideOutHorizontally(tween(200, easing = FastOutLinearInEasing)) { -it / 6 } +
+    scaleOut(targetScale = 0.97f, animationSpec = tween(200, easing = FastOutLinearInEasing))
+
+private val smoothHorizontalPopEnter = fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+    slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 6 } +
+    scaleIn(initialScale = 0.97f, animationSpec = tween(260, easing = FastOutSlowInEasing))
+
+private val smoothHorizontalPopExit = fadeOut(tween(180, easing = FastOutLinearInEasing)) +
+    slideOutHorizontally(tween(220, easing = FastOutLinearInEasing)) { it / 4 } +
+    scaleOut(targetScale = 0.97f, animationSpec = tween(220, easing = FastOutLinearInEasing))
+
 @Composable
 fun App(
     /**
@@ -383,6 +418,16 @@ fun App(
         // Player surfaces draw their own flat −□×; hide the global fixed chrome there.
         val showDesktopWindowChrome = !isWatchScreen && !currentNavRoute.startsWith("w2g-room/")
         val updateState by updateVm.state.collectAsState()
+        // "What's New" reveal: -1 = not loaded yet (never trigger), 0 = fresh install (never
+        // recorded — silently adopt the current build, no reveal), 1..<current = a real prior
+        // build, i.e. this app was just updated.
+        val lastSeenAppBuild by AppComponent.settingsStore.lastSeenAppBuildFlow.collectAsState(initial = -1)
+        LaunchedEffect(lastSeenAppBuild) {
+            if (lastSeenAppBuild == 0) {
+                AppComponent.settingsStore.setLastSeenAppBuild(AppBuildNumber)
+            }
+        }
+        val shouldShowWhatsNew = lastSeenAppBuild in 1 until AppBuildNumber
         val authState by AppComponent.authService.authState.collectAsState()
         val notificationsEnabled by AppComponent.settingsStore.notificationsEnabledFlow.collectAsState(initial = true)
         val notificationsNewEpisodes by AppComponent.settingsStore.notificationsNewEpisodeFlow.collectAsState(initial = true)
@@ -422,6 +467,18 @@ fun App(
             }
         }
 
+        fun navigateToAuthOnLogout() {
+            watchlistVm.clear()
+            val current = navController.currentDestination?.route
+            if (current == Screen.Auth.route) return
+            // Pop the entire back stack (everything up to and including the start destination)
+            // then navigate to Auth fresh. Using popUpTo(0) is the most reliable cross-version way.
+            navController.navigate(Screen.Auth.route) {
+                popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+
         LaunchedEffect(authState) {
             if (authState is SessionCheckResult.NoSession || authState is SessionCheckResult.Expired) {
                 val current = navController.currentDestination?.route
@@ -430,9 +487,7 @@ fun App(
                     current != Screen.Auth.route &&
                     !current.startsWith("update")
                 ) {
-                    navController.navigate(Screen.Auth.route) {
-                        popUpTo(0) { inclusive = true }
-                    }
+                    navigateToAuthOnLogout()
                 }
             } else if (authState is SessionCheckResult.Valid) {
                 announcementsVm.refreshStatus()
@@ -578,7 +633,7 @@ fun App(
             LocalPreferRomajiAnimeTitles provides preferRomajiAnimeTitles,
             LocalDesktopFixedChromeActive provides showDesktopWindowChrome,
         ) {
-            Column(modifier = Modifier.fillMaxSize().background(AppColors.background)) {
+            Column(modifier = Modifier.fillMaxSize().background(AppColors.backgroundGradient)) {
                 if (isDesktopPlatform && showDesktopWindowChrome) {
                     DesktopTitleBar(
                         onClose = onAppExit,
@@ -636,20 +691,24 @@ fun App(
                     navController = navController,
                     startDestination = navStartDestination,
                     enterTransition = {
-                        fadeIn(tween(240, easing = FastOutSlowInEasing)) +
-                            slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 6 }
+                        fadeIn(tween(260, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 4 } +
+                            scaleIn(initialScale = 0.98f, animationSpec = tween(280, easing = FastOutSlowInEasing))
                     },
                     exitTransition = {
                         fadeOut(tween(180, easing = FastOutLinearInEasing)) +
-                            slideOutHorizontally(tween(200, easing = FastOutLinearInEasing)) { -it / 8 }
+                            slideOutHorizontally(tween(200, easing = FastOutLinearInEasing)) { -it / 6 } +
+                            scaleOut(targetScale = 0.98f, animationSpec = tween(200, easing = FastOutLinearInEasing))
                     },
                     popEnterTransition = {
-                        fadeIn(tween(200, easing = FastOutSlowInEasing)) +
-                            slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 8 }
+                        fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 6 } +
+                            scaleIn(initialScale = 0.98f, animationSpec = tween(260, easing = FastOutSlowInEasing))
                     },
                     popExitTransition = {
                         fadeOut(tween(180, easing = FastOutLinearInEasing)) +
-                            slideOutHorizontally(tween(220, easing = FastOutLinearInEasing)) { it / 6 }
+                            slideOutHorizontally(tween(220, easing = FastOutLinearInEasing)) { it / 4 } +
+                            scaleOut(targetScale = 0.98f, animationSpec = tween(220, easing = FastOutLinearInEasing))
                     },
                 ) {
                     composable(Screen.Splash.route) {
@@ -658,10 +717,13 @@ fun App(
                             onNavigateToAuth = {
                                 // Never park on Update spinner while check is still null —
                                 // that made every launch feel stuck. Only force Update when known.
-                                val targetRoute = if (updateState.isUpdateAvailable == true) {
-                                    Screen.Update(Screen.Auth.route).route
-                                } else {
-                                    Screen.Auth.route
+                                // Update (forced) takes priority over the What's New reveal if both
+                                // apply this launch — WhatsNew's "seen" flag isn't set until its own
+                                // Continue tap, so it simply shows on the next launch instead.
+                                val targetRoute = when {
+                                    updateState.isUpdateAvailable == true -> Screen.Update(Screen.Auth.route).route
+                                    shouldShowWhatsNew -> Screen.WhatsNew(Screen.Auth.route).route
+                                    else -> Screen.Auth.route
                                 }
 
                                 navController.navigate(targetRoute) {
@@ -670,10 +732,10 @@ fun App(
                             },
                             onNavigateToHome = {
                                 val nextRoute = Screen.Home().route
-                                val targetRoute = if (updateState.isUpdateAvailable == true) {
-                                    Screen.Update(nextRoute).route
-                                } else {
-                                    nextRoute
+                                val targetRoute = when {
+                                    updateState.isUpdateAvailable == true -> Screen.Update(nextRoute).route
+                                    shouldShowWhatsNew -> Screen.WhatsNew(nextRoute).route
+                                    else -> nextRoute
                                 }
 
                                 navController.navigate(targetRoute) {
@@ -733,9 +795,7 @@ fun App(
                                     )
                                 },
                                 onLogout = {
-                                    navController.navigate(Screen.Auth.route) {
-                                        popUpTo(Screen.Home().route) { inclusive = true }
-                                    }
+                                    navigateToAuthOnLogout()
                                 },
                                 onViewContinueWatchingMore = {
                                     navController.navigate(Screen.ContinueWatching.route)
@@ -780,9 +840,7 @@ fun App(
                                     )
                                 },
                                 onLogout = {
-                                    navController.navigate(Screen.Auth.route) {
-                                        popUpTo(Screen.Home().route) { inclusive = true }
-                                    }
+                                    navigateToAuthOnLogout()
                                 },
                                 onExit = onAppExit,
                                 onViewContinueWatchingMore = { navController.navigate(Screen.ContinueWatching.route) },
@@ -797,7 +855,7 @@ fun App(
                                 onAiChatClick = { navController.navigate(Screen.AiChat.route) },
                                 onLiveChatSignIn = {
                                     navController.navigate(Screen.Auth.route) {
-                                        popUpTo(Screen.Home().route) { inclusive = false }
+                                        popUpTo(Screen.Home.route) { inclusive = false }
                                     }
                                 },
                                 onChatAction = handleChatAction,
@@ -830,7 +888,13 @@ fun App(
                         }
                     }
 
-                    composable(Screen.Search.route) {
+                    composable(
+                        route = Screen.Search.route,
+                        enterTransition = { smoothModalEnter },
+                        exitTransition = { smoothModalExit },
+                        popEnterTransition = { smoothModalPopEnter },
+                        popExitTransition = { smoothModalPopExit },
+                    ) {
                         SearchScreen(
                             viewModel = searchVm,
                             onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
@@ -838,7 +902,27 @@ fun App(
                         )
                     }
 
-                    composable(Screen.Info.route) { backStackEntry ->
+                    composable(
+                        route = Screen.Info.route,
+                        enterTransition = {
+                            fadeIn(tween(280, easing = FastOutSlowInEasing)) +
+                                slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 3 } +
+                                scaleIn(initialScale = 0.95f, animationSpec = tween(300, easing = FastOutSlowInEasing))
+                        },
+                        exitTransition = {
+                            fadeOut(tween(180, easing = FastOutLinearInEasing)) +
+                                scaleOut(targetScale = 0.96f, animationSpec = tween(180, easing = FastOutLinearInEasing))
+                        },
+                        popEnterTransition = {
+                            fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                                scaleIn(initialScale = 0.96f, animationSpec = tween(240, easing = FastOutSlowInEasing))
+                        },
+                        popExitTransition = {
+                            fadeOut(tween(200, easing = FastOutLinearInEasing)) +
+                                slideOutHorizontally(tween(220, easing = FastOutLinearInEasing)) { it / 3 } +
+                                scaleOut(targetScale = 0.95f, animationSpec = tween(220, easing = FastOutLinearInEasing))
+                        },
+                    ) { backStackEntry ->
                         val animeId = backStackEntry.arguments.str("animeId") ?: ""
                         AnimeInfoScreen(
                             animeId = animeId,
@@ -875,10 +959,24 @@ fun App(
 
                     composable(
                         route = Screen.Watch.route,
-                        enterTransition = { slideInVertically(initialOffsetY = { it }, animationSpec = tween(220)) },
-                        exitTransition = { fadeOut(animationSpec = tween(160)) },
-                        popEnterTransition = { fadeIn(animationSpec = tween(180)) },
-                        popExitTransition = { fadeOut(animationSpec = tween(120)) },
+                        enterTransition = {
+                            fadeIn(animationSpec = tween(280, easing = FastOutSlowInEasing)) +
+                                slideInVertically(initialOffsetY = { it / 3 }, animationSpec = tween(280, easing = FastOutSlowInEasing)) +
+                                scaleIn(initialScale = 0.92f, animationSpec = tween(280, easing = FastOutSlowInEasing))
+                        },
+                        exitTransition = {
+                            fadeOut(animationSpec = tween(180, easing = FastOutLinearInEasing)) +
+                                scaleOut(targetScale = 0.94f, animationSpec = tween(180, easing = FastOutLinearInEasing))
+                        },
+                        popEnterTransition = {
+                            fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+                                scaleIn(initialScale = 0.96f, animationSpec = tween(220, easing = FastOutSlowInEasing))
+                        },
+                        popExitTransition = {
+                            fadeOut(animationSpec = tween(200, easing = FastOutLinearInEasing)) +
+                                slideOutVertically(targetOffsetY = { it / 3 }, animationSpec = tween(200, easing = FastOutLinearInEasing)) +
+                                scaleOut(targetScale = 0.92f, animationSpec = tween(200, easing = FastOutLinearInEasing))
+                        },
                         arguments = listOf(
                             navArgument("animeId") { type = androidx.navigation.NavType.StringType },
                             navArgument("episodeNumber") { type = androidx.navigation.NavType.StringType },
@@ -930,7 +1028,13 @@ fun App(
                         )
                     }
 
-                    composable(Screen.Latest.route) {
+                    composable(
+                        route = Screen.Latest.route,
+                        enterTransition = { smoothHorizontalEnter },
+                        exitTransition = { smoothHorizontalExit },
+                        popEnterTransition = { smoothHorizontalPopEnter },
+                        popExitTransition = { smoothHorizontalPopExit },
+                    ) {
                         LatestEpisodesScreen(
                             viewModel = latestVm,
                             onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
@@ -938,7 +1042,13 @@ fun App(
                         )
                     }
 
-                    composable(Screen.NewOnApp.route) {
+                    composable(
+                        route = Screen.NewOnApp.route,
+                        enterTransition = { smoothHorizontalEnter },
+                        exitTransition = { smoothHorizontalExit },
+                        popEnterTransition = { smoothHorizontalPopEnter },
+                        popExitTransition = { smoothHorizontalPopExit },
+                    ) {
                         NewOnAppScreen(
                             viewModel = newOnAppVm,
                             onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
@@ -946,7 +1056,13 @@ fun App(
                         )
                     }
 
-                    composable(Screen.ContinueWatching.route) {
+                    composable(
+                        route = Screen.ContinueWatching.route,
+                        enterTransition = { smoothHorizontalEnter },
+                        exitTransition = { smoothHorizontalExit },
+                        popEnterTransition = { smoothHorizontalPopEnter },
+                        popExitTransition = { smoothHorizontalPopExit },
+                    ) {
                         ContinueWatchingScreen(
                             viewModel = homeVm,
                             onWatchClick = { id, lang, ep, server, resumeAt ->
@@ -964,7 +1080,13 @@ fun App(
                         )
                     }
 
-                    composable(Screen.HomeLayout.route) {
+                    composable(
+                        route = Screen.HomeLayout.route,
+                        enterTransition = { smoothHorizontalEnter },
+                        exitTransition = { smoothHorizontalExit },
+                        popEnterTransition = { smoothHorizontalPopEnter },
+                        popExitTransition = { smoothHorizontalPopExit },
+                    ) {
                         LayoutEditorScreen(
                             settingsViewModel = settingsVm,
                             onBack = { navController.popBackStack() },
@@ -973,15 +1095,17 @@ fun App(
 
                     composable(
                         route = Screen.LiveChat.route,
-                        enterTransition = { slideInVertically(initialOffsetY = { it }, animationSpec = tween(300)) },
-                        popExitTransition = { slideOutVertically(targetOffsetY = { it }, animationSpec = tween(250)) },
+                        enterTransition = { smoothModalEnter },
+                        exitTransition = { smoothModalExit },
+                        popEnterTransition = { smoothModalPopEnter },
+                        popExitTransition = { smoothModalPopExit },
                     ) {
                         LiveChatScreen(
                             viewModel = liveChatVm,
                             onBack = { navController.popBackStack() },
                             onSignIn = {
                                 navController.navigate(Screen.Auth.route) {
-                                    popUpTo(Screen.Home().route) { inclusive = false }
+                                    popUpTo(Screen.Home.route) { inclusive = false }
                                 }
                             },
                             onAction = handleChatAction,
@@ -991,7 +1115,13 @@ fun App(
                         )
                     }
 
-                    composable(Screen.Announcements.route) {
+                    composable(
+                        route = Screen.Announcements.route,
+                        enterTransition = { smoothHorizontalEnter },
+                        exitTransition = { smoothHorizontalExit },
+                        popEnterTransition = { smoothHorizontalPopEnter },
+                        popExitTransition = { smoothHorizontalPopExit },
+                    ) {
                         AnnouncementsScreen(
                             viewModel = announcementsVm,
                             onBack = { navController.popBackStack() },
@@ -1007,7 +1137,13 @@ fun App(
                         )
                     }
 
-                    composable(Screen.Games.route) {
+                    composable(
+                        route = Screen.Games.route,
+                        enterTransition = { smoothModalEnter },
+                        exitTransition = { smoothModalExit },
+                        popEnterTransition = { smoothModalPopEnter },
+                        popExitTransition = { smoothModalPopExit },
+                    ) {
                         GamesScreen(
                             viewModel = gamesVm,
                             onBack = { navController.popBackStack() },
@@ -1018,7 +1154,13 @@ fun App(
                         )
                     }
 
-                    composable(Screen.AiChat.route) {
+                    composable(
+                        route = Screen.AiChat.route,
+                        enterTransition = { smoothModalEnter },
+                        exitTransition = { smoothModalExit },
+                        popEnterTransition = { smoothModalPopEnter },
+                        popExitTransition = { smoothModalPopExit },
+                    ) {
                         AiChatScreen(
                             viewModel = aiChatVm,
                             onBack = { navController.popBackStack() },
@@ -1032,7 +1174,13 @@ fun App(
                         )
                     }
 
-                    composable(Screen.W2gRoomList.route) {
+                    composable(
+                        route = Screen.W2gRoomList.route,
+                        enterTransition = { smoothModalEnter },
+                        exitTransition = { smoothModalExit },
+                        popEnterTransition = { smoothModalPopEnter },
+                        popExitTransition = { smoothModalPopExit },
+                    ) {
                         W2gRoomListScreen(
                             viewModel = w2gVm,
                             onRoomClick = { code, hasPassword ->
@@ -1078,6 +1226,25 @@ fun App(
                                 // Link is opened in UpdateScreen.kt,
                                 // we stay here so user can finish download/install
                             }
+                        )
+                    }
+
+                    composable(
+                        route = Screen.WhatsNew.route,
+                        arguments = listOf(
+                            navArgument("next") { type = androidx.navigation.NavType.StringType }
+                        )
+                    ) { backStackEntry ->
+                        val next = backStackEntry.arguments.str("next")?.replace("_", "/") ?: Screen.Home().route
+                        WhatsNewScreen(
+                            onContinue = {
+                                scope.launch {
+                                    AppComponent.settingsStore.setLastSeenAppBuild(AppBuildNumber)
+                                }
+                                navController.navigate(next) {
+                                    popUpTo(Screen.WhatsNew.route) { inclusive = true }
+                                }
+                            },
                         )
                     }
                 }

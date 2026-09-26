@@ -67,29 +67,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.theme.MizukiUi
+import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
+import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
 import com.r3ap3redit.anisurgex.utils.formatDuration
 import com.r3ap3redit.anisurgex.utils.latestPerAnime
 
-// ─── Liquid OS Design Tokens ───────────────────────────────────────────────
-private val LiquidOledBg = Color(0xFF000000)
-private val LiquidGlassCardBg = Color(0xFF0F1118)
-private val LiquidGlassPillBg = Color(0xCC0D0F16)
-private val LiquidAmberPrimary = Color(0xFFF59E0B)
-private val LiquidAmberLight = Color(0xFFFBBF24)
-private val LiquidTextMuted = Color(0xFF94A3B8)
-private val LiquidTextDim = Color(0xFF64748B)
+// ─── Apple iOS 18 Design Tokens ───────────────────────────────────────────────
+private val LiquidGlassCardBg = MizukiUi.SurfaceGrouped
+private val LiquidGlassPillBg = MizukiUi.SurfaceElevated
+private val LiquidAmberPrimary = MizukiUi.Blue
+private val LiquidAmberLight = MizukiUi.Blue
+private val LiquidTextMuted = MizukiUi.LabelSecondary
+private val LiquidTextDim = MizukiUi.LabelTertiary
 
 private fun liquidGlassBorder(alphaTop: Float = 0.14f, alphaBottom: Float = 0.04f) =
-    BorderStroke(
-        1.dp,
-        Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = alphaTop),
-                Color.White.copy(alpha = alphaBottom),
-            )
-        )
-    )
+    BorderStroke(0.5.dp, MizukiUi.Separator)
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -116,82 +110,32 @@ fun ContinueWatchingScreen(
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(LiquidOledBg)
+            .background(MizukiUi.Black)
     ) {
         val isSmall = maxWidth < 720.dp
         val isWideDesktop = maxWidth >= 960.dp
 
         Scaffold(
-            containerColor = LiquidOledBg,
+            containerColor = Color.Transparent,
             topBar = {
-                // Liquid OS Glass Header
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(LiquidOledBg.copy(alpha = 0.92f))
-                        .statusBarsPadding()
-                        .padding(
-                            start = if (isWideDesktop) 32.dp else 16.dp,
-                            end = if (isWideDesktop) 96.dp else 16.dp,
-                            top = 10.dp,
-                            bottom = 10.dp,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
+                com.r3ap3redit.anisurgex.ui.MizukiPageHeader(
+                    title = "Continue Watching",
+                    subtitle = if (rawItems.isNotEmpty()) "${rawItems.size} series in progress" else null,
+                    onBack = onBack,
+                    endPadding = if (isWideDesktop) 96.dp else 16.dp,
                 ) {
-                    // Frosted Glass Back Button
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-
-                    Spacer(Modifier.width(14.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Continue Watching",
-                            color = Color.White,
-                            fontSize = if (isWideDesktop) 21.sp else 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (rawItems.isNotEmpty()) {
-                            Text(
-                                "${rawItems.size} series in progress",
-                                color = LiquidTextMuted,
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.width(8.dp))
-
-                    // Frosted Glass Refresh Button
-                    IconButton(
-                        onClick = { viewModel.refreshAllContinueWatching() },
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.06f))
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
+                    Box(
+                        Modifier
+                            .size(42.dp)
+                            .mizukiGlass(shape = CircleShape)
+                            .clickable { viewModel.refreshAllContinueWatching() },
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Default.Refresh,
                             contentDescription = "Refresh",
-                            tint = LiquidTextMuted,
-                            modifier = Modifier.size(16.dp),
+                            tint = MizukiUi.LabelPrimary,
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }

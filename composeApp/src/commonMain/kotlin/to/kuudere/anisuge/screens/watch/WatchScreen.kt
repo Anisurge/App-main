@@ -2,6 +2,7 @@ package com.r3ap3redit.anisurgex.screens.watch
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import com.r3ap3redit.anisurgex.theme.AppColors
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -1723,6 +1724,55 @@ private fun AndroidWatchPageLayout(
             uiState.currentServer.equals("megaplay-dub", ignoreCase = true)
     val shareAnimeTitle = uiState.episodeData?.title?.resolveDisplayTitle().orEmpty()
 
+    if (uiState.playbackReportOpen) {
+        // Snapshot once per open so the text doesn't shift while the user is reading/copying it.
+        val reportText = remember { PlaybackReport.build(uiState, activePlayerState, shareAnimeTitle) }
+        var copied by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = viewModel::dismissPlaybackReport,
+            containerColor = MizukiPlayerTokens.Glass,
+            shape = MizukiPlayerTokens.PanelShape,
+            title = { Text("Report a playback problem", color = Color.White, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Sanitized — no links, tokens, or account info. Review it, then copy or send.",
+                        color = MizukiPlayerTokens.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 260.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.Black.copy(alpha = 0.4f))
+                            .border(1.dp, MizukiPlayerTokens.Border, RoundedCornerShape(12.dp))
+                            .verticalScroll(rememberScrollState())
+                            .padding(10.dp),
+                    ) {
+                        Text(reportText, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, lineHeight = 15.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.submitPlaybackReport(reportText) }) {
+                    Text("Send", color = MizukiPlayerTokens.Amber, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        com.r3ap3redit.anisurgex.platform.copyToClipboard(reportText)
+                        copied = true
+                    }) { Text(if (copied) "Copied" else "Copy", color = Color.White) }
+                    TextButton(onClick = viewModel::dismissPlaybackReport) {
+                        Text("Cancel", color = MizukiPlayerTokens.TextSecondary)
+                    }
+                }
+            },
+        )
+    }
+
     if (showMegaplayReportDialog) {
         AlertDialog(
             onDismissRequest = { showMegaplayReportDialog = false },
@@ -1768,7 +1818,10 @@ private fun AndroidWatchPageLayout(
                         Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
                     } else Modifier
                 )
-                .background(Color.Black)
+                .then(
+                    if (uiState.isFullscreen) Modifier.background(Color.Black)
+                    else Modifier.background(AppColors.backgroundGradient)
+                )
         ) {
             Column(
                 modifier = Modifier
@@ -1954,6 +2007,7 @@ private fun AndroidWatchPageLayout(
                 onSleepTimerChanged = viewModel::setSleepTimer,
                 onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
                 onPlayExternal = launchExternalPlayer,
+                onReportPlayback = viewModel::openPlaybackReport,
                 onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
             )
         }
@@ -3341,6 +3395,8 @@ fun WatchVideoPlayer(
 ) {
     var showWatchlistSheet by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
+    // Compose logs a FocusRelatedWarning if we request focus before the surface modifier is attached.
+    val focusAttached = remember { BooleanArray(1) }
     LaunchedEffect(uiState.activeSidePanel, uiState.showSettingsOverlay, uiState.isLoadingVideo) {
         if (
             isDesktopPlatform &&
@@ -3349,7 +3405,7 @@ fun WatchVideoPlayer(
             !uiState.isLoadingVideo
         ) {
             delay(100)
-            runCatching { focusRequester.requestFocus() }
+            if (focusAttached[0]) runCatching { focusRequester.requestFocus() }
         }
     }
     val launchSubtitlePicker = com.r3ap3redit.anisurgex.platform.rememberSubtitleFilePicker { path, name ->
@@ -3433,6 +3489,7 @@ fun WatchVideoPlayer(
                     onSleepTimerChanged = viewModel::setSleepTimer,
                     onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
                     onPlayExternal = launchExternalPlayer,
+                onReportPlayback = viewModel::openPlaybackReport,
                     onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
                 )
             }
@@ -3708,6 +3765,7 @@ fun WatchVideoPlayer(
                         onSleepTimerChanged = viewModel::setSleepTimer,
                         onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
                         onPlayExternal = launchExternalPlayer,
+                onReportPlayback = viewModel::openPlaybackReport,
                         onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
                     )
                 }
@@ -3793,6 +3851,7 @@ fun WatchVideoPlayer(
                         onSleepTimerChanged = viewModel::setSleepTimer,
                         onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
                         onPlayExternal = launchExternalPlayer,
+                onReportPlayback = viewModel::openPlaybackReport,
                         onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
                     )
                 }
@@ -4230,7 +4289,7 @@ fun WatchVideoPlayer(
                 // without needing a prior direction press. Chrome may take focus later when visible.
                 if (isDesktopPlatform || isAndroidTvPlatform) {
                     kotlinx.coroutines.delay(80)
-                    runCatching { focusRequester.requestFocus() }
+                    if (focusAttached[0]) runCatching { focusRequester.requestFocus() }
                 }
             }
 
@@ -4719,6 +4778,7 @@ fun WatchVideoPlayer(
             val playerInteractionModifier = if (wantsPlayerFocus) {
                 Modifier
                     .focusRequester(focusRequester)
+                    .onGloballyPositioned { focusAttached[0] = true }
                     .focusable(enabled = surfaceTakesDpad || isDesktopPlatform)
             } else {
                 Modifier
@@ -5058,6 +5118,7 @@ fun WatchVideoPlayer(
                         ?: uiState.episodeData?.episodes?.find { it.number == uiState.currentEpisodeNumber + 1 }?.thumbnail,
                     onCaptionsClick = { viewModel.toggleSettingsOverlay(SettingsMenuPage.SUBTITLES) },
                     onSettingsClick = { viewModel.toggleSettingsOverlay() },
+                    onReportClick = viewModel::openPlaybackReport,
                     onInfoClick = { if (!isOffline) (onInfoClick ?: { viewModel.toggleSidePanel("info") }).invoke() },
                     onEpisodesClick = {
                         if (!isOffline) (onEpisodesClick ?: { viewModel.toggleSidePanel("episodes") }).invoke()
@@ -5391,6 +5452,7 @@ fun WatchVideoPlayer(
                             onSleepTimerChanged = viewModel::setSleepTimer,
                             onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
                             onPlayExternal = launchExternalPlayer,
+                onReportPlayback = viewModel::openPlaybackReport,
                             onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
                         )
                     }
@@ -5469,6 +5531,7 @@ fun WatchVideoPlayer(
                     onSleepTimerChanged = viewModel::setSleepTimer,
                     onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
                     onPlayExternal = launchExternalPlayer,
+                onReportPlayback = viewModel::openPlaybackReport,
                     onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
                 )
             }
@@ -5483,7 +5546,7 @@ private fun isLocalPlaybackUrl(url: String): Boolean {
         (lower.startsWith("/") && !lower.startsWith("//") && !lower.startsWith("/proxy/"))
 }
 
-private fun shouldUseLocalStreamProxy(
+internal fun shouldUseLocalStreamProxy(
     url: String,
     apiServer: String = "",
     headers: Map<String, String>? = null,

@@ -6,6 +6,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 /**
@@ -38,6 +39,8 @@ data class AppPalette(
     val onAccent: Color,
     /** Error / destructive colour. */
     val error: Color,
+    /** Ambient dark gradient brush for screen backgrounds. */
+    val backgroundGradient: Brush,
 )
 
 /**
@@ -48,6 +51,17 @@ object AppColors {
     var isDark by mutableStateOf(true)
         internal set
     var background by mutableStateOf(Color(0xFF000000))
+        internal set
+    var backgroundGradient by mutableStateOf<Brush>(
+        Brush.verticalGradient(
+            listOf(
+                Color(0xFF0F111A),
+                Color(0xFF080910),
+                Color(0xFF030305),
+                Color(0xFF000000),
+            )
+        )
+    )
         internal set
     var surface by mutableStateOf(Color(0xFF0A0A0A))
         internal set
@@ -73,6 +87,7 @@ object AppColors {
 internal fun applyAppPalette(palette: AppPalette) {
     AppColors.isDark = palette.isDark
     AppColors.background = palette.background
+    AppColors.backgroundGradient = palette.backgroundGradient
     AppColors.surface = palette.surface
     AppColors.surfaceVariant = palette.surfaceVariant
     AppColors.border = palette.border
@@ -98,6 +113,13 @@ private val LightPalette = AppPalette(
     accent = Color(0xFFF59E0B),
     onAccent = Color(0xFF000000),
     error = Color(0xFFD32F2F),
+    backgroundGradient = Brush.verticalGradient(
+        listOf(
+            Color(0xFFECEFF5),
+            Color(0xFFF4F6FA),
+            Color(0xFFFAFBFC),
+        )
+    ),
 )
 
 private val DefaultDarkPalette = AppPalette(
@@ -112,6 +134,14 @@ private val DefaultDarkPalette = AppPalette(
     accent = Color(0xFFF59E0B),
     onAccent = Color(0xFF000000),
     error = Color(0xFFFF6B6B),
+    backgroundGradient = Brush.verticalGradient(
+        listOf(
+            Color(0xFF0F111A),
+            Color(0xFF080910),
+            Color(0xFF030305),
+            Color(0xFF000000),
+        )
+    ),
 )
 
 private val AmoledPalette = AppPalette(
@@ -126,6 +156,14 @@ private val AmoledPalette = AppPalette(
     accent = Color(0xFFFFFFFF),
     onAccent = Color(0xFF000000),
     error = Color(0xFFFF8A80),
+    backgroundGradient = Brush.verticalGradient(
+        listOf(
+            Color(0xFF0A0A0E),
+            Color(0xFF040406),
+            Color(0xFF000000),
+            Color(0xFF000000),
+        )
+    ),
 )
 
 private val PurplePalette = AppPalette(
@@ -140,6 +178,14 @@ private val PurplePalette = AppPalette(
     accent = Color(0xFFBF80FF),
     onAccent = Color(0xFF000000),
     error = Color(0xFFFF8A80),
+    backgroundGradient = Brush.verticalGradient(
+        listOf(
+            Color(0xFF190C28),
+            Color(0xFF0F0619),
+            Color(0xFF07030C),
+            Color(0xFF000000),
+        )
+    ),
 )
 
 private val RedPalette = AppPalette(
@@ -154,6 +200,14 @@ private val RedPalette = AppPalette(
     accent = Color(0xFFE50914),
     onAccent = Color(0xFFFFFFFF),
     error = Color(0xFFFFB4AB),
+    backgroundGradient = Brush.verticalGradient(
+        listOf(
+            Color(0xFF220508),
+            Color(0xFF130204),
+            Color(0xFF080001),
+            Color(0xFF000000),
+        )
+    ),
 )
 
 private val OceanPalette = AppPalette(
@@ -168,6 +222,14 @@ private val OceanPalette = AppPalette(
     accent = Color(0xFF38BDF8),
     onAccent = Color(0xFF00121E),
     error = Color(0xFFFF8A80),
+    backgroundGradient = Brush.verticalGradient(
+        listOf(
+            Color(0xFF07182C),
+            Color(0xFF040E1B),
+            Color(0xFF02060D),
+            Color(0xFF000000),
+        )
+    ),
 )
 
 private val MidnightPalette = AppPalette(
@@ -182,6 +244,14 @@ private val MidnightPalette = AppPalette(
     accent = Color(0xFF818CF8),
     onAccent = Color(0xFF0A0B16),
     error = Color(0xFFFF8A80),
+    backgroundGradient = Brush.verticalGradient(
+        listOf(
+            Color(0xFF0F1230),
+            Color(0xFF080A1C),
+            Color(0xFF04040E),
+            Color(0xFF000000),
+        )
+    ),
 )
 
 private val DantotsuPalette = AppPalette(
@@ -196,6 +266,14 @@ private val DantotsuPalette = AppPalette(
     accent = Color(0xFF91A6FF),
     onAccent = Color(0xFF0E1117),
     error = Color(0xFFFF8A80),
+    backgroundGradient = Brush.verticalGradient(
+        listOf(
+            Color(0xFF161C2A),
+            Color(0xFF0E121C),
+            Color(0xFF080A10),
+            Color(0xFF000000),
+        )
+    ),
 )
 
 private val ReDantotsuPalette = AppPalette(
@@ -210,6 +288,14 @@ private val ReDantotsuPalette = AppPalette(
     accent = Color(0xFF0091FF),
     onAccent = Color(0xFFFFFFFF),
     error = Color(0xFFFF8A80),
+    backgroundGradient = Brush.verticalGradient(
+        listOf(
+            Color(0xFF0A1830),
+            Color(0xFF060F20),
+            Color(0xFF030710),
+            Color(0xFF000000),
+        )
+    ),
 )
 
 private val HighContrastPalette = AppPalette(
@@ -224,6 +310,14 @@ private val HighContrastPalette = AppPalette(
     accent = Color(0xFFFFFF00),
     onAccent = Color(0xFF000000),
     error = Color(0xFFFF5252),
+    backgroundGradient = Brush.verticalGradient(
+        listOf(
+            Color(0xFF181818),
+            Color(0xFF0C0C0C),
+            Color(0xFF000000),
+            Color(0xFF000000),
+        )
+    ),
 )
 
 /** Resolve the palette for a [AppThemeId]. */
