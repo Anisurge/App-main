@@ -122,11 +122,11 @@ fun main() = application {
             LocalWindowScope provides this,
             LocalWindowState provides windowState
         ) {
-            // Scale UI density with window width so the maximized window keeps the
-            // proportions the UI was designed for (1280 dp) — otherwise everything
-            // looks tiny at 1920+. Capped so smaller windows still show real content.
+            // Scale UI density with window width. 1.2× at 1920px: noticeably roomier
+            // than the original 1280 window without blowing up chat/buttons. Capped so
+            // smaller windows still show real content.
             val baseDensity = LocalDensity.current
-            val uiScale = (windowState.size.width / 1280.dp).coerceIn(1f, 1.5f)
+            val uiScale = (windowState.size.width / 1600.dp).coerceIn(1f, 1.2f)
             CompositionLocalProvider(
                 LocalDensity provides Density(baseDensity.density * uiScale, baseDensity.fontScale),
             ) {
