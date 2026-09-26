@@ -5115,6 +5115,7 @@ fun WatchVideoPlayer(
                         ?: uiState.episodeData?.episodes?.find { it.number == uiState.currentEpisodeNumber + 1 }?.thumbnail,
                     onCaptionsClick = { viewModel.toggleSettingsOverlay(SettingsMenuPage.SUBTITLES) },
                     onSettingsClick = { viewModel.toggleSettingsOverlay() },
+                    onReportClick = viewModel::openPlaybackReport,
                     onInfoClick = { if (!isOffline) (onInfoClick ?: { viewModel.toggleSidePanel("info") }).invoke() },
                     onEpisodesClick = {
                         if (!isOffline) (onEpisodesClick ?: { viewModel.toggleSidePanel("episodes") }).invoke()

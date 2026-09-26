@@ -3179,7 +3179,8 @@ class WatchViewModel(
                 appVersion = "${com.r3ap3redit.anisurgex.platform.AppVersion} (${com.r3ap3redit.anisurgex.platform.AppBuildNumber})",
             )
             _uiState.update {
-                it.copy(reportSnackbar = if (result.isSuccess) "Playback report sent — thank you" else "Couldn't send report — try Copy instead")
+                it.copy(reportSnackbar = if (result.isSuccess) "Playback report sent — thank you"
+                else "Couldn't send report (${result.exceptionOrNull()?.message?.take(80) ?: "unknown error"}) — try Copy instead")
             }
         }
     }

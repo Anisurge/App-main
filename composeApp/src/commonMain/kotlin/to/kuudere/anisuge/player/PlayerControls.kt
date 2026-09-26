@@ -91,6 +91,7 @@ fun PlayerControls(
     nextEpisodeThumbnail: String? = null,
     onCaptionsClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
+    onReportClick: (() -> Unit)? = null,
     onInfoClick: () -> Unit = {},
     onEpisodesClick: () -> Unit = {},
     onCommentsClick: () -> Unit = {},
@@ -803,6 +804,32 @@ fun PlayerControls(
                                                 }
                                             }
                                         }
+                                    }
+                                }
+
+                                if (onReportClick != null && !simple) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(if (compactControls) 40.dp else 34.dp)
+                                            .then(
+                                                if (compactControls) Modifier.mizukiGlass(shape = CircleShape, topBorderAlpha = 0.35f)
+                                                else Modifier.clip(CircleShape)
+                                            )
+                                            .chromeActivate(
+                                                tv = false,
+                                                onClick = {
+                                                    recordInteraction(forceShow = false)
+                                                    onReportClick()
+                                                },
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Default.BugReport,
+                                            contentDescription = "Report a playback problem",
+                                            tint = chromeIcon,
+                                            modifier = Modifier.size(18.dp),
+                                        )
                                     }
                                 }
 
