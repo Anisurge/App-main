@@ -189,32 +189,32 @@ private fun deepLinkChatLog(message: String) {
 }
 
 // ── Apple iMessage Design Palette ────────────────────────────────────────────────
-private val ChatBg = Color(0xFF000000)
-private val ChatBgMid = Color(0xFF000000)
-private val ChatBgDeep = Color(0xFF000000)
-private val ChatSurface = Color(0xFF1C1C1E)
-private val ChatSurfaceElevated = Color(0xFF2C2C2E)
-private val ChatComposerBar = Color(0xF21C1C1E)
+private val ChatBg get() = AppColors.background
+private val ChatBgMid get() = AppColors.background
+private val ChatBgDeep get() = AppColors.background
+private val ChatSurface get() = AppColors.surfaceVariant
+private val ChatSurfaceElevated get() = AppColors.surfaceVariant
+private val ChatComposerBar get() = AppColors.surfaceVariant.copy(alpha = 0.95f)
 /** Own messages — Apple System Blue (#007AFF) */
 private val ChatBubbleMine = Color(0xFF007AFF)
 private val ChatBubbleMineDeep = Color(0xFF0071E3)
 private val ChatBubbleMineGlass = SolidColor(Color(0xFF007AFF))
 /** Others — Apple dark gray container (#2C2C2E) */
-private val ChatBubbleOther = Color(0xFF2C2C2E)
-private val ChatBubbleOtherSoft = Color(0xFF242426)
-private val ChatBubbleOtherGlass = SolidColor(Color(0xFF2C2C2E))
+private val ChatBubbleOther get() = AppColors.surfaceVariant
+private val ChatBubbleOtherSoft get() = AppColors.surfaceVariant
+private val ChatBubbleOtherGlass get() = SolidColor(AppColors.surfaceVariant)
 private val ChatBrand = Color(0xFF0A84FF)
 private val ChatBrandDeep = Color(0xFF0071E3)
-private val ChatHairline = Color(0x26FFFFFF)
+private val ChatHairline get() = AppColors.text.copy(alpha = 0.15f)
 private val ChatOnline = Color(0xFF30D158)
 private val ChatConnecting = Color(0xFFFFD60A)
 private val ChatOffline = Color(0xFF8E8E93)
 private val ChatError = Color(0xFFFF453A)
 private val ChatProGold = Color(0xFFFFD60A)
 private val ChatStaffBlue = Color(0xFF64D2FF)
-private val ChatLabel = Color.White
-private val ChatSecondary = Color(0x99EBEBF5)
-private val ChatIconCircle = Color(0xFF2C2C2E)
+private val ChatLabel get() = AppColors.text
+private val ChatSecondary get() = AppColors.textMuted
+private val ChatIconCircle get() = AppColors.surfaceVariant
 /** Side padding */
 private val ChatListSidePad = 8.dp
 private val ChatRowSidePad = 8.dp
@@ -730,8 +730,8 @@ fun LiveChatScreen(
                                 .background(
                                     Brush.verticalGradient(
                                         listOf(
-                                            Color.White.copy(alpha = 0.08f),
-                                            Color.White.copy(alpha = 0.04f),
+                                            AppColors.text.copy(alpha = 0.08f),
+                                            AppColors.text.copy(alpha = 0.04f),
                                         )
                                     )
                                 )
@@ -759,7 +759,7 @@ fun LiveChatScreen(
                             Spacer(Modifier.height(20.dp))
                             Text(
                                 "Join the conversation",
-                                color = Color.White,
+                                color = AppColors.text,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = (-0.3).sp,
@@ -767,7 +767,7 @@ fun LiveChatScreen(
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 "Sign in with your Anisurge account to chat live with the community.",
-                                color = Color.White.copy(alpha = 0.50f),
+                                color = AppColors.text.copy(alpha = 0.50f),
                                 fontSize = 13.sp,
                                 lineHeight = 18.sp,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -777,7 +777,7 @@ fun LiveChatScreen(
                                 onClick = onSignIn,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = ChatBrand,
-                                    contentColor = Color.White,
+                                    contentColor = AppColors.text,
                                 ),
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.fillMaxWidth(),
@@ -855,7 +855,7 @@ fun LiveChatScreen(
                                     )
                                     Text(
                                         state.error.orEmpty(),
-                                        color = Color.White,
+                                        color = AppColors.text,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 2,
@@ -883,7 +883,7 @@ fun LiveChatScreen(
                                     )
                                     Text(
                                         state.reportNotice.orEmpty(),
-                                        color = Color.White,
+                                        color = AppColors.text,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 2,
@@ -962,13 +962,13 @@ fun LiveChatScreen(
                                                         if (state.isLoadingOlder) {
                                                             CircularProgressIndicator(
                                                                 modifier = Modifier.size(16.dp),
-                                                                color = Color.White.copy(alpha = 0.4f),
+                                                                color = AppColors.text.copy(alpha = 0.4f),
                                                                 strokeWidth = 1.5.dp,
                                                             )
                                                         } else {
                                                             Text(
                                                                 "Earlier messages",
-                                                                color = Color.White.copy(alpha = 0.32f),
+                                                                color = AppColors.text.copy(alpha = 0.32f),
                                                                 fontSize = 11.sp,
                                                                 fontWeight = FontWeight.Medium,
                                                             )
@@ -987,14 +987,14 @@ fun LiveChatScreen(
                                                     ) {
                                                         Text(
                                                             "No messages yet",
-                                                            color = Color.White.copy(alpha = 0.7f),
+                                                            color = AppColors.text.copy(alpha = 0.7f),
                                                             fontSize = 15.sp,
                                                             fontWeight = FontWeight.Medium,
                                                         )
                                                         Spacer(Modifier.height(6.dp))
                                                         Text(
                                                             "Be the first to say hi",
-                                                            color = Color.White.copy(alpha = 0.38f),
+                                                            color = AppColors.text.copy(alpha = 0.38f),
                                                             fontSize = 13.sp,
                                                         )
                                                     }
@@ -1251,7 +1251,7 @@ fun LiveChatScreen(
                                             Icon(
                                                 Icons.Outlined.AttachFile,
                                                 contentDescription = "Attach image",
-                                                tint = Color.White.copy(alpha = 0.60f),
+                                                tint = AppColors.text.copy(alpha = 0.60f),
                                                 modifier = Modifier.size(19.dp),
                                             )
                                         }
@@ -1276,7 +1276,7 @@ fun LiveChatScreen(
                                         Icon(
                                             Icons.Default.EmojiEmotions,
                                             contentDescription = "Emojis & Stickers",
-                                            tint = if (mediaPickerOpen) ChatBrand else Color.White.copy(alpha = 0.60f),
+                                            tint = if (mediaPickerOpen) ChatBrand else AppColors.text.copy(alpha = 0.60f),
                                             modifier = Modifier.size(19.dp),
                                         )
                                     }
@@ -1292,7 +1292,7 @@ fun LiveChatScreen(
                                             Text(
                                                 if (state.replyingTo != null) "Reply…"
                                                 else "Message the community…",
-                                                color = Color.White.copy(alpha = 0.30f),
+                                                color = AppColors.text.copy(alpha = 0.30f),
                                                 fontSize = 13.5.sp,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
@@ -1306,7 +1306,7 @@ fun LiveChatScreen(
                                             singleLine = true,
                                             maxLines = 1,
                                             textStyle = TextStyle(
-                                                color = Color.White,
+                                                color = AppColors.text,
                                                 fontSize = 13.5.sp,
                                                 fontWeight = FontWeight.Normal,
                                             ),
@@ -1338,14 +1338,14 @@ fun LiveChatScreen(
                                         if (state.isSending) {
                                             CircularProgressIndicator(
                                                 modifier = Modifier.size(15.dp),
-                                                color = Color.White,
+                                                color = AppColors.text,
                                                 strokeWidth = 1.5.dp,
                                             )
                                         } else {
                                             Icon(
                                                 Icons.AutoMirrored.Filled.Send,
                                                 contentDescription = "Send",
-                                                tint = if (canSend) Color.White else Color.White.copy(alpha = 0.28f),
+                                                tint = if (canSend) AppColors.text else AppColors.text.copy(alpha = 0.28f),
                                                 modifier = Modifier.size(16.dp),
                                             )
                                         }
@@ -1435,7 +1435,7 @@ private fun LiveChatTopBar(
         ) {
             // Back button
             ChatCircleIconButton(onClick = onBack, contentDescription = "Back", compact = isCompact) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
             }
             // Channel avatar — indigo-blue gradient circle with "A"
             Box(
@@ -1445,7 +1445,7 @@ private fun LiveChatTopBar(
                     .background(Brush.linearGradient(listOf(Color(0xFF6366F1), Color(0xFF3B82F6)))),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("A", color = Color.White, fontSize = if (isCompact) 13.sp else 14.sp, fontWeight = FontWeight.ExtraBold)
+                Text("A", color = AppColors.text, fontSize = if (isCompact) 13.sp else 14.sp, fontWeight = FontWeight.ExtraBold)
             }
             // Channel name + connection status
             Column(
@@ -1453,7 +1453,7 @@ private fun LiveChatTopBar(
             ) {
                 Text(
                     if (roomName.startsWith("#")) roomName else "# $roomName",
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = if (isCompact) 13.5.sp else 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = (-0.3).sp,
@@ -1483,7 +1483,7 @@ private fun LiveChatTopBar(
                     )
                     Text(
                         if (onlineCount > 0) "$onlineCount online" else statusLabel,
-                        color = Color.White.copy(alpha = 0.55f),
+                        color = AppColors.text.copy(alpha = 0.55f),
                         fontSize = if (isCompact) 10.sp else 11.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
@@ -1492,7 +1492,7 @@ private fun LiveChatTopBar(
                     if (slowmodeSeconds > 0) {
                         Text(
                             "· ⏱ ${slowmodeSeconds}s",
-                            color = Color.White.copy(alpha = 0.38f),
+                            color = AppColors.text.copy(alpha = 0.38f),
                             fontSize = if (isCompact) 9.5.sp else 10.5.sp,
                             fontWeight = FontWeight.Medium,
                             softWrap = false,
@@ -1502,7 +1502,7 @@ private fun LiveChatTopBar(
             }
             // Members
             ChatCircleIconButton(onClick = onMembersClick, contentDescription = "Room members", compact = isCompact) {
-                Icon(Icons.Default.People, null, tint = Color.White, modifier = Modifier.size(17.dp))
+                Icon(Icons.Default.People, null, tint = AppColors.text, modifier = Modifier.size(17.dp))
             }
             // Wallpaper
             ChatCircleIconButton(
@@ -1521,7 +1521,7 @@ private fun LiveChatTopBar(
             // Announcements bell
             ChatCircleIconButton(onClick = onAnnouncementsClick, contentDescription = "Notifications", compact = isCompact) {
                 Box {
-                    Icon(Icons.Default.Notifications, null, tint = Color.White, modifier = Modifier.size(17.dp))
+                    Icon(Icons.Default.Notifications, null, tint = AppColors.text, modifier = Modifier.size(17.dp))
                     if (announcementUnreadCount > 0) {
                         Box(
                             Modifier.align(Alignment.TopEnd).size(7.dp).clip(CircleShape)
@@ -1559,7 +1559,7 @@ private fun ChatConnectionBanner(
         )
         Text(
             label,
-            color = Color.White.copy(alpha = 0.82f),
+            color = AppColors.text.copy(alpha = 0.82f),
             fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
         )
@@ -1650,17 +1650,17 @@ private fun ChatOnlineMembersSheet(
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Members", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Members", color = AppColors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                         Text(
                             "${members.size} online now",
-                            color = Color.White.copy(alpha = 0.5f),
+                            color = AppColors.text.copy(alpha = 0.5f),
                             fontSize = 12.sp,
                         )
                     }
                     Icon(
                         Icons.Default.Close,
                         contentDescription = "Close",
-                        tint = Color.White.copy(alpha = 0.7f),
+                        tint = AppColors.text.copy(alpha = 0.7f),
                         modifier = Modifier.size(22.dp).clickable(onClick = onDismiss),
                     )
                 }
@@ -1682,7 +1682,7 @@ private fun ChatOnlineMembersSheet(
                         onValueChange = { query = it },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
-                        textStyle = TextStyle(color = Color.White, fontSize = 13.5.sp),
+                        textStyle = TextStyle(color = AppColors.text, fontSize = 13.5.sp),
                         cursorBrush = SolidColor(ChatBrand),
                         decorationBox = { inner ->
                             if (query.isBlank()) Text("Search members…", color = Color(0xFF94A3B8), fontSize = 13.5.sp)
@@ -1695,7 +1695,7 @@ private fun ChatOnlineMembersSheet(
                     when {
                         isLoading && members.isEmpty() -> CircularProgressIndicator(
                             modifier = Modifier.align(Alignment.Center),
-                            color = Color.White,
+                            color = AppColors.text,
                             strokeWidth = 2.dp,
                         )
                         sorted.isEmpty() -> Text(
@@ -1739,7 +1739,7 @@ private fun ChatOnlineMemberRow(
             modifier = Modifier
                 .size(36.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.08f)),
+                .background(AppColors.text.copy(alpha = 0.08f)),
             contentAlignment = Alignment.Center,
         ) {
             if (!member.avatarUrl.isNullOrBlank()) {
@@ -1752,7 +1752,7 @@ private fun ChatOnlineMemberRow(
             } else {
                 Text(
                     member.username.firstOrNull()?.uppercaseChar()?.toString() ?: "?",
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = AppColors.text.copy(alpha = 0.7f),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -1763,14 +1763,14 @@ private fun ChatOnlineMemberRow(
                     .size(9.dp)
                     .clip(CircleShape)
                     .background(Color(0xFF10B981))
-                    .border(1.5.dp, Color(0xFF0B0C10), CircleShape),
+                    .border(1.5.dp, AppColors.surface, CircleShape),
             )
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     member.username,
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -1802,27 +1802,27 @@ private val ChatWallpaperPresets = listOf(
     ChatWallpaperPreset(
         "midnight",
         "Midnight",
-        listOf(Color(0xFF0B1020), Color(0xFF1A2744), Color(0xFF0A0E18)),
+        listOf(AppColors.surfaceVariant, Color(0xFF1A2744), AppColors.surface),
     ),
     ChatWallpaperPreset(
         "ember",
         "Ember",
-        listOf(Color(0xFF2A0E0E), Color(0xFF6B1D1D), Color(0xFF1A0A08)),
+        listOf(AppColors.surfaceVariant, Color(0xFF6B1D1D), AppColors.surface),
     ),
     ChatWallpaperPreset(
         "aurora",
         "Aurora",
-        listOf(Color(0xFF0A1F1A), Color(0xFF1B3B4A), Color(0xFF2A1A3A)),
+        listOf(AppColors.surfaceVariant, Color(0xFF1B3B4A), Color(0xFF2A1A3A)),
     ),
     ChatWallpaperPreset(
         "slate",
         "Slate",
-        listOf(Color(0xFF14161C), Color(0xFF2A2F3A), Color(0xFF0E1014)),
+        listOf(AppColors.surfaceVariant, Color(0xFF2A2F3A), AppColors.surface),
     ),
     ChatWallpaperPreset(
         "violet",
         "Violet",
-        listOf(Color(0xFF1A0F28), Color(0xFF3D1F5C), Color(0xFF120A1C)),
+        listOf(AppColors.surfaceVariant, Color(0xFF3D1F5C), AppColors.surfaceVariant),
     ),
 )
 
@@ -1988,7 +1988,7 @@ private fun ChatWallpaperSheet(
             ) {
                 Text(
                     "Chat wallpaper",
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
@@ -2009,7 +2009,7 @@ private fun ChatWallpaperSheet(
                 Icon(
                     Icons.Default.Close,
                     contentDescription = "Close",
-                    tint = Color.White.copy(alpha = 0.7f),
+                    tint = AppColors.text.copy(alpha = 0.7f),
                     modifier = Modifier
                         .size(22.dp)
                         .clickable(onClick = onDismiss),
@@ -2022,7 +2022,7 @@ private fun ChatWallpaperSheet(
                 } else {
                     "Upgrade to Premium to unlock custom chat backgrounds."
                 },
-                color = Color.White.copy(alpha = 0.55f),
+                color = AppColors.text.copy(alpha = 0.55f),
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
             )
@@ -2067,15 +2067,15 @@ private fun ChatWallpaperSheet(
                                     .clip(RoundedCornerShape(12.dp))
                                     .then(
                                         if (preset.id == "default") {
-                                            Modifier.background(Color(0xFF1A1A24))
+                                            Modifier.background(AppColors.surfaceVariant)
                                         } else {
                                             Modifier.background(Brush.verticalGradient(preset.colors))
                                         },
                                     )
                                     .border(
                                         width = if (selected) 2.dp else 1.dp,
-                                    color = if (selected) Color.White
-                                        else Color.White.copy(alpha = 0.12f),
+                                    color = if (selected) AppColors.text
+                                        else AppColors.text.copy(alpha = 0.12f),
                                         shape = RoundedCornerShape(12.dp),
                                     ),
                                 contentAlignment = Alignment.Center,
@@ -2108,7 +2108,7 @@ private fun ChatWallpaperSheet(
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 preset.label,
-                                color = Color.White.copy(alpha = 0.75f),
+                                color = AppColors.text.copy(alpha = 0.75f),
                                 fontSize = 11.sp,
                                 maxLines = 1,
                             )
@@ -2128,7 +2128,7 @@ private fun ChatWallpaperSheet(
                     .fillMaxWidth()
                     .fillMaxHeight(0.85f)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(if (isPremium) Color.White else Color.White.copy(alpha = 0.08f))
+                    .background(if (isPremium) AppColors.text else AppColors.text.copy(alpha = 0.08f))
                     .clickable(enabled = !isSaving) {
                         if (isPremium) pickWallpaper() else onSelectPreset("custom")
                     }
@@ -2140,7 +2140,7 @@ private fun ChatWallpaperSheet(
                     CircularProgressIndicator(
                         Modifier.size(16.dp),
                         strokeWidth = 2.dp,
-                        color = if (isPremium) Color.Black else Color.White,
+                        color = if (isPremium) Color.Black else AppColors.text,
                     )
                     Spacer(Modifier.width(8.dp))
                 }
@@ -2155,7 +2155,7 @@ private fun ChatWallpaperSheet(
                         "Upload custom image · Premium"
                     },
                     fontWeight = FontWeight.Medium,
-                    color = if (isPremium) Color.Black else Color.White.copy(alpha = 0.5f),
+                    color = if (isPremium) Color.Black else AppColors.text.copy(alpha = 0.5f),
                 )
             }
 
@@ -2166,7 +2166,7 @@ private fun ChatWallpaperSheet(
                     enabled = !isSaving,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) {
-                    Text("Reset to default", color = Color.White.copy(alpha = 0.65f))
+                    Text("Reset to default", color = AppColors.text.copy(alpha = 0.65f))
                 }
             }
         }
@@ -2227,7 +2227,7 @@ private fun TypingIndicatorOverlay(
                     } else {
                         Text(
                             text = user.username.firstOrNull()?.uppercaseChar()?.toString() ?: "?",
-                            color = Color.White.copy(alpha = 0.7f),
+                            color = AppColors.text.copy(alpha = 0.7f),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -2253,7 +2253,7 @@ private fun TypingIndicatorOverlay(
                     } else {
                         "${users[0].username} +${users.size - 1}"
                     },
-                    color = Color.White.copy(alpha = 0.4f),
+                    color = AppColors.text.copy(alpha = 0.4f),
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -2295,7 +2295,7 @@ private fun TypingDots() {
                         translationY = -bounce * 3.dp.toPx()
                     }
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.55f + bounce * 0.45f)),
+                    .background(AppColors.text.copy(alpha = 0.55f + bounce * 0.45f)),
             )
         }
     }
@@ -2310,7 +2310,7 @@ private fun ChatAnnouncementBanner(
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.035f))
+            .background(AppColors.text.copy(alpha = 0.035f))
             .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.35f), RoundedCornerShape(14.dp))
             .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -2326,7 +2326,7 @@ private fun ChatAnnouncementBanner(
         ) {
             Text(
                 "📢 BROADCAST",
-                color = Color(0xFFE0F2FE),
+                color = AppColors.text,
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 0.4.sp,
@@ -2334,7 +2334,7 @@ private fun ChatAnnouncementBanner(
         }
         Text(
             text = text,
-            color = Color(0xFFE2E8F0),
+            color = AppColors.text,
             fontSize = 12.5.sp,
             fontWeight = FontWeight.Medium,
             lineHeight = 17.sp,
@@ -2364,7 +2364,7 @@ private fun PinnedMessageBanner(
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.035f))
+            .background(AppColors.text.copy(alpha = 0.035f))
             .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
@@ -2389,7 +2389,7 @@ private fun PinnedMessageBanner(
         }
         Text(
             text = "${pinned.username}: ${pinned.body.take(140)}",
-            color = Color(0xFFE2E8F0),
+            color = AppColors.text,
             fontSize = 12.5.sp,
             fontWeight = FontWeight.Medium,
             lineHeight = 17.sp,
@@ -2536,7 +2536,7 @@ private fun ChatMessageRow(
             .background(
                 when {
                     isHighlighted -> Color(0xFFF59E0B).copy(alpha = 0.10f)
-                    isRowHovered -> Color.White.copy(alpha = 0.03f)
+                    isRowHovered -> AppColors.text.copy(alpha = 0.03f)
                     else -> Color.Transparent
                 }
             )
@@ -2640,14 +2640,14 @@ private fun ChatMessageRow(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(ChatBubbleRadius))
-                            .background(Color.White.copy(alpha = 0.06f))
+                            .background(AppColors.text.copy(alpha = 0.06f))
                             .border(0.5.dp, ChatHairline, RoundedCornerShape(ChatBubbleRadius))
                             .clickable { revealBlocked = true }
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                     ) {
                         Text(
                             "Blocked message — tap to view",
-                            color = Color.White.copy(alpha = 0.38f),
+                            color = AppColors.text.copy(alpha = 0.38f),
                             fontSize = 12.sp,
                             fontStyle = FontStyle.Italic,
                         )
@@ -2676,7 +2676,7 @@ private fun ChatMessageRow(
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(Color.White.copy(alpha = 0.08f))
+                                    .background((if (isMine) Color.White else AppColors.text).copy(alpha = 0.08f))
                                     .clickable {
                                         if (parent.id.isNotBlank()) onReplyQuoteClick?.invoke(parent.id)
                                     }
@@ -2702,7 +2702,7 @@ private fun ChatMessageRow(
                                     )
                                     Text(
                                         text = parent.body.take(80),
-                                        color = Color.White.copy(alpha = 0.55f),
+                                        color = (if (isMine) Color.White else AppColors.text).copy(alpha = 0.55f),
                                         fontSize = 11.5.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -2715,7 +2715,7 @@ private fun ChatMessageRow(
                         if (message.body.isNotBlank()) {
                             Text(
                                 text = renderedBody,
-                                color = Color.White.copy(alpha = if (isMine) 0.97f else 0.90f),
+                                color = (if (isMine) Color.White else AppColors.text).copy(alpha = if (isMine) 0.97f else 0.90f),
                                 fontSize = 14.sp,
                                 lineHeight = 20.sp,
                                 style = TextStyle(textDirection = TextDirection.ContentOrLtr),
@@ -2752,7 +2752,7 @@ private fun ChatMessageRow(
                 if (isRowHovered && showTimestamp) {
                     Text(
                         text = timestamp,
-                        color = Color.White.copy(alpha = 0.35f),
+                        color = (if (isMine) Color.White else AppColors.text).copy(alpha = 0.35f),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(
@@ -2895,7 +2895,7 @@ private fun ModernMessageActionSheet(
                                     .size(40.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (hov) Color.White.copy(alpha = 0.12f)
+                                        if (hov) AppColors.text.copy(alpha = 0.12f)
                                         else Color.Transparent
                                     )
                                     .hoverable(inter)
@@ -2916,8 +2916,8 @@ private fun ModernMessageActionSheet(
                                     .size(36.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (moreHov) Color.White.copy(alpha = 0.16f)
-                                        else Color.White.copy(alpha = 0.08f)
+                                        if (moreHov) AppColors.text.copy(alpha = 0.16f)
+                                        else AppColors.text.copy(alpha = 0.08f)
                                     )
                                     .hoverable(moreInter)
                                     .clickable {
@@ -2929,7 +2929,7 @@ private fun ModernMessageActionSheet(
                                 Icon(
                                     Icons.Default.Add,
                                     contentDescription = "More reactions",
-                                    tint = Color.White.copy(alpha = 0.85f),
+                                    tint = AppColors.text.copy(alpha = 0.85f),
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
@@ -2945,7 +2945,7 @@ private fun ModernMessageActionSheet(
                         })
                     }
                     onCopy?.let {
-                        add(SheetAction(Icons.Default.ContentCopy, "Copy Text", Color.White.copy(alpha = 0.88f), false) {
+                        add(SheetAction(Icons.Default.ContentCopy, "Copy Text", AppColors.text.copy(alpha = 0.88f), false) {
                             onDismiss(); it()
                         })
                     }
@@ -2955,7 +2955,7 @@ private fun ModernMessageActionSheet(
                         })
                     }
                     onViewProfile?.let {
-                        add(SheetAction(Icons.Default.AccountCircle, "View Member Profile", Color.White.copy(alpha = 0.88f), false) {
+                        add(SheetAction(Icons.Default.AccountCircle, "View Member Profile", AppColors.text.copy(alpha = 0.88f), false) {
                             onDismiss(); it()
                         })
                     }
@@ -3017,7 +3017,7 @@ private fun ModernMessageActionSheet(
                 ) {
                     Text(
                         "Cancel",
-                        color = Color.White.copy(alpha = 0.80f),
+                        color = AppColors.text.copy(alpha = 0.80f),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -3039,21 +3039,21 @@ private fun ChatReportReasonDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xFF16161C))
+                .background(AppColors.surfaceVariant)
                 .border(1.dp, ChatHairline, RoundedCornerShape(20.dp))
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Report message", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Report message", color = AppColors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text(
                 "Tell staff what's wrong (optional).",
-                color = Color.White.copy(alpha = 0.55f),
+                color = AppColors.text.copy(alpha = 0.55f),
                 fontSize = 12.5.sp,
             )
             BasicTextField(
                 value = reason,
                 onValueChange = { reason = it.take(300) },
-                textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
+                textStyle = TextStyle(color = AppColors.text, fontSize = 14.sp),
                 cursorBrush = SolidColor(Color(0xFFFF9F0A)),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -3064,7 +3064,7 @@ private fun ChatReportReasonDialog(
                     .padding(12.dp),
                 decorationBox = { inner ->
                     if (reason.isEmpty()) {
-                        Text("e.g. spam, harassment…", color = Color.White.copy(alpha = 0.3f), fontSize = 14.sp)
+                        Text("e.g. spam, harassment…", color = AppColors.text.copy(alpha = 0.3f), fontSize = 14.sp)
                     }
                     inner()
                 },
@@ -3074,12 +3074,12 @@ private fun ChatReportReasonDialog(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.06f))
+                        .background(AppColors.text.copy(alpha = 0.06f))
                         .clickable(onClick = onDismiss)
                         .padding(vertical = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Cancel", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text("Cancel", color = AppColors.text.copy(alpha = 0.7f), fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
                 Box(
                     modifier = Modifier
@@ -3121,7 +3121,7 @@ private fun ModernSheetAction(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp)
-                .background(if (hov) Color.White.copy(alpha = 0.06f) else Color.Transparent)
+                .background(if (hov) AppColors.text.copy(alpha = 0.06f) else Color.Transparent)
                 .hoverable(inter)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 16.dp),
@@ -3134,7 +3134,7 @@ private fun ModernSheetAction(
             ) {
                 Text(
                     label,
-                    color = if (destructive) Color(0xFFFF6B6B) else Color.White.copy(alpha = 0.95f),
+                    color = if (destructive) Color(0xFFFF6B6B) else AppColors.text.copy(alpha = 0.95f),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Normal,
                     letterSpacing = (-0.3).sp,
@@ -3150,7 +3150,7 @@ private fun ModernSheetAction(
         }
         if (showDivider) {
             HorizontalDivider(
-                color = Color.White.copy(alpha = 0.07f),
+                color = AppColors.text.copy(alpha = 0.07f),
                 thickness = 0.5.dp,
                 modifier = Modifier.padding(start = 16.dp),
             )
@@ -3182,9 +3182,9 @@ private fun ChatReactionRow(
         reactions.forEach { reaction ->
             val selected = reaction.reactedByMe
             val pillBg = if (selected)
-                Brush.linearGradient(listOf(Color(0xFFF59E0B).copy(alpha = 0.20f), Color(0xFF1C1C22).copy(alpha = 0.90f)))
+                Brush.linearGradient(listOf(Color(0xFFF59E0B).copy(alpha = 0.20f), AppColors.surfaceVariant.copy(alpha = 0.90f)))
             else
-                Brush.linearGradient(listOf(Color(0xFF242430).copy(alpha = 0.92f), Color(0xFF1A1A24).copy(alpha = 0.92f)))
+                Brush.linearGradient(listOf(Color(0xFF242430).copy(alpha = 0.92f), AppColors.surfaceVariant.copy(alpha = 0.92f)))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -3193,7 +3193,7 @@ private fun ChatReactionRow(
                     .background(pillBg)
                     .border(
                         width = if (selected) 1.dp else 0.5.dp,
-                        color = if (selected) Color(0xFFF59E0B) else Color.White.copy(alpha = 0.14f),
+                        color = if (selected) Color(0xFFF59E0B) else AppColors.text.copy(alpha = 0.14f),
                         shape = RoundedCornerShape(20.dp),
                     )
                     .combinedClickable(
@@ -3208,7 +3208,7 @@ private fun ChatReactionRow(
                     Spacer(Modifier.width(5.dp))
                     Text(
                         reaction.count.toString(),
-                        color = if (selected) Color(0xFFFBBF24) else Color.White.copy(alpha = 0.80f),
+                        color = if (selected) Color(0xFFFBBF24) else AppColors.text.copy(alpha = 0.80f),
                         fontSize = 12.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         letterSpacing = (-0.3).sp,
@@ -3228,7 +3228,7 @@ private fun ChatReactionRow(
                     .background(if (isHovered) Color(0xFF323246) else Color(0xFF242430).copy(alpha = 0.92f))
                     .border(
                         0.5.dp,
-                        if (isHovered) AppColors.accent.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.14f),
+                        if (isHovered) AppColors.accent.copy(alpha = 0.6f) else AppColors.text.copy(alpha = 0.14f),
                         CircleShape
                     )
                     .hoverable(interactionSource)
@@ -3238,7 +3238,7 @@ private fun ChatReactionRow(
                 Icon(
                     Icons.Default.AddReaction,
                     contentDescription = "Add reaction",
-                    tint = if (isHovered) AppColors.accent else Color.White.copy(alpha = 0.70f),
+                    tint = if (isHovered) AppColors.accent else AppColors.text.copy(alpha = 0.70f),
                     modifier = Modifier.size(16.dp),
                 )
             }
@@ -3315,7 +3315,7 @@ private fun WhoReactedSheet(
                         .width(36.dp)
                         .height(4.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(Color.White.copy(alpha = 0.20f)),
+                        .background(AppColors.text.copy(alpha = 0.20f)),
                 )
 
                 // Sheet card
@@ -3339,12 +3339,12 @@ private fun WhoReactedSheet(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(20.dp))
                                     .background(
-                                        if (isSelected) Color.White
-                                        else Color.White.copy(alpha = 0.06f)
+                                        if (isSelected) AppColors.text
+                                        else AppColors.text.copy(alpha = 0.06f)
                                     )
                                     .border(
                                         if (isSelected) 1.dp else 0.5.dp,
-                                        if (isSelected) Color.White else Color.White.copy(alpha = 0.10f),
+                                        if (isSelected) AppColors.text else AppColors.text.copy(alpha = 0.10f),
                                         RoundedCornerShape(20.dp),
                                     )
                                     .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -3354,7 +3354,7 @@ private fun WhoReactedSheet(
                                 Text(r.emoji, fontSize = 18.sp)
                                 Text(
                                     r.count.toString(),
-                                    color = if (isSelected) Color.Black else Color.White.copy(alpha = 0.65f),
+                                    color = if (isSelected) Color.Black else AppColors.text.copy(alpha = 0.65f),
                                     fontSize = 13.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 )
@@ -3363,7 +3363,7 @@ private fun WhoReactedSheet(
                     }
 
                     HorizontalDivider(
-                        color = Color.White.copy(alpha = 0.07f),
+                        color = AppColors.text.copy(alpha = 0.07f),
                         thickness = 0.5.dp,
                     )
 
@@ -3386,24 +3386,24 @@ private fun WhoReactedSheet(
                                         .clip(CircleShape)
                                         .background(
                                             Brush.linearGradient(
-                                                listOf(AppColors.accent.copy(alpha = 0.40f), Color(0xFF1C1C22))
+                                                listOf(AppColors.accent.copy(alpha = 0.40f), AppColors.surfaceVariant)
                                             )
                                         )
                                         .border(1.dp, AppColors.accent.copy(alpha = 0.45f), CircleShape),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text("Y", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text("Y", color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         "You",
-                                        color = Color.White,
+                                        color = AppColors.text,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                     Text(
                                         "reacted with ${reaction.emoji}",
-                                        color = Color.White.copy(alpha = 0.45f),
+                                        color = AppColors.text.copy(alpha = 0.45f),
                                         fontSize = 12.sp,
                                     )
                                 }
@@ -3434,7 +3434,7 @@ private fun WhoReactedSheet(
                             namesToShow.forEach { username ->
                                 if (reaction.reactedByMe || username != "You") {
                                     HorizontalDivider(
-                                        color = Color.White.copy(alpha = 0.05f),
+                                        color = AppColors.text.copy(alpha = 0.05f),
                                         thickness = 0.5.dp,
                                         modifier = Modifier.padding(horizontal = 16.dp),
                                     )
@@ -3450,12 +3450,12 @@ private fun WhoReactedSheet(
                                         modifier = Modifier
                                             .size(36.dp)
                                             .clip(CircleShape)
-                                            .background(Color.White.copy(alpha = 0.08f)),
+                                            .background(AppColors.text.copy(alpha = 0.08f)),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
                                             username.take(1).uppercase(),
-                                            color = Color.White.copy(alpha = 0.7f),
+                                            color = AppColors.text.copy(alpha = 0.7f),
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
                                         )
@@ -3463,7 +3463,7 @@ private fun WhoReactedSheet(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             username,
-                                            color = Color.White,
+                                            color = AppColors.text,
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Medium,
                                         )
@@ -3474,7 +3474,7 @@ private fun WhoReactedSheet(
                         } else if (othersCount > 0) {
                             if (reaction.reactedByMe) {
                                 HorizontalDivider(
-                                    color = Color.White.copy(alpha = 0.05f),
+                                    color = AppColors.text.copy(alpha = 0.05f),
                                     thickness = 0.5.dp,
                                     modifier = Modifier.padding(horizontal = 16.dp),
                                 )
@@ -3490,13 +3490,13 @@ private fun WhoReactedSheet(
                                     modifier = Modifier
                                         .size(36.dp)
                                         .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.08f))
-                                        .border(0.5.dp, Color.White.copy(alpha = 0.12f), CircleShape),
+                                        .background(AppColors.text.copy(alpha = 0.08f))
+                                        .border(0.5.dp, AppColors.text.copy(alpha = 0.12f), CircleShape),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         "+$othersCount",
-                                        color = Color.White.copy(alpha = 0.70f),
+                                        color = AppColors.text.copy(alpha = 0.70f),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                     )
@@ -3504,13 +3504,13 @@ private fun WhoReactedSheet(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         "$othersCount other${if (othersCount == 1) "" else "s"}",
-                                        color = Color.White,
+                                        color = AppColors.text,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Medium,
                                     )
                                     Text(
                                         "also reacted",
-                                        color = Color.White.copy(alpha = 0.45f),
+                                        color = AppColors.text.copy(alpha = 0.45f),
                                         fontSize = 12.sp,
                                     )
                                 }
@@ -3525,7 +3525,7 @@ private fun WhoReactedSheet(
                             ) {
                                 Text(
                                     "No reactions yet",
-                                    color = Color.White.copy(alpha = 0.35f),
+                                    color = AppColors.text.copy(alpha = 0.35f),
                                     fontSize = 14.sp,
                                 )
                             }
@@ -3538,15 +3538,15 @@ private fun WhoReactedSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xF2181824))
-                        .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                        .background(AppColors.surfaceVariant.copy(alpha = 0.95f))
+                        .border(0.5.dp, AppColors.text.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
                         .clickable(onClick = onDismiss)
                         .padding(vertical = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         "Done",
-                        color = Color.White.copy(alpha = 0.80f),
+                        color = AppColors.text.copy(alpha = 0.80f),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -3569,7 +3569,7 @@ private fun ReplyComposerBanner(
                 Brush.horizontalGradient(
                     listOf(
                         AppColors.accent.copy(alpha = 0.16f),
-                        Color(0xFF1C1C22).copy(alpha = 0.95f),
+                        AppColors.surfaceVariant.copy(alpha = 0.95f),
                     ),
                 ),
             )
@@ -3611,7 +3611,7 @@ private fun ReplyComposerBanner(
                         else -> "Message"
                     }
                 },
-                color = Color.White.copy(alpha = 0.55f),
+                color = AppColors.text.copy(alpha = 0.55f),
                 fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -3621,7 +3621,7 @@ private fun ReplyComposerBanner(
             Icon(
                 Icons.Default.Close,
                 contentDescription = "Cancel reply",
-                tint = Color.White.copy(alpha = 0.5f),
+                tint = AppColors.text.copy(alpha = 0.5f),
                 modifier = Modifier.size(16.dp),
             )
         }
@@ -3699,7 +3699,7 @@ private fun ChatShimmerRow(isRight: Boolean = false) {
                 Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = shimmerAlpha))
+                    .background(AppColors.text.copy(alpha = shimmerAlpha))
             )
             Spacer(Modifier.width(8.dp))
         }
@@ -3715,7 +3715,7 @@ private fun ChatShimmerRow(isRight: Boolean = false) {
                         .width(80.dp)
                         .height(10.dp)
                         .clip(RoundedCornerShape(5.dp))
-                        .background(Color.White.copy(alpha = shimmerAlpha))
+                        .background(AppColors.text.copy(alpha = shimmerAlpha))
                 )
             }
             // Bubble placeholder
@@ -3724,7 +3724,7 @@ private fun ChatShimmerRow(isRight: Boolean = false) {
                     .fillMaxWidth()
                     .height(40.dp)
                     .clip(RoundedCornerShape(ChatBubbleRadius))
-                    .background(Color.White.copy(alpha = shimmerAlpha))
+                    .background(AppColors.text.copy(alpha = shimmerAlpha))
             )
         }
     }
@@ -3743,11 +3743,11 @@ private fun ScrollToLatestButton(
             .clip(containerShape)
             .background(
                 if (unreadCount > 0) AppColors.accent.copy(alpha = 0.94f)
-                else Color(0xE61E1E28)
+                else AppColors.surfaceVariant.copy(alpha = 0.90f)
             )
             .border(
                 1.dp,
-                if (unreadCount > 0) AppColors.accent.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.16f),
+                if (unreadCount > 0) AppColors.accent.copy(alpha = 0.65f) else AppColors.text.copy(alpha = 0.16f),
                 containerShape
             )
             .clickable(onClick = onClick)
@@ -3765,7 +3765,7 @@ private fun ScrollToLatestButton(
             Icon(
                 imageVector = Icons.Default.KeyboardArrowDown,
                 contentDescription = "Scroll to latest",
-                tint = if (unreadCount > 0) AppColors.onAccent else Color.White.copy(alpha = 0.92f),
+                tint = if (unreadCount > 0) AppColors.onAccent else AppColors.text.copy(alpha = 0.92f),
                 modifier = Modifier.size(20.dp),
             )
             if (unreadCount > 0) {
@@ -3830,7 +3830,7 @@ private fun QuickAction(
         modifier = Modifier
             .clip(CircleShape)
             .background(
-                if (hovered) Color.White.copy(alpha = 0.12f)
+                if (hovered) AppColors.text.copy(alpha = 0.12f)
                 else Color.Transparent
             )
             .hoverable(interaction)
@@ -3841,7 +3841,7 @@ private fun QuickAction(
         Icon(
             icon,
             contentDescription = label,
-            tint = if (hovered) Color.White else Color.White.copy(alpha = 0.72f),
+            tint = if (hovered) AppColors.text else AppColors.text.copy(alpha = 0.72f),
             modifier = Modifier.size(18.dp),
         )
     }
@@ -3859,7 +3859,7 @@ private fun MentionJumpPill(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xEE1A1A24))
+            .background(AppColors.surfaceVariant.copy(alpha = 0.93f))
             .border(1.dp, accentColor.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 7.dp),
@@ -3885,7 +3885,7 @@ private fun MentionJumpPill(
             }
             Text(
                 text = if (isStaff) "@staff ($count)" else "Mentions ($count)",
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -3915,14 +3915,14 @@ private fun PendingChatImageChip(
         Column(Modifier.weight(1f)) {
             Text(
                 pick.fileName.ifBlank { "Image attached" },
-                color = Color.White.copy(alpha = 0.9f),
+                color = AppColors.text.copy(alpha = 0.9f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
             )
             Text(
                 formatChatImageBytes(pick.sizeBytes),
-                color = Color.White.copy(alpha = 0.4f),
+                color = AppColors.text.copy(alpha = 0.4f),
                 fontSize = 11.sp,
             )
         }
@@ -3933,7 +3933,7 @@ private fun PendingChatImageChip(
             Icon(
                 Icons.Default.Close,
                 contentDescription = "Remove image",
-                tint = Color.White.copy(alpha = 0.5f),
+                tint = AppColors.text.copy(alpha = 0.5f),
                 modifier = Modifier.size(15.dp),
             )
         }
@@ -3954,7 +3954,7 @@ private fun ChatImageAttachmentView(
             .heightIn(min = 112.dp, max = 260.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(Color.Black.copy(alpha = 0.35f))
-            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
+            .border(1.dp, AppColors.text.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(3.dp),
         contentScale = ContentScale.Crop,
@@ -4193,7 +4193,7 @@ private fun StaffMentionSuggestion(onClick: () -> Unit) {
         )
         Text(
             "Notify All Staff",
-            color = Color.White.copy(alpha = 0.7f),
+            color = AppColors.text.copy(alpha = 0.7f),
             fontSize = 12.sp,
         )
     }
@@ -4228,7 +4228,7 @@ private fun SurgeMentionSuggestion(onClick: () -> Unit) {
         )
         Text(
             "Anisurge AI",
-            color = Color.White.copy(alpha = 0.55f),
+            color = AppColors.text.copy(alpha = 0.55f),
             fontSize = 12.sp,
         )
     }
@@ -4274,7 +4274,7 @@ private fun CommandSuggestionRow(onCommand: (String) -> Unit) {
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color.White.copy(alpha = 0.04f))
+                    .background(AppColors.text.copy(alpha = 0.04f))
                     .clickable { onCommand(cmd.trigger.removePrefix("/")) }
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -4288,7 +4288,7 @@ private fun CommandSuggestionRow(onCommand: (String) -> Unit) {
                 )
                 Text(
                     cmd.description,
-                    color = Color.White.copy(alpha = 0.4f),
+                    color = AppColors.text.copy(alpha = 0.4f),
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -4316,7 +4316,7 @@ private fun ChatActionButtons(
             ) {
                 Text(
                     action.label,
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -4325,7 +4325,7 @@ private fun ChatActionButtons(
                 Icon(
                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.55f),
+                    tint = AppColors.text.copy(alpha = 0.55f),
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -4370,8 +4370,8 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
                     append(text.substring(i + 2, end))
                     addStyle(
                         SpanStyle(
-                            color = if (revealSpoilers) Color.White else Color(0xFF1C1E2A),
-                            background = if (revealSpoilers) Color.White.copy(alpha = 0.14f) else Color(0xFF1C1E2A),
+                            color = if (revealSpoilers) AppColors.text else AppColors.surfaceVariant,
+                            background = if (revealSpoilers) AppColors.text.copy(alpha = 0.14f) else AppColors.surfaceVariant,
                         ),
                         start,
                         length,
@@ -4494,8 +4494,8 @@ private fun ChatAnimeCardView(
                 .width(52.dp)
                 .height(74.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
-                .background(Color.White.copy(alpha = 0.08f)),
+                .border(1.dp, AppColors.text.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
+                .background(AppColors.text.copy(alpha = 0.08f)),
             contentScale = ContentScale.Crop,
         )
         Column(
@@ -4504,7 +4504,7 @@ private fun ChatAnimeCardView(
         ) {
             Text(
                 anime.title.ifBlank { "Anime" },
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -4522,7 +4522,7 @@ private fun ChatAnimeCardView(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color.White)
+                    .background(AppColors.text)
                     .padding(horizontal = 9.dp, vertical = 3.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -4576,7 +4576,7 @@ private fun ChatExtensionCardView(
                 .size(40.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFD97706))))
-                .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(10.dp)),
+                .border(1.dp, AppColors.text.copy(alpha = 0.25f), RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (!ext.iconUrl.isNullOrBlank()) {
@@ -4594,7 +4594,7 @@ private fun ChatExtensionCardView(
         Column(Modifier.weight(1f)) {
             Text(
                 ext.name.ifBlank { if (isRepo) "Extension Repository" else "Extension" },
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -4671,14 +4671,14 @@ private fun AnimePickerDialog(
             ) {
                 Box(
                     Modifier.align(Alignment.CenterHorizontally).width(38.dp).height(4.dp)
-                        .clip(CircleShape).background(Color.White.copy(alpha = 0.24f)),
+                        .clip(CircleShape).background(AppColors.text.copy(alpha = 0.24f)),
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Anime cards", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("Anime cards", color = AppColors.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                         Text("Search and share a card in #global-lounge", color = Color(0xFF94A3B8), fontSize = 12.sp)
                     }
                     Box(
@@ -4692,7 +4692,7 @@ private fun AnimePickerDialog(
                         Icon(
                             Icons.Default.Close,
                             contentDescription = "Close anime picker",
-                            tint = Color.White,
+                            tint = AppColors.text,
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -4714,7 +4714,7 @@ private fun AnimePickerDialog(
                         onValueChange = onQueryChange,
                         modifier = Modifier.weight(1f),
                         singleLine = true,
-                        textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
+                        textStyle = TextStyle(color = AppColors.text, fontSize = 14.sp),
                         cursorBrush = SolidColor(ChatBrand),
                         decorationBox = { inner ->
                             if (query.isBlank()) Text("Search anime title…", color = Color(0xFF94A3B8), fontSize = 14.sp)
@@ -4726,7 +4726,7 @@ private fun AnimePickerDialog(
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     when {
                         isLoading -> CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center), color = Color.White, strokeWidth = 2.dp,
+                            modifier = Modifier.align(Alignment.Center), color = AppColors.text, strokeWidth = 2.dp,
                         )
                         results.isEmpty() -> Column(
                             modifier = Modifier.align(Alignment.Center),
@@ -4757,7 +4757,7 @@ private fun AnimePickerResultRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xC9121419))
+            .background(AppColors.surface.copy(alpha = 0.79f))
             .border(1.dp, ChatHairline, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(10.dp),
@@ -4771,7 +4771,7 @@ private fun AnimePickerResultRow(
                 .width(64.dp)
                 .height(82.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color.White.copy(alpha = 0.08f)),
+                .background(AppColors.text.copy(alpha = 0.08f)),
             contentScale = ContentScale.Crop,
         )
         Column(
@@ -4780,7 +4780,7 @@ private fun AnimePickerResultRow(
         ) {
             Text(
                 anime.displayTitle.ifBlank { anime.animeId },
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
@@ -4793,7 +4793,7 @@ private fun AnimePickerResultRow(
             if (meta.isNotBlank()) {
                 Text(
                     meta,
-                    color = Color.White.copy(alpha = 0.62f),
+                    color = AppColors.text.copy(alpha = 0.62f),
                     fontSize = 11.sp,
                     maxLines = 1,
                 )
@@ -4802,7 +4802,7 @@ private fun AnimePickerResultRow(
             if (description.isNotBlank()) {
                 Text(
                     description,
-                    color = Color.White.copy(alpha = 0.65f),
+                    color = AppColors.text.copy(alpha = 0.65f),
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
                     maxLines = 2,
@@ -4812,7 +4812,7 @@ private fun AnimePickerResultRow(
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(999.dp))
-                .background(Color.White)
+                .background(AppColors.text)
                 .padding(horizontal = 12.dp, vertical = 7.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -4877,8 +4877,8 @@ private fun StaffChatAdminSheet(
         if (selectedTab == 3) onLoadReports()
     }
 
-    val sheetBg = Color(0xFF101014)
-    val cardBg = Color(0xFF1C1C1E)
+    val sheetBg = AppColors.surface
+    val cardBg = AppColors.surfaceVariant
     val gold = Color(0xFFFFD60A)
     val accent = ChatBrand
     val danger = Color(0xFFFF453A)
@@ -4924,7 +4924,7 @@ private fun StaffChatAdminSheet(
                         .background(sheetBg)
                         .border(
                             0.5.dp,
-                            Color.White.copy(alpha = 0.10f),
+                            AppColors.text.copy(alpha = 0.10f),
                             RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                         ),
                 ) {
@@ -4935,7 +4935,7 @@ private fun StaffChatAdminSheet(
                             .width(36.dp)
                             .height(5.dp)
                             .clip(RoundedCornerShape(3.dp))
-                            .background(Color.White.copy(alpha = 0.18f)),
+                            .background(AppColors.text.copy(alpha = 0.18f)),
                     )
 
                     Column(
@@ -4956,7 +4956,7 @@ private fun StaffChatAdminSheet(
                                     .clip(RoundedCornerShape(11.dp))
                                     .background(
                                         Brush.linearGradient(
-                                            listOf(gold.copy(alpha = 0.22f), Color(0xFF1C1C1E))
+                                            listOf(gold.copy(alpha = 0.22f), AppColors.surfaceVariant)
                                         )
                                     )
                                     .border(0.5.dp, gold.copy(alpha = 0.30f), RoundedCornerShape(11.dp)),
@@ -4973,14 +4973,14 @@ private fun StaffChatAdminSheet(
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     "Staff Admin",
-                                    color = Color.White,
+                                    color = AppColors.text,
                                     fontSize = 17.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = (-0.3).sp,
                                 )
                                 Text(
                                     "Chat moderation",
-                                    color = Color.White.copy(alpha = 0.38f),
+                                    color = AppColors.text.copy(alpha = 0.38f),
                                     fontSize = 12.sp,
                                 )
                             }
@@ -4988,14 +4988,14 @@ private fun StaffChatAdminSheet(
                                 modifier = Modifier
                                     .size(28.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.08f))
+                                    .background(AppColors.text.copy(alpha = 0.08f))
                                     .clickable(onClick = onDismiss),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     Icons.Default.Close,
                                     contentDescription = "Close",
-                                    tint = Color.White.copy(alpha = 0.55f),
+                                    tint = AppColors.text.copy(alpha = 0.55f),
                                     modifier = Modifier.size(14.dp),
                                 )
                             }
@@ -5021,7 +5021,7 @@ private fun StaffChatAdminSheet(
                                 )
                                 Text(
                                     notice,
-                                    color = Color.White.copy(alpha = 0.90f),
+                                    color = AppColors.text.copy(alpha = 0.90f),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium,
                                 )
@@ -5053,7 +5053,7 @@ private fun StaffChatAdminSheet(
                                 ) {
                                     Text(
                                         label,
-                                        color = if (sel) Color.White else Color.White.copy(alpha = 0.45f),
+                                        color = if (sel) AppColors.text else AppColors.text.copy(alpha = 0.45f),
                                         fontSize = 13.sp,
                                         fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                                         letterSpacing = (-0.2).sp,
@@ -5072,7 +5072,7 @@ private fun StaffChatAdminSheet(
                                 ) {
                                     Text(
                                         "SLOWMODE",
-                                        color = Color.White.copy(alpha = 0.35f),
+                                        color = AppColors.text.copy(alpha = 0.35f),
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         letterSpacing = 0.5.sp,
@@ -5096,7 +5096,7 @@ private fun StaffChatAdminSheet(
                                                     .border(
                                                         if (sel) 1.dp else 0.5.dp,
                                                         if (sel) accent.copy(alpha = 0.55f)
-                                                        else Color.White.copy(alpha = 0.08f),
+                                                        else AppColors.text.copy(alpha = 0.08f),
                                                         RoundedCornerShape(10.dp),
                                                     )
                                                     .clickable {
@@ -5108,7 +5108,7 @@ private fun StaffChatAdminSheet(
                                             ) {
                                                 Text(
                                                     label,
-                                                    color = if (sel) accent else Color.White.copy(alpha = 0.70f),
+                                                    color = if (sel) accent else AppColors.text.copy(alpha = 0.70f),
                                                     fontSize = 13.sp,
                                                     fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                                                 )
@@ -5124,7 +5124,7 @@ private fun StaffChatAdminSheet(
                                 ) {
                                     Text(
                                         "PURGE MESSAGES",
-                                        color = Color.White.copy(alpha = 0.35f),
+                                        color = AppColors.text.copy(alpha = 0.35f),
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         letterSpacing = 0.5.sp,
@@ -5135,7 +5135,7 @@ private fun StaffChatAdminSheet(
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(cardBg)
-                                            .border(0.5.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp)),
+                                            .border(0.5.dp, AppColors.text.copy(alpha = 0.07f), RoundedCornerShape(12.dp)),
                                     ) {
                                         Row(
                                             modifier = Modifier
@@ -5147,7 +5147,7 @@ private fun StaffChatAdminSheet(
                                         ) {
                                             Text(
                                                 "Message count",
-                                                color = Color.White,
+                                                color = AppColors.text,
                                                 fontSize = 17.sp,
                                                 letterSpacing = (-0.3).sp,
                                             )
@@ -5156,7 +5156,7 @@ private fun StaffChatAdminSheet(
                                                 onValueChange = { purgeCountText = it.filter { c -> c.isDigit() }.take(3) },
                                                 singleLine = true,
                                                 textStyle = TextStyle(
-                                                    color = Color.White.copy(alpha = 0.50f),
+                                                    color = AppColors.text.copy(alpha = 0.50f),
                                                     fontSize = 17.sp,
                                                     textAlign = androidx.compose.ui.text.style.TextAlign.End,
                                                     letterSpacing = (-0.3).sp,
@@ -5167,7 +5167,7 @@ private fun StaffChatAdminSheet(
                                                     if (purgeCountText.isEmpty()) {
                                                         Text(
                                                             "10",
-                                                            color = Color.White.copy(alpha = 0.25f),
+                                                            color = AppColors.text.copy(alpha = 0.25f),
                                                             fontSize = 17.sp,
                                                             textAlign = androidx.compose.ui.text.style.TextAlign.End,
                                                         )
@@ -5204,7 +5204,7 @@ private fun StaffChatAdminSheet(
                                 ) {
                                     Text(
                                         "PINNED ANNOUNCEMENT",
-                                        color = Color.White.copy(alpha = 0.35f),
+                                        color = AppColors.text.copy(alpha = 0.35f),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         letterSpacing = 0.5.sp,
@@ -5214,7 +5214,7 @@ private fun StaffChatAdminSheet(
                                         value = announcementText,
                                         onValueChange = { announcementText = it },
                                         textStyle = TextStyle(
-                                            color = Color.White,
+                                            color = AppColors.text,
                                             fontSize = 15.sp,
                                             letterSpacing = (-0.2).sp,
                                         ),
@@ -5223,14 +5223,14 @@ private fun StaffChatAdminSheet(
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(16.dp))
                                             .background(cardBg)
-                                            .border(0.5.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp))
+                                            .border(0.5.dp, AppColors.text.copy(alpha = 0.07f), RoundedCornerShape(16.dp))
                                             .padding(horizontal = 18.dp, vertical = 14.dp)
                                             .heightIn(min = 72.dp),
                                         decorationBox = { inner ->
                                             if (announcementText.isEmpty()) {
                                                 Text(
                                                     "Announcement text…",
-                                                    color = Color.White.copy(alpha = 0.28f),
+                                                    color = AppColors.text.copy(alpha = 0.28f),
                                                     fontSize = 15.sp,
                                                 )
                                             }
@@ -5266,7 +5266,7 @@ private fun StaffChatAdminSheet(
                                 ) {
                                     Text(
                                         "MODERATION",
-                                        color = Color.White.copy(alpha = 0.35f),
+                                        color = AppColors.text.copy(alpha = 0.35f),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         letterSpacing = 0.5.sp,
@@ -5277,7 +5277,7 @@ private fun StaffChatAdminSheet(
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(16.dp))
                                             .background(cardBg)
-                                            .border(0.5.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp)),
+                                            .border(0.5.dp, AppColors.text.copy(alpha = 0.07f), RoundedCornerShape(16.dp)),
                                     ) {
                                         // Username row
                                         Row(
@@ -5290,7 +5290,7 @@ private fun StaffChatAdminSheet(
                                         ) {
                                             Text(
                                                 "Username",
-                                                color = Color.White,
+                                                color = AppColors.text,
                                                 fontSize = 17.sp,
                                                 letterSpacing = (-0.3).sp,
                                             )
@@ -5299,7 +5299,7 @@ private fun StaffChatAdminSheet(
                                                 onValueChange = { targetUsername = it },
                                                 singleLine = true,
                                                 textStyle = TextStyle(
-                                                    color = Color.White.copy(alpha = 0.50f),
+                                                    color = AppColors.text.copy(alpha = 0.50f),
                                                     fontSize = 17.sp,
                                                     textAlign = androidx.compose.ui.text.style.TextAlign.End,
                                                     letterSpacing = (-0.3).sp,
@@ -5310,7 +5310,7 @@ private fun StaffChatAdminSheet(
                                                     if (targetUsername.isEmpty()) {
                                                         Text(
                                                             "@username",
-                                                            color = Color.White.copy(alpha = 0.25f),
+                                                            color = AppColors.text.copy(alpha = 0.25f),
                                                             fontSize = 17.sp,
                                                             textAlign = androidx.compose.ui.text.style.TextAlign.End,
                                                         )
@@ -5320,7 +5320,7 @@ private fun StaffChatAdminSheet(
                                             )
                                         }
                                         HorizontalDivider(
-                                            color = Color.White.copy(alpha = 0.05f),
+                                            color = AppColors.text.copy(alpha = 0.05f),
                                             thickness = 0.5.dp,
                                             modifier = Modifier.padding(start = 18.dp),
                                         )
@@ -5335,7 +5335,7 @@ private fun StaffChatAdminSheet(
                                         ) {
                                             Text(
                                                 "Reason",
-                                                color = Color.White,
+                                                color = AppColors.text,
                                                 fontSize = 17.sp,
                                                 letterSpacing = (-0.3).sp,
                                             )
@@ -5344,7 +5344,7 @@ private fun StaffChatAdminSheet(
                                                 onValueChange = { modReason = it },
                                                 singleLine = true,
                                                 textStyle = TextStyle(
-                                                    color = Color.White.copy(alpha = 0.50f),
+                                                    color = AppColors.text.copy(alpha = 0.50f),
                                                     fontSize = 17.sp,
                                                     textAlign = androidx.compose.ui.text.style.TextAlign.End,
                                                     letterSpacing = (-0.3).sp,
@@ -5355,7 +5355,7 @@ private fun StaffChatAdminSheet(
                                                     if (modReason.isEmpty()) {
                                                         Text(
                                                             "Optional",
-                                                            color = Color.White.copy(alpha = 0.25f),
+                                                            color = AppColors.text.copy(alpha = 0.25f),
                                                             fontSize = 17.sp,
                                                             textAlign = androidx.compose.ui.text.style.TextAlign.End,
                                                         )
@@ -5365,7 +5365,7 @@ private fun StaffChatAdminSheet(
                                             )
                                         }
                                         HorizontalDivider(
-                                            color = Color.White.copy(alpha = 0.05f),
+                                            color = AppColors.text.copy(alpha = 0.05f),
                                             thickness = 0.5.dp,
                                             modifier = Modifier.padding(start = 18.dp),
                                         )
@@ -5380,7 +5380,7 @@ private fun StaffChatAdminSheet(
                                         ) {
                                             Text(
                                                 "Timeout (min)",
-                                                color = Color.White,
+                                                color = AppColors.text,
                                                 fontSize = 17.sp,
                                                 letterSpacing = (-0.3).sp,
                                             )
@@ -5389,7 +5389,7 @@ private fun StaffChatAdminSheet(
                                                 onValueChange = { timeoutDurationText = it.filter { c -> c.isDigit() }.take(4) },
                                                 singleLine = true,
                                                 textStyle = TextStyle(
-                                                    color = Color.White.copy(alpha = 0.50f),
+                                                    color = AppColors.text.copy(alpha = 0.50f),
                                                     fontSize = 17.sp,
                                                     textAlign = androidx.compose.ui.text.style.TextAlign.End,
                                                     letterSpacing = (-0.3).sp,
@@ -5400,7 +5400,7 @@ private fun StaffChatAdminSheet(
                                                     if (timeoutDurationText.isEmpty()) {
                                                         Text(
                                                             "15",
-                                                            color = Color.White.copy(alpha = 0.25f),
+                                                            color = AppColors.text.copy(alpha = 0.25f),
                                                             fontSize = 17.sp,
                                                             textAlign = androidx.compose.ui.text.style.TextAlign.End,
                                                         )
@@ -5470,7 +5470,7 @@ private fun StaffChatAdminSheet(
                                     ) {
                                         Text(
                                             "ACTIVE RESTRICTIONS",
-                                            color = Color.White.copy(alpha = 0.35f),
+                                            color = AppColors.text.copy(alpha = 0.35f),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             letterSpacing = 0.5.sp,
@@ -5487,14 +5487,14 @@ private fun StaffChatAdminSheet(
                                                 modifier = Modifier
                                                     .size(26.dp)
                                                     .clip(CircleShape)
-                                                    .background(Color.White.copy(alpha = 0.06f))
+                                                    .background(AppColors.text.copy(alpha = 0.06f))
                                                     .clickable(onClick = onLoadModeration),
                                                 contentAlignment = Alignment.Center,
                                             ) {
                                                 Icon(
                                                     Icons.Default.Refresh,
                                                     contentDescription = "Refresh",
-                                                    tint = Color.White.copy(alpha = 0.50f),
+                                                    tint = AppColors.text.copy(alpha = 0.50f),
                                                     modifier = Modifier.size(13.dp),
                                                 )
                                             }
@@ -5507,13 +5507,13 @@ private fun StaffChatAdminSheet(
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(16.dp))
                                                 .background(cardBg)
-                                                .border(0.5.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp))
+                                                .border(0.5.dp, AppColors.text.copy(alpha = 0.07f), RoundedCornerShape(16.dp))
                                                 .padding(vertical = 28.dp),
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Text(
                                                 "No active restrictions",
-                                                color = Color.White.copy(alpha = 0.30f),
+                                                color = AppColors.text.copy(alpha = 0.30f),
                                                 fontSize = 15.sp,
                                             )
                                         }
@@ -5523,7 +5523,7 @@ private fun StaffChatAdminSheet(
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(16.dp))
                                                 .background(cardBg)
-                                                .border(0.5.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp)),
+                                                .border(0.5.dp, AppColors.text.copy(alpha = 0.07f), RoundedCornerShape(16.dp)),
                                         ) {
                                             entries.forEachIndexed { i, entry ->
                                                 ModerationListRow(
@@ -5537,7 +5537,7 @@ private fun StaffChatAdminSheet(
                                                 )
                                                 if (i < entries.lastIndex) {
                                                     HorizontalDivider(
-                                                        color = Color.White.copy(alpha = 0.05f),
+                                                        color = AppColors.text.copy(alpha = 0.05f),
                                                         thickness = 0.5.dp,
                                                         modifier = Modifier.padding(start = 18.dp),
                                                     )
@@ -5562,7 +5562,7 @@ private fun StaffChatAdminSheet(
                                     ) {
                                         Text(
                                             "OPEN REPORTS",
-                                            color = Color.White.copy(alpha = 0.35f),
+                                            color = AppColors.text.copy(alpha = 0.35f),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             letterSpacing = 0.5.sp,
@@ -5579,14 +5579,14 @@ private fun StaffChatAdminSheet(
                                                 modifier = Modifier
                                                     .size(26.dp)
                                                     .clip(CircleShape)
-                                                    .background(Color.White.copy(alpha = 0.06f))
+                                                    .background(AppColors.text.copy(alpha = 0.06f))
                                                     .clickable(onClick = onLoadReports),
                                                 contentAlignment = Alignment.Center,
                                             ) {
                                                 Icon(
                                                     Icons.Default.Refresh,
                                                     contentDescription = "Refresh",
-                                                    tint = Color.White.copy(alpha = 0.50f),
+                                                    tint = AppColors.text.copy(alpha = 0.50f),
                                                     modifier = Modifier.size(13.dp),
                                                 )
                                             }
@@ -5599,13 +5599,13 @@ private fun StaffChatAdminSheet(
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(16.dp))
                                                 .background(cardBg)
-                                                .border(0.5.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp))
+                                                .border(0.5.dp, AppColors.text.copy(alpha = 0.07f), RoundedCornerShape(16.dp))
                                                 .padding(vertical = 28.dp),
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Text(
                                                 "No open reports",
-                                                color = Color.White.copy(alpha = 0.30f),
+                                                color = AppColors.text.copy(alpha = 0.30f),
                                                 fontSize = 15.sp,
                                             )
                                         }
@@ -5615,7 +5615,7 @@ private fun StaffChatAdminSheet(
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(16.dp))
                                                 .background(cardBg)
-                                                .border(0.5.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp)),
+                                                .border(0.5.dp, AppColors.text.copy(alpha = 0.07f), RoundedCornerShape(16.dp)),
                                         ) {
                                             reports.forEachIndexed { i, report ->
                                                 ChatReportRow(
@@ -5627,7 +5627,7 @@ private fun StaffChatAdminSheet(
                                                 )
                                                 if (i < reports.lastIndex) {
                                                     HorizontalDivider(
-                                                        color = Color.White.copy(alpha = 0.05f),
+                                                        color = AppColors.text.copy(alpha = 0.05f),
                                                         thickness = 0.5.dp,
                                                         modifier = Modifier.padding(start = 18.dp),
                                                     )
@@ -5662,13 +5662,13 @@ private fun ChatReportRow(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 "@${report.reportedUsername ?: "user"}",
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
                 "reported by @${report.reporterUsername}",
-                color = Color.White.copy(alpha = 0.4f),
+                color = AppColors.text.copy(alpha = 0.4f),
                 fontSize = 11.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -5676,7 +5676,7 @@ private fun ChatReportRow(
         }
         Text(
             report.messageBody.ifBlank { "(no text — image/sticker/card)" },
-            color = Color.White.copy(alpha = 0.7f),
+            color = AppColors.text.copy(alpha = 0.7f),
             fontSize = 12.5.sp,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -5703,11 +5703,11 @@ private fun ChatReportRow(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color.White.copy(alpha = 0.06f))
+                    .background(AppColors.text.copy(alpha = 0.06f))
                     .clickable(onClick = onDismiss)
                     .padding(horizontal = 12.dp, vertical = 7.dp),
             ) {
-                Text("Dismiss", color = Color.White.copy(alpha = 0.65f), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                Text("Dismiss", color = AppColors.text.copy(alpha = 0.65f), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -5740,7 +5740,7 @@ private fun ModerationListRow(
         Column(Modifier.weight(1f)) {
             Text(
                 entry.username.ifBlank { "User" },
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = (-0.2).sp,

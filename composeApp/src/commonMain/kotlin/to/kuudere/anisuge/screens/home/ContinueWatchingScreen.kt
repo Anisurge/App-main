@@ -75,12 +75,12 @@ import com.r3ap3redit.anisurgex.utils.formatDuration
 import com.r3ap3redit.anisurgex.utils.latestPerAnime
 
 // ─── Apple iOS 18 Design Tokens ───────────────────────────────────────────────
-private val LiquidGlassCardBg = MizukiUi.SurfaceGrouped
-private val LiquidGlassPillBg = MizukiUi.SurfaceElevated
-private val LiquidAmberPrimary = MizukiUi.Blue
-private val LiquidAmberLight = MizukiUi.Blue
-private val LiquidTextMuted = MizukiUi.LabelSecondary
-private val LiquidTextDim = MizukiUi.LabelTertiary
+private val LiquidGlassCardBg get() = MizukiUi.SurfaceGrouped
+private val LiquidGlassPillBg get() = MizukiUi.SurfaceElevated
+private val LiquidAmberPrimary get() = MizukiUi.Blue
+private val LiquidAmberLight get() = MizukiUi.Blue
+private val LiquidTextMuted get() = MizukiUi.LabelSecondary
+private val LiquidTextDim get() = MizukiUi.LabelTertiary
 
 private fun liquidGlassBorder(alphaTop: Float = 0.14f, alphaBottom: Float = 0.04f) =
     BorderStroke(0.5.dp, MizukiUi.Separator)
@@ -186,7 +186,7 @@ fun ContinueWatchingScreen(
                                 }
                                 Text(
                                     "No anime in progress",
-                                    color = Color.White,
+                                    color = AppColors.text,
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -577,10 +577,10 @@ private fun LiquidMobileListCard(
                         .padding(4.dp)
                         .clip(RoundedCornerShape(4.dp))
                         .background(LiquidGlassPillBg)
-                        .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(4.dp))
+                        .border(0.5.dp, AppColors.text.copy(alpha = 0.18f), RoundedCornerShape(4.dp))
                         .padding(horizontal = 4.5.dp, vertical = 1.dp)
                 ) {
-                    Text("EP $ep", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("EP $ep", color = AppColors.text, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
 
                 // Bottom amber progress track
@@ -589,7 +589,7 @@ private fun LiquidMobileListCard(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(3.dp)
-                        .background(Color.White.copy(alpha = 0.18f))
+                        .background(AppColors.text.copy(alpha = 0.18f))
                 ) {
                     Box(
                         Modifier
@@ -616,7 +616,7 @@ private fun LiquidMobileListCard(
                 ) {
                     Text(
                         item.displayTitle,
-                        color = Color.White,
+                        color = AppColors.text,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,

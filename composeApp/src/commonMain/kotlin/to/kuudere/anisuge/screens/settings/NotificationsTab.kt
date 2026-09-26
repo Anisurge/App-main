@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
+import com.r3ap3redit.anisurgex.theme.AppColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -155,7 +156,7 @@ fun NotificationsTab(
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
+                    containerColor = AppColors.text,
                     contentColor = Color.Black,
                 ),
             ) {
@@ -179,7 +180,7 @@ private fun NotificationOverviewPanel(
             Column(Modifier.weight(1f)) {
                 Text(
                     "Notification center",
-                    color = Color.White,
+                    color = AppColors.text,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
@@ -202,7 +203,7 @@ private fun NotificationOverviewPanel(
             NotificationIconTile(Icons.Rounded.NotificationsActive, selected = enabled)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(masterTitle, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(masterTitle, color = AppColors.text, fontWeight = FontWeight.SemiBold)
                 Text(
                     if (enabled) enabledSummary else disabledSummary,
                     color = MizukiPlayerTokens.TextSecondary,
@@ -212,7 +213,7 @@ private fun NotificationOverviewPanel(
             NotificationSwitch(enabled, true, onEnabledChange)
         }
 
-        Box(Modifier.fillMaxWidth().height(0.6.dp).background(Color.White.copy(alpha = 0.07f)))
+        Box(Modifier.fillMaxWidth().height(0.6.dp).background(AppColors.text.copy(alpha = 0.07f)))
         NotificationFeatureRow(
             Icons.Rounded.Tag,
             "Mentions and replies",
@@ -245,7 +246,7 @@ private fun EpisodeAlertsPanel(
             Column(Modifier.weight(1f)) {
                 Text(
                     "New episode alerts",
-                    color = Color.White,
+                    color = AppColors.text,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -258,10 +259,10 @@ private fun EpisodeAlertsPanel(
             NotificationSwitch(newEpisodes, enabled, onNewEpisodesChange)
         }
 
-        Box(Modifier.fillMaxWidth().height(0.6.dp).background(Color.White.copy(alpha = 0.07f)))
+        Box(Modifier.fillMaxWidth().height(0.6.dp).background(AppColors.text.copy(alpha = 0.07f)))
         Text(
             "Notify me",
-            color = Color.White,
+            color = AppColors.text,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
         )
@@ -303,13 +304,13 @@ private fun ReminderChip(
             .height(36.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(
-                if (selected) Color.White.copy(alpha = 0.14f)
-                else Color.White.copy(alpha = 0.05f)
+                if (selected) AppColors.text.copy(alpha = 0.14f)
+                else AppColors.text.copy(alpha = 0.05f)
             )
             .border(
                 0.8.dp,
-                if (selected) Color.White.copy(alpha = 0.28f)
-                else Color.White.copy(alpha = 0.08f),
+                if (selected) AppColors.text.copy(alpha = 0.28f)
+                else AppColors.text.copy(alpha = 0.08f),
                 RoundedCornerShape(8.dp)
             )
             .clickable(enabled = enabled) { onReminderMinutesChange(minutes) },
@@ -317,7 +318,7 @@ private fun ReminderChip(
     ) {
         Text(
             label,
-            color = if (selected) Color.White else Color.White.copy(alpha = 0.65f),
+            color = if (selected) AppColors.text else AppColors.text.copy(alpha = 0.65f),
             fontSize = 12.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
@@ -335,7 +336,7 @@ private fun NotificationDestinationPanel() {
             Column(Modifier.weight(1f)) {
                 Text(
                     "Precise destination",
-                    color = Color.White,
+                    color = AppColors.text,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -380,10 +381,10 @@ private fun NotificationFeatureRow(
     ) {
         NotificationIconTile(icon, selected = false)
         Column(Modifier.weight(1f)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text(title, color = AppColors.text, fontWeight = FontWeight.SemiBold)
             Text(
                 subtitle,
-                color = Color.White.copy(alpha = 0.65f),
+                color = AppColors.text.copy(alpha = 0.65f),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -396,10 +397,10 @@ private fun NotificationIconTile(icon: ImageVector, selected: Boolean) {
         modifier = Modifier
             .size(36.dp)
             .clip(RoundedCornerShape(9.dp))
-            .background(if (selected) Color(0xFF34C759).copy(alpha = 0.15f) else Color.White.copy(alpha = 0.08f))
+            .background(if (selected) Color(0xFF34C759).copy(alpha = 0.15f) else AppColors.text.copy(alpha = 0.08f))
             .border(
                 0.8.dp,
-                if (selected) Color(0xFF34C759).copy(alpha = 0.30f) else Color.White.copy(alpha = 0.12f),
+                if (selected) Color(0xFF34C759).copy(alpha = 0.30f) else AppColors.text.copy(alpha = 0.12f),
                 RoundedCornerShape(9.dp)
             ),
         contentAlignment = Alignment.Center,
@@ -407,7 +408,7 @@ private fun NotificationIconTile(icon: ImageVector, selected: Boolean) {
         Icon(
             icon,
             contentDescription = null,
-            tint = if (selected) Color(0xFF34C759) else Color.White.copy(alpha = 0.85f),
+            tint = if (selected) Color(0xFF34C759) else AppColors.text.copy(alpha = 0.85f),
             modifier = Modifier.size(18.dp),
         )
     }
@@ -418,13 +419,13 @@ private fun NotificationStatusPill(active: Boolean) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(if (active) Color(0xFF34C759).copy(alpha = 0.18f) else Color.White.copy(alpha = 0.08f))
-            .border(0.8.dp, if (active) Color(0xFF34C759).copy(alpha = 0.35f) else Color.White.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
+            .background(if (active) Color(0xFF34C759).copy(alpha = 0.18f) else AppColors.text.copy(alpha = 0.08f))
+            .border(0.8.dp, if (active) Color(0xFF34C759).copy(alpha = 0.35f) else AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
             .padding(horizontal = 9.dp, vertical = 4.dp),
     ) {
         Text(
             if (active) "Active" else "Disabled",
-            color = if (active) Color(0xFF34C759) else Color.White.copy(alpha = 0.60f),
+            color = if (active) Color(0xFF34C759) else AppColors.text.copy(alpha = 0.60f),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
         )

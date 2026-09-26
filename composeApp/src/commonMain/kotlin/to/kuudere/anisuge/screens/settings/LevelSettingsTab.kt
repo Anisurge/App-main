@@ -67,7 +67,7 @@ private val MUTED: Color get() = AppColors.textMuted
 private val XP_COLOR = Color(0xFFBF80FF)
 private val DAILY_COLOR = Color(0xFF4ADE80)
 private val GOLD_COLOR = Color(0xFFFFD54F)
-private val LOCKED_COLOR = Color(0xFF2A2A2A)
+private val LOCKED_COLOR get() = AppColors.surfaceVariant
 
 private data class PerkItem(val level: Int, val title: String, val desc: String)
 
@@ -258,7 +258,7 @@ private fun LevelProgressCard(user: com.r3ap3redit.anisurgex.data.models.UserPro
                         .height(8.dp)
                         .clip(RoundedCornerShape(4.dp)),
                     color = accent,
-                    trackColor = Color.White.copy(alpha = 0.08f),
+                    trackColor = AppColors.text.copy(alpha = 0.08f),
                 )
 
                 Spacer(Modifier.height(10.dp))
@@ -344,7 +344,7 @@ private fun RankRoadmapCard(currentLevel: Int) {
                         modifier = Modifier
                             .size(24.dp)
                             .clip(CircleShape)
-                            .background(if (unlocked) DAILY_COLOR.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.05f)),
+                            .background(if (unlocked) DAILY_COLOR.copy(alpha = 0.2f) else AppColors.text.copy(alpha = 0.05f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -379,8 +379,8 @@ private fun XpSourceRow(icon: ImageVector, title: String, subtitle: String) {
             .fillMaxWidth()
             .padding(vertical = 4.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = 0.04f))
-            .border(0.8.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
+            .background(AppColors.text.copy(alpha = 0.04f))
+            .border(0.8.dp, AppColors.text.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -508,11 +508,11 @@ private fun LeaderboardCard(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .background(
-                                if (isSelected) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.05f)
+                                if (isSelected) AppColors.text.copy(alpha = 0.16f) else AppColors.text.copy(alpha = 0.05f)
                             )
                             .border(
                                 0.8.dp,
-                                if (isSelected) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.08f),
+                                if (isSelected) AppColors.text.copy(alpha = 0.30f) else AppColors.text.copy(alpha = 0.08f),
                                 RoundedCornerShape(8.dp)
                             )
                             .clickable { selectedFilter = filter }
@@ -521,7 +521,7 @@ private fun LeaderboardCard(
                     ) {
                         Text(
                             filter,
-                            color = if (isSelected) Color.White else TEXT,
+                            color = if (isSelected) AppColors.text else TEXT,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -598,8 +598,8 @@ private fun LeaderboardCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(if (isMe) XP_COLOR.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.04f))
-                                .border(0.8.dp, if (isMe) XP_COLOR.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.07f), RoundedCornerShape(14.dp))
+                                .background(if (isMe) XP_COLOR.copy(alpha = 0.12f) else AppColors.text.copy(alpha = 0.04f))
+                                .border(0.8.dp, if (isMe) XP_COLOR.copy(alpha = 0.35f) else AppColors.text.copy(alpha = 0.07f), RoundedCornerShape(14.dp))
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -608,7 +608,7 @@ private fun LeaderboardCard(
                                 modifier = Modifier
                                     .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.08f)),
+                                    .background(AppColors.text.copy(alpha = 0.08f)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
@@ -642,7 +642,7 @@ private fun LeaderboardCard(
                                 modifier = Modifier
                                     .size(30.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.08f)),
+                                    .background(AppColors.text.copy(alpha = 0.08f)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
@@ -677,7 +677,7 @@ private fun LeaderboardPodiumItem(
                 modifier = Modifier
                     .size(avatarSize)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.1f))
+                    .background(AppColors.text.copy(alpha = 0.1f))
                     .border(2.5.dp, badgeColor, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -798,8 +798,8 @@ private fun NameColorCard(
                             .clip(CircleShape)
                             .background(Color(hex.toColorInt()))
                             .then(
-                                if (isSelected) Modifier.border(3.dp, Color.White, CircleShape)
-                                else Modifier.border(1.dp, Color.White.copy(alpha = 0.15f), CircleShape)
+                                if (isSelected) Modifier.border(3.dp, AppColors.text, CircleShape)
+                                else Modifier.border(1.dp, AppColors.text.copy(alpha = 0.15f), CircleShape)
                             )
                             .clickable(enabled = !isSaving) { onSelect(hex) },
                     )
@@ -844,12 +844,12 @@ private fun NameColorCard(
                     ) {
                         if (isSaving) {
                             CircularProgressIndicator(
-                                color = Color.White,
+                                color = AppColors.text,
                                 modifier = Modifier.size(16.dp),
                                 strokeWidth = 2.dp,
                             )
                         } else {
-                            Text("Apply", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Apply", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

@@ -593,7 +593,7 @@ fun DownloadEpisodeDialog(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         modifier = Modifier.fillMaxWidth().widthIn(max = 760.dp),
-        containerColor = Color(0xF20E1018),
+        containerColor = AppColors.surface.copy(alpha = 0.95f),
         scrimColor = Color.Black.copy(alpha = 0.68f),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
@@ -602,7 +602,7 @@ fun DownloadEpisodeDialog(
                     .padding(top = 10.dp, bottom = 4.dp)
                     .size(width = 36.dp, height = 4.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(Color.White.copy(alpha = 0.18f)),
+                    .background(AppColors.text.copy(alpha = 0.18f)),
             )
         },
     ) {
@@ -625,24 +625,24 @@ fun DownloadEpisodeDialog(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(
                     Modifier.size(48.dp).clip(RoundedCornerShape(15.dp))
-                        .background(Color.White.copy(alpha = 0.08f))
-                        .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(15.dp)),
+                        .background(AppColors.text.copy(alpha = 0.08f))
+                        .border(1.dp, AppColors.text.copy(alpha = 0.14f), RoundedCornerShape(15.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("↓", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text("↓", color = AppColors.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = if (isSeasonBatch) "Download ${batchEpisodeCount.coerceAtLeast(1)} episodes"
                         else strings.downloadEpisode(episodeNumber),
-                        color = Color.White,
+                        color = AppColors.text,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.3).sp,
                     )
                     Text(
                         episodeDisplayTitle,
-                        color = Color.White.copy(alpha = 0.55f),
+                        color = AppColors.text.copy(alpha = 0.55f),
                         fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -650,14 +650,14 @@ fun DownloadEpisodeDialog(
                 }
                 IconButton(
                     onClick = onDismiss,
-                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.07f)),
-                ) { Icon(Icons.Default.Close, "Close", tint = Color.White) }
+                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(50)).background(AppColors.text.copy(alpha = 0.07f)),
+                ) { Icon(Icons.Default.Close, "Close", tint = AppColors.text) }
             }
 
             Text(
                 if (isSeasonBatch) "$batchEpisodeCount episodes · ${selectedSubDub?.uppercase() ?: "SUB"}"
                 else "Episode $episodeNumber · ${selectedSubDub?.uppercase() ?: "SUB"} · ${estimatedDurationSeconds / 60} min",
-                color = Color.White.copy(alpha = 0.55f),
+                color = AppColors.text.copy(alpha = 0.55f),
                 fontSize = 13.sp,
             )
 
@@ -686,7 +686,7 @@ fun DownloadEpisodeDialog(
                     if (selectableServers.isEmpty()) {
                         Text(
                             "No servers for ${selectedSubDub?.uppercase()}",
-                            color = Color.White.copy(alpha = 0.4f),
+                            color = AppColors.text.copy(alpha = 0.4f),
                             fontSize = 13.sp,
                         )
                     } else {
@@ -722,17 +722,17 @@ fun DownloadEpisodeDialog(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.04f))
+                        .background(AppColors.text.copy(alpha = 0.04f))
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     CircularProgressIndicator(
                         Modifier.size(18.dp),
-                        color = Color.White.copy(alpha = 0.8f),
+                        color = AppColors.text.copy(alpha = 0.8f),
                         strokeWidth = 2.dp,
                     )
-                    Text("Fetching streams…", color = Color.White.copy(alpha = 0.55f), fontSize = 13.sp)
+                    Text("Fetching streams…", color = AppColors.text.copy(alpha = 0.55f), fontSize = 13.sp)
                 }
             }
 
@@ -777,7 +777,7 @@ fun DownloadEpisodeDialog(
                         } else if (availableQualities.size == 1) {
                             Text(
                                 availableQualities.first().first,
-                                color = Color.White.copy(alpha = 0.7f),
+                                color = AppColors.text.copy(alpha = 0.7f),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                             )
@@ -839,7 +839,7 @@ fun DownloadEpisodeDialog(
                     if (availableSubtitles.isEmpty()) {
                         Text(
                             strings.noSubtitlesAvailable,
-                            color = Color.White.copy(alpha = 0.4f),
+                            color = AppColors.text.copy(alpha = 0.4f),
                             fontSize = 13.sp,
                         )
                     } else {
@@ -847,8 +847,8 @@ fun DownloadEpisodeDialog(
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(Color.White.copy(alpha = 0.04f))
-                                .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(14.dp)),
+                                .background(AppColors.text.copy(alpha = 0.04f))
+                                .border(1.dp, AppColors.text.copy(alpha = 0.06f), RoundedCornerShape(14.dp)),
                         ) {
                             availableSubtitles.forEachIndexed { i, sub ->
                                 val checked = sub in selectedSubtitleLabels
@@ -871,11 +871,11 @@ fun DownloadEpisodeDialog(
                                             .size(22.dp)
                                             .clip(RoundedCornerShape(6.dp))
                                             .background(
-                                                if (checked) Color.White else Color.Transparent,
+                                                if (checked) AppColors.text else Color.Transparent,
                                             )
                                             .border(
                                                 1.dp,
-                                                if (checked) Color.White else Color.White.copy(alpha = 0.22f),
+                                                if (checked) AppColors.text else AppColors.text.copy(alpha = 0.22f),
                                                 RoundedCornerShape(6.dp),
                                             ),
                                         contentAlignment = Alignment.Center,
@@ -891,7 +891,7 @@ fun DownloadEpisodeDialog(
                                     }
                                     Text(
                                         sub,
-                                        color = Color.White,
+                                        color = AppColors.text,
                                         fontSize = 14.sp,
                                         fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
                                         modifier = Modifier.weight(1f),
@@ -903,7 +903,7 @@ fun DownloadEpisodeDialog(
                                             .fillMaxWidth()
                                             .padding(start = 48.dp)
                                             .height(1.dp)
-                                            .background(Color.White.copy(alpha = 0.06f)),
+                                            .background(AppColors.text.copy(alpha = 0.06f)),
                                     )
                                 }
                             }
@@ -919,8 +919,8 @@ fun DownloadEpisodeDialog(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.04f))
-                        .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
+                        .background(AppColors.text.copy(alpha = 0.04f))
+                        .border(1.dp, AppColors.text.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -930,7 +930,7 @@ fun DownloadEpisodeDialog(
                             isPathValid -> com.r3ap3redit.anisurgex.platform.formatDisplayPath(downloadPath)
                             else -> strings.locationUnavailable
                         },
-                        color = Color.White.copy(alpha = 0.7f),
+                        color = AppColors.text.copy(alpha = 0.7f),
                         fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -944,7 +944,7 @@ fun DownloadEpisodeDialog(
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(Color.White)
+                                .background(AppColors.text)
                                 .clickable { launchDirectoryPicker() }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                         )
@@ -954,22 +954,22 @@ fun DownloadEpisodeDialog(
 
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.05f))
-                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+                    .background(AppColors.text.copy(alpha = 0.05f))
+                    .border(1.dp, AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("▰", color = Color.White.copy(alpha = 0.7f), fontSize = 22.sp)
+                Text("▰", color = AppColors.text.copy(alpha = 0.7f), fontSize = 22.sp)
                 Column(Modifier.weight(1f)) {
                     Text(
                         if (estimatedSizeBytes > 0L) "${formatFileSize(estimatedSizeBytes)} · Available offline" else "Size calculated after quality selection",
-                        color = Color.White,
+                        color = AppColors.text,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     if (freeStorageBytes > 0L) {
-                        Text("${formatFileSize(freeStorageBytes)} free device storage", color = Color.White.copy(alpha = 0.48f), fontSize = 12.sp)
+                        Text("${formatFileSize(freeStorageBytes)} free device storage", color = AppColors.text.copy(alpha = 0.48f), fontSize = 12.sp)
                     }
                 }
             }
@@ -982,7 +982,7 @@ fun DownloadEpisodeDialog(
                         .clip(RoundedCornerShape(14.dp))
                         .background(
                             if (isFailed) Color(0xFFFF6B6B).copy(alpha = 0.1f)
-                            else Color.White.copy(alpha = 0.05f),
+                            else AppColors.text.copy(alpha = 0.05f),
                         )
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -995,7 +995,7 @@ fun DownloadEpisodeDialog(
                                     if (currentTask.eta.isNotEmpty()) " · ${currentTask.eta}" else ""
                             else -> currentTask.status
                         },
-                        color = if (isFailed) Color(0xFFFF8A80) else Color.White,
+                        color = if (isFailed) Color(0xFFFF8A80) else AppColors.text,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                     )
@@ -1006,8 +1006,8 @@ fun DownloadEpisodeDialog(
                                 .fillMaxWidth()
                                 .height(4.dp)
                                 .clip(RoundedCornerShape(2.dp)),
-                            color = Color.White,
-                            trackColor = Color.White.copy(alpha = 0.12f),
+                            color = AppColors.text,
+                            trackColor = AppColors.text.copy(alpha = 0.12f),
                         )
                     }
                 }
@@ -1027,7 +1027,7 @@ fun DownloadEpisodeDialog(
                         },
                         modifier = Modifier.weight(1f).height(52.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.White.copy(alpha = 0.08f),
+                            containerColor = AppColors.text.copy(alpha = 0.08f),
                         ),
                         shape = RoundedCornerShape(14.dp),
                     ) {
@@ -1036,7 +1036,7 @@ fun DownloadEpisodeDialog(
                     Button(
                         onClick = onDismiss,
                         modifier = Modifier.weight(1f).height(52.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.text),
                         shape = RoundedCornerShape(14.dp),
                     ) {
                         Text(strings.downloaded, color = Color.Black, fontWeight = FontWeight.Bold)
@@ -1054,8 +1054,8 @@ fun DownloadEpisodeDialog(
                             enabled = canDownload || isActive,
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
-                                disabledContainerColor = Color.White.copy(alpha = 0.22f),
+                                containerColor = AppColors.text,
+                                disabledContainerColor = AppColors.text.copy(alpha = 0.22f),
                             ),
                             shape = RoundedCornerShape(14.dp),
                         ) {
@@ -1108,14 +1108,14 @@ fun DownloadEpisodeDialog(
                                 enabled = canDownloadSubtitles,
                                 modifier = Modifier.fillMaxWidth().height(48.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color.White.copy(alpha = 0.10f),
-                                    disabledContainerColor = Color.White.copy(alpha = 0.06f),
+                                    containerColor = AppColors.text.copy(alpha = 0.10f),
+                                    disabledContainerColor = AppColors.text.copy(alpha = 0.06f),
                                 ),
                                 shape = RoundedCornerShape(14.dp),
                             ) {
                                 Text(
                                     "Download subtitles only",
-                                    color = Color.White,
+                                    color = AppColors.text,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 14.sp,
                                 )
@@ -1132,7 +1132,7 @@ fun DownloadEpisodeDialog(
 private fun DlSectionLabel(text: String) {
     Text(
         text = text,
-        color = Color.White.copy(alpha = 0.45f),
+        color = AppColors.text.copy(alpha = 0.45f),
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.4.sp,
@@ -1151,10 +1151,10 @@ private fun DlChoiceChip(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(if (tall) 12.dp else 10.dp))
-            .background(if (selected) Color(0xFFF59E0B).copy(alpha = 0.16f) else Color.White.copy(alpha = 0.06f))
+            .background(if (selected) Color(0xFFF59E0B).copy(alpha = 0.16f) else AppColors.text.copy(alpha = 0.06f))
             .border(
                 1.dp,
-                if (selected) Color(0xFFF59E0B).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.08f),
+                if (selected) Color(0xFFF59E0B).copy(alpha = 0.55f) else AppColors.text.copy(alpha = 0.08f),
                 RoundedCornerShape(if (tall) 12.dp else 10.dp),
             )
             .clickable(onClick = onClick)
@@ -1167,14 +1167,14 @@ private fun DlChoiceChip(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 label,
-                color = if (selected) Color(0xFFFBBF24) else Color.White.copy(alpha = 0.88f),
+                color = if (selected) Color(0xFFFBBF24) else AppColors.text.copy(alpha = 0.88f),
                 fontSize = if (tall) 15.sp else 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             supportingText?.let {
-                Text(it, color = if (selected) Color.White.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.46f), fontSize = 10.sp)
+                Text(it, color = if (selected) AppColors.text.copy(alpha = 0.72f) else AppColors.text.copy(alpha = 0.46f), fontSize = 10.sp)
             }
         }
     }

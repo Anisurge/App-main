@@ -2697,7 +2697,7 @@ private fun NetflixTop10Card(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.92f)),
+                                .background(AppColors.text.copy(alpha = 0.92f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -2888,8 +2888,8 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
                     .hoverable(inter)
                     .clip(RoundedCornerShape(999.dp))
                     .background(
-                        if (hovered) Color.White.copy(alpha = 0.14f)
-                        else Color.White.copy(alpha = 0.07f)
+                        if (hovered) AppColors.text.copy(alpha = 0.14f)
+                        else AppColors.text.copy(alpha = 0.07f)
                     )
                     .border(
                         width = 0.5.dp,
@@ -2907,7 +2907,7 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
             ) {
                 Text(
                     "See All",
-                    color = if (hovered) Color.White else AppColors.textMuted,
+                    color = if (hovered) AppColors.text else AppColors.textMuted,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -3047,7 +3047,7 @@ private fun QuickActionChip(
             .hoverable(inter)
             .clip(RoundedCornerShape(12.dp))
             .background(
-                if (hovered) Color.White.copy(alpha = 0.14f)
+                if (hovered) AppColors.text.copy(alpha = 0.14f)
                 else Color.Transparent
             )
             .clickable(interactionSource = inter, indication = null, onClick = onClick)
@@ -3064,7 +3064,7 @@ private fun QuickActionChip(
         Spacer(Modifier.width(5.dp))
         Text(
             label,
-            color = if (hovered) Color.White else AppColors.text,
+            color = if (hovered) AppColors.text else AppColors.text,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -3187,7 +3187,7 @@ private fun MinimalisticHomeContent(
             Box(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
                 Text(
                     "Welcome back, $first",
-                    color = Color.White.copy(alpha = 0.9f),
+                    color = AppColors.text.copy(alpha = 0.9f),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
@@ -3446,7 +3446,7 @@ private fun MizukiSeeAllPill(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text("See All", color = Color.White.copy(alpha = 0.92f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text("See All", color = AppColors.text.copy(alpha = 0.92f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         Icon(
             Icons.AutoMirrored.Filled.ArrowForward,
             contentDescription = null,
@@ -3870,12 +3870,12 @@ private fun MobileTopBar(
                     modifier = Modifier
                         .width(280.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xF01C1C28))
+                        .background(AppColors.surface.copy(alpha = 0.96f))
                         .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
                         .hazeEffect(
                             state = hazeState,
                             style = HazeStyle(
-                                tints = listOf(HazeTint(Color(0xFF0E0E14).copy(alpha = 0.80f))),
+                                tints = listOf(HazeTint(AppColors.surface.copy(alpha = 0.80f))),
                                 blurRadius = 40.dp,
                                 noiseFactor = 0.01f,
                             )
@@ -4032,12 +4032,12 @@ private fun MobileTopBar(
                             modifier = Modifier
                                 .width(220.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(Color(0xF01C1C28))
+                                .background(AppColors.surface.copy(alpha = 0.96f))
                                 .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
                                 .hazeEffect(
                                     state = hazeState,
                                     style = HazeStyle(
-                                        tints = listOf(HazeTint(Color(0xFF0E0E14).copy(alpha = 0.80f))),
+                                        tints = listOf(HazeTint(AppColors.surface.copy(alpha = 0.80f))),
                                         blurRadius = 48.dp,
                                         noiseFactor = 0.015f,
                                     )
@@ -4225,7 +4225,7 @@ private fun QuickMenuRow(
                 .fillMaxWidth()
                 .height(44.dp)
                 .background(
-                    if (hovered) Color.White.copy(alpha = 0.08f)
+                    if (hovered) AppColors.text.copy(alpha = 0.08f)
                     else Color.Transparent
                 )
                 .hoverable(inter)
@@ -4240,7 +4240,7 @@ private fun QuickMenuRow(
             ) {
                 Text(
                     text = text,
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Normal,
                     letterSpacing = (-0.4).sp,
@@ -4273,7 +4273,7 @@ private fun QuickMenuRow(
                     .fillMaxWidth()
                     .padding(start = 16.dp)
                     .height(0.5.dp)
-                    .background(Color.White.copy(alpha = 0.10f))
+                    .background(AppColors.text.copy(alpha = 0.10f))
             )
         }
     }
@@ -4284,7 +4284,7 @@ private fun QuickMenuRow(
 private fun QuickMenuItem(
     text: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    iconBg: Brush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.08f))),
+    iconBg: Brush = Brush.linearGradient(listOf(AppColors.text.copy(alpha = 0.14f), AppColors.text.copy(alpha = 0.08f))),
     badgeCount: Int = 0,
     badgeColor: Color = MizukiPlayerTokens.Amber,
     isGradientIcon: Boolean = false,
@@ -4298,7 +4298,7 @@ private fun QuickMenuItem(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = bgAlpha))
+            .background(AppColors.text.copy(alpha = bgAlpha))
             .hoverable(inter)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 9.dp),
@@ -4315,19 +4315,19 @@ private fun QuickMenuItem(
                     .size(34.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(iconBg)
-                    .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp)),
+                    .border(0.5.dp, AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = AppColors.text,
                     modifier = Modifier.size(18.dp),
                 )
             }
             Text(
                 text = text,
-                color = Color.White.copy(alpha = 0.95f),
+                color = AppColors.text.copy(alpha = 0.95f),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -4461,8 +4461,8 @@ private fun NormalAnisugBottomBar(
             Modifier.fillMaxWidth().height(1.dp).background(
                 Brush.horizontalGradient(
                     0f to Color.Transparent,
-                    0.15f to Color.White.copy(alpha = 0.08f),
-                    0.85f to Color.White.copy(alpha = 0.08f),
+                    0.15f to AppColors.text.copy(alpha = 0.08f),
+                    0.85f to AppColors.text.copy(alpha = 0.08f),
                     1f to Color.Transparent
                 )
             )
@@ -5066,7 +5066,7 @@ private fun DownloadsPill(
         BorderStroke(1.dp, MizukiPlayerTokens.Border)
     }
 
-    val textColor = if (selected) Color.White else AppColors.text.copy(alpha = 0.85f)
+    val textColor = if (selected) AppColors.text else AppColors.text.copy(alpha = 0.85f)
 
     Box(
         modifier = Modifier
@@ -5629,7 +5629,7 @@ private fun DownloadActiveCard(task: DownloadTask) {
                     .height(5.dp)
                     .clip(CircleShape),
                 color = if (task.isPaused) AppColors.textMuted else AppColors.accent,
-                trackColor = Color.White.copy(alpha = 0.08f),
+                trackColor = AppColors.text.copy(alpha = 0.08f),
             )
             Spacer(Modifier.height(6.dp))
             Row(
@@ -5840,7 +5840,7 @@ private fun DownloadSeriesCard(
                     Brush.horizontalGradient(
                         listOf(
                             Color.Transparent,
-                            Color.White.copy(alpha = 0.08f),
+                            AppColors.text.copy(alpha = 0.08f),
                             Color.Transparent,
                         ),
                     ),
@@ -5858,7 +5858,7 @@ private fun DownloadSeriesCard(
                         .fillMaxWidth()
                         .padding(start = 76.dp)
                         .height(1.dp)
-                        .background(Color.White.copy(alpha = 0.04f)),
+                        .background(AppColors.text.copy(alpha = 0.04f)),
                 )
             }
         }
@@ -5918,7 +5918,7 @@ private fun DownloadSeriesEpisodeRow(
             ) {
                 Text(
                     "EP ${task.episodeNumber}",
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -5956,7 +5956,7 @@ private fun DownloadSeriesEpisodeRow(
                     progress = { progress },
                     modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
                     color = AppColors.accent,
-                    trackColor = Color.White.copy(alpha = 0.08f),
+                    trackColor = AppColors.text.copy(alpha = 0.08f),
                 )
             }
         }
@@ -6040,14 +6040,14 @@ private fun DownloadIconBtn(
             .background(
                 when {
                     filled -> tint.copy(alpha = if (hovered) 0.28f else 0.16f)
-                    hovered -> Color.White.copy(alpha = 0.12f)
-                    else -> Color.White.copy(alpha = 0.05f)
+                    hovered -> AppColors.text.copy(alpha = 0.12f)
+                    else -> AppColors.text.copy(alpha = 0.05f)
                 },
             )
             .border(
                 BorderStroke(
                     0.5.dp,
-                    if (filled) tint.copy(alpha = 0.40f) else Color.White.copy(alpha = 0.10f),
+                    if (filled) tint.copy(alpha = 0.40f) else AppColors.text.copy(alpha = 0.10f),
                 ),
                 CircleShape,
             )

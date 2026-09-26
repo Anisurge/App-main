@@ -394,7 +394,7 @@ private fun ShopItemCard(
                     val pct = (100 - (item.priceCoins * 100 / originalPrice)).coerceIn(1, 99)
                     Text(
                         "-$pct%",
-                        color = Color.White,
+                        color = AppColors.text,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier

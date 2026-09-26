@@ -98,13 +98,13 @@ private fun ExternalPlayerHintDialog(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
                 .background(Color(0xFF161616))
-                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
+                .border(1.dp, AppColors.text.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
                 .padding(18.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "External player",
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
@@ -112,7 +112,7 @@ private fun ExternalPlayerHintDialog(
                 Icon(
                     Icons.Default.Close,
                     contentDescription = "Close",
-                    tint = Color.White.copy(alpha = 0.7f),
+                    tint = AppColors.text.copy(alpha = 0.7f),
                     modifier = Modifier
                         .size(22.dp)
                         .clickable(onClick = onDismiss),
@@ -122,7 +122,7 @@ private fun ExternalPlayerHintDialog(
             Text(
                 if (anyInstalled) "Tap an installed app, then Play"
                 else "Supported on $platform",
-                color = Color.White.copy(alpha = 0.55f),
+                color = AppColors.text.copy(alpha = 0.55f),
                 fontSize = 13.sp,
             )
             Spacer(Modifier.height(14.dp))
@@ -151,14 +151,14 @@ private fun ExternalPlayerHintDialog(
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(
                                     when {
-                                        selected -> Color.White.copy(alpha = 0.16f)
-                                        app.installed -> Color.White.copy(alpha = 0.08f)
-                                        else -> Color.White.copy(alpha = 0.03f)
+                                        selected -> AppColors.text.copy(alpha = 0.16f)
+                                        app.installed -> AppColors.text.copy(alpha = 0.08f)
+                                        else -> AppColors.text.copy(alpha = 0.03f)
                                     },
                                 )
                                 .border(
                                     1.dp,
-                                    if (selected) Color.White else Color.Transparent,
+                                    if (selected) AppColors.text else Color.Transparent,
                                     RoundedCornerShape(10.dp),
                                 )
                                 .then(
@@ -170,7 +170,7 @@ private fun ExternalPlayerHintDialog(
                         ) {
                             Text(
                                 app.name,
-                                color = if (app.installed) Color.White else Color.White.copy(alpha = 0.38f),
+                                color = if (app.installed) AppColors.text else AppColors.text.copy(alpha = 0.38f),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f),
@@ -181,7 +181,7 @@ private fun ExternalPlayerHintDialog(
                                     selected -> "Selected"
                                     else -> "Installed · tap"
                                 },
-                                color = if (app.installed) AppColors.accent else Color.White.copy(alpha = 0.45f),
+                                color = if (app.installed) AppColors.accent else AppColors.text.copy(alpha = 0.45f),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
                             )
@@ -203,10 +203,10 @@ private fun ExternalPlayerHintDialog(
                     modifier = Modifier
                         .size(20.dp)
                         .clip(boxShape)
-                        .background(if (dontShowAgain) Color.White else Color.Transparent)
+                        .background(if (dontShowAgain) AppColors.text else Color.Transparent)
                         .border(
                             1.dp,
-                            if (dontShowAgain) Color.White else Color.White.copy(alpha = 0.35f),
+                            if (dontShowAgain) AppColors.text else AppColors.text.copy(alpha = 0.35f),
                             boxShape,
                         ),
                     contentAlignment = Alignment.Center,
@@ -223,7 +223,7 @@ private fun ExternalPlayerHintDialog(
                 Spacer(Modifier.width(10.dp))
                 Text(
                     "Don't show again",
-                    color = Color.White.copy(alpha = 0.88f),
+                    color = AppColors.text.copy(alpha = 0.88f),
                     fontSize = 14.sp,
                 )
             }
@@ -236,7 +236,7 @@ private fun ExternalPlayerHintDialog(
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Cancel", color = Color.White.copy(alpha = 0.75f))
+                    Text("Cancel", color = AppColors.text.copy(alpha = 0.75f))
                 }
                 Button(
                     onClick = {
@@ -245,14 +245,14 @@ private fun ExternalPlayerHintDialog(
                     enabled = anyInstalled,
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.White,
-                        disabledContainerColor = Color.White.copy(alpha = 0.18f),
+                        containerColor = AppColors.text,
+                        disabledContainerColor = AppColors.text.copy(alpha = 0.18f),
                     ),
                     shape = RoundedCornerShape(12.dp),
                 ) {
                     Text(
                         if (anyInstalled) "Play" else "Close",
-                        color = if (anyInstalled) Color.Black else Color.White.copy(alpha = 0.55f),
+                        color = if (anyInstalled) Color.Black else AppColors.text.copy(alpha = 0.55f),
                         fontWeight = FontWeight.Bold,
                     )
                 }

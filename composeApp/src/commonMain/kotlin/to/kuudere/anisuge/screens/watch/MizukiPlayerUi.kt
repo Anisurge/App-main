@@ -153,7 +153,7 @@ internal fun MizukiQuickDock(
                 )
             }
             if (index != actions.lastIndex) {
-                Box(Modifier.width(1.dp).height(44.dp).background(Color.White.copy(alpha = 0.10f)))
+                Box(Modifier.width(1.dp).height(44.dp).background(AppColors.text.copy(alpha = 0.10f)))
             }
         }
     }
@@ -218,10 +218,10 @@ internal fun MizukiSegmentedSelector(
                     .weight(1f)
                     .heightIn(min = MizukiPlayerTokens.TouchTarget)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (isSelected) Color.White.copy(alpha = 0.17f) else Color.Transparent)
+                    .background(if (isSelected) AppColors.text.copy(alpha = 0.17f) else Color.Transparent)
                     .border(
                         if (isSelected) 1.dp else 0.dp,
-                        if (isSelected) Color.White.copy(alpha = 0.32f) else Color.Transparent,
+                        if (isSelected) AppColors.text.copy(alpha = 0.32f) else Color.Transparent,
                         RoundedCornerShape(12.dp),
                     )
                     .clickable { onSelected(option) },
@@ -356,10 +356,10 @@ internal fun MizukiDownloadActivityPanel(
                     progress = { progress },
                     modifier = Modifier.fillMaxSize(),
                     color = MizukiPlayerTokens.Amber,
-                    trackColor = Color.White.copy(alpha = 0.13f),
+                    trackColor = AppColors.text.copy(alpha = 0.13f),
                     strokeWidth = 4.dp,
                 )
-                Text("${(progress * 100).toInt()}%", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("${(progress * 100).toInt()}%", color = AppColors.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -406,10 +406,10 @@ internal fun MizukiRangeGrid(
                             .weight(1f)
                             .heightIn(min = 52.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(if (selected) Color.White else Color.White.copy(alpha = 0.055f))
+                            .background(if (selected) AppColors.text else AppColors.text.copy(alpha = 0.055f))
                             .border(
                                 1.dp,
-                                if (selected) Color.White else MizukiPlayerTokens.Border,
+                                if (selected) AppColors.text else MizukiPlayerTokens.Border,
                                 RoundedCornerShape(14.dp),
                             )
                             .clickable { onSelected(start) },

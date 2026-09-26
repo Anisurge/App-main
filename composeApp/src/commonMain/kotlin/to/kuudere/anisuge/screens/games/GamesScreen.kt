@@ -857,7 +857,7 @@ private fun RetroSenseiBanner(onClick: () -> Unit) {
                             .background(GameColorViolet)
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
-                        Text("AI BOT", color = if (AppColors.isDark) Color(0xFF0F172A) else Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                        Text("AI BOT", color = if (AppColors.isDark) AppColors.surfaceVariant else Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
                     }
                 }
                 Text(
@@ -2510,7 +2510,7 @@ private fun HigherLowerGame(viewModel: GamesViewModel, state: GamesUiState) {
                     onClick = { viewModel.answerHigherLower("lower") },
                     enabled = !busy,
                     containerColor = GameColorCoral,
-                    contentColor = Color.White,
+                    contentColor = AppColors.text,
                     modifier = Modifier.weight(1f),
                     height = 52.dp,
                 )
@@ -2903,13 +2903,13 @@ private fun TriviaGame(viewModel: GamesViewModel, state: GamesUiState) {
                             modifier = Modifier
                                 .size(28.dp)
                                 .clip(CircleShape)
-                                .background(if (correct || selected) Color.White.copy(alpha = 0.25f) else AppColors.surface),
+                                .background(if (correct || selected) AppColors.text.copy(alpha = 0.25f) else AppColors.surface),
                             contentAlignment = Alignment.Center,
                         ) {
                             val letter = ('A' + index).toString()
                             Text(
                                 letter,
-                                color = if (correct || selected) Color.White else AppColors.textMuted,
+                                color = if (correct || selected) AppColors.text else AppColors.textMuted,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                             )
@@ -2917,16 +2917,16 @@ private fun TriviaGame(viewModel: GamesViewModel, state: GamesUiState) {
 
                         Text(
                             text = choice,
-                            color = if (correct || selected) Color.White else AppColors.text,
+                            color = if (correct || selected) AppColors.text else AppColors.text,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp,
                             modifier = Modifier.weight(1f),
                         )
 
                         if (correct) {
-                            Icon(Icons.Default.Check, "Correct", tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Check, "Correct", tint = AppColors.text, modifier = Modifier.size(18.dp))
                         } else if (selected && result != null) {
-                            Icon(Icons.Default.Close, "Wrong", tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Close, "Wrong", tint = AppColors.text, modifier = Modifier.size(18.dp))
                         }
                     }
                 }

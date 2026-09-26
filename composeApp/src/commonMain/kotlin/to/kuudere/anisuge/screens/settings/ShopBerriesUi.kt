@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.sp
 internal val ShopBerryMuted: Color get() = AppColors.textMuted
 internal val ShopBerryGold = Color(0xFFFFD54F)
 internal val ShopBerryGoldDim = Color(0xFFFFB300)
-internal val ShopBerryPanel = Color(0xFF1E1808)
+internal val ShopBerryPanel get() = AppColors.surfaceVariant
 
 /** One Piece Beli / Berries currency mark (B with two vertical strokes — same glyph as ฿). */
 internal const val BELI_SYMBOL = "฿"
@@ -103,7 +103,7 @@ internal fun BerriesBalanceCard(
             .clip(RoundedCornerShape(18.dp))
             .background(
                 Brush.linearGradient(
-                    colors = listOf(Color(0xFF2A1F08), Color(0xFF1A1408), Color(0xFF12100A)),
+                    colors = listOf(AppColors.surfaceVariant, AppColors.surface, AppColors.surface),
                 ),
             )
             .border(0.5.dp, ShopBerryGold.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
@@ -170,7 +170,7 @@ internal fun BerriesBalanceCard(
             ) {
                 if (isClaimingDaily) {
                     CircularProgressIndicator(
-                        color = Color.White,
+                        color = AppColors.text,
                         modifier = Modifier.size(20.dp),
                         strokeWidth = 2.dp,
                     )

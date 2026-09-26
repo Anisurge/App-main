@@ -67,9 +67,9 @@ internal fun Sticker.matchesPickerFilter(filter: StickerPickerFilter): Boolean =
     StickerPickerFilter.PRO -> accessMode.equals("pro", ignoreCase = true)
 }
 
-private val PickerSheet = Color(0xF20B0C10)
-private val PickerElevated = Color(0xE617191F)
-private val PickerBorder = Color.White.copy(alpha = 0.16f)
+private val PickerSheet get() = AppColors.surface.copy(alpha = 0.95f)
+private val PickerElevated get() = AppColors.surfaceVariant.copy(alpha = 0.90f)
+private val PickerBorder get() = AppColors.text.copy(alpha = 0.16f)
 private val BerryGold = Color(0xFFFFB000)
 
 @Composable
@@ -178,7 +178,7 @@ fun StickerPickerDialog(
                     .clip(shape)
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0xF21B1D22), PickerSheet, Color(0xFA050608)),
+                            listOf(AppColors.surfaceVariant.copy(alpha = 0.95f), PickerSheet, AppColors.background),
                         ),
                     )
                     .border(0.75.dp, PickerBorder, shape)
@@ -196,7 +196,7 @@ fun StickerPickerDialog(
                 ) {
                     Text(
                         "Stickers",
-                        color = Color.White,
+                        color = AppColors.text,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.3).sp,
@@ -208,7 +208,7 @@ fun StickerPickerDialog(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.06f)),
+                            .background(AppColors.text.copy(alpha = 0.06f)),
                     ) {
                         if (isLoading) {
                             CircularProgressIndicator(
@@ -220,7 +220,7 @@ fun StickerPickerDialog(
                             Icon(
                                 Icons.Default.Refresh,
                                 contentDescription = "Refresh",
-                                tint = Color.White.copy(alpha = 0.7f),
+                                tint = AppColors.text.copy(alpha = 0.7f),
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -231,12 +231,12 @@ fun StickerPickerDialog(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.06f)),
+                            .background(AppColors.text.copy(alpha = 0.06f)),
                     ) {
                         Icon(
                             Icons.Default.Close,
                             contentDescription = "Close",
-                            tint = Color.White.copy(alpha = 0.7f),
+                            tint = AppColors.text.copy(alpha = 0.7f),
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -262,7 +262,7 @@ fun StickerPickerDialog(
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Text(
                                     error ?: "No stickers yet.",
-                                    color = Color.White.copy(alpha = 0.45f),
+                                    color = AppColors.text.copy(alpha = 0.45f),
                                     fontSize = 13.sp,
                                     textAlign = TextAlign.Center,
                                 )
@@ -276,7 +276,7 @@ fun StickerPickerDialog(
                                         StickerPickerFilter.PAID -> "No paid stickers"
                                         StickerPickerFilter.PRO -> "No Pro stickers"
                                     },
-                                    color = Color.White.copy(alpha = 0.45f),
+                                    color = AppColors.text.copy(alpha = 0.45f),
                                     fontSize = 13.sp,
                                 )
                             }
@@ -312,7 +312,7 @@ fun StickerPickerDialog(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.05f))
+                        .background(AppColors.text.copy(alpha = 0.05f))
                         .border(0.5.dp, BerryGold.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -320,7 +320,7 @@ fun StickerPickerDialog(
                 ) {
                     Text(
                         "Balance",
-                        color = Color.White.copy(alpha = 0.5f),
+                        color = AppColors.text.copy(alpha = 0.5f),
                         fontSize = 12.sp,
                     )
                     Text(
@@ -371,7 +371,7 @@ internal fun StickerPickerTile(
             lockLabel?.let {
                 Text(
                     it,
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -389,7 +389,7 @@ internal fun StickerPickerTile(
         }
         Text(
             sticker.name,
-            color = Color.White.copy(alpha = 0.88f),
+            color = AppColors.text.copy(alpha = 0.88f),
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -409,8 +409,8 @@ internal fun StickerPickerTile(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AppColors.accent,
                     contentColor = AppColors.onAccent,
-                    disabledContainerColor = Color.White.copy(alpha = 0.08f),
-                    disabledContentColor = Color.White.copy(alpha = 0.35f),
+                    disabledContainerColor = AppColors.text.copy(alpha = 0.08f),
+                    disabledContentColor = AppColors.text.copy(alpha = 0.35f),
                 ),
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
             ) {
@@ -439,7 +439,7 @@ internal fun StickerPickerFilterRow(
             .fillMaxWidth()
             .height(36.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = 0.06f))
+            .background(AppColors.text.copy(alpha = 0.06f))
             .border(0.5.dp, PickerBorder, RoundedCornerShape(12.dp))
             .padding(3.dp),
     ) {
@@ -452,7 +452,7 @@ internal fun StickerPickerFilterRow(
                     .clip(RoundedCornerShape(9.dp))
                     .then(
                         if (isSelected) {
-                            Modifier.background(Color.White, RoundedCornerShape(9.dp))
+                            Modifier.background(AppColors.text, RoundedCornerShape(9.dp))
                         } else {
                             Modifier
                         },
@@ -462,7 +462,7 @@ internal fun StickerPickerFilterRow(
             ) {
                 Text(
                     text = option.label,
-                    color = if (isSelected) Color.Black else Color.White.copy(alpha = 0.65f),
+                    color = if (isSelected) Color.Black else AppColors.text.copy(alpha = 0.65f),
                     fontSize = 13.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                 )

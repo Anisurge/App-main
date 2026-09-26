@@ -112,8 +112,8 @@ fun WatchlistBottomSheet(
                             .padding(vertical = 3.dp)
                             .clip(shape)
                             .background(
-                                if (isSelected) Color.White.copy(alpha = 0.14f)
-                                else Color.White.copy(alpha = 0.05f)
+                                if (isSelected) AppColors.text.copy(alpha = 0.14f)
+                                else AppColors.text.copy(alpha = 0.05f)
                             )
                             .then(
                                 if (isTv) {
@@ -137,14 +137,14 @@ fun WatchlistBottomSheet(
                                 .clip(CircleShape)
                                 .background(
                                     if (isRemove) Color(0xFFFF6B6B).copy(alpha = 0.14f)
-                                    else Color.White.copy(alpha = 0.10f)
+                                    else AppColors.text.copy(alpha = 0.10f)
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 option.icon,
                                 contentDescription = null,
-                                tint = if (isRemove) Color(0xFFFF8A8A) else Color.White,
+                                tint = if (isRemove) Color(0xFFFF8A8A) else AppColors.text,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -159,7 +159,7 @@ fun WatchlistBottomSheet(
                             Icon(
                                 Icons.Default.Check,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = AppColors.text,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -222,7 +222,7 @@ fun AudioLangPickerDialog(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     episodeLabel?.let { "Episode $it  ·  pick audio" } ?: "Pick Sub or Dub",
-                    color = Color.White.copy(alpha = 0.45f),
+                    color = AppColors.text.copy(alpha = 0.45f),
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center,
                 )
@@ -269,21 +269,21 @@ fun AudioLangPickerDialog(
                         onCheckedChange = { savePreference = it },
                         colors = CheckboxDefaults.colors(
                             checkedColor = Color(0xFF8B9CF8),
-                            uncheckedColor = Color.White.copy(alpha = 0.35f),
-                            checkmarkColor = Color.White,
+                            uncheckedColor = AppColors.text.copy(alpha = 0.35f),
+                            checkmarkColor = AppColors.text,
                         ),
                     )
                     Spacer(Modifier.width(4.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             "Remember my choice",
-                            color = Color.White.copy(alpha = 0.9f),
+                            color = AppColors.text.copy(alpha = 0.9f),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                         )
                         Text(
                             "Skip this prompt next time · change in Settings → Preferences",
-                            color = Color.White.copy(alpha = 0.4f),
+                            color = AppColors.text.copy(alpha = 0.4f),
                             fontSize = 12.sp,
                         )
                     }
@@ -308,7 +308,7 @@ private fun AudioLangCard(
     Column(
         modifier = modifier
             .clip(shape)
-            .background(Color.White.copy(alpha = 0.07f))
+            .background(AppColors.text.copy(alpha = 0.07f))
             .border(1.dp, accent.copy(alpha = 0.4f), shape)
             .then(
                 if (isTv) {
@@ -330,14 +330,14 @@ private fun AudioLangCard(
     ) {
         Text(
             title,
-            color = Color.White,
+            color = AppColors.text,
             fontWeight = FontWeight.Bold,
             fontSize = if (isTv) 24.sp else 20.sp,
         )
         Spacer(Modifier.height(8.dp))
         Text(
             subtitle,
-            color = Color.White.copy(alpha = 0.45f),
+            color = AppColors.text.copy(alpha = 0.45f),
             fontSize = 13.sp,
             textAlign = TextAlign.Center,
         )

@@ -94,8 +94,8 @@ fun FloatingDock(
                         state = hazeState,
                         style = HazeStyle(
                             tints = listOf(
-                                HazeTint(Color(0xFF090B12).copy(alpha = 0.65f)),
-                                HazeTint(Color.White.copy(alpha = 0.04f)),
+                                HazeTint(AppColors.surface.copy(alpha = 0.65f)),
+                                HazeTint(AppColors.text.copy(alpha = 0.04f)),
                             ),
                             blurRadius = 32.dp,
                             noiseFactor = 0.01f,
@@ -106,9 +106,9 @@ fun FloatingDock(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color(0xEB121522),
-                        Color(0xF20B0D15),
-                        Color(0xF807080E),
+                        AppColors.surfaceVariant.copy(alpha = 0.92f),
+                        AppColors.surface.copy(alpha = 0.95f),
+                        AppColors.background.copy(alpha = 0.97f),
                     )
                 )
             )
@@ -117,10 +117,10 @@ fun FloatingDock(
                     1.dp,
                     Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.28f),
-                            Color.White.copy(alpha = 0.10f),
-                            Color.White.copy(alpha = 0.04f),
-                            Color.White.copy(alpha = 0.18f),
+                            AppColors.text.copy(alpha = 0.28f),
+                            AppColors.text.copy(alpha = 0.10f),
+                            AppColors.text.copy(alpha = 0.04f),
+                            AppColors.text.copy(alpha = 0.18f),
                         )
                     )
                 ),
@@ -144,7 +144,7 @@ fun FloatingDock(
                                 Brush.verticalGradient(
                                     listOf(
                                         Color.Transparent,
-                                        Color.White.copy(alpha = 0.20f),
+                                        AppColors.text.copy(alpha = 0.20f),
                                         Color.Transparent,
                                     )
                                 )
@@ -198,8 +198,8 @@ private fun DockSlot(
         )
         hovered -> Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = 0.14f),
-                Color.White.copy(alpha = 0.05f),
+                AppColors.text.copy(alpha = 0.14f),
+                AppColors.text.copy(alpha = 0.05f),
             )
         )
         else -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
@@ -210,13 +210,13 @@ private fun DockSlot(
             1.dp,
             Brush.verticalGradient(
                 listOf(
-                    Color.White.copy(alpha = 0.50f),
+                    AppColors.text.copy(alpha = 0.50f),
                     AppColors.accent.copy(alpha = 0.80f),
                     AppColors.accent,
                 )
             )
         )
-        hovered -> BorderStroke(0.75.dp, Color.White.copy(alpha = 0.20f))
+        hovered -> BorderStroke(0.75.dp, AppColors.text.copy(alpha = 0.20f))
         else -> null
     }
 
@@ -289,13 +289,13 @@ private fun DockSlot(
                     .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
                     .clip(CircleShape)
                     .background(item.badgeColor)
-                    .border(1.2.dp, Color(0xFF090A12), CircleShape)
+                    .border(1.2.dp, AppColors.surface, CircleShape)
                     .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = if (item.badgeCount > 99) "99+" else item.badgeCount.toString(),
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = 8.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.2).sp,
@@ -317,14 +317,14 @@ private fun DockSlot(
                 modifier = Modifier
                     .shadow(12.dp, CircleShape, spotColor = Color.Black.copy(0.80f))
                     .clip(CircleShape)
-                    .background(Color(0xF212141F))
-                    .border(0.6.dp, Color.White.copy(0.22f), CircleShape)
+                    .background(AppColors.surfaceVariant.copy(alpha = 0.95f))
+                    .border(0.6.dp, AppColors.text.copy(0.22f), CircleShape)
                     .padding(horizontal = 10.dp, vertical = 3.5.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = item.label,
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = (-0.1).sp,

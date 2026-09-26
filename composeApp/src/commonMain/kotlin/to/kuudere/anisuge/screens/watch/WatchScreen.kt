@@ -446,7 +446,7 @@ fun WatchScreen(
 fun ActionButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
-        colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+        colors = ButtonDefaults.textButtonColors(contentColor = AppColors.text),
         shape = RoundedCornerShape(20.dp),
         modifier = Modifier.background(Color(0xFF000000).copy(alpha = 0.5f), RoundedCornerShape(20.dp))
     ) {
@@ -600,14 +600,14 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
+                    .background(AppColors.text.copy(alpha = 0.08f))
                     .border(
                         BorderStroke(
                             width = 1.dp,
                             brush = Brush.verticalGradient(
                                 listOf(
-                                    Color.White.copy(alpha = 0.22f),
-                                    Color.White.copy(alpha = 0.05f)
+                                    AppColors.text.copy(alpha = 0.22f),
+                                    AppColors.text.copy(alpha = 0.05f)
                                 )
                             )
                         ),
@@ -621,7 +621,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (isEpActive) Color.White.copy(alpha = 0.14f) else Color.Transparent)
+                        .background(if (isEpActive) AppColors.text.copy(alpha = 0.14f) else Color.Transparent)
                         .then(
                             if (isEpActive) Modifier.border(
                                 BorderStroke(
@@ -629,7 +629,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                     brush = Brush.verticalGradient(
                                         listOf(
                                         Color(0xFFF59E0B).copy(alpha = 0.55f),
-                                            Color.White.copy(alpha = 0.10f)
+                                            AppColors.text.copy(alpha = 0.10f)
                                         )
                                     )
                                 ),
@@ -645,7 +645,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                 ) {
                     Text(
                         text = "Episodes",
-                        color = if (isEpActive) Color.White else Color.White.copy(alpha = 0.55f),
+                        color = if (isEpActive) AppColors.text else AppColors.text.copy(alpha = 0.55f),
                         fontSize = 12.sp,
                         fontWeight = if (isEpActive) FontWeight.Bold else FontWeight.Medium,
                     )
@@ -656,7 +656,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (isInfoActive) Color.White.copy(alpha = 0.14f) else Color.Transparent)
+                        .background(if (isInfoActive) AppColors.text.copy(alpha = 0.14f) else Color.Transparent)
                         .then(
                             if (isInfoActive) Modifier.border(
                                 BorderStroke(
@@ -664,7 +664,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                     brush = Brush.verticalGradient(
                                         listOf(
                                         Color(0xFFF59E0B).copy(alpha = 0.55f),
-                                            Color.White.copy(alpha = 0.10f)
+                                            AppColors.text.copy(alpha = 0.10f)
                                         )
                                     )
                                 ),
@@ -680,7 +680,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                 ) {
                     Text(
                         text = "Info",
-                        color = Color.White.copy(alpha = if (isInfoActive) 1f else 0.55f),
+                        color = AppColors.text.copy(alpha = if (isInfoActive) 1f else 0.55f),
                         fontSize = 12.sp,
                         fontWeight = if (isInfoActive) FontWeight.Bold else FontWeight.Medium,
                     )
@@ -699,14 +699,14 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                 modifier = Modifier
                     .size(if (isAndroidTvPlatform) 44.dp else 32.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.12f))
+                    .background(AppColors.text.copy(alpha = 0.12f))
                     .border(
                         BorderStroke(
                             width = 1.dp,
                             brush = Brush.verticalGradient(
                                 listOf(
-                                    Color.White.copy(alpha = 0.38f),
-                                    Color.White.copy(alpha = 0.08f)
+                                    AppColors.text.copy(alpha = 0.38f),
+                                    AppColors.text.copy(alpha = 0.08f)
                                 )
                             )
                         ),
@@ -722,7 +722,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                 Icon(
                     Icons.Default.Close,
                     contentDescription = "Close",
-                    tint = Color.White.copy(alpha = 0.90f),
+                    tint = AppColors.text.copy(alpha = 0.90f),
                     modifier = Modifier.size(if (isAndroidTvPlatform) 20.dp else 16.dp)
                 )
             }
@@ -826,14 +826,14 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                     .width(posterWidth)
                                                     .height(posterHeight)
                                                     .clip(RoundedCornerShape(12.dp))
-                                                    .background(Color.White.copy(alpha = 0.06f))
-                                                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+                                                    .background(AppColors.text.copy(alpha = 0.06f))
+                                                    .border(1.dp, AppColors.text.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
                                             )
                                             Spacer(Modifier.width(16.dp))
                                             Column(Modifier.weight(1f)) {
                                                 Text(
                                                     text = title,
-                                                    color = Color.White,
+                                                    color = AppColors.text,
                                                     fontSize = titleSize,
                                                     fontWeight = FontWeight.SemiBold,
                                                     letterSpacing = (-0.3).sp,
@@ -860,7 +860,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         Spacer(Modifier.width(6.dp))
                                                         Text(
                                                             text = watchlistButtonLabel,
-                                                            color = Color.White.copy(alpha = 0.94f),
+                                                            color = AppColors.text.copy(alpha = 0.94f),
                                                             fontSize = 13.sp,
                                                             fontWeight = FontWeight.Medium,
                                                             maxLines = 1,
@@ -885,17 +885,17 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                     Box(
                                                         modifier = Modifier
                                                             .clip(RoundedCornerShape(999.dp))
-                                                            .background(Color.White.copy(alpha = 0.06f))
+                                                            .background(AppColors.text.copy(alpha = 0.06f))
                                                             .border(
                                                                 width = 0.5.dp,
-                                                                color = Color.White.copy(alpha = 0.1f),
+                                                                color = AppColors.text.copy(alpha = 0.1f),
                                                                 shape = RoundedCornerShape(999.dp)
                                                             )
                                                             .padding(horizontal = 10.dp, vertical = 5.dp)
                                                     ) {
                                                         Text(
                                                             text = chip,
-                                                            color = Color.White.copy(alpha = 0.75f),
+                                                            color = AppColors.text.copy(alpha = 0.75f),
                                                             fontSize = 11.sp,
                                                             fontWeight = FontWeight.Medium,
                                                         )
@@ -908,7 +908,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                         if (anime?.genres?.isNotEmpty() == true) {
                                             Text(
                                                 text = "Genres",
-                                                color = Color.White.copy(alpha = 0.94f),
+                                                color = AppColors.text.copy(alpha = 0.94f),
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -925,17 +925,17 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                     Box(
                                                         modifier = Modifier
                                                             .clip(RoundedCornerShape(6.dp))
-                                                            .background(Color.White.copy(alpha = 0.045f))
+                                                            .background(AppColors.text.copy(alpha = 0.045f))
                                                             .border(
                                                                 width = 1.dp,
-                                                                color = Color.White.copy(alpha = 0.10f),
+                                                                color = AppColors.text.copy(alpha = 0.10f),
                                                                 shape = RoundedCornerShape(6.dp)
                                                             )
                                                             .padding(horizontal = 10.dp, vertical = 6.dp)
                                                     ) {
                                                         Text(
                                                             text = genre,
-                                                            color = Color.White.copy(alpha = 0.66f),
+                                                            color = AppColors.text.copy(alpha = 0.66f),
                                                             fontSize = 12.sp,
                                                         )
                                                     }
@@ -947,7 +947,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                         if (animeDescription.isNotBlank()) {
                                             Text(
                                                 text = "Synopsis",
-                                                color = Color.White.copy(alpha = 0.94f),
+                                                color = AppColors.text.copy(alpha = 0.94f),
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -955,7 +955,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                             Spacer(Modifier.height(8.dp))
                                             Text(
                                                 text = animeDescription,
-                                                color = Color.White.copy(alpha = 0.62f),
+                                                color = AppColors.text.copy(alpha = 0.62f),
                                                 fontSize = 13.sp,
                                                 lineHeight = 20.sp,
                                                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -1103,14 +1103,14 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                             )
                                                         }
                                                         .clip(RoundedCornerShape(16.dp))
-                                                        .background(Color.White.copy(alpha = 0.045f))
+                                                        .background(AppColors.text.copy(alpha = 0.045f))
                                                         .border(
                                                             BorderStroke(
                                                                 width = 1.dp,
                                                                 brush = Brush.verticalGradient(
                                                                     listOf(
-                                                                        Color.White.copy(alpha = 0.16f),
-                                                                        Color.White.copy(alpha = 0.06f)
+                                                                        AppColors.text.copy(alpha = 0.16f),
+                                                                        AppColors.text.copy(alpha = 0.06f)
                                                                     )
                                                                 )
                                                             ),
@@ -1133,7 +1133,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                                 )
                                                             Text(
                                                                 text = if (searchQuery.isBlank()) "Episodes $currentPageStart–$end" else "Search results",
-                                                                color = Color.White,
+                                                                color = AppColors.text,
                                                                 fontSize = 15.sp,
                                                                 fontWeight = FontWeight.Bold,
                                                                 letterSpacing = (-0.2).sp,
@@ -1141,7 +1141,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                             Spacer(Modifier.height(3.dp))
                                                             Text(
                                                                 text = if (searchQuery.isBlank()) "$totalEpisodes total episodes" else "${visibleEpisodes.size} matching",
-                                                                color = Color.White.copy(alpha = 0.50f),
+                                                                color = AppColors.text.copy(alpha = 0.50f),
                                                                 fontSize = 12.sp,
                                                                 fontWeight = FontWeight.Medium
                                                             )
@@ -1153,14 +1153,14 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                                 modifier = Modifier
                                                                     .padding(start = 8.dp)
                                                                     .clip(RoundedCornerShape(999.dp))
-                                                                    .background(Color.White.copy(alpha = 0.12f))
+                                                                    .background(AppColors.text.copy(alpha = 0.12f))
                                                                     .border(
                                                                         BorderStroke(
                                                                             width = 1.dp,
                                                                             brush = Brush.verticalGradient(
                                                                                 listOf(
-                                                                                    Color.White.copy(alpha = 0.35f),
-                                                                                    Color.White.copy(alpha = 0.08f)
+                                                                                    AppColors.text.copy(alpha = 0.35f),
+                                                                                    AppColors.text.copy(alpha = 0.08f)
                                                                                 )
                                                                             )
                                                                         ),
@@ -1175,14 +1175,14 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                                 ) {
                                                                     Text(
                                                                         text = langLabel,
-                                                                        color = Color.White,
+                                                                        color = AppColors.text,
                                                                         fontSize = 11.sp,
                                                                         fontWeight = FontWeight.Bold,
                                                                     )
                                                                     Icon(
                                                                         Icons.Default.KeyboardArrowDown,
                                                                         contentDescription = "Switch sub/dub",
-                                                                        tint = Color.White.copy(alpha = 0.70f),
+                                                                        tint = AppColors.text.copy(alpha = 0.70f),
                                                                         modifier = Modifier.size(14.dp),
                                                                     )
                                                                 }
@@ -1193,7 +1193,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                             Icon(
                                                                 imageVector = if (isPageDropdownExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                                                 contentDescription = "Select range",
-                                                                tint = Color.White.copy(alpha = 0.70f)
+                                                                tint = AppColors.text.copy(alpha = 0.70f)
                                                             )
                                                         }
                                                     }
@@ -1217,7 +1217,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         placeholder = {
                                                             Text(
                                                                 "Search episodes",
-                                                                color = Color.White.copy(alpha = 0.40f),
+                                                                color = AppColors.text.copy(alpha = 0.40f),
                                                                 fontSize = 13.sp
                                                             )
                                                         },
@@ -1225,7 +1225,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                             Icon(
                                                                 Icons.Default.Search,
                                                                 null,
-                                                                tint = Color.White.copy(alpha = 0.45f),
+                                                                tint = AppColors.text.copy(alpha = 0.45f),
                                                                 modifier = Modifier.size(18.dp)
                                                             )
                                                         },
@@ -1235,20 +1235,20 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                                     Icon(
                                                                         Icons.Default.Clear,
                                                                         null,
-                                                                        tint = Color.White.copy(alpha = 0.60f),
+                                                                        tint = AppColors.text.copy(alpha = 0.60f),
                                                                         modifier = Modifier.size(16.dp)
                                                                     )
                                                                 }
                                                             }
                                                         },
                                                         colors = OutlinedTextFieldDefaults.colors(
-                                                            focusedBorderColor = Color.White.copy(alpha = 0.30f),
-                                                            unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
-                                                            focusedContainerColor = Color.White.copy(alpha = 0.08f),
-                                                            unfocusedContainerColor = Color.White.copy(alpha = 0.05f),
-                                                            focusedTextColor = Color.White,
-                                                            unfocusedTextColor = Color.White,
-                                                            cursorColor = Color.White
+                                                            focusedBorderColor = AppColors.text.copy(alpha = 0.30f),
+                                                            unfocusedBorderColor = AppColors.text.copy(alpha = 0.12f),
+                                                            focusedContainerColor = AppColors.text.copy(alpha = 0.08f),
+                                                            unfocusedContainerColor = AppColors.text.copy(alpha = 0.05f),
+                                                            focusedTextColor = AppColors.text,
+                                                            unfocusedTextColor = AppColors.text,
+                                                            cursorColor = AppColors.text
                                                         ),
                                                         shape = RoundedCornerShape(14.dp),
                                                         singleLine = true
@@ -1258,14 +1258,14 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         modifier = Modifier
                                                             .size(44.dp)
                                                             .clip(RoundedCornerShape(14.dp))
-                                                            .background(Color.White.copy(alpha = 0.04f))
+                                                            .background(AppColors.text.copy(alpha = 0.04f))
                                                             .border(
                                                                 BorderStroke(
                                                                     width = 1.dp,
                                                                     brush = Brush.verticalGradient(
                                                                         listOf(
-                                                                            Color.White.copy(alpha = 0.22f),
-                                                                            Color.White.copy(alpha = 0.05f)
+                                                                            AppColors.text.copy(alpha = 0.22f),
+                                                                            AppColors.text.copy(alpha = 0.05f)
                                                                         )
                                                                     )
                                                                 ),
@@ -1277,7 +1277,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         Icon(
                                                             imageVector = if (isAscending) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                                             contentDescription = if (isAscending) "Ascending" else "Descending",
-                                                            tint = Color.White.copy(alpha = 0.85f),
+                                                            tint = AppColors.text.copy(alpha = 0.85f),
                                                             modifier = Modifier.size(20.dp)
                                                         )
                                                     }
@@ -1294,7 +1294,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                     .padding(top = 48.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Text("No matching episodes", color = Color.White.copy(alpha = 0.40f))
+                                                Text("No matching episodes", color = AppColors.text.copy(alpha = 0.40f))
                                             }
                                         }
                                     } else {
@@ -1310,7 +1310,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                     .clip(RoundedCornerShape(14.dp))
                                                     .background(
                                                         if (isSelected) Color(0xFFF59E0B).copy(alpha = 0.09f)
-                                                        else Color.White.copy(alpha = 0.035f)
+                                                        else AppColors.text.copy(alpha = 0.035f)
                                                     )
                                                     .border(
                                                         BorderStroke(
@@ -1318,8 +1318,8 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                             brush = Brush.verticalGradient(
                                                                 listOf(
                                                                     if (isSelected) Color(0xFFF59E0B).copy(alpha = 0.65f)
-                                                                    else Color.White.copy(alpha = 0.13f),
-                                                                    Color.White.copy(alpha = if (isSelected) 0.10f else 0.03f)
+                                                                    else AppColors.text.copy(alpha = 0.13f),
+                                                                    AppColors.text.copy(alpha = if (isSelected) 0.10f else 0.03f)
                                                                 )
                                                             )
                                                         ),
@@ -1357,7 +1357,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                     ) {
                                                         Text(
                                                             text = "${episode.number}",
-                                                            color = Color.White.copy(alpha = 0.5f),
+                                                            color = AppColors.text.copy(alpha = 0.5f),
                                                             fontSize = 20.sp,
                                                             fontWeight = FontWeight.Bold
                                                         )
@@ -1368,7 +1368,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                 Column(Modifier.weight(1f)) {
                                                     Text(
                                                         "Episode ${episode.number}",
-                                                        color = Color.White,
+                                                        color = AppColors.text,
                                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                                         fontSize = 14.sp
                                                     )
@@ -1377,7 +1377,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         Spacer(Modifier.height(3.dp))
                                                         Text(
                                                             title,
-                                                            color = Color.White.copy(alpha = if (isSelected) 0.70f else 0.45f),
+                                                            color = AppColors.text.copy(alpha = if (isSelected) 0.70f else 0.45f),
                                                             fontSize = 12.sp,
                                                             maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis
@@ -1440,7 +1440,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                         ) {
                                             Text(
                                                 text = "Episodes $start - $end",
-                                                color = Color.White,
+                                                color = AppColors.text,
                                                 fontSize = 15.sp,
                                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                                             )
@@ -1448,7 +1448,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                 Icon(
                                                     Icons.Default.Check,
                                                     null,
-                                                    tint = Color.White,
+                                                    tint = AppColors.text,
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                             }
@@ -1461,7 +1461,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
 
                     else -> {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Select an option", color = Color.White)
+                            Text("Select an option", color = AppColors.text)
                         }
                     }
                 }
@@ -1486,8 +1486,8 @@ private fun MizukiDesktopSidePanel(
             Row(
                 Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color.White.copy(alpha = 0.06f))
-                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(999.dp))
+                    .background(AppColors.text.copy(alpha = 0.06f))
+                    .border(1.dp, AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(999.dp))
                     .padding(3.dp),
             ) {
                 DesktopPanelTab("Episodes", activePanel == "episodes") {
@@ -1503,13 +1503,13 @@ private fun MizukiDesktopSidePanel(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.07f))
-                    .border(1.dp, Color.White.copy(alpha = 0.13f), CircleShape),
+                    .background(AppColors.text.copy(alpha = 0.07f))
+                    .border(1.dp, AppColors.text.copy(alpha = 0.13f), CircleShape),
             ) {
-                Icon(Icons.Default.Close, "Close panel", tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Close, "Close panel", tint = AppColors.text, modifier = Modifier.size(18.dp))
             }
         }
-        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+        HorizontalDivider(color = AppColors.text.copy(alpha = 0.08f))
         AnimatedContent(
             targetState = activePanel,
             transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
@@ -1537,7 +1537,7 @@ private fun DesktopPanelTab(label: String, selected: Boolean, onClick: () -> Uni
     Box(
         Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(if (selected) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+            .background(if (selected) AppColors.text.copy(alpha = 0.16f) else Color.Transparent)
             .then(
                 if (selected) Modifier.border(
                     1.dp,
@@ -1551,7 +1551,7 @@ private fun DesktopPanelTab(label: String, selected: Boolean, onClick: () -> Uni
     ) {
         Text(
             label,
-            color = if (selected) Color.White else MizukiPlayerTokens.TextSecondary,
+            color = if (selected) AppColors.text else MizukiPlayerTokens.TextSecondary,
             fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
         )
@@ -1610,14 +1610,14 @@ private fun MizukiDesktopInfoPanel(uiState: WatchUiState, viewModel: WatchViewMo
                         modifier = Modifier
                             .size(width = 96.dp, height = 140.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(Color.White.copy(alpha = 0.05f))
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(14.dp)),
+                            .background(AppColors.text.copy(alpha = 0.05f))
+                            .border(1.dp, AppColors.text.copy(alpha = 0.16f), RoundedCornerShape(14.dp)),
                     )
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f).padding(bottom = 8.dp)) {
                         Text(
                             title,
-                            color = Color.White,
+                            color = AppColors.text,
                             fontSize = 20.sp,
                             lineHeight = 24.sp,
                             fontWeight = FontWeight.Bold,
@@ -1627,7 +1627,7 @@ private fun MizukiDesktopInfoPanel(uiState: WatchUiState, viewModel: WatchViewMo
                         Spacer(Modifier.height(10.dp))
                         OutlinedButton(
                             onClick = { showWatchlistSheet = true },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = AppColors.text),
                             border = BorderStroke(1.dp, MizukiPlayerTokens.Amber.copy(alpha = 0.45f)),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                             modifier = Modifier.height(38.dp),
@@ -1654,14 +1654,14 @@ private fun MizukiDesktopInfoPanel(uiState: WatchUiState, viewModel: WatchViewMo
                 }
                 if (!anime?.genres.isNullOrEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Text("Genres", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text("Genres", color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             anime?.genres.orEmpty().forEach { genre -> MizukiInfoChip(genre) }
                         }
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Synopsis", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Synopsis", color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text(
                         synopsis.ifBlank { "No synopsis available." },
                         color = MizukiPlayerTokens.TextSecondary,
@@ -1690,8 +1690,8 @@ private fun MizukiInfoChip(text: String) {
     Box(
         Modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(Color.White.copy(alpha = 0.045f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
+            .background(AppColors.text.copy(alpha = 0.045f))
+            .border(1.dp, AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
             .padding(horizontal = 10.dp, vertical = 7.dp),
     ) {
         Text(text, color = MizukiPlayerTokens.TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
@@ -1732,7 +1732,7 @@ private fun AndroidWatchPageLayout(
             onDismissRequest = viewModel::dismissPlaybackReport,
             containerColor = MizukiPlayerTokens.Glass,
             shape = MizukiPlayerTokens.PanelShape,
-            title = { Text("Report a playback problem", color = Color.White, fontWeight = FontWeight.Bold) },
+            title = { Text("Report a playback problem", color = AppColors.text, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
@@ -1750,7 +1750,7 @@ private fun AndroidWatchPageLayout(
                             .verticalScroll(rememberScrollState())
                             .padding(10.dp),
                     ) {
-                        Text(reportText, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, lineHeight = 15.sp)
+                        Text(reportText, color = AppColors.text.copy(alpha = 0.85f), fontSize = 11.sp, lineHeight = 15.sp)
                     }
                 }
             },
@@ -1764,7 +1764,7 @@ private fun AndroidWatchPageLayout(
                     TextButton(onClick = {
                         com.r3ap3redit.anisurgex.platform.copyToClipboard(reportText)
                         copied = true
-                    }) { Text(if (copied) "Copied" else "Copy", color = Color.White) }
+                    }) { Text(if (copied) "Copied" else "Copy", color = AppColors.text) }
                     TextButton(onClick = viewModel::dismissPlaybackReport) {
                         Text("Cancel", color = MizukiPlayerTokens.TextSecondary)
                     }
@@ -1778,7 +1778,7 @@ private fun AndroidWatchPageLayout(
             onDismissRequest = { showMegaplayReportDialog = false },
             containerColor = MizukiPlayerTokens.Glass,
             shape = MizukiPlayerTokens.PanelShape,
-            title = { Text("Report MegaPlay", color = Color.White, fontWeight = FontWeight.Bold) },
+            title = { Text("Report MegaPlay", color = AppColors.text, fontWeight = FontWeight.Bold) },
             text = { Text("Is this anime/episode not playing on MegaPlay?", color = MizukiPlayerTokens.TextSecondary) },
             confirmButton = {
                 TextButton(
@@ -2064,7 +2064,7 @@ private fun InlineServerSelector(
             } else {
                 Text(
                     text = "No ${activeLang.uppercase()} servers",
-                    color = Color.White.copy(alpha = 0.45f),
+                    color = AppColors.text.copy(alpha = 0.45f),
                     fontSize = 12.sp,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp),
                 )
@@ -2118,7 +2118,7 @@ private fun ServerChipRow(
                         )
                         .border(
                             width = 1.dp,
-                            color = if (isSelected) Color.White.copy(alpha = 0.4f) else MizukiPlayerTokens.Border,
+                            color = if (isSelected) AppColors.text.copy(alpha = 0.4f) else MizukiPlayerTokens.Border,
                             shape = chipShape,
                         )
                         .clickable { onServerSelected(server.id) }
@@ -2127,7 +2127,7 @@ private fun ServerChipRow(
                     Text(
                         // Sub/Dub is shown via the language control, not the chip name.
                         text = if (isAuto) "Auto" else server.baseDisplayName,
-                        color = if (isSelected) Color.Black else Color.White.copy(alpha = 0.9f),
+                        color = if (isSelected) Color.Black else AppColors.text.copy(alpha = 0.9f),
                         fontSize = 13.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     )
@@ -2217,7 +2217,7 @@ private fun WatchCommentsBottomSheet(
                             .width(36.dp)
                             .height(4.dp)
                             .clip(RoundedCornerShape(999.dp))
-                            .background(Color.White.copy(alpha = 0.18f)),
+                            .background(AppColors.text.copy(alpha = 0.18f)),
                     )
                 }
                 WatchCommentsPanel(
@@ -2317,7 +2317,7 @@ private fun WatchEpisodeActionButton(
                 Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
                 Text(
                     text = label,
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = if (compact) 13.sp else 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -2506,7 +2506,7 @@ private fun WatchEpisodeDownloadSheet(
             ) {
                 Icon(Icons.Default.GraphicEq, null, tint = MizukiPlayerTokens.TextSecondary)
                 Spacer(Modifier.width(12.dp))
-                Text(if (audioMode == "dub") "English" else "Japanese", color = Color.White, modifier = Modifier.weight(1f))
+                Text(if (audioMode == "dub") "English" else "Japanese", color = AppColors.text, modifier = Modifier.weight(1f))
                 Icon(Icons.Default.CheckCircle, "Selected", tint = MizukiPlayerTokens.Amber)
             }
 
@@ -2570,7 +2570,7 @@ private fun WatchEpisodeDownloadSheet(
                     uiState.currentServer.isNotBlank() &&
                     !uiState.currentServer.isAutoServer(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = AppColors.text),
                 shape = RoundedCornerShape(16.dp),
             ) {
                 Text(
@@ -2875,7 +2875,7 @@ private fun EpisodeListContent(
                 onDismissRequest = { detailsEpisode = null },
                 containerColor = Color(0xF2181B20),
                 shape = RoundedCornerShape(20.dp),
-                title = { Text(title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                title = { Text(title, color = AppColors.text, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 text = {
                     Text(
                         buildString {
@@ -3033,7 +3033,7 @@ private fun EpisodeListHeader(
                 placeholder = {
                     Text(
                         "Search episodes",
-                        color = Color.White.copy(alpha = 0.45f),
+                        color = AppColors.text.copy(alpha = 0.45f),
                         fontSize = 13.sp,
                     )
                 },
@@ -3051,7 +3051,7 @@ private fun EpisodeListHeader(
                             Icon(
                                 Icons.Default.Clear,
                                 null,
-                                tint = Color.White.copy(alpha = 0.6f),
+                                tint = AppColors.text.copy(alpha = 0.6f),
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -3062,8 +3062,8 @@ private fun EpisodeListHeader(
                     unfocusedBorderColor = MizukiPlayerTokens.Border,
                     focusedContainerColor = MizukiPlayerTokens.GlassLight,
                     unfocusedContainerColor = MizukiPlayerTokens.GlassLight,
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
+                    focusedTextColor = AppColors.text,
+                    unfocusedTextColor = AppColors.text,
                     cursorColor = MizukiPlayerTokens.Amber,
                 ),
                 shape = RoundedCornerShape(50),
@@ -3136,7 +3136,7 @@ private fun EpisodeListRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(Color.White.copy(alpha = if (isSelected) 0.09f else 0.04f))
+            .background(AppColors.text.copy(alpha = if (isSelected) 0.09f else 0.04f))
             .border(
                 width = 1.dp,
                 color = if (isSelected) accent.copy(alpha = 0.35f) else Color.Transparent,
@@ -3175,7 +3175,7 @@ private fun EpisodeListRow(
                 } else {
                     Text(
                         text = episode.number.toString(),
-                        color = Color.White.copy(alpha = 0.85f),
+                        color = AppColors.text.copy(alpha = 0.85f),
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.align(Alignment.Center),
@@ -3206,7 +3206,7 @@ private fun EpisodeListRow(
                 val title = episode.resolvedTitle()
                 Text(
                     title,
-                    color = Color.White,
+                    color = AppColors.text,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                     fontSize = 14.sp,
                     maxLines = 2,
@@ -3224,7 +3224,7 @@ private fun EpisodeListRow(
                                 append(it)
                             }
                         },
-                        color = Color.White.copy(alpha = 0.5f),
+                        color = AppColors.text.copy(alpha = 0.5f),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                     )
@@ -3246,7 +3246,7 @@ private fun EpisodeListRow(
                                 .weight(1f)
                                 .height(3.dp)
                                 .clip(RoundedCornerShape(99.dp))
-                                .background(Color.White.copy(alpha = 0.16f)),
+                                .background(AppColors.text.copy(alpha = 0.16f)),
                         ) {
                             Box(
                                 Modifier
@@ -3272,7 +3272,7 @@ private fun EpisodeListRow(
                 if (meta.isNotEmpty()) {
                     Text(
                         text = meta.joinToString(" • "),
-                        color = Color.White.copy(alpha = 0.35f),
+                        color = AppColors.text.copy(alpha = 0.35f),
                         fontSize = 11.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -3298,27 +3298,27 @@ private fun EpisodeListRow(
                     modifier = Modifier.background(MizukiPlayerTokens.Glass),
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Play episode", color = Color.White) },
+                        text = { Text("Play episode", color = AppColors.text) },
                         leadingIcon = { Icon(Icons.Default.PlayArrow, null, tint = MizukiPlayerTokens.Amber) },
                         onClick = { menuExpanded = false; onClick() },
                     )
                     onDownload?.let { download ->
                         DropdownMenuItem(
-                            text = { Text("Download", color = Color.White) },
+                            text = { Text("Download", color = AppColors.text) },
                             leadingIcon = { Icon(Icons.Default.Download, null, tint = MizukiPlayerTokens.TextSecondary) },
                             onClick = { menuExpanded = false; download() },
                         )
                     }
                     onMarkWatched?.let { markWatched ->
                         DropdownMenuItem(
-                            text = { Text("Mark watched", color = Color.White) },
+                            text = { Text("Mark watched", color = AppColors.text) },
                             leadingIcon = { Icon(Icons.Default.CheckCircleOutline, null, tint = MizukiPlayerTokens.TextSecondary) },
                             onClick = { menuExpanded = false; markWatched() },
                         )
                     }
                     onDetails?.let { details ->
                         DropdownMenuItem(
-                            text = { Text("Episode details", color = Color.White) },
+                            text = { Text("Episode details", color = AppColors.text) },
                             leadingIcon = { Icon(Icons.Default.Info, null, tint = MizukiPlayerTokens.TextSecondary) },
                             onClick = { menuExpanded = false; details() },
                         )
