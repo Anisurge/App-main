@@ -82,13 +82,15 @@ object AppComponent {
                     if (response.status == HttpStatusCode.Unauthorized) {
                         val url = response.call.request.url.toString()
                         val hasAuth = response.call.request.headers.contains(HttpHeaders.Authorization)
-                        val isBffRoute = url.startsWith(ANISURGE_API_URL) || url.contains("db.anisurge") || url.contains("/v1/")
+                        val bffBase = com.r3ap3redit.anisurgex.data.services.AnisurgeApi.resolvedBaseUrl.trimEnd('/')
+                        val isBffRoute = (url.startsWith(bffBase) || url.startsWith(ANISURGE_API_URL) || url.contains("db.anisurge")) &&
+                            !url.contains("reanime.to")
                         val isAuthAttempt = url.contains("/v1/auth/login") ||
                             url.contains("/v1/auth/signup") ||
                             url.contains("/v1/auth/forgot-password") ||
                             url.contains("/v1/auth/tv/pair/poll")
                         if (hasAuth && isBffRoute && !isAuthAttempt) {
-                            println("[AppComponent] 401 Unauthorized on authenticated BFF request $url — session expired, logging out")
+                            println("[AppComponent] 401 Unauthorized on authenticated Anisurge BFF request $url — session expired, logging out")
                             handleSessionExpired()
                         }
                     }
