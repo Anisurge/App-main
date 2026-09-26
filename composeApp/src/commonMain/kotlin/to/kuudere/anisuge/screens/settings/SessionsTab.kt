@@ -334,7 +334,7 @@ private fun SessionDeviceCard(
 ) {
     val shape = RoundedCornerShape(20.dp)
     val isTv = sessionLooksLikeTv(session)
-    val deviceIcon = if (isTv) androidx.compose.material.icons.Icons.Rounded.Devices else androidx.compose.material.icons.Icons.Rounded.Devices
+    val deviceIcon = androidx.compose.material.icons.Icons.Rounded.Devices
     val green = Color(0xFF34C759)
     Column(
         modifier = Modifier

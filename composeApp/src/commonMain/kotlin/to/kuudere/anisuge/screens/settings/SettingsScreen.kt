@@ -311,43 +311,47 @@ private fun settingsNavSubtitle(tab: SettingsTab): String = when (tab) {
     is SettingsTab.Connect -> "Linked accounts"
 }
 
-// ── Dock Frost Design System Tokens (Deep Obsidian Liquid Glass) ─────────────
-internal val DockFrostCardBrush = Brush.verticalGradient(
-    listOf(
-        Color(0xF214151B), // Deep obsidian glass top (rich, dark, NOT grey!)
-        Color(0xF80E0F14), // Pure dark glass mid
-        Color(0xFF090A0E), // True obsidian black base
+// ── Dock Frost tokens — now theme-aware Mizuki glass (same recipe as Modifier.mizukiGlass) ──
+internal val DockFrostCardBrush: Brush
+    get() = Brush.verticalGradient(
+        listOf(
+            AppColors.text.copy(alpha = if (AppColors.isDark) 0.07f else 0.03f),
+            AppColors.surfaceVariant.copy(alpha = 0.90f),
+            AppColors.surface.copy(alpha = 0.94f),
+        )
     )
-)
 
-internal val DockFrostCardHoverBrush = Brush.verticalGradient(
-    listOf(
-        Color(0xF21C1D26),
-        Color(0xF814151E),
-        Color(0xFF0D0E14),
+internal val DockFrostCardHoverBrush: Brush
+    get() = Brush.verticalGradient(
+        listOf(
+            AppColors.text.copy(alpha = if (AppColors.isDark) 0.11f else 0.05f),
+            AppColors.surfaceVariant.copy(alpha = 0.96f),
+            AppColors.surface.copy(alpha = 0.97f),
+        )
     )
-)
 
-internal val DockFrostBorderBrush = Brush.verticalGradient(
-    listOf(
-        Color.White.copy(alpha = 0.14f), // Crisp specular light rim (iOS glass highlight)
-        Color.White.copy(alpha = 0.05f),
-        Color.White.copy(alpha = 0.02f),
-        Color.White.copy(alpha = 0.08f), // Bottom bounce light rim
+internal val DockFrostBorderBrush: Brush
+    get() = Brush.verticalGradient(
+        listOf(
+            AppColors.text.copy(alpha = 0.16f),
+            AppColors.text.copy(alpha = 0.06f),
+            AppColors.text.copy(alpha = 0.03f),
+            AppColors.text.copy(alpha = 0.09f),
+        )
     )
-)
 
-internal val DockFrostHoverBorderBrush = Brush.verticalGradient(
-    listOf(
-        Color.White.copy(alpha = 0.24f),
-        Color.White.copy(alpha = 0.10f),
-        Color.White.copy(alpha = 0.04f),
-        Color.White.copy(alpha = 0.16f),
+internal val DockFrostHoverBorderBrush: Brush
+    get() = Brush.verticalGradient(
+        listOf(
+            AppColors.accent.copy(alpha = 0.55f),
+            AppColors.accent.copy(alpha = 0.20f),
+            AppColors.text.copy(alpha = 0.05f),
+            AppColors.accent.copy(alpha = 0.30f),
+        )
     )
-)
 
-internal val DockFrostWellBg = Color.Black.copy(alpha = 0.35f)
-internal val DockFrostWellBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
+internal val DockFrostWellBg: Color get() = AppColors.background.copy(alpha = 0.35f)
+internal val DockFrostWellBorder: BorderStroke get() = BorderStroke(1.dp, AppColors.text.copy(alpha = 0.08f))
 
 /**
  * Redesigned page header: large colored icon tile + title stack.
@@ -382,13 +386,13 @@ internal fun SettingsPageHeader(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.12f))
-                        .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape),
+                        .background(AppColors.text.copy(alpha = 0.08f))
+                        .border(1.dp, AppColors.text.copy(alpha = 0.16f), CircleShape),
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
-                        tint = Color.White,
+                        tint = AppColors.text,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -401,8 +405,8 @@ internal fun SettingsPageHeader(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color.White.copy(alpha = 0.14f),
-                                    Color.White.copy(alpha = 0.08f),
+                                    tint.copy(alpha = 0.26f),
+                                    tint.copy(alpha = 0.10f),
                                 ),
                             ),
                         )
@@ -412,7 +416,7 @@ internal fun SettingsPageHeader(
                                 Brush.verticalGradient(
                                     listOf(
                                         tint.copy(alpha = 0.60f),
-                                        Color.White.copy(alpha = 0.25f),
+                                        AppColors.text.copy(alpha = 0.18f),
                                         tint.copy(alpha = 0.35f),
                                     )
                                 )

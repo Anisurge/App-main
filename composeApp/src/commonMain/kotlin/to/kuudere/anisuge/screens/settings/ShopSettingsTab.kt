@@ -265,45 +265,13 @@ private fun ShopHeader(
 
                 Spacer(Modifier.height(14.dp))
 
-                // Toggle Pills (Frames | Stickers)
-                Row(
+                // Segmented control (Frames | Stickers)
+                SettingsSegmentControl(
+                    options = listOf("avatar_frame" to "Frames", "sticker" to "Stickers"),
+                    selectedKey = if (isStickers) "sticker" else "avatar_frame",
+                    onSelect = onKindChange,
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    val isFramesSelected = !isStickers
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .background(if (isFramesSelected) AppColors.accent else AppColors.surfaceVariant)
-                            .clickable { onKindChange("avatar_frame") }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            "Frames",
-                            color = if (isFramesSelected) AppColors.onAccent else AppColors.text,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .background(if (isStickers) AppColors.accent else AppColors.surfaceVariant)
-                            .clickable { onKindChange("sticker") }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            "Stickers",
-                            color = if (isStickers) AppColors.onAccent else AppColors.text,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                    }
-                }
+                )
             }
         }
 
@@ -334,7 +302,8 @@ private fun ShopLoadMoreFooter(
             Box(
                 Modifier
                     .clip(CircleShape)
-                    .background(AppColors.surfaceVariant)
+                    .background(DockFrostCardBrush)
+                    .border(1.dp, DockFrostBorderBrush, CircleShape)
                     .clickable(onClick = onLoadMore)
                     .padding(horizontal = 24.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
