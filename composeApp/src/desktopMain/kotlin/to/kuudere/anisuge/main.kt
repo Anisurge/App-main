@@ -16,6 +16,7 @@ import com.r3ap3redit.anisurgex.platform.LocalWindowScope
 import com.r3ap3redit.anisurgex.platform.LocalWindowState
 import anisurge.composeapp.generated.resources.Res
 import anisurge.composeapp.generated.resources.logo
+import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.painterResource
 import com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
 import com.sun.jna.Native
@@ -54,12 +55,23 @@ fun main() = application {
     System.setProperty("compose.interop.blending", "true")
     val desktopImageLoader = remember {
         try {
-            coil3.ImageLoader.Builder(coil3.PlatformContext.INSTANCE)
+            val builder = coil3.ImageLoader.Builder(coil3.PlatformContext.INSTANCE)
                 .memoryCache {
                     coil3.memory.MemoryCache.Builder()
                         .maxSizeBytes(64L * 1024 * 1024)
                         .build()
                 }
+            // Posters/banners were re-downloaded every launch — Android already has a
+            // disk cache; give desktop the same (256 MB under the app cache dir).
+            runCatching {
+                builder.diskCache {
+                    coil3.disk.DiskCache.Builder()
+                        .directory((com.r3ap3redit.anisurgex.utils.getCacheDirectory() + "/image_cache").toPath())
+                        .maxSizeBytes(256L * 1024 * 1024)
+                        .build()
+                }
+            }
+            builder
                 .build()
                 .also { coil3.SingletonImageLoader.setUnsafe(it) }
         } catch (_: Exception) {

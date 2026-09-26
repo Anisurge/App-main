@@ -123,9 +123,9 @@ class AnnouncementsViewModel(
     /** animeId → last dismissed episode (server, with local fallback). */
     private var animeReadEpisodes: Map<String, Int> = emptyMap()
 
-    init {
-        loadAll()
-    }
+    // No init { loadAll() }: the VM is constructed eagerly at App root, and three
+    // network calls there raced the splash session check + home fetch. Tabs lazy-load
+    // in [selectTab] and `load(force)` covers pull-to-refresh.
 
     fun selectTab(tab: NotificationTab) {
         _uiState.update { it.copy(selectedTab = tab) }

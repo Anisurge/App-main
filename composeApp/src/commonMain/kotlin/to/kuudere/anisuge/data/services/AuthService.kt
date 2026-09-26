@@ -13,8 +13,10 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -332,7 +334,34 @@ class AuthService(
             return SessionCheckResult.Expired
         }
 
-        return fetchMe(stored)
+        return dedupedFetchMe(stored)
+    }
+
+    /**
+     * Splash, HomeViewModel init and warm-resume all call checkSession at startup —
+     * without dedupe that was 2-3 identical /v1/me round-trips (plus repeated
+     * integrations restores). Coalesce into one in-flight fetch.
+     */
+    private val sessionCheckMutex = kotlinx.coroutines.sync.Mutex()
+    private var inFlightSessionCheck: Deferred<SessionCheckResult>? = null
+
+    private suspend fun dedupedFetchMe(stored: SessionInfo): SessionCheckResult {
+        sessionCheckMutex.lock()
+        val existing = inFlightSessionCheck
+        if (existing != null) {
+            sessionCheckMutex.unlock()
+            return runCatching { existing.await() }.getOrDefault(authState.value)
+        }
+        val job = authScope.async { fetchMe(stored) }
+        inFlightSessionCheck = job
+        sessionCheckMutex.unlock()
+        return try {
+            job.await()
+        } finally {
+            sessionCheckMutex.lock()
+            if (inFlightSessionCheck === job) inFlightSessionCheck = null
+            sessionCheckMutex.unlock()
+        }
     }
 
     suspend fun handleSessionExpired() {

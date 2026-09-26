@@ -14,6 +14,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import com.r3ap3redit.anisurgex.data.models.BatchScrapeResponse
 import com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData
 import com.r3ap3redit.anisurgex.data.models.asHttpHeaderMap
@@ -240,6 +241,8 @@ class WatchViewModel(
     private var lastPlaybackPositionSec = 0.0
     private var lastPlaybackLanguage = "sub"
     private var lastSavedProgressKey: String? = null
+    /** Latest-wins save job — under slow networks, saves queue unboundedly without it. */
+    private var progressSaveJob: kotlinx.coroutines.Job? = null
 
     /** Server explicitly chosen in player settings (not the Settings → priority list default). */
     private var userPinnedStreamServer: String? = null
@@ -2034,7 +2037,20 @@ class WatchViewModel(
                         semaphore.withPermit {
                             if (!isActive || !isCurrentStream(generation)) return@withPermit
                             try {
-                                val resp = infoService.getVideoStream(anilistId, episodeNumber, server)
+                                // Dead mirrors used to hold a probe slot for the full 90 s
+                                // client timeout — cap each probe at 10 s. A timeout never
+                                // hides the server (only an empty scrape response does).
+                                var probeTimedOut = false
+                                val resp = withTimeoutOrNull(10_000L) {
+                                    infoService.getVideoStream(anilistId, episodeNumber, server)
+                                } ?: run {
+                                    probeTimedOut = true
+                                    null
+                                }
+                                if (probeTimedOut) {
+                                    println("[WatchVM] probe timed out server=$server (not hiding)")
+                                    return@withPermit
+                                }
                                 val hasSub = resp?.sub?.streams?.isNotEmpty() == true
                                 val hasDub = resp?.dub?.streams?.isNotEmpty() == true
                                 if (!isCurrentStream(generation)) return@withPermit
@@ -3108,7 +3124,10 @@ class WatchViewModel(
 
         println("[WatchVM] saveProgress queued anime=$animeId ep=$episodeId time=${currentTime.toInt()} dur=${effectiveDuration.toInt()} server=$server lang=$language")
 
-        viewModelScope.launch {
+        // Latest-wins: cancel any in-flight save — a queued POST pile-up under a slow
+        // network saved stale positions and delayed the newest one by minutes.
+        progressSaveJob?.cancel()
+        progressSaveJob = viewModelScope.launch {
             val result = infoService.saveProgress(
                 animeId = animeId,
                 anilistId = currState.episodeData?.anime?.anilistId ?: currState.episodeData?.anilistId,
