@@ -854,7 +854,10 @@ actual fun VideoPlayerSurface(
                 val v = value
                 mainHandler.post {
                     if (property == "time-pos") {
-                        if (!isSeeking.value) {
+                        // Dedup: mpv can emit per-frame — cap UI position updates
+                        // (~5 Hz) so the whole watch chrome doesn't recompose at
+                        // frame rate. Seek bar stays smooth enough.
+                        if (!isSeeking.value && kotlin.math.abs(v - state.position) >= 0.20) {
                             state.position = v
                         }
                     } else if (property == "duration") {
@@ -884,56 +887,59 @@ actual fun VideoPlayerSurface(
                                 if (desiredSpeed > 0.0 && desiredSpeed != 1.0) {
                                     runCatching { MPVLib.setPropertyDouble("speed", desiredSpeed) }
                                 }
-
-                                try {
-                                    val count = MPVLib.getPropertyInt("track-list/count") ?: 0
-                                    val aTracks = mutableListOf<Pair<Int, String>>()
-                                    val sTracks = mutableListOf<Pair<Int, String>>()
-                                    for (i in 0 until count) {
-                                        val type = MPVLib.getPropertyString("track-list/$i/type")
-                                        val id = MPVLib.getPropertyInt("track-list/$i/id") ?: continue
-                                        val lang = MPVLib.getPropertyString("track-list/$i/lang")
-                                        val title = MPVLib.getPropertyString("track-list/$i/title")
-                                        if (type == "audio") {
-                                            val label = when {
-                                                !title.isNullOrBlank() && !lang.isNullOrBlank() ->
-                                                    "$lang - $title"
-                                                !title.isNullOrBlank() -> title
-                                                !lang.isNullOrBlank() -> lang
-                                                else -> "Audio $id"
-                                            }
-                                            aTracks.add(id to label)
-                                        } else if (type == "sub") {
-                                            sTracks.add(
-                                                id to com.r3ap3redit.anisurgex.utils.SubtitleTrackLabels.displayLabel(
-                                                    title = title,
-                                                    lang = lang,
-                                                    fallbackId = id,
-                                                ),
-                                            )
-                                        }
-                                    }
-                                    DebugCaptureManager.log(
-                                        "VideoPlayer",
-                                        "FILE_LOADED tracks=$count audio=${aTracks.size} sub=${sTracks.size}",
-                                        "info",
-                                    )
-                                    state.audioTracks = aTracks
-                                    val isOffline = state.config.url.startsWith("file://") ||
-                                        state.config.url.startsWith("/")
-                                    if (isOffline) {
-                                        state.subtitleTracks = sTracks
-                                        if (state.selectedSubtitleTrack == null && sTracks.isNotEmpty()) {
-                                            state.selectedSubtitleTrack = sTracks.first().first
-                                        }
-                                    }
-                                } catch (e: Exception) {
-                                    println("[VideoPlayerSurface] Error extracting tracks: ${e.message}")
-                                }
                             }
 
                             // Unmute + force audio on load / audio reconfig / restart.
+                            // Track extraction also runs here (IO) — the per-track JNI
+                            // property reads are too heavy for the UI thread.
                             coroutineScope.launch(Dispatchers.IO) {
+                                if (eid == MPVLib.MPV_EVENT_FILE_LOADED) {
+                                    try {
+                                        val count = MPVLib.getPropertyInt("track-list/count") ?: 0
+                                        val aTracks = mutableListOf<Pair<Int, String>>()
+                                        val sTracks = mutableListOf<Pair<Int, String>>()
+                                        for (i in 0 until count) {
+                                            val type = MPVLib.getPropertyString("track-list/$i/type")
+                                            val id = MPVLib.getPropertyInt("track-list/$i/id") ?: continue
+                                            val lang = MPVLib.getPropertyString("track-list/$i/lang")
+                                            val title = MPVLib.getPropertyString("track-list/$i/title")
+                                            if (type == "audio") {
+                                                val label = when {
+                                                    !title.isNullOrBlank() && !lang.isNullOrBlank() ->
+                                                        "$lang - $title"
+                                                    !title.isNullOrBlank() -> title
+                                                    !lang.isNullOrBlank() -> lang
+                                                    else -> "Audio $id"
+                                                }
+                                                aTracks.add(id to label)
+                                            } else if (type == "sub") {
+                                                sTracks.add(
+                                                    id to com.r3ap3redit.anisurgex.utils.SubtitleTrackLabels.displayLabel(
+                                                        title = title,
+                                                        lang = lang,
+                                                        fallbackId = id,
+                                                    ),
+                                                )
+                                            }
+                                        }
+                                        DebugCaptureManager.log(
+                                            "VideoPlayer",
+                                            "FILE_LOADED tracks=$count audio=${aTracks.size} sub=${sTracks.size}",
+                                            "info",
+                                        )
+                                        state.audioTracks = aTracks
+                                        val isOffline = state.config.url.startsWith("file://") ||
+                                            state.config.url.startsWith("/")
+                                        if (isOffline) {
+                                            state.subtitleTracks = sTracks
+                                            if (state.selectedSubtitleTrack == null && sTracks.isNotEmpty()) {
+                                                state.selectedSubtitleTrack = sTracks.first().first
+                                            }
+                                        }
+                                    } catch (e: Exception) {
+                                        println("[VideoPlayerSurface] Error extracting tracks: ${e.message}")
+                                    }
+                                }
                                 if (!state.config.muted && !state.isMuted) {
                                     resetSharedMpvAudioForContent()
                                 }
@@ -1389,6 +1395,13 @@ actual fun VideoPlayerSurface(
     // Cache on [lastAppliedSubUrls] so FILE_LOADED can re-apply after long buffer / late open.
     LaunchedEffect(state.allSubUrls) {
         state.allSubUrls?.let { subs ->
+            // Content-diff: the UI re-pushes the same list on selection changes
+            // (handled by the single-sub path) — skip identical re-loads entirely
+            // so subtitles are not re-downloaded on every pick.
+            if (subs == state.lastAppliedSubUrls && state.hasLoadedMedia) {
+                state.allSubUrls = null
+                return@LaunchedEffect
+            }
             state.lastAppliedSubUrls = subs
             val subHeaders = state.config.headers ?: emptyMap()
             withContext(Dispatchers.IO) {
@@ -1695,12 +1708,17 @@ private fun addExternalSubtitles(
     refreshMpvSubtitleTracks(state, preferredLabels = appliedLabels)
 }
 
-/** Removes every subtitle track by id (bare `sub-remove` only drops the current one). */
+/**
+ * Removes every EXTERNAL subtitle track by id (bare `sub-remove` only drops the
+ * current one). Embedded container tracks (offline MKV softsubs) are left alone.
+ */
 private fun removeAllExternalSubTracks() {
     try {
         val count = MPVLib.getPropertyInt("track-list/count") ?: 0
         for (i in count - 1 downTo 0) {
             if (MPVLib.getPropertyString("track-list/$i/type") != "sub") continue
+            // Never touch embedded container subs — only ones added via sub-add.
+            if (MPVLib.getPropertyString("track-list/$i/external") != "yes") continue
             val id = MPVLib.getPropertyInt("track-list/$i/id") ?: continue
             runCatching { MPVLib.command(arrayOf("sub-remove", id.toString())) }
         }

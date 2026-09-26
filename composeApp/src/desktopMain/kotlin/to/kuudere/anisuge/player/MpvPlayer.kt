@@ -57,6 +57,19 @@ internal class MpvPlayer(
      */
     @Volatile
     private var pendingAllSubs: List<Triple<String, String, Boolean>>? = null
+    /** Last successfully applied sub list — content-diff to skip identical re-loads. */
+    private var lastAppliedSubUrls: List<Triple<String, String, Boolean>>? = null
+    /** Non-default temp sub files from the current batch — deleted when unattached. */
+    private val orphanTempFiles = java.util.Collections.synchronizedList(mutableListOf<java.io.File>())
+
+    private fun deleteOrphanTempFiles() {
+        val files = synchronized(orphanTempFiles) {
+            val copy = orphanTempFiles.toList()
+            orphanTempFiles.clear()
+            copy
+        }
+        files.forEach { runCatching { it.delete() } }
+    }
 
     val isAvailable: Boolean get() = lib != null
 
@@ -276,10 +289,12 @@ internal class MpvPlayer(
         // New media: drop any previous pending-sub bookkeeping from a prior episode.
         fileLoaded = false
         pendingAllSubs = null
+        lastAppliedSubUrls = null
         subAddJob?.cancel()
         subAddJob = null
         activeTempFile?.delete()
         activeTempFile = null
+        deleteOrphanTempFiles()
         blackFrameStreak = 0
         forcedSoftwareDecode = false
         hasRenderedFirstFrame = false
@@ -850,24 +865,34 @@ internal class MpvPlayer(
                                 }
                             }
 
-                            // Extract Tracks + force aid (and retry for late HLS audio renditions).
+                            // Extract Tracks + force aid immediately; the late-HLS audio
+                            // retries run OUTSIDE this event loop — their delays used to
+                            // suspend the only mpv_wait_event consumer for up to ~4.2 s,
+                            // stalling seek/pause/TICK/END_FILE behind them.
                             try {
                                 ensureDesktopTracksAndAid(mpv, handle)?.let { lastSentAudioTrack = it }
-                                // Adaptive playlists often expose audio after the first segments.
-                                for (attempt in 1..3) {
-                                    delay(700L * attempt)
-                                    ensureDesktopAudioAfterLoad(mpv, handle)
-                                    lastSentMute = config.muted || state.isMuted
-                                    lastSentVolume = state.volume
-                                    ensureDesktopTracksAndAid(mpv, handle)?.let { lastSentAudioTrack = it }
-                                    logAudioState(mpv, handle, "audio_retry#$attempt")
-                                    val codecPtr = mpv.mpv_get_property_string(handle, "audio-codec")
-                                    val codec = codecPtr?.getString(0)
-                                    if (codecPtr != null) mpv.mpv_free(codecPtr)
-                                    if (!codec.isNullOrBlank()) break
-                                }
                             } catch (e: Exception) {
                                 println("[MpvPlayer] Error extracting tracks: ${e.message}")
+                            }
+                            launch(Dispatchers.IO) {
+                                try {
+                                    // Adaptive playlists often expose audio after the first segments.
+                                    for (attempt in 1..3) {
+                                        delay(700L * attempt)
+                                        if (!isActive || destroyRequested.get() || ctx != handle) return@launch
+                                        ensureDesktopAudioAfterLoad(mpv, handle)
+                                        lastSentMute = config.muted || state.isMuted
+                                        lastSentVolume = state.volume
+                                        ensureDesktopTracksAndAid(mpv, handle)?.let { lastSentAudioTrack = it }
+                                        logAudioState(mpv, handle, "audio_retry#$attempt")
+                                        val codecPtr = mpv.mpv_get_property_string(handle, "audio-codec")
+                                        val codec = codecPtr?.getString(0)
+                                        if (codecPtr != null) mpv.mpv_free(codecPtr)
+                                        if (!codec.isNullOrBlank()) break
+                                    }
+                                } catch (e: Exception) {
+                                    println("[MpvPlayer] audio retry error: ${e.message}")
+                                }
                             }
 
                             // Prefer pending (subs that arrived mid-load) then current state.
@@ -908,7 +933,11 @@ internal class MpvPlayer(
                                             )
                                         )
                                     }
-                                    withContext(Dispatchers.Main) { state.position = pos }
+                                    // Dedup small deltas — the watch chrome recomposes on
+                                    // every position write; 0.08 s ≈ 12 Hz is plenty smooth.
+                                    if (kotlin.math.abs(pos - oldPos) >= 0.08) {
+                                        withContext(Dispatchers.Main) { state.position = pos }
+                                    }
                                 }
                             }
                         }
@@ -1046,6 +1075,13 @@ internal class MpvPlayer(
                         withContext(Dispatchers.Main) { state.allSubUrls = null }
                         return@let
                     }
+                    // Content-diff: the UI re-pushes the same list on selection changes
+                    // (handled by the single-sub path) — skip identical re-loads so
+                    // subtitles are not re-downloaded on every pick.
+                    if (subs == lastAppliedSubUrls && fileLoaded) {
+                        withContext(Dispatchers.Main) { state.allSubUrls = null }
+                        return@let
+                    }
                     if (fileLoaded) {
                         println("[MpvPlayer] Runtime (post-load): attaching ${subs.size} subtitle(s)")
                         applyExternalSubtitles(mpv, handle, subs)
@@ -1095,6 +1131,7 @@ internal class MpvPlayer(
             }
             activeTempFile?.delete()
             activeTempFile = null
+            deleteOrphanTempFiles()
         }
     }
 
@@ -1142,9 +1179,10 @@ internal class MpvPlayer(
         subAddJob?.cancel()
         activeTempFile?.delete()
         activeTempFile = null
-        // Drop previously attached external subs so next-episode tracks don't stack/fail.
+        // Drop previously attached EXTERNAL subs so next-episode tracks don't stack/fail.
         // NOTE: bare `sub-remove` removes only the CURRENT track — remove by id instead,
-        // otherwise every re-apply stacks another copy of every track.
+        // otherwise every re-apply stacks another copy of every track. Embedded
+        // container subs (offline MKV softsubs) are never touched.
         runCatching {
             withActiveHandle { activeMpv, activeHandle ->
                 if (activeHandle != handle) return@withActiveHandle
@@ -1157,11 +1195,14 @@ internal class MpvPlayer(
                 val count = prop("track-list/count")?.trim()?.toIntOrNull() ?: 0
                 for (i in count - 1 downTo 0) {
                     if (prop("track-list/$i/type") != "sub") continue
+                    if (prop("track-list/$i/external") != "yes") continue
                     val id = prop("track-list/$i/id")?.toIntOrNull() ?: continue
                     activeMpv.mpv_command(handle, arrayOf("sub-remove", id.toString(), null))
                 }
             }
         }
+        // Previous batch's non-default temp files are unattached now — safe to delete.
+        deleteOrphanTempFiles()
         subAddJob = scope.launch(Dispatchers.IO) {
             var selectedAny = false
             val appliedLabels = mutableListOf<String>()
@@ -1194,11 +1235,16 @@ internal class MpvPlayer(
                         activeTempFile = newFile
                         old?.delete()
                     } else {
-                        // Keep non-default temp files until process exit; mpv holds the path.
+                        // mpv holds the path while attached — delete when unattached
+                        // (next apply or destroy).
+                        orphanTempFiles.add(newFile)
                     }
                 } else {
                     println("[MpvPlayer] prepareSubtitle failed for ${url.take(80)} ($name)")
                 }
+            }
+            if (selectedAny) {
+                lastAppliedSubUrls = subs
             }
             if (selectedAny && ctx == handle) {
                 mpv.mpv_set_property_string(handle, "sub-visibility", "yes")

@@ -94,7 +94,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.layout.ContentScale
 import com.r3ap3redit.anisurgex.ui.WatchlistBottomSheet
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import com.r3ap3redit.anisurgex.AppComponent
@@ -3535,7 +3537,9 @@ fun WatchVideoPlayer(
                     val effectivePosition = if (bridgePos >= 5.0) {
                         embedWallClockPosition = bridgePos
                         bridgePos
-                    } else if (embedPlayerState.hasLoadedMedia) {
+                    } else if (embedPlayerState.hasLoadedMedia && embedPlayerState.isPlaying) {
+                        // Only advance the wall clock while actually playing — a paused
+                        // embed used to keep "watching" and accrue progress/berries.
                         embedWallClockPosition += 5.0
                         if (embedWallClockPosition < 5.0) continue
                         embedWallClockPosition
@@ -4101,13 +4105,16 @@ fun WatchVideoPlayer(
             }
 
             // Hide server failover pill as soon as playback is actually running.
-            LaunchedEffect(playerState.isPlaying, playerState.position, playerState.isBuffering, uiState.currentServer) {
+            // Position is read via snapshotFlow (NOT an effect key) — this used to
+            // relaunch and call onPlaybackStarted at tick rate.
+            LaunchedEffect(playerState.isPlaying, playerState.isBuffering, uiState.currentServer, uiState.offlinePath) {
                 if (uiState.offlinePath != null) return@LaunchedEffect
-                val advancing = playerState.position > 0.5
-                val playingThrough = playerState.isPlaying && !playerState.isBuffering && playerState.position > 0.05
-                if (advancing || playingThrough) {
-                    viewModel.onPlaybackStarted(uiState.currentServer)
-                }
+                snapshotFlow { playerState.position }
+                    .map { pos -> pos > 0.5 || (playerState.isPlaying && !playerState.isBuffering && pos > 0.05) }
+                    .distinctUntilChanged()
+                    .collect { started ->
+                        if (started) viewModel.onPlaybackStarted(uiState.currentServer)
+                    }
             }
 
             // "Connected to X" after failover: brief flash then hide (playback path also clears).
@@ -4339,49 +4346,60 @@ fun WatchVideoPlayer(
                 }
             }
 
-            // High-frequency tick for progress bar
+            // Skip intro/outro timers — driven by position updates instead of a 10 Hz
+            // polling loop: zero wakeups while paused/backgrounded, and elapsed time is
+            // tracked on the wall clock so it matches the old 100 ms ticks.
             LaunchedEffect(uiState.currentEpisodeNumber) {
-                while (true) {
-                    kotlinx.coroutines.delay(100)
-                    if (playerState.isPlaying && !playerState.isPaused) {
-                        val current = playerState.position
-                        val intro = skipIntro
-                        val outro = skipOutro
+                var lastTickAt = 0L
+                snapshotFlow {
+                    if (playerState.isPlaying && !playerState.isPaused) playerState.position else null
+                }.collect { current ->
+                    if (current == null) {
+                        skipIntroElapsed = 0L
+                        skipOutroElapsed = 0L
+                        lastTickAt = 0L
+                        return@collect
+                    }
+                    val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+                    val delta = if (lastTickAt == 0L) 0L else (now - lastTickAt).coerceIn(0L, 1_000L)
+                    lastTickAt = now
+                    val intro = skipIntro
+                    val outro = skipOutro
 
-                        if (intro != null && intro.start != null && intro.end != null &&
-                            (intro.isPositionInRange(current) || intro.isNearIntroStart(current))
-                        ) {
-                            if (!skipIntroTimedOut && !skipIntroManualDismissed) {
-                                skipIntroElapsed += 100
-                                if (skipIntroElapsed >= SKIP_TIMEOUT) skipIntroTimedOut = true
-                            }
-                        } else if (!skipIntroManualDismissed) {
-                            skipIntroElapsed = 0L
+                    if (intro != null && intro.start != null && intro.end != null &&
+                        (intro.isPositionInRange(current) || intro.isNearIntroStart(current))
+                    ) {
+                        if (!skipIntroTimedOut && !skipIntroManualDismissed) {
+                            skipIntroElapsed += delta
+                            if (skipIntroElapsed >= SKIP_TIMEOUT) skipIntroTimedOut = true
                         }
+                    } else if (!skipIntroManualDismissed) {
+                        skipIntroElapsed = 0L
+                    }
 
-                        if (outro != null && outro.start != null && outro.end != null && current >= outro.start && current < outro.end - 1.0) {
-                            if (!skipOutroTimedOut && !skipOutroManualDismissed) {
-                                skipOutroElapsed += 100
-                                if (skipOutroElapsed >= SKIP_TIMEOUT) skipOutroTimedOut = true
-                            }
-                        } else {
-                            skipOutroElapsed = 0L
+                    if (outro != null && outro.start != null && outro.end != null && current >= outro.start && current < outro.end - 1.0) {
+                        if (!skipOutroTimedOut && !skipOutroManualDismissed) {
+                            skipOutroElapsed += delta
+                            if (skipOutroElapsed >= SKIP_TIMEOUT) skipOutroTimedOut = true
                         }
+                    } else {
+                        skipOutroElapsed = 0L
                     }
                 }
             }
 
             // Include episode number so next-episode always re-pushes tracks even when the
             // subtitle list object is briefly empty mid-fetch then refilled.
-            // Also re-push when media finishes opening — early pushes are deferred until then
-            // for softsub hosts that need Referer (anikoto-m3 / lostproject).
+            // Include episode number so next-episode always re-pushes tracks even when the
+            // subtitle list object is briefly empty mid-fetch then refilled.
+            // Deliberately NOT keyed on currentSubtitleUrl (selection goes through the
+            // single-sub path) or hasLoadedMedia (FILE_LOADED re-applies lastAppliedSubUrls) —
+            // re-pushing on those re-downloaded every subtitle on every pick / load event.
             LaunchedEffect(
                 uiState.currentEpisodeNumber,
                 uiState.availableSubtitles,
-                uiState.currentSubtitleUrl,
                 uiState.subtitlesDisabled,
                 uiState.isLoadingVideo,
-                playerState.hasLoadedMedia,
             ) {
                 if (uiState.isLoadingVideo) return@LaunchedEffect
                 if (uiState.availableSubtitles.isNotEmpty() && !uiState.subtitlesDisabled) {
