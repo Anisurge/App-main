@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.watch
 
+import com.r3ap3redit.anisurgex.theme.AppColors
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -466,8 +467,8 @@ fun CommentsSection(
                     Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.06f))
-                        .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+                        .background(AppColors.text.copy(alpha = 0.06f))
+                        .border(1.dp, AppColors.text.copy(alpha = 0.10f), CircleShape)
                         .clickable(onClick = onClose),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -479,8 +480,8 @@ fun CommentsSection(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.05f))
-                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+                    .background(AppColors.text.copy(alpha = 0.05f))
+                    .border(1.dp, AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
                     .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
@@ -491,10 +492,10 @@ fun CommentsSection(
                             .weight(1f)
                             .heightIn(min = 40.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (active) Color.White.copy(alpha = 0.14f) else Color.Transparent)
+                            .background(if (active) AppColors.text.copy(alpha = 0.14f) else Color.Transparent)
                             .border(
                                 if (active) 1.dp else 0.dp,
-                                if (active) Color.White.copy(alpha = 0.22f) else Color.Transparent,
+                                if (active) AppColors.text.copy(alpha = 0.22f) else Color.Transparent,
                                 RoundedCornerShape(12.dp),
                             )
                             .clickable(enabled = !isLoading || comments.isNotEmpty()) {
@@ -521,7 +522,7 @@ fun CommentsSection(
                     Brush.horizontalGradient(
                         listOf(
                             Color.Transparent,
-                            Color.White.copy(alpha = 0.10f),
+                            AppColors.text.copy(alpha = 0.10f),
                             Color.Transparent,
                         ),
                     ),
@@ -634,8 +635,8 @@ fun CommentsSection(
                                 Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
-                                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
-                                    .background(Color.White.copy(alpha = 0.04f))
+                                    .border(1.dp, AppColors.text.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                                    .background(AppColors.text.copy(alpha = 0.04f))
                                     .clickable(enabled = !isLoading) { loadComments(currentPage + 1) }
                                     .padding(vertical = 12.dp),
                                 contentAlignment = Alignment.Center,
@@ -754,7 +755,7 @@ private fun CommentsEmptyState(
             ) {
                 Text(
                     "Write a comment",
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -808,7 +809,7 @@ private fun CommentsComposerBar(
             Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(Color.White.copy(alpha = 0.06f)),
+                .background(AppColors.text.copy(alpha = 0.06f)),
         )
         Spacer(Modifier.height(10.dp))
 
@@ -831,10 +832,10 @@ private fun CommentsComposerBar(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color.White.copy(alpha = 0.05f))
+                        .background(AppColors.text.copy(alpha = 0.05f))
                         .border(
                             1.dp,
-                            if (expanded) AccentRed.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.08f),
+                            if (expanded) AccentRed.copy(alpha = 0.35f) else AppColors.text.copy(alpha = 0.08f),
                             RoundedCornerShape(16.dp),
                         )
                         .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -877,8 +878,8 @@ private fun CommentsComposerBar(
                                 Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color.White.copy(alpha = 0.03f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
+                                    .background(AppColors.text.copy(alpha = 0.03f))
+                                    .border(1.dp, AppColors.text.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
                                     .padding(10.dp),
                             ) {
                                 CommentContent(content = text, isSpoiler = isSpoiler)
@@ -940,14 +941,14 @@ private fun CommentsComposerBar(
                                 if (isPosting) {
                                     CircularProgressIndicator(
                                         Modifier.size(16.dp),
-                                        color = Color.White,
+                                        color = AppColors.text,
                                         strokeWidth = 1.5.dp,
                                     )
                                 } else {
                                     Icon(
                                         Icons.AutoMirrored.Filled.Send,
                                         contentDescription = "Send",
-                                        tint = Color.White,
+                                        tint = AppColors.text,
                                         modifier = Modifier.size(16.dp),
                                     )
                                 }
@@ -1036,7 +1037,7 @@ private fun CommentItem(
                         )
                         .drawBehind {
                             drawLine(
-                                color = Color.White.copy(alpha = 0.09f),
+                                color = AppColors.text.copy(alpha = 0.09f),
                                 start = Offset(0f, size.height),
                                 end = Offset(size.width, size.height),
                                 strokeWidth = 1.dp.toPx(),
@@ -1208,7 +1209,7 @@ private fun CommentItem(
                             expanded = model.showMoreDropdown,
                             onDismissRequest = { onDropdownToggle(model.data.id) },
                             modifier = Modifier.background(BgDark)
-                                .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
+                                .border(1.dp, AppColors.text.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
                         ) {
                             DropdownMenuItem(
                                 text = { Text("Copy comment", color = TextSec, fontSize = 11.sp) },
@@ -1295,7 +1296,7 @@ private fun CommentItem(
                             Box(Modifier.width(10.dp).height(1.dp).background(TextMuted.copy(alpha = 0.6f)))
                             if (model.isLoadingReplies) CircularProgressIndicator(
                                 Modifier.size(10.dp),
-                                color = Color.White,
+                                color = AppColors.text,
                                 strokeWidth = 1.5.dp
                             )
                             else Icon(
@@ -1362,7 +1363,7 @@ private fun CommentItem(
                                         ) {
                                             if (model.isLoadingReplies) CircularProgressIndicator(
                                                 Modifier.size(10.dp),
-                                                color = Color.White,
+                                                color = AppColors.text,
                                                 strokeWidth = 1.5.dp
                                             )
                                             else Icon(
@@ -1618,12 +1619,12 @@ private fun ReplyEditor(
                     contentAlignment = Alignment.Center
                 ) {
                     if (isSubmitting) {
-                        CircularProgressIndicator(Modifier.size(13.dp), color = Color.White, strokeWidth = 1.5.dp)
+                        CircularProgressIndicator(Modifier.size(13.dp), color = AppColors.text, strokeWidth = 1.5.dp)
                     } else {
                         Icon(
                             Icons.AutoMirrored.Filled.Send,
                             contentDescription = "Reply",
-                            tint = Color.White,
+                            tint = AppColors.text,
                             modifier = Modifier.size(13.dp)
                         )
                     }

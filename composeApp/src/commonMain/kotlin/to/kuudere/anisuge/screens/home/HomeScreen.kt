@@ -2694,7 +2694,7 @@ private fun NetflixTop10Card(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.92f)),
+                                .background(AppColors.text.copy(alpha = 0.92f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -3184,7 +3184,7 @@ private fun MinimalisticHomeContent(
             Box(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
                 Text(
                     "Welcome back, $first",
-                    color = Color.White.copy(alpha = 0.9f),
+                    color = AppColors.text.copy(alpha = 0.9f),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier

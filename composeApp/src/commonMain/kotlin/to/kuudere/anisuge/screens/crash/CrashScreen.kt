@@ -112,7 +112,7 @@ fun CrashScreen(
 
             Text(
                 text = "Anisurge ran into a problem",
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -121,7 +121,7 @@ fun CrashScreen(
 
             Text(
                 text = "The app encountered an unexpected error. Details have been captured to help resolve the issue.",
-                color = Color.White.copy(alpha = 0.65f),
+                color = AppColors.text.copy(alpha = 0.65f),
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
             )
@@ -134,14 +134,14 @@ fun CrashScreen(
                     .weight(1f)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White.copy(alpha = 0.05f))
-                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
+                    .background(AppColors.text.copy(alpha = 0.05f))
+                    .border(1.dp, AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
                     .padding(16.dp)
                     .verticalScroll(rememberScrollState()),
             ) {
                 Text(
                     text = crashData.formattedDetails,
-                    color = Color.White.copy(alpha = 0.75f),
+                    color = AppColors.text.copy(alpha = 0.75f),
                     fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
                     lineHeight = 18.sp,
@@ -164,10 +164,10 @@ fun CrashScreen(
                         .weight(1f)
                         .height(50.dp)
                         .clip(copyShape)
-                        .background(if (isCopyFocused) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f), copyShape)
+                        .background(if (isCopyFocused) AppColors.text.copy(alpha = 0.22f) else AppColors.text.copy(alpha = 0.08f), copyShape)
                         .border(
                             width = if (isCopyFocused) 1.5.dp else 1.dp,
-                            color = if (isCopyFocused) AppColors.accent else Color.White.copy(alpha = 0.12f),
+                            color = if (isCopyFocused) AppColors.accent else AppColors.text.copy(alpha = 0.12f),
                             shape = copyShape,
                         )
                         .onFocusChanged { isCopyFocused = it.isFocused }
@@ -190,8 +190,8 @@ fun CrashScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(Icons.Default.ContentCopy, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        Text(if (copied) "Copied ✓" else "Copy Log", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Icon(Icons.Default.ContentCopy, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
+                        Text(if (copied) "Copied ✓" else "Copy Log", color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                 }
 
@@ -203,10 +203,10 @@ fun CrashScreen(
                         .weight(1f)
                         .height(50.dp)
                         .clip(sendShape)
-                        .background(if (isSendFocused) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f), sendShape)
+                        .background(if (isSendFocused) AppColors.text.copy(alpha = 0.22f) else AppColors.text.copy(alpha = 0.08f), sendShape)
                         .border(
                             width = if (isSendFocused) 1.5.dp else 1.dp,
-                            color = if (isSendFocused) AppColors.accent else Color.White.copy(alpha = 0.12f),
+                            color = if (isSendFocused) AppColors.accent else AppColors.text.copy(alpha = 0.12f),
                             shape = sendShape,
                         )
                         .onFocusChanged { isSendFocused = it.isFocused }
@@ -238,14 +238,14 @@ fun CrashScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(Icons.Default.Send, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Send, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
                         Text(
                             text = when (sentState) {
                                 null -> "Send Report"
                                 true -> "Sent ✓"
                                 false -> "Retry Send"
                             },
-                            color = Color.White,
+                            color = AppColors.text,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
                         )
@@ -260,7 +260,7 @@ fun CrashScreen(
                         .weight(1.2f)
                         .height(50.dp)
                         .clip(restartShape)
-                        .background(if (isRestartFocused) AppColors.accent else Color.White, restartShape)
+                        .background(if (isRestartFocused) AppColors.accent else AppColors.text, restartShape)
                         .border(
                             width = if (isRestartFocused) 2.dp else 0.dp,
                             color = if (isRestartFocused) AppColors.accent else Color.Transparent,
@@ -283,8 +283,8 @@ fun CrashScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(Icons.Default.Refresh, null, tint = if (isRestartFocused) Color.White else Color.Black, modifier = Modifier.size(20.dp))
-                        Text("Restart App", color = if (isRestartFocused) Color.White else Color.Black, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Icon(Icons.Default.Refresh, null, tint = if (isRestartFocused) AppColors.text else Color.Black, modifier = Modifier.size(20.dp))
+                        Text("Restart App", color = if (isRestartFocused) AppColors.text else Color.Black, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     }
                 }
             }

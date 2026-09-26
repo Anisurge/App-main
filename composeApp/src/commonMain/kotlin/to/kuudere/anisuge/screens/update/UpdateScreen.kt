@@ -77,7 +77,7 @@ fun UpdateScreen(
                 .align(Alignment.TopEnd)
                 .offset(x = 150.dp, y = (-150).dp)
                 .blur(120.dp)
-                .background(Color.White.copy(alpha = 0.03f), CircleShape)
+                .background(AppColors.text.copy(alpha = 0.03f), CircleShape)
         )
 
         Box(
@@ -86,7 +86,7 @@ fun UpdateScreen(
                 .align(Alignment.BottomStart)
                 .offset(x = (-100).dp, y = 150.dp)
                 .blur(100.dp)
-                .background(Color.White.copy(alpha = 0.02f), CircleShape)
+                .background(AppColors.text.copy(alpha = 0.02f), CircleShape)
         )
 
         Box(
@@ -99,7 +99,7 @@ fun UpdateScreen(
             if (state.isUpdateAvailable == null) {
                 // Checking for updates
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(color = Color.White)
+                    CircularProgressIndicator(color = AppColors.text)
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(strings.checkingForUpdates, color = Muted)
                 }
@@ -216,12 +216,12 @@ private fun UpdateHeader(
                 .size(64.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .background(AppColors.surface)
-                .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(20.dp))
+                .border(1.dp, AppColors.text.copy(alpha = 0.1f), RoundedCornerShape(20.dp))
         ) {
             Icon(
                 imageVector = Icons.Default.SystemUpdate,
                 contentDescription = null,
-                tint = Color.White,
+                tint = AppColors.text,
                 modifier = Modifier.size(28.dp)
             )
         }
@@ -231,7 +231,7 @@ private fun UpdateHeader(
         Text(
             text = strings.newUpdateAvailable,
             style = MaterialTheme.typography.titleLarge,
-            color = Color.White,
+            color = AppColors.text,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             modifier = Modifier
@@ -263,7 +263,7 @@ private fun UpdateHeader(
             Text(
                 text = state.newVersion,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White,
+                color = AppColors.text,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -279,13 +279,13 @@ private fun ChangelogCard(state: UpdateState) {
             .heightIn(max = 400.dp)
             .clip(RoundedCornerShape(24.dp)),
         color = AppColors.surface.copy(alpha = 0.4f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f))
+        border = BorderStroke(1.dp, AppColors.text.copy(alpha = 0.05f))
     ) {
         Column(modifier = Modifier.padding(24.dp)) {
             Text(
                 text = strings.whatsNew,
                 style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
+                color = AppColors.text,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(20.dp))
@@ -300,13 +300,13 @@ private fun ChangelogCard(state: UpdateState) {
                             modifier = Modifier
                                 .padding(top = 8.dp)
                                 .size(4.dp)
-                                .background(Color.White, CircleShape)
+                                .background(AppColors.text, CircleShape)
                         )
                         Spacer(modifier = Modifier.width(16.dp))
                         Text(
                             text = change,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.7f),
+                            color = AppColors.text.copy(alpha = 0.7f),
                             lineHeight = 22.sp
                         )
                     }
@@ -334,7 +334,7 @@ private fun UpdateActions(
                 .fillMaxWidth()
                 .height(56.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color.White,
+                containerColor = AppColors.text,
                 contentColor = Color.Black
             ),
             shape = RoundedCornerShape(16.dp)

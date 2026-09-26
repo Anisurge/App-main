@@ -338,7 +338,7 @@ fun AnimeInfoScreen(
             title = {
                 Text(
                     if (batchPreflightError == null) "Checking episodes" else "Batch check failed",
-                    color = Color.White,
+                    color = AppColors.text,
                     fontWeight = FontWeight.Bold,
                 )
             },
@@ -367,7 +367,7 @@ fun AnimeInfoScreen(
                     Button(
                         onClick = { batchPreflightError = null },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.White,
+                            containerColor = AppColors.text,
                             contentColor = Color.Black,
                         ),
                     ) {
@@ -400,7 +400,7 @@ fun AnimeInfoScreen(
             }
         } else if (state.error != null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(state.error ?: "Unknown error", color = Color.White)
+                Text(state.error ?: "Unknown error", color = AppColors.text)
             }
         } else if (state.details != null) {
             val anime = state.details!!

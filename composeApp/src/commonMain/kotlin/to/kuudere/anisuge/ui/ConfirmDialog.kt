@@ -164,10 +164,10 @@ fun ConfirmDialog(
                                 .weight(1f)
                                 .height(46.dp)
                                 .clip(cancelShape)
-                                .background(if (isCancelFocused) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.08f), cancelShape)
+                                .background(if (isCancelFocused) AppColors.text.copy(alpha = 0.20f) else AppColors.text.copy(alpha = 0.08f), cancelShape)
                                 .border(
                                     width = if (isCancelFocused) 1.5.dp else 1.dp,
-                                    color = if (isCancelFocused) AppColors.accent else Color.White.copy(alpha = 0.12f),
+                                    color = if (isCancelFocused) AppColors.accent else AppColors.text.copy(alpha = 0.12f),
                                     shape = cancelShape,
                                 )
                                 .onFocusChanged { isCancelFocused = it.isFocused }
@@ -224,9 +224,9 @@ fun ConfirmDialog(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 resolvedIcon?.let {
-                                    Icon(it, null, tint = if (isExitDialog || isDanger) Color.White else AppColors.onAccent, modifier = Modifier.size(17.dp))
+                                    Icon(it, null, tint = if (isExitDialog || isDanger) AppColors.text else AppColors.onAccent, modifier = Modifier.size(17.dp))
                                 }
-                                Text(confirmLabel, color = if (isExitDialog || isDanger) Color.White else AppColors.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(confirmLabel, color = if (isExitDialog || isDanger) AppColors.text else AppColors.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

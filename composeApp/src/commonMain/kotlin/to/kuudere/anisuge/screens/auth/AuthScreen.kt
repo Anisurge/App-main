@@ -169,9 +169,9 @@ private fun liquidGlassBorder(
     width,
     Brush.verticalGradient(
         listOf(
-            Color.White.copy(alpha = alphaTop),
-            Color.White.copy(alpha = (alphaTop + alphaBottom) * 0.45f),
-            Color.White.copy(alpha = alphaBottom),
+            AppColors.text.copy(alpha = alphaTop),
+            AppColors.text.copy(alpha = (alphaTop + alphaBottom) * 0.45f),
+            AppColors.text.copy(alpha = alphaBottom),
         )
     )
 )
@@ -788,7 +788,7 @@ private fun NetflixTopBar(
                 modifier = Modifier
                     .size(if (isMobile) 32.dp else 42.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
+                    .background(AppColors.text.copy(alpha = 0.08f))
                     .border(liquidGlassBorder(0.25f, 0.08f), RoundedCornerShape(10.dp))
                     .padding(5.dp),
                 contentAlignment = Alignment.Center
@@ -821,9 +821,9 @@ private fun NetflixTopBar(
                 .background(
                     Brush.verticalGradient(
                         if (serverHovered) {
-                            listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.08f))
+                            listOf(AppColors.text.copy(alpha = 0.16f), AppColors.text.copy(alpha = 0.08f))
                         } else {
-                            listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.04f))
+                            listOf(AppColors.text.copy(alpha = 0.10f), AppColors.text.copy(alpha = 0.04f))
                         }
                     )
                 )
@@ -843,7 +843,7 @@ private fun NetflixTopBar(
             Spacer(Modifier.width(7.dp))
             Text(
                 text = if (state.isCustomDomain) "Backup Server" else "Primary Server",
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = if (isMobile) 11.5.sp else 12.5.sp,
                 fontWeight = FontWeight.Medium
             )
@@ -905,7 +905,7 @@ private fun NetflixAuthCard(
                         Brush.horizontalGradient(
                             listOf(
                                 Color.Transparent,
-                                Color.White.copy(alpha = if (isMobile) 0.50f else 0.40f),
+                                AppColors.text.copy(alpha = if (isMobile) 0.50f else 0.40f),
                                 Color.Transparent,
                             )
                         )
@@ -961,7 +961,7 @@ private fun NetflixAuthCard(
                                     if (selected) {
                                         Modifier.border(
                                             0.5.dp,
-                                            Color.White.copy(alpha = 0.16f),
+                                            AppColors.text.copy(alpha = 0.16f),
                                             RoundedCornerShape(8.dp)
                                         )
                                     } else {
@@ -976,7 +976,7 @@ private fun NetflixAuthCard(
                         ) {
                             Text(
                                 text = label,
-                                color = if (selected) Color.White else Color.White.copy(alpha = 0.65f),
+                                color = if (selected) AppColors.text else AppColors.text.copy(alpha = 0.65f),
                                 fontSize = if (isMobile) 13.sp else 12.5.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                             )
@@ -1117,7 +1117,7 @@ private fun NetflixQrSignInPanel(
                 .size(qrBoxSize)
                 .shadow(20.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black, spotColor = Color.Black)
                 .clip(RoundedCornerShape(16.dp))
-                .background(Color.White)
+                .background(AppColors.text)
                 .border(liquidGlassBorder(0.35f, 0.12f, 1.5.dp), RoundedCornerShape(16.dp))
                 .padding(12.dp),
             contentAlignment = Alignment.Center,
@@ -1646,7 +1646,7 @@ private fun NetflixTextField(
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
             keyboardActions = KeyboardActions(onAny = { onImeAction() }),
             interactionSource = interactionSource,
-            cursorBrush = SolidColor(Color.White),
+            cursorBrush = SolidColor(AppColors.text),
             decorationBox = { innerTextField ->
                 Box(
                     modifier = Modifier
@@ -1665,7 +1665,7 @@ private fun NetflixTextField(
                                 Brush.horizontalGradient(
                                     listOf(
                                         Color.Transparent,
-                                        Color.White.copy(alpha = if (isFocused) 0.35f else 0.18f),
+                                        AppColors.text.copy(alpha = if (isFocused) 0.35f else 0.18f),
                                         Color.Transparent,
                                     )
                                 )
@@ -1682,7 +1682,7 @@ private fun NetflixTextField(
                             Icon(
                                 imageVector = leadingIcon,
                                 contentDescription = null,
-                                tint = if (isFocused) Color.White else NetflixAuthTokens.TextSecondary,
+                                tint = if (isFocused) AppColors.text else NetflixAuthTokens.TextSecondary,
                                 modifier = Modifier.size(if (isMobile) 16.dp else 18.dp)
                             )
                             Spacer(Modifier.width(8.dp))
@@ -1716,7 +1716,7 @@ private fun NetflixTextField(
                                 Icon(
                                     imageVector = if (showPassword) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
                                     contentDescription = if (showPassword) "Hide password" else "Show password",
-                                    tint = if (showPassword) Color.White else NetflixAuthTokens.TextSecondary,
+                                    tint = if (showPassword) AppColors.text else NetflixAuthTokens.TextSecondary,
                                     modifier = Modifier.size(if (isMobile) 17.dp else 19.dp)
                                 )
                             }
@@ -1888,9 +1888,9 @@ private fun NetflixSecondaryButton(
 
     val bgBrush = Brush.verticalGradient(
         if (hovered) {
-            listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.07f))
+            listOf(AppColors.text.copy(alpha = 0.16f), AppColors.text.copy(alpha = 0.07f))
         } else {
-            listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.03f))
+            listOf(AppColors.text.copy(alpha = 0.10f), AppColors.text.copy(alpha = 0.03f))
         }
     )
 
@@ -1926,7 +1926,7 @@ private fun NetflixSecondaryButton(
                     Brush.horizontalGradient(
                         listOf(
                             Color.Transparent,
-                            Color.White.copy(alpha = 0.35f),
+                            AppColors.text.copy(alpha = 0.35f),
                             Color.Transparent,
                         )
                     )
@@ -1941,7 +1941,7 @@ private fun NetflixSecondaryButton(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = AppColors.text,
                     modifier = Modifier.size(17.dp)
                 )
                 Spacer(Modifier.width(8.dp))
@@ -1951,7 +1951,7 @@ private fun NetflixSecondaryButton(
                 text = text,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White,
+                color = AppColors.text,
             )
         }
     }
@@ -1972,7 +1972,7 @@ private fun NetflixOrDivider() {
                 .height(1.dp)
                 .background(
                     Brush.horizontalGradient(
-                        listOf(Color.Transparent, Color.White.copy(alpha = 0.18f))
+                        listOf(Color.Transparent, AppColors.text.copy(alpha = 0.18f))
                     )
                 )
         )
@@ -1989,7 +1989,7 @@ private fun NetflixOrDivider() {
                 .height(1.dp)
                 .background(
                     Brush.horizontalGradient(
-                        listOf(Color.White.copy(alpha = 0.18f), Color.Transparent)
+                        listOf(AppColors.text.copy(alpha = 0.18f), Color.Transparent)
                     )
                 )
         )
@@ -2036,7 +2036,7 @@ private fun NetflixCheckbox(
                 )
                 .border(
                     if (checked) {
-                        BorderStroke(1.dp, Brush.verticalGradient(listOf(Color.White.copy(0.40f), Color.Transparent)))
+                        BorderStroke(1.dp, Brush.verticalGradient(listOf(AppColors.text.copy(0.40f), Color.Transparent)))
                     } else {
                         liquidGlassBorder(0.25f, 0.08f)
                     },
@@ -2048,7 +2048,7 @@ private fun NetflixCheckbox(
                 Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = AppColors.text,
                     modifier = Modifier.size(if (isMobile) 12.dp else 13.dp)
                 )
             }
@@ -2085,7 +2085,7 @@ private fun NetflixPageFooter(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(Color.White.copy(alpha = 0.12f))
+                .background(AppColors.text.copy(alpha = 0.12f))
         )
 
         Spacer(Modifier.height(if (isMobile) 16.dp else 24.dp))
