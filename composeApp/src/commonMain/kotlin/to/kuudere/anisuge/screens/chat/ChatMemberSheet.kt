@@ -138,12 +138,12 @@ fun ChatMemberSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(999.dp))
                             .background(if (isBlocked) Color(0x1AFF453A) else Color.White.copy(alpha = 0.05f))
                             .border(
                                 0.5.dp,
                                 if (isBlocked) Color(0xFFFF453A).copy(alpha = 0.4f) else Color.White.copy(alpha = 0.10f),
-                                RoundedCornerShape(12.dp),
+                                RoundedCornerShape(999.dp),
                             )
                             .clickable(onClick = onToggleBlock)
                             .padding(vertical = 10.dp),
@@ -270,7 +270,19 @@ private fun ProfileHeader(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 2.dp, bottom = 4.dp),
+            .padding(top = 2.dp, bottom = 4.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xFFF59E0B).copy(alpha = 0.22f),
+                        Color(0xFFF59E0B).copy(alpha = 0.05f),
+                        Color.Transparent,
+                    ),
+                ),
+            )
+            .border(0.75.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(24.dp))
+            .padding(horizontal = 14.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
@@ -279,7 +291,7 @@ private fun ProfileHeader(
             frameUrl = member.avatarFrameUrl,
             outerFrameUrl = member.avatarOuterUrl,
             userId = member.userId,
-            avatarSize = 68.dp,
+            avatarSize = 84.dp,
             contentDescription = member.username,
             playVideo = true,
             animateFrames = true,
@@ -295,7 +307,7 @@ private fun ProfileHeader(
         ChatUsernameLabel(
             message = labelMessage,
             isMine = false,
-            fontSize = 17.sp,
+            fontSize = 20.sp,
             fontWeight = FontWeight.ExtraBold,
         )
         FlowRow(

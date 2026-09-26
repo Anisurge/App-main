@@ -5723,7 +5723,7 @@ internal fun SkeuoPresetChip(
     }
 }
 
-// ── Setting Card Component (Apple iOS Inset-Grouped Liquid Frosted Glass) ───
+// ── Setting Card Component (Mizuki glass group) ───────────────────────────
 @Composable
 private fun SettingCard(
     title: String,
@@ -5731,49 +5731,51 @@ private fun SettingCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    // iOS inset-grouped card: 10pt radius, flat secondary-system-grouped fill,
-    // hairline outline, and no drop shadow.
-    val cardShape = RoundedCornerShape(10.dp)
+    val cardShape = RoundedCornerShape(20.dp)
 
     Column(modifier = modifier.padding(bottom = 22.dp)) {
-        // iOS grouped-list section header: uppercase footnote, positive tracking.
-        Column(
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 7.dp),
+        Row(
+            modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = title.uppercase(),
-                color = MUTED,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Normal,
-                letterSpacing = 0.5.sp,
+            Box(
+                Modifier
+                    .width(3.5.dp)
+                    .height(if (description.isNotBlank()) 30.dp else 16.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Brush.verticalGradient(listOf(MizukiPlayerTokens.AmberSoft, MizukiPlayerTokens.Amber)))
             )
-            if (description.isNotBlank()) {
+            Column {
                 Text(
-                    text = description,
-                    color = MUTED.copy(alpha = 0.75f),
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
+                    text = title,
+                    color = TEXT,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.2).sp,
                 )
+                if (description.isNotBlank()) {
+                    Text(
+                        text = description,
+                        color = MUTED,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 1.dp),
+                    )
+                }
             }
         }
 
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(cardShape)
-                .background(SETTINGS_GROUP)
-                .border(BorderStroke(0.5.dp, SETTINGS_GROUP_BORDER), cardShape)
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .mizukiGlass(shape = cardShape)
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(0.dp),
-            ) {
-                content()
-            }
+            content()
         }
     }
 }
