@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.sp
 internal val ShopBerryMuted: Color get() = AppColors.textMuted
 internal val ShopBerryGold = Color(0xFFFFD54F)
 internal val ShopBerryGoldDim = Color(0xFFFFB300)
-internal val ShopBerryPanel = AppColors.surfaceVariant
+internal val ShopBerryPanel get() = AppColors.surfaceVariant
 
 /** One Piece Beli / Berries currency mark (B with two vertical strokes — same glyph as ฿). */
 internal const val BELI_SYMBOL = "฿"

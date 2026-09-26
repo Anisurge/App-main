@@ -75,12 +75,12 @@ import com.r3ap3redit.anisurgex.utils.formatDuration
 import com.r3ap3redit.anisurgex.utils.latestPerAnime
 
 // ─── Apple iOS 18 Design Tokens ───────────────────────────────────────────────
-private val LiquidGlassCardBg = MizukiUi.SurfaceGrouped
-private val LiquidGlassPillBg = MizukiUi.SurfaceElevated
-private val LiquidAmberPrimary = MizukiUi.Blue
-private val LiquidAmberLight = MizukiUi.Blue
-private val LiquidTextMuted = MizukiUi.LabelSecondary
-private val LiquidTextDim = MizukiUi.LabelTertiary
+private val LiquidGlassCardBg get() = MizukiUi.SurfaceGrouped
+private val LiquidGlassPillBg get() = MizukiUi.SurfaceElevated
+private val LiquidAmberPrimary get() = MizukiUi.Blue
+private val LiquidAmberLight get() = MizukiUi.Blue
+private val LiquidTextMuted get() = MizukiUi.LabelSecondary
+private val LiquidTextDim get() = MizukiUi.LabelTertiary
 
 private fun liquidGlassBorder(alphaTop: Float = 0.14f, alphaBottom: Float = 0.04f) =
     BorderStroke(0.5.dp, MizukiUi.Separator)

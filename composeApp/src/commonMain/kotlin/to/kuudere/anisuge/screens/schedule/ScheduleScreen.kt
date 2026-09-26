@@ -107,12 +107,12 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
 // ─── Apple iOS 18 Design System Colors & Tokens for Schedule ─────────────────
-private val LiquidGlassCardBg = MizukiUi.SurfaceGrouped
-private val LiquidGlassPillBg = MizukiUi.SurfaceElevated
-private val LiquidAmberPrimary = MizukiUi.Blue
-private val LiquidAmberLight = MizukiUi.Blue
-private val LiquidTextMuted = MizukiUi.LabelSecondary
-private val LiquidTextDim = MizukiUi.LabelTertiary
+private val LiquidGlassCardBg get() = MizukiUi.SurfaceGrouped
+private val LiquidGlassPillBg get() = MizukiUi.SurfaceElevated
+private val LiquidAmberPrimary get() = MizukiUi.Blue
+private val LiquidAmberLight get() = MizukiUi.Blue
+private val LiquidTextMuted get() = MizukiUi.LabelSecondary
+private val LiquidTextDim get() = MizukiUi.LabelTertiary
 
 private fun liquidGlassBorder(alphaTop: Float = 0.16f, alphaBottom: Float = 0.05f) =
     BorderStroke(0.5.dp, MizukiUi.Separator)
@@ -781,7 +781,7 @@ private fun LiquidSchedulePosterCard(
         // Title below poster
         Text(
             anime.resolveDisplayTitle(),
-            color = Color.White,
+            color = AppColors.text,
             fontSize = 12.5.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,

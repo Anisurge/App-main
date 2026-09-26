@@ -67,9 +67,9 @@ internal fun Sticker.matchesPickerFilter(filter: StickerPickerFilter): Boolean =
     StickerPickerFilter.PRO -> accessMode.equals("pro", ignoreCase = true)
 }
 
-private val PickerSheet = AppColors.surface.copy(alpha = 0.95f)
-private val PickerElevated = AppColors.surfaceVariant.copy(alpha = 0.90f)
-private val PickerBorder = AppColors.text.copy(alpha = 0.16f)
+private val PickerSheet get() = AppColors.surface.copy(alpha = 0.95f)
+private val PickerElevated get() = AppColors.surfaceVariant.copy(alpha = 0.90f)
+private val PickerBorder get() = AppColors.text.copy(alpha = 0.16f)
 private val BerryGold = Color(0xFFFFB000)
 
 @Composable

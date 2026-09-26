@@ -189,32 +189,32 @@ private fun deepLinkChatLog(message: String) {
 }
 
 // ── Apple iMessage Design Palette ────────────────────────────────────────────────
-private val ChatBg = AppColors.background
-private val ChatBgMid = AppColors.background
-private val ChatBgDeep = AppColors.background
-private val ChatSurface = AppColors.surfaceVariant
-private val ChatSurfaceElevated = Color(0xFF2C2C2E)
-private val ChatComposerBar = AppColors.surfaceVariant.copy(alpha = 0.95f)
+private val ChatBg get() = AppColors.background
+private val ChatBgMid get() = AppColors.background
+private val ChatBgDeep get() = AppColors.background
+private val ChatSurface get() = AppColors.surfaceVariant
+private val ChatSurfaceElevated get() = AppColors.surfaceVariant
+private val ChatComposerBar get() = AppColors.surfaceVariant.copy(alpha = 0.95f)
 /** Own messages — Apple System Blue (#007AFF) */
 private val ChatBubbleMine = Color(0xFF007AFF)
 private val ChatBubbleMineDeep = Color(0xFF0071E3)
 private val ChatBubbleMineGlass = SolidColor(Color(0xFF007AFF))
 /** Others — Apple dark gray container (#2C2C2E) */
-private val ChatBubbleOther = Color(0xFF2C2C2E)
-private val ChatBubbleOtherSoft = AppColors.surfaceVariant
-private val ChatBubbleOtherGlass = SolidColor(Color(0xFF2C2C2E))
+private val ChatBubbleOther get() = AppColors.surfaceVariant
+private val ChatBubbleOtherSoft get() = AppColors.surfaceVariant
+private val ChatBubbleOtherGlass get() = SolidColor(AppColors.surfaceVariant)
 private val ChatBrand = Color(0xFF0A84FF)
 private val ChatBrandDeep = Color(0xFF0071E3)
-private val ChatHairline = AppColors.text.copy(alpha = 0.15f)
+private val ChatHairline get() = AppColors.text.copy(alpha = 0.15f)
 private val ChatOnline = Color(0xFF30D158)
 private val ChatConnecting = Color(0xFFFFD60A)
 private val ChatOffline = Color(0xFF8E8E93)
 private val ChatError = Color(0xFFFF453A)
 private val ChatProGold = Color(0xFFFFD60A)
 private val ChatStaffBlue = Color(0xFF64D2FF)
-private val ChatLabel = AppColors.text
-private val ChatSecondary = Color(0x99EBEBF5)
-private val ChatIconCircle = Color(0xFF2C2C2E)
+private val ChatLabel get() = AppColors.text
+private val ChatSecondary get() = AppColors.textMuted
+private val ChatIconCircle get() = AppColors.surfaceVariant
 /** Side padding */
 private val ChatListSidePad = 8.dp
 private val ChatRowSidePad = 8.dp
@@ -2326,7 +2326,7 @@ private fun ChatAnnouncementBanner(
         ) {
             Text(
                 "📢 BROADCAST",
-                color = Color(0xFFE0F2FE),
+                color = AppColors.text,
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 0.4.sp,
@@ -2334,7 +2334,7 @@ private fun ChatAnnouncementBanner(
         }
         Text(
             text = text,
-            color = Color(0xFFE2E8F0),
+            color = AppColors.text,
             fontSize = 12.5.sp,
             fontWeight = FontWeight.Medium,
             lineHeight = 17.sp,
@@ -2389,7 +2389,7 @@ private fun PinnedMessageBanner(
         }
         Text(
             text = "${pinned.username}: ${pinned.body.take(140)}",
-            color = Color(0xFFE2E8F0),
+            color = AppColors.text,
             fontSize = 12.5.sp,
             fontWeight = FontWeight.Medium,
             lineHeight = 17.sp,
@@ -2676,7 +2676,7 @@ private fun ChatMessageRow(
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(AppColors.text.copy(alpha = 0.08f))
+                                    .background((if (isMine) Color.White else AppColors.text).copy(alpha = 0.08f))
                                     .clickable {
                                         if (parent.id.isNotBlank()) onReplyQuoteClick?.invoke(parent.id)
                                     }
@@ -2702,7 +2702,7 @@ private fun ChatMessageRow(
                                     )
                                     Text(
                                         text = parent.body.take(80),
-                                        color = AppColors.text.copy(alpha = 0.55f),
+                                        color = (if (isMine) Color.White else AppColors.text).copy(alpha = 0.55f),
                                         fontSize = 11.5.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -2715,7 +2715,7 @@ private fun ChatMessageRow(
                         if (message.body.isNotBlank()) {
                             Text(
                                 text = renderedBody,
-                                color = AppColors.text.copy(alpha = if (isMine) 0.97f else 0.90f),
+                                color = (if (isMine) Color.White else AppColors.text).copy(alpha = if (isMine) 0.97f else 0.90f),
                                 fontSize = 14.sp,
                                 lineHeight = 20.sp,
                                 style = TextStyle(textDirection = TextDirection.ContentOrLtr),
@@ -2752,7 +2752,7 @@ private fun ChatMessageRow(
                 if (isRowHovered && showTimestamp) {
                     Text(
                         text = timestamp,
-                        color = AppColors.text.copy(alpha = 0.35f),
+                        color = (if (isMine) Color.White else AppColors.text).copy(alpha = 0.35f),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(

@@ -67,7 +67,7 @@ private val MUTED: Color get() = AppColors.textMuted
 private val XP_COLOR = Color(0xFFBF80FF)
 private val DAILY_COLOR = Color(0xFF4ADE80)
 private val GOLD_COLOR = Color(0xFFFFD54F)
-private val LOCKED_COLOR = AppColors.surfaceVariant
+private val LOCKED_COLOR get() = AppColors.surfaceVariant
 
 private data class PerkItem(val level: Int, val title: String, val desc: String)
 

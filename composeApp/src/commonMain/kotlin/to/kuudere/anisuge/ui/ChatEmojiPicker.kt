@@ -86,9 +86,9 @@ import com.r3ap3redit.anisurgex.data.models.Sticker
 import com.r3ap3redit.anisurgex.theme.AppColors
 import kotlinx.coroutines.launch
 
-private val PickerSheetBg = AppColors.surface.copy(alpha = 0.95f)
-private val PickerElevatedBg = AppColors.surfaceVariant.copy(alpha = 0.90f)
-private val PickerBorderColor = AppColors.text.copy(alpha = 0.16f)
+private val PickerSheetBg get() = AppColors.surface.copy(alpha = 0.95f)
+private val PickerElevatedBg get() = AppColors.surfaceVariant.copy(alpha = 0.90f)
+private val PickerBorderColor get() = AppColors.text.copy(alpha = 0.16f)
 private val AccentGold = Color(0xFFFFB000)
 private val PickerCyan = Color(0xFF54D7FF)
 
