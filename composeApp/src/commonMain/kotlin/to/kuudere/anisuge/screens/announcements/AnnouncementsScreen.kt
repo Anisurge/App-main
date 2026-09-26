@@ -48,14 +48,14 @@ import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 
 private object MizukiNotifTokens {
-    val Oled = Color.Black
-    val CardBg = AppColors.surfaceVariant.copy(alpha = 0.82f)
-    val CardBorder = AppColors.text.copy(alpha = 0.12f)
+    val Oled: Color get() = AppColors.background
+    val CardBg: Color get() = AppColors.surfaceVariant.copy(alpha = 0.82f)
+    val CardBorder: Color get() = AppColors.text.copy(alpha = 0.12f)
     val Crimson = Color(0xFFE50914)
     val Amber = Color(0xFFF59E0B)
-    val Primary = AppColors.text
-    val Secondary = Color(0xFF94A3B8)
-    val Muted = Color(0xFF64748B)
+    val Primary: Color get() = AppColors.text
+    val Secondary: Color get() = AppColors.textMuted
+    val Muted: Color get() = AppColors.textDim
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -312,7 +312,7 @@ private fun NotificationInboxTopBar(
                     Button(
                         onClick = onNewNotice,
                         shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.text, contentColor = Color.Black),
+                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.text, contentColor = AppColors.background),
                         contentPadding = PaddingValues(horizontal = 14.dp),
                         modifier = Modifier.height(42.dp),
                     ) {
@@ -345,7 +345,7 @@ private fun HeaderIconButton(
         Icon(
             icon,
             contentDescription = description,
-            tint = if (emphasized) Color.Black else AppColors.text,
+            tint = if (emphasized) AppColors.background else AppColors.text,
             modifier = Modifier.size(18.dp),
         )
     }
@@ -366,7 +366,7 @@ private fun MizukiNotificationTabs(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(18.dp, RoundedCornerShape(18.dp), spotColor = Color.Black)
+                .shadow(if (AppColors.isDark) 18.dp else 6.dp, RoundedCornerShape(18.dp), spotColor = Color.Black.copy(alpha = if (AppColors.isDark) 1f else 0.25f))
                 .mizukiGlass(RoundedCornerShape(18.dp))
                 .padding(5.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -380,8 +380,8 @@ private fun MizukiNotificationTabs(
                 NotificationTab.Anime -> if (animeCount > 0) animeCount else null
             }
 
-            val containerColor = if (isSelected) AppColors.text else Color.Transparent
-            val contentColor = if (isSelected) Color.Black else MizukiNotifTokens.Secondary
+            val containerColor = if (isSelected) MizukiNotifTokens.Amber else Color.Transparent
+            val contentColor = if (isSelected) AppColors.onAccent else MizukiNotifTokens.Secondary
 
             Row(
                 modifier = Modifier
@@ -421,13 +421,13 @@ private fun MizukiNotificationTabs(
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(if (isSelected) Color.Black else MizukiNotifTokens.Amber.copy(alpha = 0.18f))
+                            .background(if (isSelected) AppColors.onAccent.copy(alpha = 0.85f) else MizukiNotifTokens.Amber.copy(alpha = 0.18f))
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = if (badgeCount > 99) "99+" else badgeCount.toString(),
-                            color = if (isSelected) AppColors.text else MizukiNotifTokens.Amber,
+                            color = MizukiNotifTokens.Amber,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                         )
@@ -471,7 +471,7 @@ private fun AnimeReleasesTabContent(
                     Button(
                         onClick = onRetry,
                         shape = RoundedCornerShape(999.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.text, contentColor = Color.Black),
+                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.text, contentColor = AppColors.background),
                     ) {
                         Text("Check for updates", fontWeight = FontWeight.Bold)
                     }
@@ -597,7 +597,7 @@ private fun AnimeReleaseMizukiCard(
                         shape = RoundedCornerShape(999.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                         modifier = Modifier.height(36.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.text, contentColor = Color.Black),
+                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.text, contentColor = AppColors.background),
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
@@ -658,7 +658,7 @@ private fun CommunityMentionsTabContent(
                     Button(
                         onClick = { onOpenChat(null) },
                         shape = RoundedCornerShape(999.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.text, contentColor = Color.Black),
+                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.text, contentColor = AppColors.background),
                     ) {
                         Text("Open Live Chat", fontWeight = FontWeight.Bold)
                     }
@@ -831,7 +831,7 @@ private fun TeamAnnouncementsTabContent(
                 Button(
                     onClick = { viewModel.loadAnnouncements(force = true) },
                     shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.text, contentColor = Color.Black),
+                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.text, contentColor = AppColors.background),
                 ) {
                     Text("Retry", fontWeight = FontWeight.Bold)
                 }
@@ -1170,7 +1170,7 @@ private fun AnnouncementComposerDialog(
                             modifier = Modifier.weight(1f).heightIn(min = 42.dp),
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = AppColors.text,
-                                selectedLabelColor = Color.Black,
+                                selectedLabelColor = AppColors.background,
                                 containerColor = AppColors.text.copy(alpha = 0.05f),
                                 labelColor = MizukiNotifTokens.Secondary,
                             ),
@@ -1305,7 +1305,7 @@ private fun AnnouncementComposerDialog(
                 onClick = onSave,
                 enabled = !saving && !state.uploadingImage && validPoll &&
                     state.title.trim().length >= 3 && state.body.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = AppColors.text, contentColor = Color.Black),
+                colors = ButtonDefaults.buttonColors(containerColor = AppColors.text, contentColor = AppColors.background),
                 shape = RoundedCornerShape(13.dp),
             ) {
                 Text(
