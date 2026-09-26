@@ -406,6 +406,11 @@ actual fun DraggableWindowArea(
     modifier: Modifier,
     content: @Composable () -> Unit
 ) {
+    // Native titlebar handles dragging / double-click maximize — render content plain.
+    if (usesNativeWindowDecorations) {
+        Box(modifier = modifier) { content() }
+        return
+    }
     val window = LocalWindowScope.current.window
     val windowState = LocalWindowState.current
     var dragStartPoint by remember { mutableStateOf<Point?>(null) }
@@ -488,6 +493,9 @@ actual fun WindowManagementButtons(
     flat: Boolean,
     force: Boolean,
 ) {
+    // Native OS titlebar draws − □ × — never render in-app copies.
+    if (usesNativeWindowDecorations) return
+
     // App root draws one fixed chrome; skip scrollable/header copies (player flat chrome stays).
     if (!force && !flat && LocalDesktopFixedChromeActive.current) return
 

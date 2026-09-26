@@ -1032,7 +1032,10 @@ private fun HomeContent(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isDesktop = maxWidth >= 768.dp
-        val viewportHeight = maxHeight
+        // Classic hero: ~2/3 of the viewport on desktop. A full-height hero reads
+        // as a black void when scrolled (the bottom scrim dominates) on tall or
+        // maximized windows; phones keep the cinematic full-height hero.
+        val viewportHeight = if (isDesktop) maxHeight * 0.66f else maxHeight
         if (isDesktop) {
             Box(
                 Modifier

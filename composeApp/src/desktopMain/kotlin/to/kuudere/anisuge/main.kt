@@ -6,16 +6,14 @@ import androidx.compose.runtime.remember
 import com.r3ap3redit.anisurgex.data.services.AnimatedFrameBytesCache
 import com.r3ap3redit.anisurgex.platform.DesktopMemoryGuard
 import com.r3ap3redit.anisurgex.platform.DesktopResidentMemory
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
-import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.r3ap3redit.anisurgex.platform.LocalWindowScope
 import com.r3ap3redit.anisurgex.platform.LocalWindowState
-import com.r3ap3redit.anisurgex.platform.forceInitialFloatingWindow
 import anisurge.composeapp.generated.resources.Res
 import anisurge.composeapp.generated.resources.logo
 import org.jetbrains.compose.resources.painterResource
@@ -87,19 +85,17 @@ fun main() = application {
         exitApplication()
     }
 
-    // Always start floating 1280×800 centered — never use the first-frame size if
-    // Windows/jpackage opened the window already work-area sized (looks "maximized"
-    // and breaks minimize / restore).
+    // Open maximized (fills the screen) with NATIVE OS window decorations — the
+    // system titlebar provides − □ × outside the app, and all in-app window chrome
+    // no-ops via [usesNativeWindowDecorations] (no duplicate buttons anywhere).
     val windowState = rememberWindowState(
-        placement = WindowPlacement.Floating,
-        position = WindowPosition.Aligned(Alignment.Center),
-        size = DpSize(1280.dp, 800.dp),
+        placement = WindowPlacement.Maximized,
     )
     Window(
         onCloseRequest = ::exitWithCleanup,
         title = "Mizuki",
         state = windowState,
-        undecorated = true,
+        undecorated = false,
         // Avoid a bright system chrome flash before Compose paints (Linux AWT).
         transparent = false,
         icon = painterResource(Res.drawable.logo)
@@ -110,17 +106,20 @@ fun main() = application {
             window.background = java.awt.Color(0x0A, 0x0A, 0x0A)
         } catch (_: Exception) {
         }
-        LaunchedEffect(Unit) {
-            try {
-                forceInitialFloatingWindow(window, windowState, preferredWidth = 1280, preferredHeight = 800)
-            } catch (_: Exception) {
-            }
-        }
         CompositionLocalProvider(
             LocalWindowScope provides this,
             LocalWindowState provides windowState
         ) {
-            App(onAppExit = ::exitWithCleanup)
+            // Scale UI density with window width so the maximized window keeps the
+            // proportions the UI was designed for (1280 dp) — otherwise everything
+            // looks tiny at 1920+. Capped so smaller windows still show real content.
+            val baseDensity = LocalDensity.current
+            val uiScale = (windowState.size.width / 1280.dp).coerceIn(1f, 1.5f)
+            CompositionLocalProvider(
+                LocalDensity provides Density(baseDensity.density * uiScale, baseDensity.fontScale),
+            ) {
+                App(onAppExit = ::exitWithCleanup)
+            }
         }
     }
 }

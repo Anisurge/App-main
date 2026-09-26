@@ -45,7 +45,8 @@ fun DesktopTitleBar(
     title: String = "Mizuki",
     modifier: Modifier = Modifier,
 ) {
-    if (!isDesktopPlatform || !visible) return
+    // Native OS titlebar draws − □ × — the in-app bar would duplicate it.
+    if (!isDesktopPlatform || usesNativeWindowDecorations || !visible) return
 
     Box(
         modifier = modifier
@@ -106,7 +107,7 @@ fun BoxScope.DesktopFixedWindowChrome(
     onClose: () -> Unit,
     visible: Boolean = true,
 ) {
-    if (!isDesktopPlatform || !visible) return
+    if (!isDesktopPlatform || usesNativeWindowDecorations || !visible) return
     Box(
         modifier = Modifier
             .align(Alignment.TopEnd)
