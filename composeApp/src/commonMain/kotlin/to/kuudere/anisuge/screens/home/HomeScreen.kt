@@ -2404,63 +2404,51 @@ private fun ContinueWatchingRow(
                             )
                     )
 
-                    // Top badges row
-                    Row(
-                        Modifier
+                    // Episode chip
+                    Text(
+                        "EP $episode",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
                             .align(Alignment.TopStart)
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "EP $episode",
-                            color = Color.White,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0xCC10121A))
-                                .border(0.5.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(6.dp))
-                                .padding(horizontal = 7.dp, vertical = 3.dp),
-                        )
-                        if (item.duration > 0) {
-                            Text(
-                                "${formatDuration(item.progress)} / ${formatDuration(item.duration)}",
-                                color = Color.White.copy(alpha = 0.92f),
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(0xCC10121A))
-                                    .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
-                                    .padding(horizontal = 6.dp, vertical = 3.dp),
-                            )
-                        }
-                    }
+                            .padding(8.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color.Black.copy(alpha = 0.60f))
+                            .border(0.5.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
 
-                    // Centered ambient play icon
+                    // Time left (bottom-left) + resume button (bottom-right)
+                    val remainingSecCard = (item.duration - item.progress).coerceAtLeast(0.0)
+                    if (remainingSecCard > 60) {
+                        Text(
+                            "${(remainingSecCard / 60).toInt()}m left",
+                            color = Color.White.copy(alpha = 0.92f),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(start = 10.dp, bottom = 12.dp),
+                        )
+                    }
                     Box(
                         Modifier
-                            .align(Alignment.Center)
-                            .size(40.dp)
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 8.dp, bottom = 10.dp)
+                            .size(34.dp)
                             .graphicsLayer {
                                 scaleX = playBubbleScale
                                 scaleY = playBubbleScale
                             }
                             .clip(CircleShape)
-                            .background(Color(0xCC10121A))
-                            .border(
-                                1.dp,
-                                if (hovered) MizukiPlayerTokens.Amber.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.35f),
-                                CircleShape
-                            ),
+                            .background(MizukiPlayerTokens.Amber),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Default.PlayArrow,
-                            contentDescription = "Play",
-                            tint = if (hovered) MizukiPlayerTokens.Amber else Color.White,
+                            contentDescription = "Resume",
+                            tint = AppColors.onAccent,
                             modifier = Modifier.size(20.dp).offset(x = 1.dp),
                         )
                     }
@@ -2509,10 +2497,10 @@ private fun ContinueWatchingRow(
                         )
                     }
                 }
-                Spacer(Modifier.height(7.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     item.resolveDisplayTitle(),
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = if (mobile) 13.sp else 14.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -2520,15 +2508,25 @@ private fun ContinueWatchingRow(
                     lineHeight = 16.sp,
                 )
                 val pct = (progress * 100).toInt()
-                val remainingSec = (item.duration - item.progress).coerceAtLeast(0.0)
-                val remainingText = if (remainingSec > 60) "${(remainingSec / 60).toInt()}m left" else ""
-                Text(
-                    if (remainingText.isNotBlank()) "$pct% completed · $remainingText" else "$pct% completed · Episode $episode",
-                    color = MizukiPlayerTokens.TextSecondary,
-                    fontSize = 11.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    Modifier.padding(top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        "Episode $episode",
+                        color = AppColors.textMuted,
+                        fontSize = 11.5.sp,
+                        maxLines = 1,
+                    )
+                    Text("•", color = AppColors.textDim, fontSize = 11.sp)
+                    Text(
+                        "$pct%",
+                        color = MizukiPlayerTokens.Amber,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
         }
     }
@@ -3866,12 +3864,12 @@ private fun MobileTopBar(
                 DropdownMenu(
                     expanded = notificationsExpanded,
                     onDismissRequest = { notificationsExpanded = false },
-                    offset = DpOffset(x = (-240).dp, y = 4.dp),
+                    offset = DpOffset(x = (-300).dp, y = 4.dp),
                     modifier = Modifier
-                        .width(280.dp)
+                        .width(340.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(AppColors.surface.copy(alpha = 0.96f))
-                        .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
+                        .border(0.5.dp, AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
                         .hazeEffect(
                             state = hazeState,
                             style = HazeStyle(
@@ -3881,120 +3879,20 @@ private fun MobileTopBar(
                             )
                         ),
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                "Notifications",
-                                color = Color.White,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = (-0.3).sp,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                "View all",
-                                color = AppColors.accent,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        notificationsExpanded = false
-                                        onAnnouncementsClick()
-                                    }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                            )
-                        }
-                        // Category pills
-                        Row(
-                            Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            notificationCategories.forEach { category ->
-                                val selected = selectedNotificationCategory == category
-                                Text(
-                                    category,
-                                    color = if (selected) Color.White else Color.White.copy(alpha = 0.45f),
-                                    fontSize = 11.sp,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(
-                                            if (selected) AppColors.accent.copy(alpha = 0.20f)
-                                            else Color.White.copy(alpha = 0.05f)
-                                        )
-                                        .border(
-                                            0.5.dp,
-                                            if (selected) AppColors.accent.copy(alpha = 0.45f)
-                                            else Color.White.copy(alpha = 0.06f),
-                                            RoundedCornerShape(999.dp),
-                                        )
-                                        .clickable { selectedNotificationCategory = category }
-                                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                                )
-                            }
-                        }
-                        // Notification items
-                        val selectedItems = notificationPreview
-                            .filter { it.category == selectedNotificationCategory }.take(5)
-                        Column(
-                            Modifier
-                                .heightIn(max = 320.dp)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            if (selectedItems.isEmpty()) {
-                                Text(
-                                    "Nothing new",
-                                    color = Color.White.copy(alpha = 0.35f),
-                                    fontSize = 12.sp,
-                                    modifier = Modifier.padding(vertical = 12.dp),
-                                )
-                            } else selectedItems.forEach { item ->
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .alpha(if (item.isRead) 0.45f else 1f)
-                                        .clickable { notificationsExpanded = false; item.onClick() }
-                                        .padding(vertical = 6.dp),
-                                    verticalAlignment = Alignment.Top,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    item.imageUrl?.takeIf { it.isNotBlank() }?.let { imageUrl ->
-                                        AsyncImage(
-                                            model = imageUrl,
-                                            contentDescription = null,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier
-                                                .size(width = 30.dp, height = 40.dp)
-                                                .clip(RoundedCornerShape(6.dp)),
-                                        )
-                                    }
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            item.title.ifBlank { "Notification" },
-                                            color = Color.White,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            item.body,
-                                            color = Color.White.copy(alpha = 0.50f),
-                                            fontSize = 10.sp,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    NotificationsPopupContent(
+                        items = notificationPreview,
+                        categories = notificationCategories,
+                        selectedCategory = selectedNotificationCategory,
+                        onSelectCategory = { selectedNotificationCategory = it },
+                        onViewAll = {
+                            notificationsExpanded = false
+                            onAnnouncementsClick()
+                        },
+                        onItemClick = { item ->
+                            notificationsExpanded = false
+                            item.onClick()
+                        },
+                    )
                 }
 
                 // Live Chat
@@ -4148,6 +4046,184 @@ private fun MobileTopBar(
 }
 
 /** Apple-style minimal icon button: 40dp hit target, subtle press overlay, clean tint. */
+@Composable
+private fun NotificationsPopupContent(
+    items: List<NotificationPreview>,
+    categories: List<String>,
+    selectedCategory: String,
+    onSelectCategory: (String) -> Unit,
+    onViewAll: () -> Unit,
+    onItemClick: (NotificationPreview) -> Unit,
+) {
+    val unreadTotal = items.count { !it.isRead }
+    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Header
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "Notifications",
+                color = AppColors.text,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.4).sp,
+            )
+            if (unreadTotal > 0) {
+                Text(
+                    "$unreadTotal new",
+                    color = AppColors.onAccent,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(MizukiPlayerTokens.Amber)
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable(onClick = onViewAll)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text("View all", color = MizukiPlayerTokens.Amber, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = MizukiPlayerTokens.Amber, modifier = Modifier.size(12.dp))
+            }
+        }
+
+        // Segmented category tabs with unread counts
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(999.dp))
+                .background(AppColors.text.copy(alpha = 0.06f))
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            categories.forEach { category ->
+                val selected = selectedCategory == category
+                val unread = items.count { it.category == category && !it.isRead }
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (selected) MizukiPlayerTokens.Amber else Color.Transparent)
+                        .clickable { onSelectCategory(category) }
+                        .padding(vertical = 7.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        category,
+                        color = if (selected) AppColors.onAccent else AppColors.textMuted,
+                        fontSize = 12.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    )
+                    if (unread > 0) {
+                        Spacer(Modifier.width(5.dp))
+                        Box(
+                            Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(if (selected) AppColors.onAccent else Color(0xFFFF453A))
+                        )
+                    }
+                }
+            }
+        }
+
+        // Items
+        val selectedItems = items.filter { it.category == selectedCategory }.take(6)
+        Column(
+            Modifier
+                .heightIn(max = 340.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (selectedItems.isEmpty()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        Modifier.size(44.dp).clip(CircleShape).background(AppColors.text.copy(alpha = 0.06f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Default.Notifications, null, tint = AppColors.textDim, modifier = Modifier.size(22.dp))
+                    }
+                    Text("You're all caught up", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Nothing new in $selectedCategory", color = AppColors.textMuted, fontSize = 11.5.sp)
+                }
+            } else selectedItems.forEach { item ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (item.isRead) AppColors.text.copy(alpha = 0.03f)
+                            else MizukiPlayerTokens.Amber.copy(alpha = 0.10f)
+                        )
+                        .border(
+                            0.5.dp,
+                            if (item.isRead) AppColors.text.copy(alpha = 0.06f) else MizukiPlayerTokens.Amber.copy(alpha = 0.30f),
+                            RoundedCornerShape(14.dp),
+                        )
+                        .clickable { onItemClick(item) }
+                        .padding(10.dp),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    val img = item.imageUrl?.takeIf { it.isNotBlank() }
+                    Box(
+                        Modifier
+                            .size(width = 40.dp, height = 54.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(AppColors.surfaceVariant),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (img != null) {
+                            AsyncImage(
+                                model = img,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            Icon(Icons.Default.Notifications, null, tint = AppColors.textDim, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                item.title.ifBlank { "Notification" },
+                                color = AppColors.text.copy(alpha = if (item.isRead) 0.75f else 1f),
+                                fontSize = 13.sp,
+                                fontWeight = if (item.isRead) FontWeight.Medium else FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            if (!item.isRead) {
+                                Box(Modifier.size(7.dp).clip(CircleShape).background(MizukiPlayerTokens.Amber))
+                            }
+                        }
+                        Text(
+                            item.body,
+                            color = AppColors.textMuted,
+                            fontSize = 11.5.sp,
+                            lineHeight = 15.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun AppleNavIcon(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
