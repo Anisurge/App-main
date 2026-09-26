@@ -67,8 +67,8 @@ internal fun Sticker.matchesPickerFilter(filter: StickerPickerFilter): Boolean =
     StickerPickerFilter.PRO -> accessMode.equals("pro", ignoreCase = true)
 }
 
-private val PickerSheet = Color(0xF20B0C10)
-private val PickerElevated = Color(0xE617191F)
+private val PickerSheet = AppColors.surface.copy(alpha = 0.95f)
+private val PickerElevated = AppColors.surfaceVariant.copy(alpha = 0.90f)
 private val PickerBorder = Color.White.copy(alpha = 0.16f)
 private val BerryGold = Color(0xFFFFB000)
 
@@ -178,7 +178,7 @@ fun StickerPickerDialog(
                     .clip(shape)
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0xF21B1D22), PickerSheet, Color(0xFA050608)),
+                            listOf(AppColors.surfaceVariant.copy(alpha = 0.95f), PickerSheet, AppColors.background),
                         ),
                     )
                     .border(0.75.dp, PickerBorder, shape)

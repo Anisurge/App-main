@@ -263,9 +263,9 @@ private val SETTINGS_ICON_R = 14.dp
 private val SETTINGS_SHEET: Color
     get() = AppColors.background
 private val SETTINGS_GROUP: Color
-    get() = if (AppColors.background == Color.Black) Color(0xFF0B0B0B) else AppColors.surface
+    get() = if (AppColors.background == Color.Black) AppColors.background else AppColors.surface
 private val SETTINGS_GROUP_BORDER: Color
-    get() = if (AppColors.background == Color.Black) Color(0x33FFFFFF) else AppColors.border
+    get() = if (AppColors.background == Color.Black) AppColors.text.copy(alpha = 0.20f) else AppColors.border
 
 /** Stable accent colours for nav / list icon badges (inspired by modern settings UIs). */
 private fun settingsIconColor(tab: SettingsTab): Color = when (tab) {
@@ -500,27 +500,27 @@ internal fun SettingsSegmentControl(
                                     elevation = 6.dp,
                                     shape = segmentShape,
                                     ambientColor = Color.Black.copy(alpha = 0.4f),
-                                    spotColor = Color.White.copy(alpha = 0.35f)
+                                    spotColor = AppColors.text.copy(alpha = 0.35f)
                                 )
                                 .clip(segmentShape)
                                 .background(
                                     Brush.verticalGradient(
                                         listOf(
-                                            Color(0xFFFFFFFF),
-                                            Color(0xFFE8EAEE),
+                                            AppColors.text,
+                                            AppColors.text.copy(alpha = 0.90f),
                                         )
                                     )
                                 )
                                 .border(
-                                    BorderStroke(1.dp, Color.White),
+                                    BorderStroke(1.dp, AppColors.text),
                                     segmentShape,
                                 )
                         } else {
                             Modifier
                                 .clip(segmentShape)
-                                .background(Color.White.copy(alpha = 0.08f))
+                                .background(AppColors.text.copy(alpha = 0.08f))
                                 .border(
-                                    BorderStroke(0.5.dp, Color.White.copy(alpha = 0.12f)),
+                                    BorderStroke(0.5.dp, AppColors.text.copy(alpha = 0.12f)),
                                     segmentShape,
                                 )
                         }
@@ -530,7 +530,7 @@ internal fun SettingsSegmentControl(
             ) {
                 Text(
                     label,
-                    color = if (selected) Color(0xFF0F1017) else Color.White.copy(alpha = 0.85f),
+                    color = if (selected) AppColors.surface else AppColors.text.copy(alpha = 0.85f),
                     fontSize = 13.sp,
                     fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
@@ -561,12 +561,12 @@ internal fun SettingsIconBadge(
         contentAlignment = Alignment.Center,
     ) {
         if (useBeli) {
-            BerryIcon(size = iconSize, color = Color.White)
+            BerryIcon(size = iconSize, color = AppColors.text)
         } else {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.White,
+                tint = AppColors.text,
                 modifier = Modifier.size(iconSize),
             )
         }
@@ -897,9 +897,9 @@ fun SettingsScreen(
 
                 val desktopCanvasGradient = Brush.verticalGradient(
                     listOf(
-                        Color(0xFF050508),
-                        Color(0xFF020204),
-                        Color(0xFF000000),
+                        AppColors.background,
+                        AppColors.background,
+                        AppColors.background,
                     )
                 )
 
@@ -943,14 +943,14 @@ fun SettingsScreen(
                                 .background(
                                     Brush.verticalGradient(
                                         listOf(
-                                            Color(0xFF050508).copy(alpha = headerBgAlpha),
-                                            Color(0xFF020204).copy(alpha = headerBgAlpha),
+                                            AppColors.background.copy(alpha = headerBgAlpha),
+                                            AppColors.background.copy(alpha = headerBgAlpha),
                                         )
                                     )
                                 )
                                 .drawBehind {
                                     drawLine(
-                                        color = Color.White.copy(alpha = headerBorderAlpha),
+                                        color = AppColors.text.copy(alpha = headerBorderAlpha),
                                         start = Offset(0f, size.height),
                                         end = Offset(size.width, size.height),
                                         strokeWidth = 0.75.dp.toPx(),
@@ -1035,7 +1035,7 @@ fun SettingsScreen(
                                                 Brush.verticalGradient(
                                                     listOf(
                                                         Color(0xFFFBBF24).copy(alpha = 0.75f),
-                                                        Color.White.copy(alpha = 0.20f),
+                                                        AppColors.text.copy(alpha = 0.20f),
                                                         Color(0xFFF59E0B).copy(alpha = 0.35f),
                                                     )
                                                 )
@@ -1054,7 +1054,7 @@ fun SettingsScreen(
                                     Text("฿", color = Color(0xFFFBBF24), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                                     Text(
                                         "$userCoins",
-                                        color = Color.White,
+                                        color = AppColors.text,
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.Bold,
                                     )
@@ -1071,7 +1071,7 @@ fun SettingsScreen(
                                                     listOf(Color(0xFFFBBF24), Color(0xFFD97706))
                                                 )
                                             )
-                                            .border(1.dp, Color.White.copy(alpha = 0.70f), CircleShape)
+                                            .border(1.dp, AppColors.text.copy(alpha = 0.70f), CircleShape)
                                             .padding(horizontal = 10.dp, vertical = 6.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -1100,12 +1100,12 @@ fun SettingsScreen(
                                     Icon(
                                         Icons.Rounded.Search,
                                         contentDescription = "Search",
-                                        tint = Color.White.copy(alpha = 0.75f),
+                                        tint = AppColors.text.copy(alpha = 0.75f),
                                         modifier = Modifier.size(15.dp),
                                     )
                                     Text(
                                         "Search…",
-                                        color = Color.White.copy(alpha = 0.75f),
+                                        color = AppColors.text.copy(alpha = 0.75f),
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.Medium,
                                     )
@@ -1181,10 +1181,10 @@ fun SettingsScreen(
                                     modifier = Modifier
                                         .size(30.dp)
                                         .clip(CircleShape)
-                                        .background(if (backHovered) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.08f))
+                                        .background(if (backHovered) AppColors.text.copy(alpha = 0.16f) else AppColors.text.copy(alpha = 0.08f))
                                         .border(
                                             0.75.dp,
-                                            if (backHovered) Color.White.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.16f),
+                                            if (backHovered) AppColors.text.copy(alpha = 0.35f) else AppColors.text.copy(alpha = 0.16f),
                                             CircleShape
                                         )
                                         .clickable(
@@ -1203,7 +1203,7 @@ fun SettingsScreen(
                                     Icon(
                                         Icons.AutoMirrored.Rounded.ArrowBack,
                                         contentDescription = "Back to Overview",
-                                        tint = if (backHovered) Color.White else AppColors.textMuted,
+                                        tint = if (backHovered) AppColors.text else AppColors.textMuted,
                                         modifier = Modifier.size(14.dp),
                                     )
                                 }
@@ -1228,7 +1228,7 @@ fun SettingsScreen(
                                 Icon(
                                     Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                     contentDescription = null,
-                                    tint = Color.White.copy(alpha = 0.30f),
+                                    tint = AppColors.text.copy(alpha = 0.30f),
                                     modifier = Modifier.size(13.dp),
                                 )
 
@@ -1241,8 +1241,8 @@ fun SettingsScreen(
                                             .background(
                                                 Brush.verticalGradient(
                                                     listOf(
-                                                        Color(0xEB141726),
-                                                        Color(0xF8080910),
+                                                        AppColors.surfaceVariant.copy(alpha = 0.92f),
+                                                        AppColors.surface.copy(alpha = 0.97f),
                                                     )
                                                 )
                                             )
@@ -1252,7 +1252,7 @@ fun SettingsScreen(
                                                     Brush.verticalGradient(
                                                         listOf(
                                                             currentNavItem.iconColor.copy(alpha = 0.65f),
-                                                            Color.White.copy(alpha = 0.08f),
+                                                            AppColors.text.copy(alpha = 0.08f),
                                                         )
                                                     )
                                                 ),
@@ -1265,7 +1265,7 @@ fun SettingsScreen(
                                         } else {
                                             Icon(currentNavItem.icon, contentDescription = null, tint = currentNavItem.iconColor, modifier = Modifier.size(13.dp))
                                         }
-                                        Text(currentNavItem.label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text(currentNavItem.label, color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -1499,7 +1499,7 @@ private fun SettingsSearchDialog(
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(24.dp))
-                    .background(if (AppColors.background == Color.Black) Color(0xFF111111) else AppColors.surface)
+                    .background(if (AppColors.background == Color.Black) AppColors.surface else AppColors.surface)
                     .border(1.dp, AppColors.border, RoundedCornerShape(24.dp))
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1773,7 +1773,7 @@ private fun Sidebar(
     fun groupItems(tabs: Set<SettingsTab>) = navItems.filter { it.tab in tabs }
 
     val railBg = if (AppColors.isDark) {
-        Color(0xFF0A0A0E)
+        AppColors.background
     } else {
         BG_HOVER.copy(alpha = 0.72f)
     }
@@ -1855,7 +1855,7 @@ private fun SettingsSidebarProfile(
                 Brush.verticalGradient(
                     listOf(
                         accent.copy(alpha = 0.22f),
-                        Color(0xFF141420),
+                        AppColors.surfaceVariant,
                     ),
                 ),
             )
@@ -2140,7 +2140,7 @@ private fun MobileSettingsList(
                             .clip(RoundedCornerShape(999.dp))
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color(0xFF1B1C27), Color(0xFF111218))
+                                    listOf(AppColors.surfaceVariant, AppColors.surface)
                                 )
                             )
                             .border(0.75.dp, Color(0xFFFFD54F).copy(alpha = 0.45f), RoundedCornerShape(999.dp))
@@ -2167,8 +2167,8 @@ private fun MobileSettingsList(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color(0x22FFFFFF),
-                                    Color(0x0EFFFFFF),
+                                    AppColors.text.copy(alpha = 0.13f),
+                                    AppColors.text.copy(alpha = 0.05f),
                                 )
                             )
                         )
@@ -2177,8 +2177,8 @@ private fun MobileSettingsList(
                                 0.75.dp,
                                 Brush.verticalGradient(
                                     listOf(
-                                        Color(0x40FFFFFF),
-                                        Color(0x12FFFFFF),
+                                        AppColors.text.copy(alpha = 0.25f),
+                                        AppColors.text.copy(alpha = 0.07f),
                                     )
                                 )
                             ),
@@ -2190,7 +2190,7 @@ private fun MobileSettingsList(
                     Icon(
                         Icons.Rounded.Search,
                         contentDescription = "Search settings",
-                        tint = Color.White.copy(alpha = 0.85f),
+                        tint = AppColors.text.copy(alpha = 0.85f),
                         modifier = Modifier.size(17.dp),
                     )
                 }
@@ -2396,13 +2396,13 @@ private fun MobileSettingsCardGroup(
                         .size(38.dp)
                         .shadow(2.dp, RoundedCornerShape(12.dp), ambientColor = Color.Black.copy(alpha = 0.45f))
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.12f))
+                        .background(AppColors.text.copy(alpha = 0.12f))
                         .border(
                             1.dp,
                             Brush.verticalGradient(
                                 listOf(
                                     item.iconColor.copy(alpha = 0.55f),
-                                    Color.White.copy(alpha = 0.16f),
+                                    AppColors.text.copy(alpha = 0.16f),
                                 ),
                             ),
                             RoundedCornerShape(12.dp),
@@ -2451,14 +2451,14 @@ private fun MobileSettingsCardGroup(
                     modifier = Modifier
                         .size(24.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.08f))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
+                        .background(AppColors.text.copy(alpha = 0.08f))
+                        .border(1.dp, AppColors.text.copy(alpha = 0.12f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.7f),
+                        tint = AppColors.text.copy(alpha = 0.7f),
                         modifier = Modifier.size(15.dp),
                     )
                 }
@@ -2507,9 +2507,9 @@ private fun IosSettingsBentoGrid(
                     Brush.verticalGradient(
                         listOf(
                             shopAccent.copy(alpha = 0.65f),
-                            Color.White.copy(alpha = 0.22f),
-                            Color.White.copy(alpha = 0.06f),
-                            Color.White.copy(alpha = 0.20f),
+                            AppColors.text.copy(alpha = 0.22f),
+                            AppColors.text.copy(alpha = 0.06f),
+                            AppColors.text.copy(alpha = 0.20f),
                         ),
                     ),
                     RoundedCornerShape(24.dp),
@@ -2531,13 +2531,13 @@ private fun IosSettingsBentoGrid(
                             .size(38.dp)
                             .shadow(2.dp, RoundedCornerShape(12.dp), ambientColor = Color.Black.copy(alpha = 0.45f))
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.12f))
+                            .background(AppColors.text.copy(alpha = 0.12f))
                             .border(
                                 1.dp,
                                 Brush.verticalGradient(
                                     listOf(
                                         shopAccent.copy(alpha = 0.65f),
-                                        Color.White.copy(alpha = 0.18f),
+                                        AppColors.text.copy(alpha = 0.18f),
                                     ),
                                 ),
                                 RoundedCornerShape(12.dp),
@@ -2557,10 +2557,10 @@ private fun IosSettingsBentoGrid(
                             .size(28.dp)
                             .shadow(2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.45f))
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.12f))
+                            .background(AppColors.text.copy(alpha = 0.12f))
                             .border(
                                 1.dp,
-                                Color.White.copy(alpha = 0.18f),
+                                AppColors.text.copy(alpha = 0.18f),
                                 CircleShape,
                             ),
                         contentAlignment = Alignment.Center,
@@ -2568,7 +2568,7 @@ private fun IosSettingsBentoGrid(
                         Icon(
                             Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                             contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.85f),
+                            tint = AppColors.text.copy(alpha = 0.85f),
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -2577,7 +2577,7 @@ private fun IosSettingsBentoGrid(
                 Column {
                     Text(
                         "Store &\nCosmetics",
-                        color = Color.White,
+                        color = AppColors.text,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.ExtraBold,
                         lineHeight = 21.sp,
@@ -2585,7 +2585,7 @@ private fun IosSettingsBentoGrid(
                     )
                     Text(
                         "Frames & Stickers",
-                        color = Color.White.copy(alpha = 0.65f),
+                        color = AppColors.text.copy(alpha = 0.65f),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(top = 3.dp),
@@ -2619,9 +2619,9 @@ private fun IosSettingsBentoGrid(
                         Brush.verticalGradient(
                             listOf(
                                 berriesAccent.copy(alpha = 0.65f),
-                                Color.White.copy(alpha = 0.22f),
-                                Color.White.copy(alpha = 0.06f),
-                                Color.White.copy(alpha = 0.20f),
+                                AppColors.text.copy(alpha = 0.22f),
+                                AppColors.text.copy(alpha = 0.06f),
+                                AppColors.text.copy(alpha = 0.20f),
                             ),
                         ),
                         RoundedCornerShape(20.dp),
@@ -2643,13 +2643,13 @@ private fun IosSettingsBentoGrid(
                                 .size(28.dp)
                                 .shadow(2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.45f))
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.12f))
+                                .background(AppColors.text.copy(alpha = 0.12f))
                                 .border(
                                     1.dp,
                                     Brush.verticalGradient(
                                         listOf(
                                             berriesAccent.copy(alpha = 0.65f),
-                                            Color.White.copy(alpha = 0.18f),
+                                            AppColors.text.copy(alpha = 0.18f),
                                         ),
                                     ),
                                     CircleShape,
@@ -2668,14 +2668,14 @@ private fun IosSettingsBentoGrid(
                             modifier = Modifier
                                 .size(24.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.12f))
-                                .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape),
+                                .background(AppColors.text.copy(alpha = 0.12f))
+                                .border(1.dp, AppColors.text.copy(alpha = 0.18f), CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
-                                tint = Color.White.copy(alpha = 0.85f),
+                                tint = AppColors.text.copy(alpha = 0.85f),
                                 modifier = Modifier.size(15.dp),
                             )
                         }
@@ -2684,7 +2684,7 @@ private fun IosSettingsBentoGrid(
                     Column {
                         Text(
                             "Berries & Rewards",
-                            color = Color.White,
+                            color = AppColors.text,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -2721,9 +2721,9 @@ private fun IosSettingsBentoGrid(
                         Brush.verticalGradient(
                             listOf(
                                 playbackAccent.copy(alpha = 0.65f),
-                                Color.White.copy(alpha = 0.22f),
-                                Color.White.copy(alpha = 0.06f),
-                                Color.White.copy(alpha = 0.20f),
+                                AppColors.text.copy(alpha = 0.22f),
+                                AppColors.text.copy(alpha = 0.06f),
+                                AppColors.text.copy(alpha = 0.20f),
                             ),
                         ),
                         RoundedCornerShape(20.dp),
@@ -2745,13 +2745,13 @@ private fun IosSettingsBentoGrid(
                                 .size(28.dp)
                                 .shadow(2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.45f))
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.12f))
+                                .background(AppColors.text.copy(alpha = 0.12f))
                                 .border(
                                     1.dp,
                                     Brush.verticalGradient(
                                         listOf(
                                             playbackAccent.copy(alpha = 0.65f),
-                                            Color.White.copy(alpha = 0.18f),
+                                            AppColors.text.copy(alpha = 0.18f),
                                         ),
                                     ),
                                     CircleShape,
@@ -2770,14 +2770,14 @@ private fun IosSettingsBentoGrid(
                             modifier = Modifier
                                 .size(24.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.12f))
-                                .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape),
+                                .background(AppColors.text.copy(alpha = 0.12f))
+                                .border(1.dp, AppColors.text.copy(alpha = 0.18f), CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
-                                tint = Color.White.copy(alpha = 0.85f),
+                                tint = AppColors.text.copy(alpha = 0.85f),
                                 modifier = Modifier.size(15.dp),
                             )
                         }
@@ -2786,7 +2786,7 @@ private fun IosSettingsBentoGrid(
                     Column {
                         Text(
                             "Playback & Audio",
-                            color = Color.White,
+                            color = AppColors.text,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -2862,7 +2862,7 @@ private fun IosQuickControlsRow(
                                 Brush.verticalGradient(
                                     listOf(
                                         Color(0xFF222433),
-                                        Color(0xFF13141D),
+                                        AppColors.surfaceVariant,
                                     ),
                                 ),
                             )
@@ -2871,7 +2871,7 @@ private fun IosQuickControlsRow(
                                 Brush.verticalGradient(
                                     listOf(
                                         bgTint.copy(alpha = 0.6f),
-                                        Color.White.copy(alpha = 0.08f),
+                                        AppColors.text.copy(alpha = 0.08f),
                                     ),
                                 ),
                                 CircleShape,
@@ -2930,8 +2930,8 @@ private fun MobileSettingsItem(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color(0xFF161722),
-                        Color(0xFF11121A),
+                        AppColors.surfaceVariant,
+                        AppColors.surface,
                     ),
                 ),
             )
@@ -2939,8 +2939,8 @@ private fun MobileSettingsItem(
                 1.dp,
                 Brush.verticalGradient(
                     listOf(
-                        Color.White.copy(alpha = 0.16f),
-                        Color.White.copy(alpha = 0.03f),
+                        AppColors.text.copy(alpha = 0.16f),
+                        AppColors.text.copy(alpha = 0.03f),
                     ),
                 ),
                 RoundedCornerShape(20.dp),
@@ -3020,8 +3020,8 @@ private fun IosPageHeader(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color(0xF511131E),
-                        Color(0xEB0A0B12),
+                        AppColors.surfaceVariant.copy(alpha = 0.96f),
+                        AppColors.surface.copy(alpha = 0.92f),
                     )
                 )
             )
@@ -3036,8 +3036,8 @@ private fun IosPageHeader(
                     Brush.horizontalGradient(
                         listOf(
                             Color.Transparent,
-                            Color.White.copy(alpha = 0.15f),
-                            Color.White.copy(alpha = 0.05f),
+                            AppColors.text.copy(alpha = 0.15f),
+                            AppColors.text.copy(alpha = 0.05f),
                             Color.Transparent,
                         )
                     )
@@ -3065,8 +3065,8 @@ private fun IosPageHeader(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color(0x22FFFFFF),
-                                    Color(0x0EFFFFFF),
+                                    AppColors.text.copy(alpha = 0.13f),
+                                    AppColors.text.copy(alpha = 0.05f),
                                 )
                             )
                         )
@@ -3075,8 +3075,8 @@ private fun IosPageHeader(
                                 0.75.dp,
                                 Brush.verticalGradient(
                                     listOf(
-                                        Color(0x40FFFFFF),
-                                        Color(0x12FFFFFF),
+                                        AppColors.text.copy(alpha = 0.25f),
+                                        AppColors.text.copy(alpha = 0.07f),
                                     )
                                 )
                             ),
@@ -3088,7 +3088,7 @@ private fun IosPageHeader(
                     Icon(
                         Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
-                        tint = Color.White,
+                        tint = AppColors.text,
                         modifier = Modifier.size(17.dp),
                     )
                 }
@@ -3146,7 +3146,7 @@ private fun IosPageHeader(
                 ) {
                     Text(
                         text = title,
-                        color = Color.White,
+                        color = AppColors.text,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.3).sp,
@@ -3189,8 +3189,8 @@ private fun IosPageHeader(
                     Brush.horizontalGradient(
                         listOf(
                             Color.Transparent,
-                            Color.White.copy(alpha = 0.16f),
-                            Color.White.copy(alpha = 0.06f),
+                            AppColors.text.copy(alpha = 0.16f),
+                            AppColors.text.copy(alpha = 0.06f),
                             Color.Transparent,
                         )
                     )
@@ -3540,8 +3540,8 @@ private fun ExtensionsSettingsButton(icon: ImageVector, contentDesc: String, onC
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color(0x22FFFFFF),
-                        Color(0x0EFFFFFF),
+                        AppColors.text.copy(alpha = 0.13f),
+                        AppColors.text.copy(alpha = 0.05f),
                     )
                 )
             )
@@ -3550,8 +3550,8 @@ private fun ExtensionsSettingsButton(icon: ImageVector, contentDesc: String, onC
                     0.65.dp,
                     Brush.verticalGradient(
                         listOf(
-                            Color(0x35FFFFFF),
-                            Color(0x10FFFFFF),
+                            AppColors.text.copy(alpha = 0.21f),
+                            AppColors.text.copy(alpha = 0.06f),
                         )
                     )
                 ),
@@ -3560,7 +3560,7 @@ private fun ExtensionsSettingsButton(icon: ImageVector, contentDesc: String, onC
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDesc, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(16.dp))
+        Icon(icon, contentDesc, tint = AppColors.text.copy(alpha = 0.9f), modifier = Modifier.size(16.dp))
     }
 }
 
@@ -4044,11 +4044,11 @@ private fun AppearanceTab(
                         shape = RoundedCornerShape(10.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = AppColors.accent,
-                            unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+                            unfocusedBorderColor = AppColors.text.copy(alpha = 0.12f),
                             focusedTextColor = TEXT,
                             unfocusedTextColor = TEXT,
-                            focusedContainerColor = Color.White.copy(alpha = 0.05f),
-                            unfocusedContainerColor = Color.White.copy(alpha = 0.03f),
+                            focusedContainerColor = AppColors.text.copy(alpha = 0.05f),
+                            unfocusedContainerColor = AppColors.text.copy(alpha = 0.03f),
                         ),
                     )
                     ExposedDropdownMenu(
@@ -4091,8 +4091,8 @@ private fun AppearanceTab(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color.White.copy(alpha = 0.06f))
-                        .border(0.75.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+                        .background(AppColors.text.copy(alpha = 0.06f))
+                        .border(0.75.dp, AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
                         .clickable { onOpenHomeLayout() }
                         .padding(horizontal = 14.dp, vertical = 11.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -4100,14 +4100,14 @@ private fun AppearanceTab(
                 ) {
                     Text(
                         strings.homeLayout,
-                        color = Color.White,
+                        color = AppColors.text,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Icon(
                         Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.40f),
+                        tint = AppColors.text.copy(alpha = 0.40f),
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -4216,8 +4216,8 @@ private fun ThemePresetChip(
 
 private fun themePreviewColor(theme: AppThemeId): Color = when (theme) {
     AppThemeId.Light -> Color(0xFFF5F6F8)
-    AppThemeId.Default -> Color.White
-    AppThemeId.Amoled -> Color(0xFF2A2A2A)
+    AppThemeId.Default -> AppColors.text
+    AppThemeId.Amoled -> AppColors.surfaceVariant
     AppThemeId.Purple -> Color(0xFFBF80FF)
     AppThemeId.Red -> Color(0xFFE50914)
     AppThemeId.Ocean -> Color(0xFF38BDF8)
@@ -4262,13 +4262,13 @@ private fun ThemeDropdown(
             shape = RoundedCornerShape(10.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = AppColors.accent,
-                unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+                unfocusedBorderColor = AppColors.text.copy(alpha = 0.12f),
                 focusedLabelColor = AppColors.accent,
                 unfocusedLabelColor = MUTED,
-                focusedContainerColor = Color.White.copy(alpha = 0.05f),
-                unfocusedContainerColor = Color.White.copy(alpha = 0.03f),
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
+                focusedContainerColor = AppColors.text.copy(alpha = 0.05f),
+                unfocusedContainerColor = AppColors.text.copy(alpha = 0.03f),
+                focusedTextColor = AppColors.text,
+                unfocusedTextColor = AppColors.text,
             )
         )
 
@@ -4715,14 +4715,14 @@ private fun CommunityTab(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(if (selected) Color.White else BG_CARD)
-                                .border(1.dp, if (selected) Color.White else BORDER, RoundedCornerShape(999.dp))
+                                .background(if (selected) AppColors.text else BG_CARD)
+                                .border(1.dp, if (selected) AppColors.text else BORDER, RoundedCornerShape(999.dp))
                                 .clickable { onSortChange(option) }
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
                             Text(
                                 option.uppercase(),
-                                color = if (selected) Color.Black else Color.White,
+                                color = if (selected) Color.Black else AppColors.text,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
                             )
@@ -4843,14 +4843,14 @@ private fun CommunityTab(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(if (selected) Color.White else BG_CARD)
-                                .border(1.dp, if (selected) Color.White else BORDER, RoundedCornerShape(999.dp))
+                                .background(if (selected) AppColors.text else BG_CARD)
+                                .border(1.dp, if (selected) AppColors.text else BORDER, RoundedCornerShape(999.dp))
                                 .clickable { onLeaderboardPeriodChange(option) }
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Text(
                                 option.uppercase(),
-                                color = if (selected) Color.Black else Color.White,
+                                color = if (selected) Color.Black else AppColors.text,
                                 fontSize = 11.sp,
                             )
                         }
@@ -5372,13 +5372,13 @@ private fun PreferencesTab(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
+                            .background(AppColors.text.copy(alpha = 0.08f))
+                            .border(0.75.dp, AppColors.text.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
                             .padding(horizontal = 12.dp, vertical = 5.dp),
                     ) {
                         Text(
                             "${uiState.settings.syncPercentage.toInt()}%",
-                            color = Color.White,
+                            color = AppColors.text,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -5429,13 +5429,13 @@ private fun PreferencesTab(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
+                            .background(AppColors.text.copy(alpha = 0.08f))
+                            .border(0.75.dp, AppColors.text.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
                             .padding(horizontal = 12.dp, vertical = 5.dp),
                     ) {
                         Text(
                             "${uiState.subtitleSize}%",
-                            color = Color.White,
+                            color = AppColors.text,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -5550,7 +5550,7 @@ private fun PreferencesTab(
             onClick = { throw RuntimeException("Test Crash triggered by user in Settings") },
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color(0xFFFF4444),
-                contentColor = Color.White
+                contentColor = AppColors.text
             ),
             shape = RoundedCornerShape(8.dp),
             modifier = Modifier.fillMaxWidth()
@@ -5639,7 +5639,7 @@ internal fun SkeuoSwitch(
                     spotColor = Color.Black.copy(alpha = 0.35f),
                 )
                 .clip(CircleShape)
-                .background(Color.White),
+                .background(AppColors.text),
         )
     }
 }
@@ -5668,12 +5668,12 @@ internal fun SkeuoSlider(
             .fillMaxWidth()
             .height(36.dp),
         colors = SliderDefaults.colors(
-            thumbColor = Color.White,
+            thumbColor = AppColors.text,
             activeTrackColor = activeColor,
-            inactiveTrackColor = Color.White.copy(alpha = 0.16f),
-            disabledThumbColor = Color.White.copy(alpha = 0.35f),
+            inactiveTrackColor = AppColors.text.copy(alpha = 0.16f),
+            disabledThumbColor = AppColors.text.copy(alpha = 0.35f),
             disabledActiveTrackColor = activeColor.copy(alpha = 0.35f),
-            disabledInactiveTrackColor = Color.White.copy(alpha = 0.08f),
+            disabledInactiveTrackColor = AppColors.text.copy(alpha = 0.08f),
         ),
     )
 }
@@ -5705,8 +5705,8 @@ internal fun SkeuoPresetChip(
             .background(
                 when {
                     active -> activeColor.copy(alpha = 0.22f)
-                    isHovered -> Color.White.copy(alpha = 0.12f)
-                    else -> Color.White.copy(alpha = 0.06f)
+                    isHovered -> AppColors.text.copy(alpha = 0.12f)
+                    else -> AppColors.text.copy(alpha = 0.06f)
                 }
             )
             .border(
@@ -5714,8 +5714,8 @@ internal fun SkeuoPresetChip(
                     0.75.dp,
                     when {
                         active -> activeColor.copy(alpha = 0.65f)
-                        isHovered -> Color.White.copy(alpha = 0.25f)
-                        else -> Color.White.copy(alpha = 0.12f)
+                        isHovered -> AppColors.text.copy(alpha = 0.25f)
+                        else -> AppColors.text.copy(alpha = 0.12f)
                     }
                 ),
                 chipShape,
@@ -5727,7 +5727,7 @@ internal fun SkeuoPresetChip(
     ) {
         Text(
             text = label,
-            color = if (active) activeColor else if (isHovered) Color.White else Color.White.copy(alpha = 0.75f),
+            color = if (active) activeColor else if (isHovered) AppColors.text else AppColors.text.copy(alpha = 0.75f),
             fontSize = 12.sp,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
             letterSpacing = (-0.1).sp,
@@ -5800,7 +5800,7 @@ internal fun SettingsRowDivider(modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .height(0.5.dp)
             .background(
-                if (AppColors.isDark) Color.White.copy(alpha = 0.11f)
+                if (AppColors.isDark) AppColors.text.copy(alpha = 0.11f)
                 else Color.Black.copy(alpha = 0.10f),
             ),
     )
@@ -5819,10 +5819,10 @@ private fun SubDubDefaultSelector(
     Row(
         modifier = modifier
             .clip(troughShape)
-            .background(Color.White.copy(alpha = 0.06f))
+            .background(AppColors.text.copy(alpha = 0.06f))
             .border(
                 0.75.dp,
-                Color.White.copy(alpha = 0.12f),
+                AppColors.text.copy(alpha = 0.12f),
                 troughShape,
             )
             .padding(3.dp),
@@ -5842,8 +5842,8 @@ private fun SubDubDefaultSelector(
                                     spotColor = Color.Black.copy(alpha = 0.5f),
                                 )
                                 .clip(pillShape)
-                                .background(Color.White.copy(alpha = 0.16f))
-                                .border(0.75.dp, Color.White.copy(alpha = 0.30f), pillShape)
+                                .background(AppColors.text.copy(alpha = 0.16f))
+                                .border(0.75.dp, AppColors.text.copy(alpha = 0.30f), pillShape)
                         } else {
                             Modifier
                                 .clip(pillShape)
@@ -5856,7 +5856,7 @@ private fun SubDubDefaultSelector(
             ) {
                 Text(
                     text = label,
-                    color = if (isSelected) Color.White else Color.White.copy(alpha = 0.55f),
+                    color = if (isSelected) AppColors.text else AppColors.text.copy(alpha = 0.55f),
                     fontSize = 12.5.sp,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                 )
@@ -5886,7 +5886,7 @@ internal fun SettingsToggleRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(if (isHovered) Color.White.copy(alpha = 0.03f) else Color.Transparent)
+            .background(if (isHovered) AppColors.text.copy(alpha = 0.03f) else Color.Transparent)
             .hoverable(inter)
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .heightIn(min = 44.dp)
@@ -5940,7 +5940,7 @@ private fun SettingsIosGlyph(icon: ImageVector, color: Color) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = Color.White,
+            tint = AppColors.text,
             modifier = Modifier.size(17.dp),
         )
     }
@@ -6359,7 +6359,7 @@ private fun SubtitleStylePreview(settings: PlayerUtilitySettings) {
         PlayerUtilitySettings.SUBTITLE_ALIGNMENT_RIGHT -> TextAlign.End
         else -> TextAlign.Center
     }
-    val textColor = subtitlePreviewColor(settings.subtitleColor, Color.White)
+    val textColor = subtitlePreviewColor(settings.subtitleColor, AppColors.text)
         .copy(alpha = settings.subtitleOpacity.coerceIn(10, 100) / 100f)
     val backgroundColor = subtitlePreviewColor(settings.subtitleBackgroundColor, Color.Black)
         .copy(alpha = settings.subtitleBackgroundOpacity.coerceIn(0, 100) / 100f)
@@ -6403,7 +6403,7 @@ private fun SubtitleStylePreview(settings: PlayerUtilitySettings) {
                 .border(1.dp, BORDER, RoundedCornerShape(10.dp))
                 .background(
                     Brush.horizontalGradient(
-                        listOf(Color(0xFFDDD8CF), Color(0xFF777B82), Color(0xFF17191D)),
+                        listOf(Color(0xFFDDD8CF), Color(0xFF777B82), AppColors.surfaceVariant),
                     ),
                 ),
         ) {
@@ -6441,8 +6441,8 @@ private fun SettingsUtilityDelaySlider(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xFF090A10))
-                    .border(0.5.dp, Color(0x25FFFFFF), RoundedCornerShape(6.dp))
+                    .background(AppColors.surface)
+                    .border(0.5.dp, AppColors.text.copy(alpha = 0.15f), RoundedCornerShape(6.dp))
                     .padding(horizontal = 8.dp, vertical = 3.dp),
             ) {
                 Text(
@@ -6477,8 +6477,8 @@ private fun SettingsUtilityIntSlider(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xFF090A10))
-                    .border(0.5.dp, Color(0x25FFFFFF), RoundedCornerShape(6.dp))
+                    .background(AppColors.surface)
+                    .border(0.5.dp, AppColors.text.copy(alpha = 0.15f), RoundedCornerShape(6.dp))
                     .padding(horizontal = 8.dp, vertical = 3.dp),
             ) {
                 Text(
@@ -6515,8 +6515,8 @@ private fun SettingsChoice(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
-                .background(if (isHovered) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.04f))
-                .border(0.75.dp, if (isHovered) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
+                .background(if (isHovered) AppColors.text.copy(alpha = 0.08f) else AppColors.text.copy(alpha = 0.04f))
+                .border(0.75.dp, if (isHovered) AppColors.text.copy(alpha = 0.22f) else AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
                 .clickable(interactionSource = inter, indication = null) { expanded = true }
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -6524,7 +6524,7 @@ private fun SettingsChoice(
         ) {
             Text(
                 label,
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f),
@@ -6535,7 +6535,7 @@ private fun SettingsChoice(
             ) {
                 Text(
                     selected,
-                    color = Color.White.copy(alpha = 0.60f),
+                    color = AppColors.text.copy(alpha = 0.60f),
                     fontSize = 12.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -6544,7 +6544,7 @@ private fun SettingsChoice(
                 Icon(
                     Icons.Rounded.KeyboardArrowDown,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.40f),
+                    tint = AppColors.text.copy(alpha = 0.40f),
                     modifier = Modifier.size(16.dp),
                 )
             }
@@ -6589,9 +6589,9 @@ private fun AppLanguageSelector(
                     .background(
                         Brush.verticalGradient(
                             if (isHovered) {
-                                listOf(Color(0xFF26283B), Color(0xFF181A28))
+                                listOf(Color(0xFF26283B), AppColors.surfaceVariant)
                             } else {
-                                listOf(Color(0xFF1F2132), Color(0xFF131420))
+                                listOf(Color(0xFF1F2132), AppColors.surfaceVariant)
                             }
                         )
                     )
@@ -6600,9 +6600,9 @@ private fun AppLanguageSelector(
                             0.85.dp,
                             Brush.verticalGradient(
                                 if (isHovered) {
-                                    listOf(Color(0x60FFFFFF), Color(0x18FFFFFF))
+                                    listOf(AppColors.text.copy(alpha = 0.38f), AppColors.text.copy(alpha = 0.09f))
                                 } else {
-                                    listOf(Color(0x35FFFFFF), Color(0x0AFFFFFF))
+                                    listOf(AppColors.text.copy(alpha = 0.21f), AppColors.text.copy(alpha = 0.04f))
                                 }
                             )
                         ),
@@ -6656,13 +6656,13 @@ private fun AppLanguageSelector(
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color(0xFF1A1C2B),
-                                Color(0xFF11121C),
+                                AppColors.surfaceVariant,
+                                AppColors.surfaceVariant,
                             )
                         )
                     )
                     .border(
-                        BorderStroke(0.85.dp, Color(0x30FFFFFF)),
+                        BorderStroke(0.85.dp, AppColors.text.copy(alpha = 0.19f)),
                         RoundedCornerShape(14.dp)
                     ),
             ) {
@@ -6673,7 +6673,7 @@ private fun AppLanguageSelector(
                             Column {
                                 Text(
                                     locale.nativeName,
-                                    color = if (isSelected) Color.White else AppColors.text,
+                                    color = if (isSelected) AppColors.text else AppColors.text,
                                     fontSize = 13.5.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 )
@@ -7049,7 +7049,7 @@ private fun MobilePreferencesContent(
             onClick = { throw RuntimeException("Test Crash triggered by user in Mobile Settings") },
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color(0xFFFF4444),
-                contentColor = Color.White
+                contentColor = AppColors.text
             ),
             shape = RoundedCornerShape(8.dp),
             modifier = Modifier.fillMaxWidth()
@@ -7063,7 +7063,7 @@ private fun MobilePreferencesContent(
                 onClick = onSave,
                 enabled = !uiState.isSaving,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
+                    containerColor = AppColors.text,
                     contentColor = Color.Black
                 ),
                 shape = RoundedCornerShape(8.dp),
@@ -7072,7 +7072,7 @@ private fun MobilePreferencesContent(
                 if (uiState.isSaving) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(16.dp),
-                        color = Color.White,
+                        color = AppColors.text,
                         strokeWidth = 2.dp
                     )
                 } else {
@@ -7819,7 +7819,7 @@ private fun ProfileSummaryCard(
                 Brush.verticalGradient(
                     listOf(
                         if (isDark) accent.copy(alpha = 0.22f) else accent.copy(alpha = 0.12f),
-                        Color(0xFF13141D),
+                        AppColors.surfaceVariant,
                     ),
                 ),
             )
@@ -7828,7 +7828,7 @@ private fun ProfileSummaryCard(
                 Brush.verticalGradient(
                     listOf(
                         accent.copy(alpha = 0.6f),
-                        Color.White.copy(alpha = 0.05f),
+                        AppColors.text.copy(alpha = 0.05f),
                     ),
                 ),
                 RoundedCornerShape(26.dp),
@@ -7862,7 +7862,7 @@ private fun ProfileSummaryCard(
                     ) {
                         if (isUploadingPfp) {
                             CircularProgressIndicator(
-                                color = Color.White,
+                                color = AppColors.text,
                                 modifier = Modifier.size(13.dp),
                                 strokeWidth = 1.5.dp,
                             )
@@ -7870,7 +7870,7 @@ private fun ProfileSummaryCard(
                             Icon(
                                 Icons.Rounded.Add,
                                 contentDescription = "Change photo",
-                                tint = Color.White,
+                                tint = AppColors.text,
                                 modifier = Modifier.size(15.dp),
                             )
                         }
@@ -8342,7 +8342,7 @@ private fun ProfilePfpAndFramesSection(
                             contentAlignment = Alignment.Center,
                         ) {
                             CircularProgressIndicator(
-                                color = Color.White,
+                                color = AppColors.text,
                                 modifier = Modifier.size(28.dp),
                                 strokeWidth = 2.dp,
                             )
@@ -8386,8 +8386,8 @@ private fun profileFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = MizukiPlayerTokens.Amber,
     unfocusedBorderColor = MizukiPlayerTokens.Border,
     cursorColor = MizukiPlayerTokens.Amber,
-    focusedContainerColor = Color.White.copy(alpha = 0.05f),
-    unfocusedContainerColor = Color.White.copy(alpha = 0.03f),
+    focusedContainerColor = AppColors.text.copy(alpha = 0.05f),
+    unfocusedContainerColor = AppColors.text.copy(alpha = 0.03f),
 )
 
 /** Mizuki glass section: icon chip + title/description header, then content. */
@@ -8433,7 +8433,7 @@ private fun ProfileStatTile(label: String, value: String, valueColor: Color, mod
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.05f))
+            .background(AppColors.text.copy(alpha = 0.05f))
             .border(0.5.dp, MizukiPlayerTokens.Border, RoundedCornerShape(16.dp))
             .padding(vertical = 12.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -8490,7 +8490,7 @@ private fun ProfileHeroCard(
                         Modifier.size(104.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.65f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(26.dp), strokeWidth = 2.5.dp)
+                        CircularProgressIndicator(color = AppColors.text, modifier = Modifier.size(26.dp), strokeWidth = 2.5.dp)
                     }
                 }
             }
@@ -8564,7 +8564,7 @@ private fun ProfileHeroCard(
                         fontSize = 12.sp,
                     )
                 }
-                Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.10f))) {
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(AppColors.text.copy(alpha = 0.10f))) {
                     Box(
                         Modifier
                             .fillMaxWidth(progress)
@@ -8662,7 +8662,7 @@ private fun ProfileAccountSection(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MizukiPlayerTokens.Amber,
                         contentColor = Color.Black,
-                        disabledContainerColor = Color.White.copy(alpha = 0.08f),
+                        disabledContainerColor = AppColors.text.copy(alpha = 0.08f),
                         disabledContentColor = MUTED,
                     ),
                     shape = RoundedCornerShape(14.dp),
@@ -8831,7 +8831,7 @@ private fun ChangePasswordSection(
             colors = ButtonDefaults.buttonColors(
                 containerColor = MizukiPlayerTokens.Amber,
                 contentColor = Color.Black,
-                disabledContainerColor = Color.White.copy(alpha = 0.08f),
+                disabledContainerColor = AppColors.text.copy(alpha = 0.08f),
                 disabledContentColor = MUTED,
             ),
             shape = RoundedCornerShape(14.dp),
@@ -9099,7 +9099,7 @@ private fun SettingsTopDock(
                                 Brush.verticalGradient(
                                     listOf(
                                         Color.Transparent,
-                                        Color.White.copy(alpha = 0.20f),
+                                        AppColors.text.copy(alpha = 0.20f),
                                         Color.Transparent,
                                     )
                                 )
@@ -9132,29 +9132,29 @@ private fun SettingsDockSlot(
         )
         hovered -> Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = 0.22f),
-                Color.White.copy(alpha = 0.12f),
+                AppColors.text.copy(alpha = 0.22f),
+                AppColors.text.copy(alpha = 0.12f),
             )
         )
         else -> Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = 0.12f),
-                Color.White.copy(alpha = 0.06f),
+                AppColors.text.copy(alpha = 0.12f),
+                AppColors.text.copy(alpha = 0.06f),
             )
         )
     }
 
     val slotBorder = when {
-        item.isSelected -> BorderStroke(1.dp, Color.White)
-        hovered -> BorderStroke(1.dp, Color.White.copy(alpha = 0.32f))
-        else -> BorderStroke(0.75.dp, Color.White.copy(alpha = 0.18f))
+        item.isSelected -> BorderStroke(1.dp, AppColors.text)
+        hovered -> BorderStroke(1.dp, AppColors.text.copy(alpha = 0.32f))
+        else -> BorderStroke(0.75.dp, AppColors.text.copy(alpha = 0.18f))
     }
 
     val iconTint by animateColorAsState(
         targetValue = when {
-            item.isSelected -> Color(0xFF0F1017)
-            hovered -> Color.White
-            else -> Color.White
+            item.isSelected -> AppColors.surface
+            hovered -> AppColors.text
+            else -> AppColors.text
         },
         animationSpec = tween(150),
         label = "settings_dock_tint"
@@ -9173,8 +9173,8 @@ private fun SettingsDockSlot(
                         Modifier.shadow(
                             elevation = 14.dp,
                             shape = slotShape,
-                            spotColor = Color.White.copy(alpha = 0.45f),
-                            ambientColor = Color.White.copy(alpha = 0.25f),
+                            spotColor = AppColors.text.copy(alpha = 0.45f),
+                            ambientColor = AppColors.text.copy(alpha = 0.25f),
                         )
                     } else Modifier
                 )
@@ -9194,7 +9194,7 @@ private fun SettingsDockSlot(
             if (item.useBeli) {
                 Text(
                     "฿",
-                    color = if (item.isSelected) Color(0xFF0F1017) else Color(0xFFFBBF24),
+                    color = if (item.isSelected) AppColors.surface else Color(0xFFFBBF24),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                 )
@@ -9222,14 +9222,14 @@ private fun SettingsDockSlot(
                 modifier = Modifier
                     .shadow(12.dp, CircleShape, spotColor = Color.Black.copy(0.80f))
                     .clip(CircleShape)
-                    .background(Color(0xF212141F))
-                    .border(0.6.dp, Color.White.copy(0.22f), CircleShape)
+                    .background(AppColors.surfaceVariant.copy(alpha = 0.95f))
+                    .border(0.6.dp, AppColors.text.copy(0.22f), CircleShape)
                     .padding(horizontal = 9.dp, vertical = 3.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = item.label,
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = (-0.1).sp,
@@ -9254,11 +9254,11 @@ private fun BentoSectionHeader(title: String, modifier: Modifier = Modifier) {
             modifier = Modifier
                 .size(6.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.65f))
+                .background(AppColors.text.copy(alpha = 0.65f))
         )
         Text(
             text = title.uppercase(),
-            color = Color.White.copy(alpha = 0.65f),
+            color = AppColors.text.copy(alpha = 0.65f),
             fontSize = 11.5.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.3.sp,
@@ -9270,7 +9270,7 @@ private fun BentoSectionHeader(title: String, modifier: Modifier = Modifier) {
                 .background(
                     Brush.horizontalGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.16f),
+                            AppColors.text.copy(alpha = 0.16f),
                             Color.Transparent,
                         )
                     )
@@ -9316,8 +9316,8 @@ private fun BentoNavCard(
                         Brush.verticalGradient(
                             listOf(
                                 iconColor.copy(alpha = 0.85f),
-                                Color.White.copy(alpha = 0.25f),
-                                Color.White.copy(alpha = 0.08f),
+                                AppColors.text.copy(alpha = 0.25f),
+                                AppColors.text.copy(alpha = 0.08f),
                                 iconColor.copy(alpha = 0.40f),
                             )
                         )
@@ -9345,8 +9345,8 @@ private fun BentoNavCard(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color.White.copy(alpha = 0.14f),
-                                    Color.White.copy(alpha = 0.08f),
+                                    AppColors.text.copy(alpha = 0.14f),
+                                    AppColors.text.copy(alpha = 0.08f),
                                 )
                             )
                         )
@@ -9355,7 +9355,7 @@ private fun BentoNavCard(
                                 1.dp,
                                 Brush.verticalGradient(
                                     listOf(
-                                        Color.White.copy(alpha = 0.35f),
+                                        AppColors.text.copy(alpha = 0.35f),
                                         iconColor.copy(alpha = 0.45f),
                                     )
                                 )
@@ -9372,14 +9372,14 @@ private fun BentoNavCard(
                     modifier = Modifier
                         .size(28.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = if (hovered) 0.18f else 0.08f))
-                        .border(0.75.dp, Color.White.copy(alpha = if (hovered) 0.30f else 0.14f), CircleShape),
+                        .background(AppColors.text.copy(alpha = if (hovered) 0.18f else 0.08f))
+                        .border(0.75.dp, AppColors.text.copy(alpha = if (hovered) 0.30f else 0.14f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = if (hovered) Color.White else AppColors.textMuted.copy(alpha = 0.7f),
+                        tint = if (hovered) AppColors.text else AppColors.textMuted.copy(alpha = 0.7f),
                         modifier = Modifier.size(15.dp),
                     )
                 }
@@ -9387,7 +9387,7 @@ private fun BentoNavCard(
             Spacer(Modifier.height(14.dp))
             Text(
                 title,
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -9395,7 +9395,7 @@ private fun BentoNavCard(
             )
             Text(
                 subtitle,
-                color = Color.White.copy(alpha = 0.60f),
+                color = AppColors.text.copy(alpha = 0.60f),
                 fontSize = 11.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -9466,7 +9466,7 @@ private fun DesktopBentoDashboard(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     user?.displayName ?: user?.username ?: "Guest",
-                                    color = Color.White,
+                                    color = AppColors.text,
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -9486,7 +9486,7 @@ private fun DesktopBentoDashboard(
                                                     )
                                                 )
                                             )
-                                            .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(6.dp))
+                                            .border(1.dp, AppColors.text.copy(alpha = 0.65f), RoundedCornerShape(6.dp))
                                             .padding(horizontal = 7.dp, vertical = 2.dp),
                                     ) {
                                         Text("PRO ✨", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
@@ -9495,7 +9495,7 @@ private fun DesktopBentoDashboard(
                             }
                             Text(
                                 "UID: ${user?.id ?: "guest_user"}",
-                                color = Color.White.copy(alpha = 0.55f),
+                                color = AppColors.text.copy(alpha = 0.55f),
                                 fontSize = 12.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -9507,10 +9507,10 @@ private fun DesktopBentoDashboard(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.12f))
-                                .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape),
+                                .background(AppColors.text.copy(alpha = 0.12f))
+                                .border(1.dp, AppColors.text.copy(alpha = 0.20f), CircleShape),
                         ) {
-                            Icon(Icons.Rounded.Settings, contentDescription = "Edit Profile", tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.Settings, contentDescription = "Edit Profile", tint = AppColors.text, modifier = Modifier.size(18.dp))
                         }
                     }
 
@@ -9525,7 +9525,7 @@ private fun DesktopBentoDashboard(
                             .border(
                                 BorderStroke(
                                     1.dp,
-                                    Color.White.copy(alpha = 0.08f)
+                                    AppColors.text.copy(alpha = 0.08f)
                                 ),
                                 RoundedCornerShape(16.dp),
                             )
@@ -9534,18 +9534,18 @@ private fun DesktopBentoDashboard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Lvl ${user?.level ?: 1}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Text("Rank Tier", color = Color.White.copy(alpha = 0.55f), fontSize = 10.5.sp)
+                            Text("Lvl ${user?.level ?: 1}", color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("Rank Tier", color = AppColors.text.copy(alpha = 0.55f), fontSize = 10.5.sp)
                         }
-                        Box(Modifier.width(1.dp).height(20.dp).background(Color.White.copy(alpha = 0.12f)))
+                        Box(Modifier.width(1.dp).height(20.dp).background(AppColors.text.copy(alpha = 0.12f)))
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("${user?.xp ?: 0}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Text("Total XP", color = Color.White.copy(alpha = 0.55f), fontSize = 10.5.sp)
+                            Text("${user?.xp ?: 0}", color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("Total XP", color = AppColors.text.copy(alpha = 0.55f), fontSize = 10.5.sp)
                         }
-                        Box(Modifier.width(1.dp).height(20.dp).background(Color.White.copy(alpha = 0.12f)))
+                        Box(Modifier.width(1.dp).height(20.dp).background(AppColors.text.copy(alpha = 0.12f)))
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("${uiState.shopCoins} ฿", color = Color(0xFFF59E0B), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Text("Berries", color = Color.White.copy(alpha = 0.55f), fontSize = 10.5.sp)
+                            Text("Berries", color = AppColors.text.copy(alpha = 0.55f), fontSize = 10.5.sp)
                         }
                     }
 
@@ -9561,36 +9561,36 @@ private fun DesktopBentoDashboard(
                                 .weight(1f)
                                 .height(38.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(Color.White.copy(alpha = 0.06f))
-                                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
+                                .background(AppColors.text.copy(alpha = 0.06f))
+                                .border(1.dp, AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
                                 .clickable { onOpenAccount() },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("✏ Edit", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+                            Text("✏ Edit", color = AppColors.text, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
                         }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(38.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(Color.White.copy(alpha = 0.04f))
-                                .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(999.dp))
+                                .background(AppColors.text.copy(alpha = 0.04f))
+                                .border(1.dp, AppColors.text.copy(alpha = 0.09f), RoundedCornerShape(999.dp))
                                 .clickable { onTabSelect(SettingsTab.Shop) },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("🛍 Frames", color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Medium, fontSize = 12.5.sp)
+                            Text("🛍 Frames", color = AppColors.text.copy(alpha = 0.85f), fontWeight = FontWeight.Medium, fontSize = 12.5.sp)
                         }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(38.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(Color.White.copy(alpha = 0.04f))
-                                .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(999.dp))
+                                .background(AppColors.text.copy(alpha = 0.04f))
+                                .border(1.dp, AppColors.text.copy(alpha = 0.09f), RoundedCornerShape(999.dp))
                                 .clickable { onTabSelect(SettingsTab.Level) },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("★ Perks", color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Medium, fontSize = 12.5.sp)
+                            Text("★ Perks", color = AppColors.text.copy(alpha = 0.85f), fontWeight = FontWeight.Medium, fontSize = 12.5.sp)
                         }
                     }
                 }
@@ -9787,7 +9787,7 @@ private fun DesktopBentoDashboard(
                         Brush.verticalGradient(
                             listOf(
                                 Color(0xFFFBBF24).copy(alpha = 0.70f),
-                                Color.White.copy(alpha = 0.25f),
+                                AppColors.text.copy(alpha = 0.25f),
                                 Color(0xFFF59E0B).copy(alpha = 0.35f),
                             )
                         )
@@ -9844,7 +9844,7 @@ private fun DesktopBentoDashboard(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             if (isPremium) "Premium Active" else "Upgrade to Premium",
-                            color = Color.White,
+                            color = AppColors.text,
                             fontSize = 15.5.sp,
                             fontWeight = FontWeight.Bold,
                         )
@@ -9866,7 +9866,7 @@ private fun DesktopBentoDashboard(
                             isPremium -> "Downloads, animated profiles, chat perks & shop discounts enabled"
                             else -> "Unlock downloads, animated profiles, chat perks, shop discount & more"
                         },
-                        color = Color.White.copy(alpha = 0.60f),
+                        color = AppColors.text.copy(alpha = 0.60f),
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 2.dp),
                     )
@@ -9877,8 +9877,8 @@ private fun DesktopBentoDashboard(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(6.dp))
-                                        .background(Color.White.copy(alpha = 0.10f))
-                                        .border(0.75.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
+                                        .background(AppColors.text.copy(alpha = 0.10f))
+                                        .border(0.75.dp, AppColors.text.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
                                         .padding(horizontal = 7.dp, vertical = 2.5.dp),
                                 ) {
                                     Text(benefit, color = Color(0xFFFBBF24), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
@@ -9901,7 +9901,7 @@ private fun DesktopBentoDashboard(
                                     )
                                 )
                             )
-                            .border(1.dp, Color.White.copy(alpha = 0.40f), RoundedCornerShape(12.dp))
+                            .border(1.dp, AppColors.text.copy(alpha = 0.40f), RoundedCornerShape(12.dp))
                             .padding(horizontal = 16.dp, vertical = 9.dp),
                     ) {
                         Text("Get Pro", color = Color.Black, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold)
@@ -9935,13 +9935,13 @@ private fun DesktopBentoDashboard(
                     Column {
                         Text(
                             "Community & Support",
-                            color = Color.White,
+                            color = AppColors.text,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
                             "Official updates, feature requests & giveaways",
-                            color = Color.White.copy(alpha = 0.60f),
+                            color = AppColors.text.copy(alpha = 0.60f),
                             fontSize = 11.5.sp,
                             modifier = Modifier.padding(top = 2.dp),
                         )
@@ -9972,7 +9972,7 @@ private fun DesktopBentoDashboard(
                                         modifier = Modifier.size(16.dp),
                                     )
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Discord", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Discord", color = AppColors.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Icon(
                                     Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -10004,7 +10004,7 @@ private fun DesktopBentoDashboard(
                                         modifier = Modifier.size(16.dp),
                                     )
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Telegram", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Telegram", color = AppColors.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Icon(
                                     Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -10052,13 +10052,13 @@ private fun DesktopBentoDashboard(
                     }
                     Text(
                         "Anisurge v$AppVersion",
-                        color = Color.White,
+                        color = AppColors.text,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
                         "Build #$AppBuildNumber · ${PlatformName.replaceFirstChar { it.uppercase() }}",
-                        color = Color.White.copy(alpha = 0.55f),
+                        color = AppColors.text.copy(alpha = 0.55f),
                         fontSize = 10.5.sp,
                     )
                 }
@@ -10099,8 +10099,8 @@ private fun DesktopBentoDashboard(
                             modifier = Modifier.size(17.dp),
                         )
                     }
-                    Text("Donate", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text("Support Mizuki", color = Color.White.copy(alpha = 0.55f), fontSize = 10.5.sp)
+                    Text("Donate", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Support Mizuki", color = AppColors.text.copy(alpha = 0.55f), fontSize = 10.5.sp)
                 }
             }
         }
@@ -10120,9 +10120,9 @@ private fun DesktopBentoDashboard(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color(0xD9251518),
-                            Color(0xEB1C0F12),
-                            Color(0xF2140A0C),
+                            AppColors.surfaceVariant.copy(alpha = 0.85f),
+                            AppColors.surfaceVariant.copy(alpha = 0.92f),
+                            AppColors.surface.copy(alpha = 0.95f),
                         )
                     )
                 )
@@ -10132,7 +10132,7 @@ private fun DesktopBentoDashboard(
                         Brush.verticalGradient(
                             listOf(
                                 Color(0xFFFF3B30).copy(alpha = 0.50f),
-                                Color.White.copy(alpha = 0.20f),
+                                AppColors.text.copy(alpha = 0.20f),
                                 Color(0xFFFF3B30).copy(alpha = 0.30f),
                             )
                         )
@@ -10171,7 +10171,7 @@ private fun DesktopBentoDashboard(
                 }
                 Column {
                     Text("Logout", color = Color(0xFFFF3B30), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("Sign out of your account", color = Color.White.copy(alpha = 0.55f), fontSize = 11.5.sp)
+                    Text("Sign out of your account", color = AppColors.text.copy(alpha = 0.55f), fontSize = 11.5.sp)
                 }
             }
         }
@@ -10489,17 +10489,17 @@ private fun TrackingServiceRow(
                 CircularProgressIndicator(
                     modifier = Modifier.size(20.dp),
                     strokeWidth = 2.dp,
-                    color = Color.White
+                    color = AppColors.text
                 )
             } else if (!connected) {
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.10f))
-                        .border(0.75.dp, Color.White.copy(alpha = 0.20f), CircleShape)
+                        .background(AppColors.text.copy(alpha = 0.10f))
+                        .border(0.75.dp, AppColors.text.copy(alpha = 0.20f), CircleShape)
                         .padding(horizontal = 14.dp, vertical = 6.dp)
                 ) {
-                    Text("Connect", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Connect", color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             } else {
                 Box(
@@ -10551,7 +10551,7 @@ private fun MobileProfileContent(
     } else if (uiState.isLoadingProfile && uiState.userProfile == null) {
         // First load only — re-entering Settings keeps the cached profile painted.
         Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = Color.White)
+            CircularProgressIndicator(color = AppColors.text)
         }
     } else if (!uiState.isSignedIn || uiState.userProfile == null) {
         Box(
@@ -10595,7 +10595,7 @@ private fun MobileProfileContent(
                             contentAlignment = Alignment.Center,
                         ) {
                             CircularProgressIndicator(
-                                color = Color.White,
+                                color = AppColors.text,
                                 modifier = Modifier.size(32.dp),
                                 strokeWidth = 2.dp,
                             )
@@ -10650,9 +10650,9 @@ private fun MobileProfileContent(
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color(0xEB141726),
-                                Color(0xF20D0F18),
-                                Color(0xF8080910),
+                                AppColors.surfaceVariant.copy(alpha = 0.92f),
+                                AppColors.surface.copy(alpha = 0.95f),
+                                AppColors.surface.copy(alpha = 0.97f),
                             )
                         )
                     )
@@ -10661,10 +10661,10 @@ private fun MobileProfileContent(
                             1.dp,
                             Brush.verticalGradient(
                                 listOf(
-                                    Color.White.copy(alpha = 0.24f),
-                                    Color.White.copy(alpha = 0.08f),
-                                    Color.White.copy(alpha = 0.03f),
-                                    Color.White.copy(alpha = 0.14f),
+                                    AppColors.text.copy(alpha = 0.24f),
+                                    AppColors.text.copy(alpha = 0.08f),
+                                    AppColors.text.copy(alpha = 0.03f),
+                                    AppColors.text.copy(alpha = 0.14f),
                                 )
                             )
                         ),
@@ -10692,9 +10692,9 @@ private fun MobileProfileContent(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color(0xEB141726),
-                                    Color(0xF20D0F18),
-                                    Color(0xF8080910),
+                                    AppColors.surfaceVariant.copy(alpha = 0.92f),
+                                    AppColors.surface.copy(alpha = 0.95f),
+                                    AppColors.surface.copy(alpha = 0.97f),
                                 )
                             )
                         )
@@ -10703,10 +10703,10 @@ private fun MobileProfileContent(
                                 1.dp,
                                 Brush.verticalGradient(
                                     listOf(
-                                        Color.White.copy(alpha = 0.24f),
-                                        Color.White.copy(alpha = 0.08f),
-                                        Color.White.copy(alpha = 0.03f),
-                                        Color.White.copy(alpha = 0.14f),
+                                        AppColors.text.copy(alpha = 0.24f),
+                                        AppColors.text.copy(alpha = 0.08f),
+                                        AppColors.text.copy(alpha = 0.03f),
+                                        AppColors.text.copy(alpha = 0.14f),
                                     )
                                 )
                             ),
@@ -10743,9 +10743,9 @@ private fun MobileProfileContent(
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color(0xEB141726),
-                                Color(0xF20D0F18),
-                                Color(0xF8080910),
+                                AppColors.surfaceVariant.copy(alpha = 0.92f),
+                                AppColors.surface.copy(alpha = 0.95f),
+                                AppColors.surface.copy(alpha = 0.97f),
                             )
                         )
                     )
@@ -10754,10 +10754,10 @@ private fun MobileProfileContent(
                             1.dp,
                             Brush.verticalGradient(
                                 listOf(
-                                    Color.White.copy(alpha = 0.24f),
-                                    Color.White.copy(alpha = 0.08f),
-                                    Color.White.copy(alpha = 0.03f),
-                                    Color.White.copy(alpha = 0.14f),
+                                    AppColors.text.copy(alpha = 0.24f),
+                                    AppColors.text.copy(alpha = 0.08f),
+                                    AppColors.text.copy(alpha = 0.03f),
+                                    AppColors.text.copy(alpha = 0.14f),
                                 )
                             )
                         ),
@@ -10799,7 +10799,7 @@ private fun VerifiedBadge(size: Dp) {
         modifier = Modifier
             .size(size)
             .clip(CircleShape)
-            .background(Color.White),
+            .background(AppColors.text),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -10942,7 +10942,7 @@ private fun DiscordChannelConnectionCard(
                 if (uiState.isConnectingDiscordAccount || uiState.isDisconnectingDiscordAccount) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(16.dp),
-                        color = Color.White,
+                        color = AppColors.text,
                         strokeWidth = 2.dp,
                     )
                 } else {
@@ -11033,7 +11033,7 @@ private fun ConnectTab(
                             unfocusedTextColor = TEXT,
                             focusedBorderColor = BORDER,
                             unfocusedBorderColor = BORDER,
-                            cursorColor = Color.White,
+                            cursorColor = AppColors.text,
                         )
                     )
 
@@ -11049,7 +11049,7 @@ private fun ConnectTab(
                             unfocusedTextColor = TEXT,
                             focusedBorderColor = BORDER,
                             unfocusedBorderColor = BORDER,
-                            cursorColor = Color.White,
+                            cursorColor = AppColors.text,
                         )
                     )
 
@@ -11075,11 +11075,11 @@ private fun ConnectTab(
                             if (uiState.isConnectingReanime) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
-                                    color = Color.White,
+                                    color = AppColors.text,
                                     strokeWidth = 2.dp
                                 )
                             } else {
-                                Text("Connect", color = Color.White)
+                                Text("Connect", color = AppColors.text)
                             }
                         }
                     }
@@ -11157,11 +11157,11 @@ private fun ConnectTab(
                             if (uiState.isDisconnectingReanime) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
-                                    color = Color.White,
+                                    color = AppColors.text,
                                     strokeWidth = 2.dp
                                 )
                             } else {
-                                Text("Disconnect", color = Color.White, fontSize = 12.sp, maxLines = 1)
+                                Text("Disconnect", color = AppColors.text, fontSize = 12.sp, maxLines = 1)
                             }
                         }
                     }
@@ -11182,13 +11182,13 @@ private fun ConnectTab(
                             if (uiState.isImportingReanime) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
-                                    color = Color.White,
+                                    color = AppColors.text,
                                     strokeWidth = 2.dp
                                 )
                             } else {
                                 Text(
                                     "Import",
-                                    color = Color.White,
+                                    color = AppColors.text,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -11204,13 +11204,13 @@ private fun ConnectTab(
                             if (uiState.isExportingReanime) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
-                                    color = Color.White,
+                                    color = AppColors.text,
                                     strokeWidth = 2.dp
                                 )
                             } else {
                                 Text(
                                     "Export",
-                                    color = Color.White,
+                                    color = AppColors.text,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -11230,7 +11230,7 @@ private fun ConnectTab(
                                 progress = { progress },
                                 modifier = Modifier.fillMaxWidth(),
                                 color = Color(0xFF2196F3),
-                                trackColor = Color.White.copy(alpha = 0.08f),
+                                trackColor = AppColors.text.copy(alpha = 0.08f),
                             )
                             Text(
                                 text = "${uiState.lunarSyncCurrent} / ${uiState.lunarSyncTotal}",
@@ -11242,13 +11242,13 @@ private fun ConnectTab(
                             LinearProgressIndicator(
                                 modifier = Modifier.fillMaxWidth(),
                                 color = Color(0xFF2196F3),
-                                trackColor = Color.White.copy(alpha = 0.08f),
+                                trackColor = AppColors.text.copy(alpha = 0.08f),
                             )
                         }
                         uiState.lunarSyncDetail?.trim()?.takeIf { it.isNotEmpty() }?.let { detail ->
                             Text(
                                 detail,
-                                color = Color.White.copy(alpha = 0.85f),
+                                color = AppColors.text.copy(alpha = 0.85f),
                                 fontSize = 12.sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -11367,11 +11367,11 @@ private fun ConnectTab(
                             if (uiState.isDisconnectingDiscordAccount) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
-                                    color = Color.White,
+                                    color = AppColors.text,
                                     strokeWidth = 2.dp
                                 )
                             } else {
-                                Text("Disconnect", color = Color.White, fontSize = 12.sp, maxLines = 1)
+                                Text("Disconnect", color = AppColors.text, fontSize = 12.sp, maxLines = 1)
                             }
                         }
                     }
@@ -11434,7 +11434,7 @@ private fun ConnectTab(
                     if (uiState.isConnectingDiscordAccount) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
-                            color = Color.White,
+                            color = AppColors.text,
                             strokeWidth = 2.dp
                         )
                     } else {
@@ -11517,11 +11517,11 @@ private fun ConnectTab(
                             if (uiState.isConnectingLunar) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
-                                    color = Color.White,
+                                    color = AppColors.text,
                                     strokeWidth = 2.dp
                                 )
                             } else {
-                                Text("Disconnect", color = Color.White, fontSize = 12.sp, maxLines = 1)
+                                Text("Disconnect", color = AppColors.text, fontSize = 12.sp, maxLines = 1)
                             }
                         }
                     }
@@ -11542,13 +11542,13 @@ private fun ConnectTab(
                             if (uiState.isImportingLunar) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
-                                    color = Color.White,
+                                    color = AppColors.text,
                                     strokeWidth = 2.dp
                                 )
                             } else {
                                 Text(
                                     "Import",
-                                    color = Color.White,
+                                    color = AppColors.text,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -11564,13 +11564,13 @@ private fun ConnectTab(
                             if (uiState.isExportingLunar) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
-                                    color = Color.White,
+                                    color = AppColors.text,
                                     strokeWidth = 2.dp
                                 )
                             } else {
                                 Text(
                                     "Export",
-                                    color = Color.White,
+                                    color = AppColors.text,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -11616,7 +11616,7 @@ private fun ConnectTab(
                     if (uiState.isConnectingLunar) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
-                            color = Color.White,
+                            color = AppColors.text,
                             strokeWidth = 2.dp
                         )
                     } else {
@@ -11658,10 +11658,10 @@ private fun ServiceLogo(
                     onError = { isError = true }
                 )
             } else {
-                Text(fallbackText, color = Color.White, fontWeight = FontWeight.Bold)
+                Text(fallbackText, color = AppColors.text, fontWeight = FontWeight.Bold)
             }
         } else {
-            Text(fallbackText, color = Color.White, fontWeight = FontWeight.Bold)
+            Text(fallbackText, color = AppColors.text, fontWeight = FontWeight.Bold)
         }
     }
 }

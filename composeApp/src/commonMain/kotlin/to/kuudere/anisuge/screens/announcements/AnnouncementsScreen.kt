@@ -49,7 +49,7 @@ import kotlinx.datetime.Instant
 
 private object MizukiNotifTokens {
     val Oled = Color.Black
-    val CardBg = Color(0xFF14161B).copy(alpha = 0.82f)
+    val CardBg = AppColors.surfaceVariant.copy(alpha = 0.82f)
     val CardBorder = AppColors.text.copy(alpha = 0.12f)
     val Crimson = Color(0xFFE50914)
     val Amber = Color(0xFFF59E0B)
@@ -1126,7 +1126,7 @@ private fun AnnouncementComposerDialog(
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         shape = RoundedCornerShape(24.dp),
-        containerColor = Color(0xFF111318),
+        containerColor = AppColors.surface,
         tonalElevation = 0.dp,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {

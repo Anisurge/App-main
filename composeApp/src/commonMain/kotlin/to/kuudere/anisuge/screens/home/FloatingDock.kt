@@ -94,7 +94,7 @@ fun FloatingDock(
                         state = hazeState,
                         style = HazeStyle(
                             tints = listOf(
-                                HazeTint(Color(0xFF090B12).copy(alpha = 0.65f)),
+                                HazeTint(AppColors.surface.copy(alpha = 0.65f)),
                                 HazeTint(AppColors.text.copy(alpha = 0.04f)),
                             ),
                             blurRadius = 32.dp,
@@ -106,9 +106,9 @@ fun FloatingDock(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color(0xEB121522),
-                        Color(0xF20B0D15),
-                        Color(0xF807080E),
+                        AppColors.surfaceVariant.copy(alpha = 0.92f),
+                        AppColors.surface.copy(alpha = 0.95f),
+                        AppColors.background.copy(alpha = 0.97f),
                     )
                 )
             )
@@ -289,7 +289,7 @@ private fun DockSlot(
                     .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
                     .clip(CircleShape)
                     .background(item.badgeColor)
-                    .border(1.2.dp, Color(0xFF090A12), CircleShape)
+                    .border(1.2.dp, AppColors.surface, CircleShape)
                     .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -317,7 +317,7 @@ private fun DockSlot(
                 modifier = Modifier
                     .shadow(12.dp, CircleShape, spotColor = Color.Black.copy(0.80f))
                     .clip(CircleShape)
-                    .background(Color(0xF212141F))
+                    .background(AppColors.surfaceVariant.copy(alpha = 0.95f))
                     .border(0.6.dp, AppColors.text.copy(0.22f), CircleShape)
                     .padding(horizontal = 10.dp, vertical = 3.5.dp),
                 contentAlignment = Alignment.Center,

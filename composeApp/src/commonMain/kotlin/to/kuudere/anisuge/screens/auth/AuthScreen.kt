@@ -141,20 +141,20 @@ private object AppleAuthTokens {
     val RedHoverGradient = BlueHoverGradient
     val RedPressedGradient = BluePressedGradient
 
-    val CardBg = Color(0xF51C1C1E)
-    val CardBgMobile = Color(0xF8161618)
-    val GlassCardBg = Color(0xEB1C1C1E)
-    val GlassCardBgMobile = Color(0xF5161618)
-    val GlassFieldBg = Color(0xFF2C2C2E)
-    val GlassPillBg = Color(0xFF2C2C2E)
-    val CardBorder = Color(0x26FFFFFF)
-    val FieldBg = Color(0xFF2C2C2E)
-    val FieldBorder = Color(0x24FFFFFF)
+    val CardBg: Color get() = AppColors.surface.copy(alpha = 0.96f)
+    val CardBgMobile: Color get() = AppColors.surface.copy(alpha = 0.97f)
+    val GlassCardBg: Color get() = AppColors.surface.copy(alpha = 0.92f)
+    val GlassCardBgMobile: Color get() = AppColors.surface.copy(alpha = 0.96f)
+    val GlassFieldBg: Color get() = AppColors.surfaceVariant
+    val GlassPillBg: Color get() = AppColors.surfaceVariant
+    val CardBorder: Color get() = AppColors.text.copy(alpha = 0.15f)
+    val FieldBg: Color get() = AppColors.surfaceVariant
+    val FieldBorder: Color get() = AppColors.text.copy(alpha = 0.14f)
     val FieldBorderFocus = Color(0xFF0A84FF)
     val FieldError = Color(0xFFFF453A)
-    val TextPrimary = Color(0xFFFFFFFF)
-    val TextSecondary = Color(0x99EBEBF5)
-    val TextMuted = Color(0x5AEBEBF5)
+    val TextPrimary: Color get() = AppColors.text
+    val TextSecondary: Color get() = AppColors.textMuted
+    val TextMuted: Color get() = AppColors.textDim
     val TextLink = Color(0xFF0A84FF)
 }
 
@@ -263,7 +263,7 @@ fun AuthScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(if (isAndroidTvPlatform) Color.Black else AppColors.background)
     ) {
         if (isAndroidTvPlatform) {
             TvPasswordAuthLayout(state = state, viewModel = viewModel)
@@ -640,7 +640,7 @@ private fun MovingAnimeCard(
                 spotColor = if (isHovered) Color(0x99E50914) else Color.Black
             )
             .clip(shape)
-            .background(Color(0xFF0E1118))
+            .background(AppColors.surfaceVariant)
             .border(
                 if (isHovered) {
                     liquidGlassBorder(0.60f, 0.25f, 1.5.dp)
@@ -884,9 +884,9 @@ private fun NetflixAuthCard(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color(0xF51E1E22),
-                            Color(0xFA171719),
-                            Color(0xFF131315),
+                            AppColors.surface.copy(alpha = 0.96f),
+                            AppColors.surface.copy(alpha = 0.98f),
+                            AppColors.surface,
                         )
                     )
                 )
@@ -926,7 +926,7 @@ private fun NetflixAuthCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF2C2C2E))
+                        .background(AppColors.surfaceVariant)
                         .border(liquidGlassBorder(0.18f, 0.06f), RoundedCornerShape(10.dp))
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -2278,9 +2278,9 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color(0xF51E1E22),
-                                Color(0xFA171719),
-                                Color(0xFF131315),
+                                AppColors.surface.copy(alpha = 0.96f),
+                                AppColors.surface.copy(alpha = 0.98f),
+                                AppColors.surface,
                             )
                         )
                     )

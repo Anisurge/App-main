@@ -631,8 +631,8 @@ private fun AnimeStatPillsRow(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
+                    .background(AppColors.text.copy(alpha = 0.08f))
+                    .border(1.dp, AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
                     .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
                 Row(
@@ -647,7 +647,7 @@ private fun AnimeStatPillsRow(
                     )
                     Text(
                         statusLabel,
-                        color = Color.White.copy(alpha = 0.9f),
+                        color = AppColors.text.copy(alpha = 0.9f),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -665,8 +665,8 @@ private fun GlassStatPill(
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(Color.White.copy(alpha = 0.08f))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
+            .background(AppColors.text.copy(alpha = 0.08f))
+            .border(1.dp, AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
             .padding(horizontal = 10.dp, vertical = 5.dp)
     ) {
         Row(
@@ -677,13 +677,13 @@ private fun GlassStatPill(
                 Icon(
                     icon,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.7f),
+                    tint = AppColors.text.copy(alpha = 0.7f),
                     modifier = Modifier.size(13.dp)
                 )
             }
             Text(
                 text,
-                color = Color.White.copy(alpha = 0.9f),
+                color = AppColors.text.copy(alpha = 0.9f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -704,7 +704,7 @@ private fun FranchiseOrderSection(
     Column(modifier) {
         Text(
             text = "Franchise Order",
-            color = Color.White,
+            color = AppColors.text,
             fontSize = 17.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.2).sp,
@@ -714,7 +714,7 @@ private fun FranchiseOrderSection(
             LinearProgressIndicator(
                 modifier = Modifier.fillMaxWidth(),
                 color = MizukiInfoTokens.Amber,
-                trackColor = Color.White.copy(alpha = 0.10f),
+                trackColor = AppColors.text.copy(alpha = 0.10f),
             )
             return@Column
         }
@@ -761,7 +761,7 @@ private fun MizukiMusicTabSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column {
-                Text("Openings & Endings", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text("Openings & Endings", color = AppColors.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 Text(
                     "${filteredThemes.size} sound tracks available",
                     color = MizukiInfoTokens.Secondary,
@@ -792,7 +792,7 @@ private fun MizukiMusicTabSection(
         ) {
             Box(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp))
-                    .background(Color.White.copy(alpha = 0.055f))
+                    .background(AppColors.text.copy(alpha = 0.055f))
                     .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
                     .padding(4.dp),
             ) {
@@ -802,14 +802,14 @@ private fun MizukiMusicTabSection(
                         val count = state.themes.count { it.type.equals(type, ignoreCase = true) }
                         Box(
                             Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(999.dp))
-                                .background(if (active) Color.White.copy(alpha = 0.16f) else Color.Transparent)
-                                .border(if (active) 1.dp else 0.dp, if (active) Color.White.copy(alpha = 0.30f) else Color.Transparent, RoundedCornerShape(999.dp))
+                                .background(if (active) AppColors.text.copy(alpha = 0.16f) else Color.Transparent)
+                                .border(if (active) 1.dp else 0.dp, if (active) AppColors.text.copy(alpha = 0.30f) else Color.Transparent, RoundedCornerShape(999.dp))
                                 .clickable { selectedCategory = type },
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 if (count > 0) "$label ($count)" else label,
-                                color = if (active) Color.White else MizukiInfoTokens.Secondary,
+                                color = if (active) AppColors.text else MizukiInfoTokens.Secondary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -868,7 +868,7 @@ private fun MizukiMusicTabSection(
                                     )
                                     Text(
                                         theme.songTitle,
-                                        color = Color.White,
+                                        color = AppColors.text,
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
@@ -886,10 +886,10 @@ private fun MizukiMusicTabSection(
                                 }
                                 IconButton(
                                     onClick = { downloadThemeFile(theme.playableUrl, theme.songTitle) { downloadStatus = it } },
-                                    modifier = Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f))
-                                        .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
+                                    modifier = Modifier.size(34.dp).clip(CircleShape).background(AppColors.text.copy(alpha = 0.08f))
+                                        .border(1.dp, AppColors.text.copy(alpha = 0.12f), CircleShape),
                                 ) {
-                                    Icon(Icons.Default.Download, "Download", tint = Color.White, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.Download, "Download", tint = AppColors.text, modifier = Modifier.size(16.dp))
                                 }
                             }
                         }
@@ -1901,14 +1901,14 @@ private enum class MizukiInfoTab(val label: String) {
 }
 
 private object MizukiInfoTokens {
-    val Oled = Color.Black
+    val Oled: Color get() = AppColors.background
     val Amber = Color(0xFFF59E0B)
     val AmberLight = Color(0xFFFBBF24)
-    val Primary = Color.White
-    val Secondary = Color(0xFF94A3B8)
-    val Muted = Color(0xFF64748B)
-    val Border = Color.White.copy(alpha = 0.14f)
-    val Card = Color(0xFF14161E).copy(alpha = 0.65f)
+    val Primary: Color get() = AppColors.text
+    val Secondary: Color get() = AppColors.textMuted
+    val Muted: Color get() = AppColors.textDim
+    val Border: Color get() = AppColors.text.copy(alpha = 0.14f)
+    val Card: Color get() = AppColors.surface.copy(alpha = 0.72f)
 }
 
 private fun Modifier.mizukiInfoGlass(
@@ -1924,7 +1924,7 @@ private fun Modifier.mizukiInfoGlass(
                     if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f)
                     else MizukiInfoTokens.Card,
                 ),
-                HazeTint(Color.White.copy(alpha = if (active) 0.09f else 0.045f)),
+                HazeTint(AppColors.text.copy(alpha = if (active) 0.09f else 0.045f)),
             ),
             blurRadius = 28.dp,
             noiseFactor = 0.025f,
@@ -1933,9 +1933,9 @@ private fun Modifier.mizukiInfoGlass(
     .background(
         Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = if (active) 0.12f else 0.08f),
+                AppColors.text.copy(alpha = if (active) 0.12f else 0.08f),
                 if (active) MizukiInfoTokens.Amber.copy(alpha = 0.10f)
-                else Color(0xFF101219).copy(alpha = 0.72f),
+                else AppColors.surface.copy(alpha = 0.72f),
             ),
         ),
     )
@@ -2018,7 +2018,7 @@ private fun MizukiAnimeInfoLayout(
     if (showRangeSheet) {
         ModalBottomSheet(
             onDismissRequest = { showRangeSheet = false },
-            containerColor = Color(0xF20E1018),
+            containerColor = AppColors.surface.copy(alpha = 0.97f),
             scrimColor = Color.Black.copy(alpha = 0.62f),
             dragHandle = { BottomSheetDefaults.DragHandle(color = MizukiInfoTokens.Muted) },
         ) {
@@ -2029,11 +2029,11 @@ private fun MizukiAnimeInfoLayout(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Jump to episodes", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("Jump to episodes", color = AppColors.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                         Text("$totalEpisodes episodes", color = MizukiInfoTokens.Secondary, fontSize = 13.sp)
                     }
                     IconButton(onClick = { showRangeSheet = false }) {
-                        Icon(Icons.Default.Close, "Close", tint = Color.White)
+                        Icon(Icons.Default.Close, "Close", tint = AppColors.text)
                     }
                 }
                 OutlinedTextField(
@@ -2050,12 +2050,12 @@ private fun MizukiAnimeInfoLayout(
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedBorderColor = Color.White.copy(alpha = 0.30f),
+                        focusedTextColor = AppColors.text,
+                        unfocusedTextColor = AppColors.text,
+                        focusedBorderColor = AppColors.text.copy(alpha = 0.30f),
                         unfocusedBorderColor = MizukiInfoTokens.Border,
-                        focusedContainerColor = Color.White.copy(alpha = 0.06f),
-                        unfocusedContainerColor = Color.White.copy(alpha = 0.06f),
+                        focusedContainerColor = AppColors.text.copy(alpha = 0.06f),
+                        unfocusedContainerColor = AppColors.text.copy(alpha = 0.06f),
                     ),
                 )
                 FlowRow(
@@ -2070,17 +2070,17 @@ private fun MizukiAnimeInfoLayout(
                         Row(
                             Modifier.weight(1f).heightIn(min = 52.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(if (selected) Color.White else Color.White.copy(alpha = 0.06f))
-                                .border(1.dp, if (selected) Color.White else MizukiInfoTokens.Border, RoundedCornerShape(14.dp))
+                                .background(if (selected) AppColors.text else AppColors.text.copy(alpha = 0.06f))
+                                .border(1.dp, if (selected) AppColors.text else MizukiInfoTokens.Border, RoundedCornerShape(14.dp))
                                 .clickable { rangeStart = start },
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (selected) Icon(Icons.Default.Check, "Selected", tint = Color.Black, modifier = Modifier.size(16.dp))
+                            if (selected) Icon(Icons.Default.Check, "Selected", tint = AppColors.background, modifier = Modifier.size(16.dp))
                             if (selected) Spacer(Modifier.width(5.dp))
                             Text(
                                 "$start–$end",
-                                color = if (selected) Color.Black else Color.White,
+                                color = if (selected) AppColors.background else AppColors.text,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -2091,7 +2091,7 @@ private fun MizukiAnimeInfoLayout(
                     onClick = { showRangeSheet = false },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.text, contentColor = AppColors.background),
                 ) { Text("Apply range", fontWeight = FontWeight.Bold) }
             }
         }
@@ -2115,8 +2115,8 @@ private fun MizukiAnimeInfoLayout(
                             Modifier.fillMaxSize().background(
                                 Brush.verticalGradient(
                                     0f to Color.Black.copy(alpha = 0.18f),
-                                    0.55f to Color.Black.copy(alpha = 0.48f),
-                                    1f to Color.Black,
+                                    0.55f to MizukiInfoTokens.Oled.copy(alpha = 0.48f),
+                                    1f to MizukiInfoTokens.Oled,
                                 ),
                             ),
                         )
@@ -2167,7 +2167,7 @@ private fun MizukiAnimeInfoLayout(
                             Column(Modifier.weight(1f).padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
                                     anime.resolveDisplayTitle(),
-                                    color = Color.White,
+                                    color = AppColors.text,
                                     fontSize = if (isDesktop) 34.sp else 22.sp,
                                     lineHeight = if (isDesktop) 40.sp else 27.sp,
                                     fontWeight = FontWeight.ExtraBold,
@@ -2220,7 +2220,7 @@ private fun MizukiAnimeInfoLayout(
                     MizukiInfoTab.Overview -> {
                         item {
                             MizukiInfoSectionContainer(contentWidth, sidePadding) {
-                                Text("Storyline", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                Text("Storyline", color = AppColors.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     stripHtmlTags(anime.description).ifBlank { "No synopsis is available yet." },
@@ -2238,15 +2238,15 @@ private fun MizukiAnimeInfoLayout(
                         if (anime.genres.isNotEmpty()) {
                             item {
                                 Column(Modifier.fillMaxWidth().widthIn(max = contentWidth).padding(horizontal = sidePadding)) {
-                                    Text("Genres", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                    Text("Genres", color = AppColors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                     Spacer(Modifier.height(8.dp))
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         anime.genres.forEach { genre ->
                                             Text(
                                                 genre,
-                                                color = Color.White,
+                                                color = AppColors.text,
                                                 fontSize = 12.sp,
-                                                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color.White.copy(alpha = 0.08f))
+                                                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(AppColors.text.copy(alpha = 0.08f))
                                                     .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
                                                     .clickable { onGenreClick(genre) }.padding(horizontal = 12.dp, vertical = 7.dp),
                                             )
@@ -2270,7 +2270,7 @@ private fun MizukiAnimeInfoLayout(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Text("Openings & Endings", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                        Text("Openings & Endings", color = AppColors.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                                         TextButton(onClick = { selectedTab = MizukiInfoTab.Music }, contentPadding = PaddingValues(0.dp)) {
                                             Text("View all", color = MizukiInfoTokens.AmberLight, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                         }
@@ -2289,14 +2289,14 @@ private fun MizukiAnimeInfoLayout(
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                                     Box(
                                                         Modifier.size(38.dp).clip(CircleShape)
-                                                            .background(Color.White.copy(alpha = 0.08f)),
+                                                            .background(AppColors.text.copy(alpha = 0.08f)),
                                                         contentAlignment = Alignment.Center,
                                                     ) {
-                                                        Icon(Icons.Default.MusicNote, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                                        Icon(Icons.Default.MusicNote, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
                                                     }
                                                     Column(Modifier.weight(1f)) {
                                                         Text(theme.displayType, color = MizukiInfoTokens.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                                                        Text(theme.songTitle, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        Text(theme.songTitle, color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                         if (theme.artists.isNotEmpty()) {
                                                             Text(theme.artists.joinToString(), color = MizukiInfoTokens.Secondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                         }
@@ -2317,7 +2317,7 @@ private fun MizukiAnimeInfoLayout(
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 ExtensionMappingChip(state.extensionMappingStatus, state.extensionMappedTitle, onExtensionChipClick)
-                                Text("Episodes", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                Text("Episodes", color = AppColors.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                                 if (isDesktop) {
                                     Row(
                                         Modifier.fillMaxWidth().height(50.dp),
@@ -2333,13 +2333,13 @@ private fun MizukiAnimeInfoLayout(
                                             Column {
                                                 Text(
                                                     "Episodes $rangeStart – ${(rangeStart + 99).coerceAtMost(totalEpisodes)}",
-                                                    color = Color.White,
+                                                    color = AppColors.text,
                                                     fontSize = 13.5.sp,
                                                     fontWeight = FontWeight.Bold,
                                                 )
                                                 Text("$totalEpisodes total · Released ${state.episodes.size}", color = MizukiInfoTokens.Secondary, fontSize = 10.5.sp)
                                             }
-                                            Icon(Icons.Default.KeyboardArrowDown, "Select episode range", tint = Color.White, modifier = Modifier.size(19.dp))
+                                            Icon(Icons.Default.KeyboardArrowDown, "Select episode range", tint = AppColors.text, modifier = Modifier.size(19.dp))
                                         }
                                         OutlinedTextField(
                                             value = episodeSearch,
@@ -2356,13 +2356,13 @@ private fun MizukiAnimeInfoLayout(
                                             enabled = state.episodes.isNotEmpty(),
                                             shape = RoundedCornerShape(16.dp),
                                             border = BorderStroke(1.dp, MizukiInfoTokens.Border),
-                                            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White.copy(alpha = 0.08f)),
+                                            colors = ButtonDefaults.outlinedButtonColors(containerColor = AppColors.text.copy(alpha = 0.08f)),
                                             modifier = Modifier.fillMaxHeight(),
                                             contentPadding = PaddingValues(horizontal = 18.dp),
                                         ) {
-                                            Icon(Icons.Default.Download, null, Modifier.size(17.dp), tint = Color.White)
+                                            Icon(Icons.Default.Download, null, Modifier.size(17.dp), tint = AppColors.text)
                                             Spacer(Modifier.width(8.dp))
-                                            Text("Batch download", color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Batch download", color = AppColors.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                 } else {
@@ -2374,13 +2374,13 @@ private fun MizukiAnimeInfoLayout(
                                         Column(Modifier.weight(1f)) {
                                             Text(
                                                 "Episodes $rangeStart – ${(rangeStart + 99).coerceAtMost(totalEpisodes)}",
-                                                color = Color.White,
+                                                color = AppColors.text,
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold,
                                             )
                                             Text("$totalEpisodes episodes · Released ${state.episodes.size}", color = MizukiInfoTokens.Secondary, fontSize = 11.sp)
                                         }
-                                        Icon(Icons.Default.KeyboardArrowDown, "Select episode range", tint = Color.White)
+                                        Icon(Icons.Default.KeyboardArrowDown, "Select episode range", tint = AppColors.text)
                                     }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                         OutlinedButton(
@@ -2389,9 +2389,9 @@ private fun MizukiAnimeInfoLayout(
                                             shape = RoundedCornerShape(999.dp),
                                             border = BorderStroke(1.dp, MizukiInfoTokens.Border),
                                         ) {
-                                            Icon(Icons.Default.Download, null, Modifier.size(17.dp), tint = Color.White)
+                                            Icon(Icons.Default.Download, null, Modifier.size(17.dp), tint = AppColors.text)
                                             Spacer(Modifier.width(7.dp))
-                                            Text("Batch download", color = Color.White)
+                                            Text("Batch download", color = AppColors.text)
                                         }
                                     }
                                     OutlinedTextField(
@@ -2457,7 +2457,7 @@ private fun MizukiAnimeInfoLayout(
                                 Modifier.fillMaxWidth().widthIn(max = contentWidth).padding(horizontal = sidePadding),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Text("Download episodes", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                Text("Download episodes", color = AppColors.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                                 Text(
                                     "Choose any episode below, or configure several episodes together.",
                                     color = MizukiInfoTokens.Secondary,
@@ -2484,7 +2484,7 @@ private fun MizukiAnimeInfoLayout(
                                             enabled = state.episodes.isNotEmpty(),
                                             modifier = Modifier.fillMaxHeight(),
                                             shape = RoundedCornerShape(16.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.text, contentColor = AppColors.background),
                                             contentPadding = PaddingValues(horizontal = 20.dp),
                                         ) {
                                             Icon(Icons.Default.Download, null, Modifier.size(18.dp))
@@ -2498,7 +2498,7 @@ private fun MizukiAnimeInfoLayout(
                                         enabled = state.episodes.isNotEmpty(),
                                         modifier = Modifier.fillMaxWidth().height(52.dp),
                                         shape = RoundedCornerShape(16.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.text, contentColor = AppColors.background),
                                     ) {
                                         Icon(Icons.Default.Download, null, Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
@@ -2568,7 +2568,7 @@ private fun MizukiInfoCircleButton(
     IconButton(
         onClick = onClick,
         modifier = Modifier.size(44.dp).mizukiInfoGlass(hazeState, CircleShape),
-    ) { Icon(icon, description, tint = Color.White, modifier = Modifier.size(20.dp)) }
+    ) { Icon(icon, description, tint = AppColors.text, modifier = Modifier.size(20.dp)) }
 }
 
 private data class ResolvedContinueTarget(
@@ -2907,7 +2907,7 @@ private fun MizukiInfoEpisodeRow(
     ) {
         Box(
             Modifier.size(112.dp, 68.dp).clip(RoundedCornerShape(12.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp)),
+                .border(1.dp, AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(12.dp)),
         ) {
             AsyncImage(
                 model = episode.thumbnail?.takeIf { it.isNotBlank() } ?: fallbackThumbnail,
@@ -2917,13 +2917,13 @@ private fun MizukiInfoEpisodeRow(
             )
             Text(
                 episode.number.toString().padStart(2, '0'),
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.ExtraBold,
                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                 modifier = Modifier.align(Alignment.BottomStart).padding(4.dp)
                     .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(6.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(6.dp))
+                    .border(1.dp, AppColors.text.copy(alpha = 0.20f), RoundedCornerShape(6.dp))
                     .padding(horizontal = 5.dp, vertical = 1.5.dp),
             )
         }
@@ -2932,7 +2932,7 @@ private fun MizukiInfoEpisodeRow(
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Episode ${episode.number}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Episode ${episode.number}", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text(
                     episode.resolvedTitle(),
                     color = MizukiInfoTokens.Secondary,
@@ -2961,7 +2961,7 @@ private fun MizukiInfoEpisodeRow(
                         progress = { progressValue },
                         modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(999.dp)),
                         color = MizukiInfoTokens.Amber,
-                        trackColor = Color.White.copy(alpha = 0.12f),
+                        trackColor = AppColors.text.copy(alpha = 0.12f),
                     )
                 }
             } else {
@@ -2986,12 +2986,12 @@ private fun MizukiInfoEpisodeRow(
         ) {
             Box(
                 Modifier.size(34.dp).clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.10f))
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                    .background(AppColors.text.copy(alpha = 0.10f))
+                    .border(1.dp, AppColors.text.copy(alpha = 0.16f), CircleShape)
                     .clickable(onClick = onPlay),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Default.PlayArrow, "Play episode ${episode.number}", tint = Color.White, modifier = Modifier.size(17.dp))
+                Icon(Icons.Default.PlayArrow, "Play episode ${episode.number}", tint = AppColors.text, modifier = Modifier.size(17.dp))
             }
             Spacer(Modifier.height(6.dp))
             Box(
@@ -3021,7 +3021,7 @@ private fun MizukiInfoDetails(
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Details", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text("Details", color = AppColors.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Text("Complete anime metadata & production details", color = MizukiInfoTokens.Secondary, fontSize = 12.5.sp)
         }
 
@@ -3048,21 +3048,21 @@ private fun MizukiInfoDetails(
             anime.favourites?.takeIf { it > 0 }?.let { favs ->
                 Row(
                     Modifier.clip(RoundedCornerShape(999.dp))
-                        .background(Color.White.copy(alpha = 0.08f))
+                        .background(AppColors.text.copy(alpha = 0.08f))
                         .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Icon(Icons.Default.Favorite, null, tint = Color.Red.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
-                    Text("$favs", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("$favs", color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Text("Favorites", color = MizukiInfoTokens.Muted, fontSize = 11.sp)
                 }
             }
             anime.source?.takeIf { it.isNotBlank() }?.let { src ->
                 Row(
                     Modifier.clip(RoundedCornerShape(999.dp))
-                        .background(Color.White.copy(alpha = 0.06f))
+                        .background(AppColors.text.copy(alpha = 0.06f))
                         .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -3116,7 +3116,7 @@ private fun MizukiInfoDetails(
                         Text(label, color = MizukiInfoTokens.Muted, fontSize = 10.5.sp, maxLines = 1)
                         Text(
                             value,
-                            color = Color.White,
+                            color = AppColors.text,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -3140,7 +3140,7 @@ private fun MizukiInfoDetails(
                         Modifier.fillMaxWidth().mizukiInfoGlass(hazeState).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("Synopsis", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text("Synopsis", color = AppColors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text(
                             fullDescription,
                             color = MizukiInfoTokens.Secondary,
@@ -3153,14 +3153,14 @@ private fun MizukiInfoDetails(
                             Modifier.fillMaxWidth().mizukiInfoGlass(hazeState).padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Text("Genres", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text("Genres", color = AppColors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 anime.genres.forEach { genre ->
                                     Text(
                                         genre,
-                                        color = Color.White,
+                                        color = AppColors.text,
                                         fontSize = 12.sp,
-                                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color.White.copy(alpha = 0.08f))
+                                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(AppColors.text.copy(alpha = 0.08f))
                                             .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
                                             .clickable { onGenreClick(genre) }.padding(horizontal = 12.dp, vertical = 7.dp),
                                     )
@@ -3203,7 +3203,7 @@ private fun MizukiInfoDetails(
                 Modifier.fillMaxWidth().mizukiInfoGlass(hazeState).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Synopsis", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Synopsis", color = AppColors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text(
                     fullDescription,
                     color = MizukiInfoTokens.Secondary,
@@ -3216,14 +3216,14 @@ private fun MizukiInfoDetails(
                     Modifier.fillMaxWidth().mizukiInfoGlass(hazeState).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("Genres", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("Genres", color = AppColors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         anime.genres.forEach { genre ->
                             Text(
                                 genre,
-                                color = Color.White,
+                                color = AppColors.text,
                                 fontSize = 12.sp,
-                                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color.White.copy(alpha = 0.08f))
+                                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(AppColors.text.copy(alpha = 0.08f))
                                     .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
                                     .clickable { onGenreClick(genre) }.padding(horizontal = 12.dp, vertical = 7.dp),
                             )
@@ -3260,11 +3260,11 @@ private fun MizukiInfoDetails(
 @Composable
 private fun MizukiInfoKeyValueCard(hazeState: HazeState, title: String, rows: List<Pair<String, String>>) {
     Column(Modifier.fillMaxWidth().mizukiInfoGlass(hazeState).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = AppColors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         rows.forEach { (key, value) ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(key, color = MizukiInfoTokens.Muted, fontSize = 12.sp, modifier = Modifier.width(72.dp))
-                Text(value, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(value, color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -3272,12 +3272,12 @@ private fun MizukiInfoKeyValueCard(hazeState: HazeState, title: String, rows: Li
 
 @Composable
 private fun mizukiInfoTextFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = Color.White,
-    unfocusedTextColor = Color.White,
-    focusedBorderColor = Color.White.copy(alpha = 0.30f),
+    focusedTextColor = AppColors.text,
+    unfocusedTextColor = AppColors.text,
+    focusedBorderColor = AppColors.text.copy(alpha = 0.30f),
     unfocusedBorderColor = MizukiInfoTokens.Border,
-    focusedContainerColor = Color.White.copy(alpha = 0.06f),
-    unfocusedContainerColor = Color.White.copy(alpha = 0.06f),
+    focusedContainerColor = AppColors.text.copy(alpha = 0.06f),
+    unfocusedContainerColor = AppColors.text.copy(alpha = 0.06f),
     focusedLeadingIconColor = MizukiInfoTokens.Secondary,
     unfocusedLeadingIconColor = MizukiInfoTokens.Secondary,
     focusedPlaceholderColor = MizukiInfoTokens.Muted,
@@ -3295,12 +3295,12 @@ private fun WatchlistDropdownIcon(
 
     IconButton(onClick = { showSheet = true }, modifier = modifier) {
         if (state.isUpdatingWatchlist) {
-            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = AppColors.text, strokeWidth = 2.dp)
         } else {
             Icon(
                 if (state.inWatchlist) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                 contentDescription = "Watchlist",
-                tint = Color.White
+                tint = AppColors.text
             )
         }
     }
@@ -3436,7 +3436,7 @@ private fun SeasonBatchPickerDialog(
         containerColor = Color(0xF20E1018),
         scrimColor = Color.Black.copy(alpha = 0.68f),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.28f)) },
+        dragHandle = { BottomSheetDefaults.DragHandle(color = AppColors.text.copy(alpha = 0.28f)) },
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -3444,14 +3444,14 @@ private fun SeasonBatchPickerDialog(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Batch download", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("Batch download", color = AppColors.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Text(
                         "Choose up to ${com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES} episodes",
                         color = MizukiInfoTokens.Secondary,
                         fontSize = 12.sp,
                     )
                 }
-                IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close", tint = Color.White) }
+                IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close", tint = AppColors.text) }
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3468,7 +3468,7 @@ private fun SeasonBatchPickerDialog(
                     }
                     Box(
                         Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(999.dp))
-                            .background(if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.055f))
+                            .background(if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else AppColors.text.copy(alpha = 0.055f))
                             .border(1.dp, if (active) MizukiInfoTokens.Amber.copy(alpha = 0.55f) else MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
                             .clickable {
                                 showRangePicker = false
@@ -3482,20 +3482,20 @@ private fun SeasonBatchPickerDialog(
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(label, color = if (active) MizukiInfoTokens.AmberLight else Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        Text(label, color = if (active) MizukiInfoTokens.AmberLight else AppColors.text, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
                 Box(
                     Modifier.weight(1.15f).height(38.dp).clip(RoundedCornerShape(999.dp))
-                        .background(if (showRangePicker) MizukiInfoTokens.Amber.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.055f))
+                        .background(if (showRangePicker) MizukiInfoTokens.Amber.copy(alpha = 0.22f) else AppColors.text.copy(alpha = 0.055f))
                         .border(1.dp, if (showRangePicker) MizukiInfoTokens.Amber else MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
                         .clickable { showRangePicker = !showRangePicker },
                     contentAlignment = Alignment.Center,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Default.Tune, "Range", tint = if (showRangePicker) MizukiInfoTokens.AmberLight else Color.White, modifier = Modifier.size(14.dp))
-                        Text("Range...", color = if (showRangePicker) MizukiInfoTokens.AmberLight else Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        Icon(Icons.Default.Tune, "Range", tint = if (showRangePicker) MizukiInfoTokens.AmberLight else AppColors.text, modifier = Modifier.size(14.dp))
+                        Text("Range...", color = if (showRangePicker) MizukiInfoTokens.AmberLight else AppColors.text, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -3559,7 +3559,7 @@ private fun SeasonBatchPickerDialog(
                                 val isChunkSelected = sortedEpisodes.filter { it.number in start..end }.all { it.number in selectedNumbers }
                                 Box(
                                     Modifier.height(30.dp).clip(RoundedCornerShape(8.dp))
-                                        .background(if (isChunkSelected) MizukiInfoTokens.Amber.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.06f))
+                                        .background(if (isChunkSelected) MizukiInfoTokens.Amber.copy(alpha = 0.25f) else AppColors.text.copy(alpha = 0.06f))
                                         .border(1.dp, if (isChunkSelected) MizukiInfoTokens.Amber else MizukiInfoTokens.Border, RoundedCornerShape(8.dp))
                                         .clickable {
                                             rangeFromText = start.toString()
@@ -3570,7 +3570,7 @@ private fun SeasonBatchPickerDialog(
                                 ) {
                                     Text(
                                         "Ep $start–$end",
-                                        color = if (isChunkSelected) MizukiInfoTokens.AmberLight else Color.White,
+                                        color = if (isChunkSelected) MizukiInfoTokens.AmberLight else AppColors.text,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                     )
@@ -3624,18 +3624,18 @@ private fun SeasonBatchPickerDialog(
                     ) {
                         Box(
                             Modifier.size(22.dp).clip(CircleShape)
-                                .background(if (checked) MizukiInfoTokens.Amber else Color.White.copy(alpha = 0.06f))
-                                .border(1.5.dp, if (checked) MizukiInfoTokens.AmberLight else Color.White.copy(alpha = 0.25f), CircleShape),
+                                .background(if (checked) MizukiInfoTokens.Amber else AppColors.text.copy(alpha = 0.06f))
+                                .border(1.5.dp, if (checked) MizukiInfoTokens.AmberLight else AppColors.text.copy(alpha = 0.25f), CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (checked) Icon(Icons.Default.Check, "Selected", tint = Color.Black, modifier = Modifier.size(14.dp))
                         }
                         Column(Modifier.weight(1f)) {
-                            Text("Episode ${episode.number}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("Episode ${episode.number}", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             Text(episode.resolvedTitle(), color = MizukiInfoTokens.Secondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
+                    HorizontalDivider(color = AppColors.text.copy(alpha = 0.06f))
                 }
             }
 
@@ -3645,12 +3645,12 @@ private fun SeasonBatchPickerDialog(
                     val active = preferDub == dub
                     Box(
                         Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(14.dp))
-                            .background(if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.055f))
+                            .background(if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else AppColors.text.copy(alpha = 0.055f))
                             .border(1.dp, if (active) MizukiInfoTokens.Amber.copy(alpha = 0.55f) else MizukiInfoTokens.Border, RoundedCornerShape(14.dp))
                             .then(if (!dub || dubSupported) Modifier.clickable { preferDub = dub } else Modifier)
                             .alpha(if (!dub || dubSupported) 1f else 0.35f),
                         contentAlignment = Alignment.Center,
-                    ) { Text(label, color = if (active) MizukiInfoTokens.AmberLight else Color.White, fontWeight = FontWeight.Bold) }
+                    ) { Text(label, color = if (active) MizukiInfoTokens.AmberLight else AppColors.text, fontWeight = FontWeight.Bold) }
                 }
             }
 
@@ -3668,14 +3668,14 @@ private fun SeasonBatchPickerDialog(
                         val active = server.id.equals(selectedServer, ignoreCase = true)
                         Box(
                             Modifier.height(38.dp).clip(RoundedCornerShape(12.dp))
-                                .background(if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.055f))
+                                .background(if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else AppColors.text.copy(alpha = 0.055f))
                                 .border(1.dp, if (active) MizukiInfoTokens.Amber.copy(alpha = 0.55f) else MizukiInfoTokens.Border, RoundedCornerShape(12.dp))
                                 .clickable { selectedServer = server.id }.padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 server.displayName,
-                                color = if (active) MizukiInfoTokens.AmberLight else Color.White,
+                                color = if (active) MizukiInfoTokens.AmberLight else AppColors.text,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -3686,7 +3686,7 @@ private fun SeasonBatchPickerDialog(
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TextButton(onClick = { focusManager.safeClearFocus(force = true); onDismiss() }) {
-                    Text("Cancel", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Cancel", color = AppColors.text, fontWeight = FontWeight.Bold)
                 }
                 Button(
                     enabled = selectedEpisodes.isNotEmpty(),
@@ -3694,10 +3694,10 @@ private fun SeasonBatchPickerDialog(
                     modifier = Modifier.weight(1f).height(50.dp),
                     shape = RoundedCornerShape(999.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.White,
-                        contentColor = Color.Black,
-                        disabledContainerColor = Color.White.copy(alpha = 0.2f),
-                        disabledContentColor = Color.White.copy(alpha = 0.4f),
+                        containerColor = AppColors.text,
+                        contentColor = AppColors.background,
+                        disabledContainerColor = AppColors.text.copy(alpha = 0.2f),
+                        disabledContentColor = AppColors.text.copy(alpha = 0.4f),
                     ),
                 ) {
                     Text(
@@ -3729,7 +3729,7 @@ private fun ExtensionMappingChip(
         modifier = Modifier
             .wrapContentWidth()
             .clip(RoundedCornerShape(999.dp))
-            .background(Color.White.copy(alpha = 0.055f))
+            .background(AppColors.text.copy(alpha = 0.055f))
             .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 6.dp),

@@ -81,8 +81,8 @@ private val AiBubble      = Color(0xFF1A1A2E)
 private val AiBubbleBorder = Color(0xFF9B59B6).copy(alpha = 0.5f)
 private val TextPrimary   = Color(0xFFF0F0F0)
 private val TextSecondary = Color(0xFF8A8A9A)
-private val Surface       = Color(0xFF0D0D1A)
-private val TopBarBg      = Color(0xFF0D0D1A).copy(alpha = 0.95f)
+private val Surface       = AppColors.surface
+private val TopBarBg      = AppColors.surface.copy(alpha = 0.95f)
 
 // ── Screen ────────────────────────────────────────────────────────────────────
 

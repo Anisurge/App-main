@@ -389,7 +389,7 @@ private fun ProfileStatPill(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xA6161926))
+            .background(AppColors.surfaceVariant.copy(alpha = 0.65f))
             .border(0.5.dp, AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.Start,
@@ -423,7 +423,7 @@ private fun ProfileStatsRow(member: ChatMemberProfile) {
                 Brush.verticalGradient(
                     listOf(
                         accent.copy(alpha = 0.22f),
-                        Color(0xFF141420),
+                        AppColors.surfaceVariant,
                     ),
                 ),
             )
@@ -510,7 +510,7 @@ private fun ProfileAboutBlock(member: ChatMemberProfile) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xFF14141F))
+            .background(AppColors.surfaceVariant)
             .border(1.dp, AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -671,7 +671,7 @@ private fun ProfileWatchlistTile(
         modifier = modifier
             .height(70.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xA6161926))
+            .background(AppColors.surfaceVariant.copy(alpha = 0.65f))
             .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(8.dp),

@@ -189,23 +189,23 @@ private fun deepLinkChatLog(message: String) {
 }
 
 // ── Apple iMessage Design Palette ────────────────────────────────────────────────
-private val ChatBg = Color(0xFF000000)
-private val ChatBgMid = Color(0xFF000000)
-private val ChatBgDeep = Color(0xFF000000)
-private val ChatSurface = Color(0xFF1C1C1E)
+private val ChatBg = AppColors.background
+private val ChatBgMid = AppColors.background
+private val ChatBgDeep = AppColors.background
+private val ChatSurface = AppColors.surfaceVariant
 private val ChatSurfaceElevated = Color(0xFF2C2C2E)
-private val ChatComposerBar = Color(0xF21C1C1E)
+private val ChatComposerBar = AppColors.surfaceVariant.copy(alpha = 0.95f)
 /** Own messages — Apple System Blue (#007AFF) */
 private val ChatBubbleMine = Color(0xFF007AFF)
 private val ChatBubbleMineDeep = Color(0xFF0071E3)
 private val ChatBubbleMineGlass = SolidColor(Color(0xFF007AFF))
 /** Others — Apple dark gray container (#2C2C2E) */
 private val ChatBubbleOther = Color(0xFF2C2C2E)
-private val ChatBubbleOtherSoft = Color(0xFF242426)
+private val ChatBubbleOtherSoft = AppColors.surfaceVariant
 private val ChatBubbleOtherGlass = SolidColor(Color(0xFF2C2C2E))
 private val ChatBrand = Color(0xFF0A84FF)
 private val ChatBrandDeep = Color(0xFF0071E3)
-private val ChatHairline = Color(0x26FFFFFF)
+private val ChatHairline = AppColors.text.copy(alpha = 0.15f)
 private val ChatOnline = Color(0xFF30D158)
 private val ChatConnecting = Color(0xFFFFD60A)
 private val ChatOffline = Color(0xFF8E8E93)
@@ -1763,7 +1763,7 @@ private fun ChatOnlineMemberRow(
                     .size(9.dp)
                     .clip(CircleShape)
                     .background(Color(0xFF10B981))
-                    .border(1.5.dp, Color(0xFF0B0C10), CircleShape),
+                    .border(1.5.dp, AppColors.surface, CircleShape),
             )
         }
         Column(Modifier.weight(1f)) {
@@ -1802,27 +1802,27 @@ private val ChatWallpaperPresets = listOf(
     ChatWallpaperPreset(
         "midnight",
         "Midnight",
-        listOf(Color(0xFF0B1020), Color(0xFF1A2744), Color(0xFF0A0E18)),
+        listOf(AppColors.surfaceVariant, Color(0xFF1A2744), AppColors.surface),
     ),
     ChatWallpaperPreset(
         "ember",
         "Ember",
-        listOf(Color(0xFF2A0E0E), Color(0xFF6B1D1D), Color(0xFF1A0A08)),
+        listOf(AppColors.surfaceVariant, Color(0xFF6B1D1D), AppColors.surface),
     ),
     ChatWallpaperPreset(
         "aurora",
         "Aurora",
-        listOf(Color(0xFF0A1F1A), Color(0xFF1B3B4A), Color(0xFF2A1A3A)),
+        listOf(AppColors.surfaceVariant, Color(0xFF1B3B4A), Color(0xFF2A1A3A)),
     ),
     ChatWallpaperPreset(
         "slate",
         "Slate",
-        listOf(Color(0xFF14161C), Color(0xFF2A2F3A), Color(0xFF0E1014)),
+        listOf(AppColors.surfaceVariant, Color(0xFF2A2F3A), AppColors.surface),
     ),
     ChatWallpaperPreset(
         "violet",
         "Violet",
-        listOf(Color(0xFF1A0F28), Color(0xFF3D1F5C), Color(0xFF120A1C)),
+        listOf(AppColors.surfaceVariant, Color(0xFF3D1F5C), AppColors.surfaceVariant),
     ),
 )
 
@@ -2067,7 +2067,7 @@ private fun ChatWallpaperSheet(
                                     .clip(RoundedCornerShape(12.dp))
                                     .then(
                                         if (preset.id == "default") {
-                                            Modifier.background(Color(0xFF1A1A24))
+                                            Modifier.background(AppColors.surfaceVariant)
                                         } else {
                                             Modifier.background(Brush.verticalGradient(preset.colors))
                                         },
@@ -3039,7 +3039,7 @@ private fun ChatReportReasonDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xFF16161C))
+                .background(AppColors.surfaceVariant)
                 .border(1.dp, ChatHairline, RoundedCornerShape(20.dp))
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -3182,9 +3182,9 @@ private fun ChatReactionRow(
         reactions.forEach { reaction ->
             val selected = reaction.reactedByMe
             val pillBg = if (selected)
-                Brush.linearGradient(listOf(Color(0xFFF59E0B).copy(alpha = 0.20f), Color(0xFF1C1C22).copy(alpha = 0.90f)))
+                Brush.linearGradient(listOf(Color(0xFFF59E0B).copy(alpha = 0.20f), AppColors.surfaceVariant.copy(alpha = 0.90f)))
             else
-                Brush.linearGradient(listOf(Color(0xFF242430).copy(alpha = 0.92f), Color(0xFF1A1A24).copy(alpha = 0.92f)))
+                Brush.linearGradient(listOf(Color(0xFF242430).copy(alpha = 0.92f), AppColors.surfaceVariant.copy(alpha = 0.92f)))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -3386,7 +3386,7 @@ private fun WhoReactedSheet(
                                         .clip(CircleShape)
                                         .background(
                                             Brush.linearGradient(
-                                                listOf(AppColors.accent.copy(alpha = 0.40f), Color(0xFF1C1C22))
+                                                listOf(AppColors.accent.copy(alpha = 0.40f), AppColors.surfaceVariant)
                                             )
                                         )
                                         .border(1.dp, AppColors.accent.copy(alpha = 0.45f), CircleShape),
@@ -3538,7 +3538,7 @@ private fun WhoReactedSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xF2181824))
+                        .background(AppColors.surfaceVariant.copy(alpha = 0.95f))
                         .border(0.5.dp, AppColors.text.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
                         .clickable(onClick = onDismiss)
                         .padding(vertical = 14.dp),
@@ -3569,7 +3569,7 @@ private fun ReplyComposerBanner(
                 Brush.horizontalGradient(
                     listOf(
                         AppColors.accent.copy(alpha = 0.16f),
-                        Color(0xFF1C1C22).copy(alpha = 0.95f),
+                        AppColors.surfaceVariant.copy(alpha = 0.95f),
                     ),
                 ),
             )
@@ -3743,7 +3743,7 @@ private fun ScrollToLatestButton(
             .clip(containerShape)
             .background(
                 if (unreadCount > 0) AppColors.accent.copy(alpha = 0.94f)
-                else Color(0xE61E1E28)
+                else AppColors.surfaceVariant.copy(alpha = 0.90f)
             )
             .border(
                 1.dp,
@@ -3859,7 +3859,7 @@ private fun MentionJumpPill(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xEE1A1A24))
+            .background(AppColors.surfaceVariant.copy(alpha = 0.93f))
             .border(1.dp, accentColor.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 7.dp),
@@ -4370,8 +4370,8 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
                     append(text.substring(i + 2, end))
                     addStyle(
                         SpanStyle(
-                            color = if (revealSpoilers) AppColors.text else Color(0xFF1C1E2A),
-                            background = if (revealSpoilers) AppColors.text.copy(alpha = 0.14f) else Color(0xFF1C1E2A),
+                            color = if (revealSpoilers) AppColors.text else AppColors.surfaceVariant,
+                            background = if (revealSpoilers) AppColors.text.copy(alpha = 0.14f) else AppColors.surfaceVariant,
                         ),
                         start,
                         length,
@@ -4757,7 +4757,7 @@ private fun AnimePickerResultRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xC9121419))
+            .background(AppColors.surface.copy(alpha = 0.79f))
             .border(1.dp, ChatHairline, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(10.dp),
@@ -4877,8 +4877,8 @@ private fun StaffChatAdminSheet(
         if (selectedTab == 3) onLoadReports()
     }
 
-    val sheetBg = Color(0xFF101014)
-    val cardBg = Color(0xFF1C1C1E)
+    val sheetBg = AppColors.surface
+    val cardBg = AppColors.surfaceVariant
     val gold = Color(0xFFFFD60A)
     val accent = ChatBrand
     val danger = Color(0xFFFF453A)
@@ -4956,7 +4956,7 @@ private fun StaffChatAdminSheet(
                                     .clip(RoundedCornerShape(11.dp))
                                     .background(
                                         Brush.linearGradient(
-                                            listOf(gold.copy(alpha = 0.22f), Color(0xFF1C1C1E))
+                                            listOf(gold.copy(alpha = 0.22f), AppColors.surfaceVariant)
                                         )
                                     )
                                     .border(0.5.dp, gold.copy(alpha = 0.30f), RoundedCornerShape(11.dp)),

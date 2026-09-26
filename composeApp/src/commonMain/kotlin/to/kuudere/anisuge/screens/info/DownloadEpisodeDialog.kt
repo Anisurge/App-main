@@ -593,7 +593,7 @@ fun DownloadEpisodeDialog(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         modifier = Modifier.fillMaxWidth().widthIn(max = 760.dp),
-        containerColor = Color(0xF20E1018),
+        containerColor = AppColors.surface.copy(alpha = 0.95f),
         scrimColor = Color.Black.copy(alpha = 0.68f),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {

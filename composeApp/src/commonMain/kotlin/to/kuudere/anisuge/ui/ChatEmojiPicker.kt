@@ -86,8 +86,8 @@ import com.r3ap3redit.anisurgex.data.models.Sticker
 import com.r3ap3redit.anisurgex.theme.AppColors
 import kotlinx.coroutines.launch
 
-private val PickerSheetBg = Color(0xF20B0C10)
-private val PickerElevatedBg = Color(0xE617191F)
+private val PickerSheetBg = AppColors.surface.copy(alpha = 0.95f)
+private val PickerElevatedBg = AppColors.surfaceVariant.copy(alpha = 0.90f)
 private val PickerBorderColor = AppColors.text.copy(alpha = 0.16f)
 private val AccentGold = Color(0xFFFFB000)
 private val PickerCyan = Color(0xFF54D7FF)
@@ -167,7 +167,7 @@ fun ChatMediaPickerDialog(
                     .clip(sheetShape)
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0xF21B1D22), PickerSheetBg, Color(0xFA050608)),
+                            listOf(AppColors.surfaceVariant.copy(alpha = 0.95f), PickerSheetBg, AppColors.background),
                         ),
                     )
                     .border(0.75.dp, PickerBorderColor, sheetShape)
@@ -329,7 +329,7 @@ fun ChatMediaPickerDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xFF141422))
+                            .background(AppColors.surfaceVariant)
                             .border(0.5.dp, AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1112,7 +1112,7 @@ fun CustomizeEmojisDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF101018))
+                        .background(AppColors.surface)
                         .border(0.5.dp, AppColors.text.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
                         .padding(3.dp),
                 ) {
@@ -1155,7 +1155,7 @@ fun CustomizeEmojisDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF10101A))
+                        .background(AppColors.surface)
                         .border(0.5.dp, AppColors.text.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
