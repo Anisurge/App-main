@@ -198,12 +198,6 @@ fun ServersSettingsTab(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shadow(
-                            elevation = 12.dp,
-                            shape = RoundedCornerShape(18.dp),
-                            ambientColor = Color.Black.copy(alpha = 0.50f),
-                            spotColor = Color.Black.copy(alpha = 0.70f),
-                        )
                         .clip(RoundedCornerShape(18.dp))
                         .background(DockFrostCardBrush)
                         .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(18.dp)),

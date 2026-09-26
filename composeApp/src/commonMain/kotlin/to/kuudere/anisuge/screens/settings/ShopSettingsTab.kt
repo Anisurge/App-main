@@ -174,8 +174,6 @@ private fun ShopHeader(
     showPageHeader: Boolean = true,
 ) {
     val isStickers = kind == "sticker"
-    val cardBg = if (AppColors.isDark) Color(0xFF14141F) else AppColors.surface
-    val cardBorder = if (AppColors.isDark) Color.White.copy(alpha = 0.08f) else AppColors.border
     val headerIconColor = if (AppColors.isDark) Color(0xFFEC4899) else AppColors.accent
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -218,8 +216,8 @@ private fun ShopHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(26.dp))
-                .background(cardBg)
-                .border(1.dp, cardBorder, RoundedCornerShape(26.dp))
+                .background(DockFrostCardBrush)
+                .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(26.dp))
                 .padding(16.dp),
         ) {
             Column {
@@ -372,15 +370,13 @@ private fun ShopItemCard(
 ) {
     val canAfford = balance >= item.priceCoins
     val originalPrice = item.priceCoinsOriginal?.takeIf { it > item.priceCoins }
-    val cardBg = if (AppColors.isDark) Color(0xFF14141F) else AppColors.surface
-    val cardBorder = if (AppColors.isDark) Color.White.copy(alpha = 0.08f) else AppColors.border
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(cardBg)
-            .border(1.dp, cardBorder, RoundedCornerShape(24.dp))
+            .background(DockFrostCardBrush)
+            .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(24.dp))
             .padding(14.dp),
     ) {
         Column(

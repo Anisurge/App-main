@@ -184,12 +184,6 @@ fun SessionsTab(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(
-                        elevation = 12.dp,
-                        shape = tvCardShape,
-                        ambientColor = Color.Black.copy(alpha = 0.50f),
-                        spotColor = Color.Black.copy(alpha = 0.75f),
-                    )
                     .clip(tvCardShape)
                     .background(DockFrostCardBrush)
                     .border(1.dp, DockFrostBorderBrush, tvCardShape)
@@ -247,12 +241,6 @@ fun SessionsTab(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(
-                        elevation = 12.dp,
-                        shape = emptyCardShape,
-                        ambientColor = Color.Black.copy(alpha = 0.50f),
-                        spotColor = Color.Black.copy(alpha = 0.75f),
-                    )
                     .clip(emptyCardShape)
                     .background(DockFrostCardBrush)
                     .border(1.dp, DockFrostBorderBrush, emptyCardShape)
@@ -288,6 +276,17 @@ fun SessionsTab(
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
+        }
+
+        if (sessions.isNotEmpty()) {
+            Text(
+                "${sessions.size} signed-in device${if (sessions.size == 1) "" else "s"}",
+                color = AppColors.textMuted,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.4.sp,
+                modifier = Modifier.padding(start = 4.dp),
+            )
         }
 
         sessions.forEach { session ->
@@ -326,6 +325,7 @@ fun SessionsTab(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun SessionDeviceCard(
     session: AuthDeviceSession,
@@ -334,15 +334,11 @@ private fun SessionDeviceCard(
 ) {
     val shape = RoundedCornerShape(20.dp)
     val isTv = sessionLooksLikeTv(session)
+    val deviceIcon = if (isTv) androidx.compose.material.icons.Icons.Rounded.Devices else androidx.compose.material.icons.Icons.Rounded.Devices
+    val green = Color(0xFF34C759)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 12.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.50f),
-                spotColor = Color.Black.copy(alpha = 0.75f),
-            )
             .clip(shape)
             .background(DockFrostCardBrush)
             .border(
@@ -350,10 +346,9 @@ private fun SessionDeviceCard(
                 if (session.current) {
                     Brush.verticalGradient(
                         listOf(
-                            AppColors.accent.copy(alpha = 0.75f),
-                            Color.White.copy(alpha = 0.25f),
-                            Color.White.copy(alpha = 0.08f),
-                            AppColors.accent.copy(alpha = 0.35f),
+                            green.copy(alpha = 0.65f),
+                            AppColors.text.copy(alpha = 0.10f),
+                            green.copy(alpha = 0.30f),
                         ),
                     )
                 } else {
@@ -361,83 +356,111 @@ private fun SessionDeviceCard(
                 },
                 shape,
             )
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                session.deviceName.ifBlank { "Unknown device" },
-                color = AppColors.text,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                modifier = Modifier.weight(1f),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (isTv) {
-                    Text(
-                        "TV",
-                        color = AppColors.accent,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(AppColors.accent.copy(alpha = 0.15f))
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    )
-                }
-                if (session.current) {
-                    Text(
-                        "This device",
-                        color = Color(0xFF34C759),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xFF34C759).copy(alpha = 0.15f))
-                            .border(0.8.dp, Color(0xFF34C759).copy(alpha = 0.30f), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    )
-                }
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background((if (session.current) green else AppColors.accent).copy(alpha = 0.16f))
+                    .border(0.8.dp, (if (session.current) green else AppColors.accent).copy(alpha = 0.40f), RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(deviceIcon, null, tint = if (session.current) green else AppColors.accent, modifier = Modifier.size(22.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    session.deviceName.ifBlank { "Unknown device" },
+                    color = AppColors.text,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                Text(
+                    listOfNotNull(
+                        session.os.ifBlank { "Unknown OS" },
+                        session.appVersion?.takeIf { it.isNotBlank() }?.let { "App $it" },
+                    ).joinToString(" · "),
+                    color = AppColors.textMuted,
+                    fontSize = 12.sp,
+                )
+            }
+            if (session.current) {
+                Text(
+                    "This device",
+                    color = green,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(green.copy(alpha = 0.15f))
+                        .border(0.8.dp, green.copy(alpha = 0.30f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            } else if (isTv) {
+                Text(
+                    "TV",
+                    color = AppColors.accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(AppColors.accent.copy(alpha = 0.15f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
             }
         }
-        Text(session.os.ifBlank { "Unknown OS" }, color = AppColors.textMuted, fontSize = 13.sp)
-        session.appVersion?.takeIf { it.isNotBlank() }?.let {
-            Text("App $it", color = AppColors.textDim, fontSize = 12.sp)
+
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val chips = listOfNotNull(
+                session.locationLabel?.takeIf { it.isNotBlank() },
+                session.ipAddress?.takeIf { it.isNotBlank() }?.let { "IP $it" },
+                "Active ${session.lastSeenAt.take(16).replace('T', ' ')}",
+            )
+            chips.forEach { label ->
+                Text(
+                    label,
+                    color = AppColors.textMuted,
+                    fontSize = 11.5.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(AppColors.text.copy(alpha = 0.06f))
+                        .border(0.5.dp, AppColors.border, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                )
+            }
         }
-        session.locationLabel?.takeIf { it.isNotBlank() }?.let {
-            Text(it, color = AppColors.textMuted, fontSize = 12.sp)
-        }
-        session.ipAddress?.takeIf { it.isNotBlank() }?.let {
-            Text("IP $it", color = AppColors.textDim, fontSize = 11.sp)
-        }
-        Text(
-            "Last active ${session.lastSeenAt.take(16).replace('T', ' ')}",
-            color = AppColors.textDim,
-            fontSize = 11.sp,
-        )
+
         if (!session.current) {
-            TextButton(
-                onClick = onRevoke,
-                enabled = !isRevoking,
+            Row(
                 modifier = Modifier
-                    .align(Alignment.End)
-                    .bouncyClick(enabled = !isRevoking, onClick = onRevoke),
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AppColors.error.copy(alpha = 0.10f))
+                    .border(0.8.dp, AppColors.error.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                    .bouncyClick(enabled = !isRevoking, onClick = onRevoke)
+                    .padding(vertical = 10.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (isRevoking) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = AppColors.error,
-                    )
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AppColors.error)
                 } else {
                     Text(
-                        if (isTv) "Remove TV" else "Remove",
+                        if (isTv) "Remove TV" else "Sign out this device",
                         color = AppColors.error,
                         fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
                     )
                 }
             }
