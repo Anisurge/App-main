@@ -1724,6 +1724,55 @@ private fun AndroidWatchPageLayout(
             uiState.currentServer.equals("megaplay-dub", ignoreCase = true)
     val shareAnimeTitle = uiState.episodeData?.title?.resolveDisplayTitle().orEmpty()
 
+    if (uiState.playbackReportOpen) {
+        // Snapshot once per open so the text doesn't shift while the user is reading/copying it.
+        val reportText = remember { PlaybackReport.build(uiState, activePlayerState, shareAnimeTitle) }
+        var copied by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = viewModel::dismissPlaybackReport,
+            containerColor = MizukiPlayerTokens.Glass,
+            shape = MizukiPlayerTokens.PanelShape,
+            title = { Text("Report a playback problem", color = Color.White, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Sanitized — no links, tokens, or account info. Review it, then copy or send.",
+                        color = MizukiPlayerTokens.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 260.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.Black.copy(alpha = 0.4f))
+                            .border(1.dp, MizukiPlayerTokens.Border, RoundedCornerShape(12.dp))
+                            .verticalScroll(rememberScrollState())
+                            .padding(10.dp),
+                    ) {
+                        Text(reportText, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, lineHeight = 15.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.submitPlaybackReport(reportText) }) {
+                    Text("Send", color = MizukiPlayerTokens.Amber, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        com.r3ap3redit.anisurgex.platform.copyToClipboard(reportText)
+                        copied = true
+                    }) { Text(if (copied) "Copied" else "Copy", color = Color.White) }
+                    TextButton(onClick = viewModel::dismissPlaybackReport) {
+                        Text("Cancel", color = MizukiPlayerTokens.TextSecondary)
+                    }
+                }
+            },
+        )
+    }
+
     if (showMegaplayReportDialog) {
         AlertDialog(
             onDismissRequest = { showMegaplayReportDialog = false },
@@ -1958,6 +2007,7 @@ private fun AndroidWatchPageLayout(
                 onSleepTimerChanged = viewModel::setSleepTimer,
                 onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
                 onPlayExternal = launchExternalPlayer,
+                onReportPlayback = viewModel::openPlaybackReport,
                 onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
             )
         }
@@ -3437,6 +3487,7 @@ fun WatchVideoPlayer(
                     onSleepTimerChanged = viewModel::setSleepTimer,
                     onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
                     onPlayExternal = launchExternalPlayer,
+                onReportPlayback = viewModel::openPlaybackReport,
                     onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
                 )
             }
@@ -3712,6 +3763,7 @@ fun WatchVideoPlayer(
                         onSleepTimerChanged = viewModel::setSleepTimer,
                         onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
                         onPlayExternal = launchExternalPlayer,
+                onReportPlayback = viewModel::openPlaybackReport,
                         onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
                     )
                 }
@@ -3797,6 +3849,7 @@ fun WatchVideoPlayer(
                         onSleepTimerChanged = viewModel::setSleepTimer,
                         onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
                         onPlayExternal = launchExternalPlayer,
+                onReportPlayback = viewModel::openPlaybackReport,
                         onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
                     )
                 }
@@ -5395,6 +5448,7 @@ fun WatchVideoPlayer(
                             onSleepTimerChanged = viewModel::setSleepTimer,
                             onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
                             onPlayExternal = launchExternalPlayer,
+                onReportPlayback = viewModel::openPlaybackReport,
                             onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
                         )
                     }
@@ -5473,6 +5527,7 @@ fun WatchVideoPlayer(
                     onSleepTimerChanged = viewModel::setSleepTimer,
                     onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
                     onPlayExternal = launchExternalPlayer,
+                onReportPlayback = viewModel::openPlaybackReport,
                     onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
                 )
             }

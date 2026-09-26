@@ -162,6 +162,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -405,6 +406,9 @@ fun HomeScreen(
         )
     }
 
+    // Share Home's blur source with Mizuki glass surfaces (tabs, sheets, cards) so mizukiGlass
+    // gets real background blur instead of the flat-gradient fallback.
+    CompositionLocalProvider(LocalMizukiHazeState provides hazeState) {
     BoxWithConstraints(Modifier.fillMaxSize().background(AppleTheme.Black)) {
         val isDesktop = maxWidth >= 800.dp
 
@@ -732,6 +736,7 @@ fun HomeScreen(
                 onDismiss = { showLogoutConfirm = false }
             )
         }
+    }
     }
 }
 

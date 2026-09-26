@@ -136,6 +136,8 @@ fun SettingsOverlay(
     onSleepAfterEpisodeChanged: (Boolean) -> Unit = {},
     onPlayExternal: (() -> Unit)? = null,
     onDownloadSubtitle: ((String?) -> Unit)? = null,
+    /** One-tap "Report a playback problem" — opens the sanitized report dialog. Null hides the row. */
+    onReportPlayback: (() -> Unit)? = null,
 ) {
     var currentPage by remember { mutableStateOf(uiState.initialSettingsPage ?: SettingsMenuPage.MAIN) }
     var isSubtitleSizeDragging by remember { mutableStateOf(false) }
@@ -318,6 +320,14 @@ fun SettingsOverlay(
                                         title = "Player Utilities",
                                         subtitle = "Sync, Subtitle Style, Sleep timer",
                                         onClick = { currentPage = SettingsMenuPage.UTILITIES },
+                                    )
+                                }
+                                onReportPlayback?.let { report ->
+                                    SettingsMenuItem(
+                                        icon = { Icon(Icons.Default.BugReport, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                                        title = "Report a playback problem",
+                                        subtitle = "Copy or send a sanitized diagnostics report",
+                                        onClick = report,
                                     )
                                 }
                                 SettingsMenuItem(
