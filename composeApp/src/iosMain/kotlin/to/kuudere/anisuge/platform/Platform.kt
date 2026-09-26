@@ -18,6 +18,7 @@ import platform.Foundation.NSBundle
 actual val isDesktopPlatform: Boolean = false
 actual val isAndroidPlatform: Boolean = false
 actual val isAndroidTvPlatform: Boolean = false
+actual val usesNativeWindowDecorations: Boolean = false
 
 actual val PlatformName: String = "iOS"
 actual val UpdatePlatform: String = "ios"

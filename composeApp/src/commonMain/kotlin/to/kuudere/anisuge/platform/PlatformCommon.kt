@@ -6,6 +6,13 @@ import okio.Source
 expect val isDesktopPlatform: Boolean
 expect val isAndroidPlatform: Boolean
 expect val isAndroidTvPlatform: Boolean
+
+/**
+ * True when the OS window manager draws the titlebar (minimize / maximize / close).
+ * In-app window chrome (DesktopTitleBar, WindowManagementButtons, drag areas) no-ops
+ * so the native − □ × are not duplicated inside the app.
+ */
+expect val usesNativeWindowDecorations: Boolean
 expect val PlatformName: String
 expect val AppVersion: String
 expect val AppBuildNumber: Int

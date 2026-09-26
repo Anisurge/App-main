@@ -31,6 +31,9 @@ val LocalWindowState = staticCompositionLocalOf<WindowState> {
 actual val isDesktopPlatform: Boolean = true
 actual val isAndroidPlatform: Boolean = false
 actual val isAndroidTvPlatform: Boolean = false
+
+/** OS titlebar draws − □ × — all in-app window chrome must no-op. */
+actual val usesNativeWindowDecorations: Boolean = true
 private val desktopOsName: String = System.getProperty("os.name").lowercase()
 private val desktopArchName: String = System.getProperty("os.arch").lowercase()
 
