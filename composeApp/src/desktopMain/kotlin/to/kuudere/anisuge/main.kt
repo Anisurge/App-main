@@ -99,11 +99,13 @@ fun main() = application {
         exitApplication()
     }
 
-    // Open maximized (fills the screen) with NATIVE OS window decorations — the
-    // system titlebar provides − □ × outside the app, and all in-app window chrome
-    // no-ops via [usesNativeWindowDecorations] (no duplicate buttons anywhere).
+    // Open as a comfortably sized, centred window (a full-screen layout looked oversized) with
+    // NATIVE OS window decorations — the system titlebar provides − □ × outside the app, and all
+    // in-app window chrome no-ops via [usesNativeWindowDecorations]. Users can still maximize.
     val windowState = rememberWindowState(
-        placement = WindowPlacement.Maximized,
+        placement = WindowPlacement.Floating,
+        position = androidx.compose.ui.window.WindowPosition(androidx.compose.ui.Alignment.Center),
+        size = androidx.compose.ui.unit.DpSize(1280.dp, 820.dp),
     )
     Window(
         onCloseRequest = ::exitWithCleanup,
