@@ -1,6 +1,5 @@
 package com.r3ap3redit.anisurgex
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -9,11 +8,6 @@ import com.r3ap3redit.anisurgex.platform.DesktopInputBridge
 import com.r3ap3redit.anisurgex.platform.DesktopMemoryGuard
 import com.r3ap3redit.anisurgex.platform.DesktopResidentMemory
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -118,7 +112,7 @@ fun main() = application {
         undecorated = false,
         // Avoid a bright system chrome flash before Compose paints (Linux AWT).
         transparent = false,
-        icon = painterResource(Res.drawable.logo)
+        icon = painterResource(Res.drawable.logo),
     ) {
         // Paint the AWT content pane dark ASAP so the first frame isn't white.
         try {
@@ -143,25 +137,7 @@ fun main() = application {
             CompositionLocalProvider(
                 LocalDensity provides Density(baseDensity.density * uiScale, baseDensity.fontScale),
             ) {
-                // F11 toggles borderless fullscreen ↔ maximized (native titlebar returns
-                // on maximize, so − □ × stay reachable).
-                Box(
-                    Modifier.onPreviewKeyEvent { e ->
-                        if (e.type == KeyEventType.KeyDown && e.key == Key.F11) {
-                            windowState.placement =
-                                if (windowState.placement == WindowPlacement.Fullscreen) {
-                                    WindowPlacement.Maximized
-                                } else {
-                                    WindowPlacement.Fullscreen
-                                }
-                            true
-                        } else {
-                            false
-                        }
-                    },
-                ) {
-                    App(onAppExit = ::exitWithCleanup)
-                }
+                App(onAppExit = ::exitWithCleanup)
             }
         }
     }
