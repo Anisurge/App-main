@@ -319,6 +319,19 @@ fun WatchScreen(
         }
     }
 
+    // Playback-report confirmation used to only render inside the (often-closed) episode list
+    // panel, so it was invisible when reporting from the top-bar button or the error screen.
+    // Route it through the same always-visible toast host as the other player messages.
+    LaunchedEffect(uiState.reportSnackbar) {
+        uiState.reportSnackbar?.let {
+            snackbarHostState.showAppToast(
+                message = it,
+                kind = if (it.contains("Couldn't", ignoreCase = true)) AppToastKind.Error else AppToastKind.Success,
+            )
+            viewModel.dismissReportSnackbar()
+        }
+    }
+
     val mizukiHazeState = remember { HazeState() }
     MaterialTheme(typography = MizukiPlayerTypography()) {
     CompositionLocalProvider(LocalMizukiHazeState provides mizukiHazeState) {
@@ -3102,14 +3115,8 @@ private fun EpisodeListHeader(
             )
         }
 
-        reportMessage?.let { message ->
-            com.r3ap3redit.anisurgex.ui.AppToastCard(
-                kind = com.r3ap3redit.anisurgex.ui.inferAppToastKind(message),
-                message = message,
-                onDismiss = { onReportMessageDismiss?.invoke() },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        // Playback-report confirmation now surfaces via the screen-level toast host (visible
+        // regardless of whether this panel is open) instead of only here.
     }
 }
 
