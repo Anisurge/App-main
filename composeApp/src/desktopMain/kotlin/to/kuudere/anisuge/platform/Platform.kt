@@ -90,7 +90,20 @@ actual fun LockScreenOrientation(mode: ScreenOrientationMode) {
 
 @Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
-    // Desktop has no native back gesture that requires interception like Android
+    val dispatcher = LocalAppBackDispatcher.current ?: return
+    val currentEnabled by androidx.compose.runtime.rememberUpdatedState(enabled)
+    val currentOnBack by androidx.compose.runtime.rememberUpdatedState(onBack)
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(dispatcher, lifecycleOwner) {
+        val unregister = dispatcher.register(
+            enabled = {
+                currentEnabled && lifecycleOwner.lifecycle.currentState
+                    .isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+            },
+            onBack = { currentOnBack() },
+        )
+        onDispose { unregister() }
+    }
 }
 
 @Composable

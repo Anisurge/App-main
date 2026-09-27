@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.getValue
@@ -25,7 +24,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -38,9 +36,8 @@ import androidx.compose.ui.unit.dp
  * Clickable that participates in D-pad / keyboard focus on all platforms.
  *
  * - Focus ring + lift scale while focused (10-foot readability).
- * - OK / Enter / DPAD_CENTER activates on a single KeyDown.
- * - Apply [focusRequester] / [focusProps] via this helper so they sit *before*
- *   [focusable] — wrong order is a frequent reason Right-from-rail fails on TV.
+ * - [clickable] owns focus and activation, including held-key tracking.
+ * - [focusRequester] / [focusProps] must precede [clickable]'s focus target.
  */
 fun Modifier.tvFocusableClick(
     enabled: Boolean = true,
@@ -94,22 +91,13 @@ fun Modifier.tvFocusableClick(
             shape = shape,
         )
         .onPreviewKeyEvent { event ->
-            if (!enabled) return@onPreviewKeyEvent false
-            // KeyDown activates once — do not also wait for KeyUp (feels like double-press).
-            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            if (!enabled || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when (event.key) {
-                Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
-                    onClick()
-                    true
-                }
-                Key.DirectionRight, Key.DirectionLeft, Key.DirectionUp, Key.DirectionDown -> {
-                    // Force-jump when focusProps + focusGroup fail (common on Android TV).
+                Key.DirectionRight, Key.DirectionLeft, Key.DirectionUp, Key.DirectionDown ->
                     onDpad?.invoke(event.key) == true
-                }
                 else -> false
             }
         }
-        .focusable(enabled = enabled, interactionSource = effectiveInteractionSource)
         .clickable(
             enabled = enabled,
             interactionSource = effectiveInteractionSource,

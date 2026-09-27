@@ -1,10 +1,12 @@
 package com.r3ap3redit.anisurgex
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import com.r3ap3redit.anisurgex.data.services.AnimatedFrameBytesCache
 import com.r3ap3redit.anisurgex.platform.DesktopInputBridge
+import com.r3ap3redit.anisurgex.platform.DesktopKeyNavigation
 import com.r3ap3redit.anisurgex.platform.DesktopMemoryGuard
 import com.r3ap3redit.anisurgex.platform.DesktopResidentMemory
 import androidx.compose.ui.Modifier
@@ -107,6 +109,7 @@ fun main() = application {
         position = androidx.compose.ui.window.WindowPosition(androidx.compose.ui.Alignment.Center),
         size = androidx.compose.ui.unit.DpSize(1280.dp, 820.dp),
     )
+    val keyNavigation = remember { DesktopKeyNavigation() }
     Window(
         onCloseRequest = ::exitWithCleanup,
         title = "Mizuki",
@@ -115,6 +118,7 @@ fun main() = application {
         // Avoid a bright system chrome flash before Compose paints (Linux AWT).
         transparent = false,
         icon = painterResource(Res.drawable.logo),
+        onKeyEvent = { event -> keyNavigation.handle(event, DesktopInputBridge::requestNavigation) },
     ) {
         // Paint the AWT content pane dark ASAP so the first frame isn't white.
         try {
@@ -122,10 +126,19 @@ fun main() = application {
             window.background = java.awt.Color(0x0A, 0x0A, 0x0A)
         } catch (_: Exception) {
         }
-        // 8-button mice: back/forward thumb buttons live at the AWT level —
-        // Compose never sees BUTTON4/5, so the bridge publishes nav intents.
-        LaunchedEffect(Unit) {
-            runCatching { DesktopInputBridge.attach(window) }
+        DisposableEffect(window) {
+            val detach = DesktopInputBridge.attach(window)
+            val focusListener = object : java.awt.event.WindowAdapter() {
+                override fun windowLostFocus(event: java.awt.event.WindowEvent) {
+                    keyNavigation.reset()
+                }
+            }
+            window.addWindowFocusListener(focusListener)
+            onDispose {
+                detach()
+                keyNavigation.reset()
+                window.removeWindowFocusListener(focusListener)
+            }
         }
         CompositionLocalProvider(
             LocalWindowScope provides this,

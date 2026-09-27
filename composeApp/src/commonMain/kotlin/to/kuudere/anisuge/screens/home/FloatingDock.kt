@@ -14,6 +14,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -28,15 +29,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.navFocusChain
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
@@ -78,6 +86,9 @@ fun FloatingDock(
     spacing: Dp = 6.dp,
 ) {
     val dockShape = CircleShape
+    val focusRequesters = items.map { item ->
+        key(item.key) { remember { FocusRequester() } }
+    }
 
     Box(
         modifier = modifier
@@ -130,32 +141,36 @@ fun FloatingDock(
         contentAlignment = Alignment.Center,
     ) {
         Row(
+            modifier = Modifier.focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(spacing),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            items.forEach { item ->
-                if (item.isDividerBefore) {
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 2.dp)
-                            .width(0.75.dp)
-                            .height(18.dp)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.Transparent,
-                                        AppColors.text.copy(alpha = 0.20f),
-                                        Color.Transparent,
+            items.forEachIndexed { index, item ->
+                key(item.key) {
+                    if (item.isDividerBefore) {
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = 2.dp)
+                                .width(0.75.dp)
+                                .height(18.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.Transparent,
+                                            AppColors.text.copy(alpha = 0.20f),
+                                            Color.Transparent,
+                                        )
                                     )
                                 )
-                            )
+                        )
+                    }
+
+                    DockSlot(
+                        item = item,
+                        baseSize = baseSize,
+                        modifier = Modifier.navFocusChain(index, focusRequesters, horizontal = true),
                     )
                 }
-
-                DockSlot(
-                    item = item,
-                    baseSize = baseSize,
-                )
             }
         }
     }
@@ -165,6 +180,7 @@ fun FloatingDock(
 private fun DockSlot(
     item: FloatingDockItem,
     baseSize: Dp,
+    modifier: Modifier = Modifier,
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
@@ -238,8 +254,13 @@ private fun DockSlot(
     ) {
         // Inner circular button container
         Box(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxSize()
+                .semantics {
+                    contentDescription = item.label
+                    selected = item.selected
+                    role = Role.Tab
+                }
                 .hoverable(inter)
                 .then(
                     if (item.selected) {
@@ -270,7 +291,7 @@ private fun DockSlot(
                 if (item.icon != null) {
                     Icon(
                         imageVector = item.icon,
-                        contentDescription = item.label,
+                        contentDescription = null,
                         tint = iconTint,
                         modifier = Modifier.size(baseSize * 0.48f),
                     )

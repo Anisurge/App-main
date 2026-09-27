@@ -162,6 +162,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
+import com.r3ap3redit.anisurgex.navigation.NavigationHistory
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -293,6 +296,8 @@ fun HomeScreen(
     startTab: String? = null,
     startSettingsTab: SettingsTab? = null,
     onHomeBackActionChange: ((() -> Boolean)?) -> Unit = {},
+    onHomeForwardActionChange: ((() -> Boolean)?) -> Unit = {},
+    onHomeNavigation: () -> Unit = {},
 ) {
     val strings = LocalAppStrings.current
     val homeState by homeViewModel.uiState.collectAsState()
@@ -322,7 +327,15 @@ fun HomeScreen(
         }
         mutableStateOf(initial)
     }
-    var prevTabIndex by remember { mutableStateOf(0) }
+    val tabHistory = remember { NavigationHistory(AnisugTab.Home).apply { visit(currentTab) } }
+    var tabHistoryVersion by remember { mutableIntStateOf(0) }
+    fun selectTab(newTab: AnisugTab) {
+        if (currentTab == newTab) return
+        tabHistory.visit(newTab)
+        currentTab = newTab
+        tabHistoryVersion++
+        onHomeNavigation()
+    }
     // Deep links that re-navigate to home?tab=… / settingsTab=… must switch tabs even when
     // Home is already in the back stack (launchSingleTop updates args, not initial remember).
     LaunchedEffect(startOnDownloads, startTab, startSettingsTab) {
@@ -333,8 +346,7 @@ fun HomeScreen(
             else -> null
         }
         if (target != null && currentTab != target) {
-            prevTabIndex = AnisugTab.entries.indexOf(currentTab)
-            currentTab = target
+            selectTab(target)
         }
         if (startSettingsTab != null) {
             initialSettingsTab = startSettingsTab
@@ -352,9 +364,8 @@ fun HomeScreen(
 
     // Function to switch tabs with history tracking
     val switchTab: (AnisugTab, SettingsTab?) -> Unit = { newTab, initialNested ->
-        prevTabIndex = AnisugTab.entries.indexOf(currentTab)
         initialSettingsTab = initialNested
-        currentTab = newTab
+        selectTab(newTab)
     }
 
     LaunchedEffect(Unit) {
@@ -375,28 +386,43 @@ fun HomeScreen(
         }
     }
 
+    val canGoBack = remember(tabHistoryVersion) { tabHistory.canGoBack }
+    val canGoForward = remember(tabHistoryVersion) { tabHistory.canGoForward }
     val interceptsAppExitBack =
         showDesktopLiveChat ||
+                showLogoutConfirm ||
+                showWatchlistFor != null ||
                 settingsState.mobileSettingsDetailTab != null ||
                 settingsState.showProfileAccount ||
-                currentTab != AnisugTab.Home
+                canGoBack || currentTab != AnisugTab.Home
 
     SideEffect {
         onHomeBackActionChange(
             if (interceptsAppExitBack) {
                 {
                     when {
+                        showLogoutConfirm -> {
+                            showLogoutConfirm = false
+                            true
+                        }
+                        showWatchlistFor != null -> {
+                            showWatchlistFor = null
+                            true
+                        }
                         showDesktopLiveChat -> {
                             showDesktopLiveChat = false
                             true
                         }
-
                         settingsViewModel.handleSettingsBack() -> true
-                        currentTab != AnisugTab.Home -> {
-                            currentTab = AnisugTab.entries.getOrElse(prevTabIndex) { AnisugTab.Home }
+                        tabHistory.canGoBack -> {
+                            tabHistory.back()?.let { currentTab = it }
+                            tabHistoryVersion++
                             true
                         }
-
+                        currentTab != AnisugTab.Home -> {
+                            currentTab = AnisugTab.Home
+                            true
+                        }
                         else -> false
                     }
                 }
@@ -404,6 +430,31 @@ fun HomeScreen(
                 null
             },
         )
+        onHomeForwardActionChange(
+            if (canGoForward && !showDesktopLiveChat && !showLogoutConfirm &&
+                showWatchlistFor == null && settingsState.mobileSettingsDetailTab == null &&
+                !settingsState.showProfileAccount
+            ) {
+                {
+                    val nextTab = tabHistory.forward()
+                    if (nextTab != null) {
+                        currentTab = nextTab
+                        tabHistoryVersion++
+                    }
+                    nextTab != null
+                }
+            } else {
+                null
+            },
+        )
+    }
+    val publishBackAction by rememberUpdatedState(onHomeBackActionChange)
+    val publishForwardAction by rememberUpdatedState(onHomeForwardActionChange)
+    DisposableEffect(Unit) {
+        onDispose {
+            publishBackAction(null)
+            publishForwardAction(null)
+        }
     }
 
     // Share Home's blur source with Mizuki glass surfaces (tabs, sheets, cards) so mizukiGlass
@@ -481,8 +532,7 @@ fun HomeScreen(
                                     onSearchLatest = {
                                         searchViewModel.onSortChange("Latest")
                                         searchViewModel.search()
-                                        prevTabIndex = AnisugTab.entries.indexOf(currentTab)
-                                        currentTab = AnisugTab.Search
+                                        selectTab(AnisugTab.Search)
                                     },
                                     onExit = onExit,
                                     onOpenLayoutEditor = onOpenLayoutEditor,
@@ -500,12 +550,10 @@ fun HomeScreen(
                             avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
                             avatarOuterFrameUrl = homeState.userProfile?.equippedOuterFrameUrl,
                             onDownloadClick = {
-                                prevTabIndex = AnisugTab.entries.indexOf(currentTab)
-                                currentTab = AnisugTab.Downloads
+                                selectTab(AnisugTab.Downloads)
                             },
                             onSearchClick = {
-                                prevTabIndex = AnisugTab.entries.indexOf(currentTab)
-                                currentTab = AnisugTab.Search
+                                selectTab(AnisugTab.Search)
                             },
                             onProfileClick = {
                                 settingsViewModel.openMobileSettingsDetail(SettingsTab.Profile)
@@ -627,8 +675,7 @@ fun HomeScreen(
                                 onSearchLatest = {
                                     searchViewModel.onSortChange("Latest")
                                     searchViewModel.search()
-                                    prevTabIndex = AnisugTab.entries.indexOf(currentTab)
-                                    currentTab = AnisugTab.Search
+                                    selectTab(AnisugTab.Search)
                                 },
                                 onExit = onExit,
                                 onOpenLayoutEditor = onOpenLayoutEditor,
@@ -645,12 +692,10 @@ fun HomeScreen(
                             avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
                             avatarOuterFrameUrl = homeState.userProfile?.equippedOuterFrameUrl,
                             onDownloadClick = {
-                                prevTabIndex = AnisugTab.entries.indexOf(currentTab)
-                                currentTab = AnisugTab.Downloads
+                                selectTab(AnisugTab.Downloads)
                             },
                             onSearchClick = {
-                                prevTabIndex = AnisugTab.entries.indexOf(currentTab)
-                                currentTab = AnisugTab.Search
+                                selectTab(AnisugTab.Search)
                             },
                             onProfileClick = {
                                 settingsViewModel.openMobileSettingsDetail(SettingsTab.Profile)

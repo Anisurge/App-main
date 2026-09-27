@@ -36,6 +36,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.r3ap3redit.anisurgex.ui.navFocusChain
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
@@ -117,6 +122,11 @@ actual fun LiquidGlassBottomBar(
                 tabs.forEachIndexed { index, tab ->
                     BlurNavIcon(
                         tabIndex = index,
+                        label = when (tab) {
+                            AnisugTab.Calendar -> "Schedule"
+                            AnisugTab.Bookmarks -> "Watchlist"
+                            else -> tab.name
+                        },
                         isSelected = index == selectedIndex,
                         modifier = Modifier.navFocusChain(index, focusRequesters, horizontal = true),
                         onClick = { onTabSelect(tab) },
@@ -130,6 +140,7 @@ actual fun LiquidGlassBottomBar(
 @Composable
 private fun BlurNavIcon(
     tabIndex: Int,
+    label: String,
     isSelected: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
@@ -155,6 +166,11 @@ private fun BlurNavIcon(
     Box(
         modifier = modifier
             .size(52.dp)
+            .semantics {
+                contentDescription = label
+                selected = isSelected
+                role = Role.Tab
+            }
             .graphicsLayer {
                 scaleX = animatedScale
                 scaleY = animatedScale

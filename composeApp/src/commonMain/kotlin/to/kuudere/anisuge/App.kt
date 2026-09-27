@@ -14,7 +14,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -122,12 +123,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.savedstate.SavedState
 import androidx.savedstate.read
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isAltPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
+import com.r3ap3redit.anisurgex.navigation.NavigationForwardStack
+import com.r3ap3redit.anisurgex.navigation.fillNavigationRoute
+import com.r3ap3redit.anisurgex.platform.AppBackDispatcher
+import com.r3ap3redit.anisurgex.platform.DesktopMouseNav
+import com.r3ap3redit.anisurgex.platform.LocalAppBackDispatcher
+import com.r3ap3redit.anisurgex.platform.PlatformNavigationInput
+import com.r3ap3redit.anisurgex.platform.PlatformNavigationRoot
+import com.r3ap3redit.anisurgex.ui.directionalNavigation
 import androidx.compose.ui.platform.LocalUriHandler
 import com.r3ap3redit.anisurgex.i18n.AppLocale
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
@@ -309,6 +312,9 @@ fun App(
     onNotificationLaunchConsumed: () -> Unit = {},
     onAppExit: () -> Unit = {},
 ) {
+    val backDispatcher = remember { AppBackDispatcher() }
+    CompositionLocalProvider(LocalAppBackDispatcher provides backDispatcher) {
+    PlatformNavigationRoot {
     val themeId by AppComponent.settingsStore.themeIdFlow.collectAsState(initial = "default")
     val uiStyleId by AppComponent.settingsStore.uiStyleFlow.collectAsState(initial = "anisurge")
     // Side effect, not composition work — writing global metrics during composition
@@ -426,50 +432,35 @@ fun App(
         val currentNavRoute = navBackStackEntry?.destination?.route.orEmpty()
         val isWatchScreen = currentNavRoute.startsWith("watch/")
 
-        // Desktop mouse back/forward (8-button mice) + forward stack.
-        // NavController has no forward — we remember the route snapshot (pattern +
-        // args) each time Back runs and rebuild the filled route on Forward.
-        val desktopForwardStack = remember { mutableStateListOf<Pair<String, Map<String, String>>>() }
-        fun snapshotNavArgs(entry: androidx.navigation.NavBackStackEntry?): Pair<String, Map<String, String>>? {
-            val route = entry?.destination?.route?.takeIf { it.isNotBlank() } ?: return null
-            // Destination declares the known param names; values via the SavedState helper.
-            val args = entry.destination.arguments.keys.associateWith { name ->
-                entry.arguments.str(name).orEmpty()
+        val desktopForwardStack = remember { NavigationForwardStack<String>() }
+        val navigatingHistory = remember { mutableStateOf(false) }
+        DisposableEffect(navController) {
+            val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, _, _ ->
+                if (!navigatingHistory.value) desktopForwardStack.clear()
             }
-            return route to args
-        }
-        fun encodeNavSegment(value: String): String = buildString {
-            for (b in value.encodeToByteArray()) {
-                val c = (b.toInt() and 0xFF).toChar()
-                if (c.isLetterOrDigit() || c == '-' || c == '.' || c == '_' || c == '~') append(c)
-                else append('%').append(((b.toInt() and 0xFF) or 0x100).toString(16).takeLast(2).uppercase())
-            }
-        }
-        fun rebuildRoute(route: String, args: Map<String, String>): String? {
-            var out = route
-            Regex("\\{([^}/]+)\\}").findAll(route).forEach { m ->
-                val name = m.groupValues[1]
-                val value = args[name]?.takeIf { it.isNotBlank() } ?: return null
-                out = out.replace("{$name}", encodeNavSegment(value))
-            }
-            return out
+            navController.addOnDestinationChangedListener(listener)
+            onDispose { navController.removeOnDestinationChangedListener(listener) }
         }
 
-        LaunchedEffect(Unit) {
-            com.r3ap3redit.anisurgex.platform.desktopMouseNavEvents.collect { action ->
-                when (action) {
-                    com.r3ap3redit.anisurgex.platform.DesktopMouseNav.Back -> {
-                        val snapshot = snapshotNavArgs(navController.currentBackStackEntry)
-                        if (snapshot != null) desktopForwardStack.add(snapshot)
-                        navController.navigateUp()
-                    }
-                    com.r3ap3redit.anisurgex.platform.DesktopMouseNav.Forward -> {
-                        val (route, args) = desktopForwardStack.removeLastOrNull()
-                            ?: return@collect
-                        val target = rebuildRoute(route, args) ?: return@collect
-                        navController.navigate(target) { launchSingleTop = true }
-                    }
-                }
+        fun popWithHistory(): Boolean {
+            if (navController.previousBackStackEntry == null) return false
+            val entry = navController.currentBackStackEntry
+            val route = entry?.destination?.route
+            val snapshot = if (isDesktopPlatform && route != null &&
+                route != Screen.Auth.route && route != Screen.Splash.route &&
+                !route.startsWith("update") && !route.startsWith("whats-new")
+            ) {
+                fillNavigationRoute(route) { name -> entry.arguments.str(name) }
+            } else {
+                null
+            }
+            navigatingHistory.value = true
+            return try {
+                val popped = navController.popBackStack()
+                desktopForwardStack.recordPop(snapshot, popped)
+                popped
+            } finally {
+                navigatingHistory.value = false
             }
         }
 
@@ -562,7 +553,40 @@ fun App(
 
         var showExitConfirm by remember { mutableStateOf(false) }
         var homeBackAction by remember { mutableStateOf<(() -> Boolean)?>(null) }
+        var homeForwardAction by remember { mutableStateOf<(() -> Boolean)?>(null) }
         var notificationDialog by remember { mutableStateOf<NotificationLaunch?>(null) }
+
+        val handleDesktopNavigation by rememberUpdatedState<(DesktopMouseNav) -> Unit> { action ->
+            val route = navController.currentDestination?.route.orEmpty()
+            when {
+                showExitConfirm -> if (action == DesktopMouseNav.Back) showExitConfirm = false
+                notificationDialog != null -> if (action == DesktopMouseNav.Back) notificationDialog = null
+                AppLockController.needsUnlock.value -> Unit
+                route == Screen.Splash.route || route == Screen.Auth.route ||
+                    route.startsWith("update") || route.startsWith("whats-new") -> Unit
+                action == DesktopMouseNav.Back -> {
+                    if (!backDispatcher.dispatch()) popWithHistory()
+                }
+                else -> {
+                    navigatingHistory.value = true
+                    val advanced = try {
+                        desktopForwardStack.forward { target ->
+                            navController.navigate(target) { launchSingleTop = true }
+                            true
+                        }
+                    } finally {
+                        navigatingHistory.value = false
+                    }
+                    if (!advanced && route.startsWith("home")) homeForwardAction?.invoke()
+                }
+            }
+        }
+        PlatformNavigationInput { handleDesktopNavigation(it) }
+        LaunchedEffect(authState) {
+            if (authState is SessionCheckResult.NoSession || authState is SessionCheckResult.Expired) {
+                desktopForwardStack.clear()
+            }
+        }
 
         fun installExtensionFromDeeplink(raw: String) {
             val params = Uri.parseQueryParams(raw)
@@ -693,40 +717,11 @@ fun App(
             LocalPreferRomajiAnimeTitles provides preferRomajiAnimeTitles,
             LocalDesktopFixedChromeActive provides showDesktopWindowChrome,
         ) {
-            // Global desktop keyboard navigation: Escape / Alt+Left = back,
-            // Alt+Right = forward. Preview phase = runs before children, and the
-            // watch screen is gated out — the player owns those keys there.
-            val rootKeyModifier = if (isDesktopPlatform) {
-                Modifier.onPreviewKeyEvent { e ->
-                    if (e.type != KeyEventType.KeyDown || isWatchScreen) return@onPreviewKeyEvent false
-                    val key = e.key
-                    val alt = e.isAltPressed
-                    val handled = when {
-                        key == Key.Escape || (alt && key == Key.DirectionLeft) -> {
-                            val snapshot = snapshotNavArgs(navController.currentBackStackEntry)
-                            if (snapshot != null) desktopForwardStack.add(snapshot)
-                            navController.navigateUp()
-                            true
-                        }
-                        alt && key == Key.DirectionRight -> {
-                            val (route, args) = desktopForwardStack.removeLastOrNull()
-                                ?: return@onPreviewKeyEvent false
-                            val target = rebuildRoute(route, args) ?: return@onPreviewKeyEvent false
-                            navController.navigate(target) { launchSingleTop = true }
-                            true
-                        }
-                        else -> false
-                    }
-                    handled
-                }
-            } else {
-                Modifier
-            }
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(AppColors.backgroundGradient)
-                    .then(rootKeyModifier)
+                    .directionalNavigation()
             ) {
                 if (isDesktopPlatform && showDesktopWindowChrome) {
                     DesktopTitleBar(
@@ -985,6 +980,8 @@ fun App(
                                 startTab = requestedTab,
                                 startSettingsTab = requestedSettingsTab,
                                 onHomeBackActionChange = { homeBackAction = it },
+                                onHomeForwardActionChange = { homeForwardAction = it },
+                                onHomeNavigation = { desktopForwardStack.clear() },
                             )
                         }
                     }
@@ -999,7 +996,7 @@ fun App(
                         SearchScreen(
                             viewModel = searchVm,
                             onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
-                            onBack = { navController.popBackStack() }
+                            onBack = { popWithHistory() }
                         )
                     }
 
@@ -1028,7 +1025,7 @@ fun App(
                         AnimeInfoScreen(
                             animeId = animeId,
                             viewModel = infoVm,
-                            onBack = { navController.popBackStack() },
+                            onBack = { popWithHistory() },
                             onWatchEpisode = { id, lang, ep ->
                                 navController.navigate(
                                     Screen.Watch(
@@ -1123,7 +1120,7 @@ fun App(
                             onBack = {
                                 homeVm.refreshContinueWatching()
                                 infoVm.refreshWatchProgress()
-                                navController.popBackStack()
+                                popWithHistory()
                             },
                             onExit = onAppExit
                         )
@@ -1139,7 +1136,7 @@ fun App(
                         LatestEpisodesScreen(
                             viewModel = latestVm,
                             onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
-                            onBack = { navController.popBackStack() }
+                            onBack = { popWithHistory() }
                         )
                     }
 
@@ -1153,7 +1150,7 @@ fun App(
                         NewOnAppScreen(
                             viewModel = newOnAppVm,
                             onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
-                            onBack = { navController.popBackStack() }
+                            onBack = { popWithHistory() }
                         )
                     }
 
@@ -1177,7 +1174,7 @@ fun App(
                                     ).route
                                 )
                             },
-                            onBack = { navController.popBackStack() }
+                            onBack = { popWithHistory() }
                         )
                     }
 
@@ -1190,7 +1187,7 @@ fun App(
                     ) {
                         LayoutEditorScreen(
                             settingsViewModel = settingsVm,
-                            onBack = { navController.popBackStack() },
+                            onBack = { popWithHistory() },
                         )
                     }
 
@@ -1203,7 +1200,7 @@ fun App(
                     ) {
                         LiveChatScreen(
                             viewModel = liveChatVm,
-                            onBack = { navController.popBackStack() },
+                            onBack = { popWithHistory() },
                             onSignIn = {
                                 navController.navigate(Screen.Auth.route) {
                                     popUpTo(Screen.Home.route) { inclusive = false }
@@ -1225,7 +1222,7 @@ fun App(
                     ) {
                         AnnouncementsScreen(
                             viewModel = announcementsVm,
-                            onBack = { navController.popBackStack() },
+                            onBack = { popWithHistory() },
                             onWatchAnime = { animeId, ep ->
                                 navController.navigate(Screen.Watch(animeId, ep).route)
                             },
@@ -1247,7 +1244,7 @@ fun App(
                     ) {
                         GamesScreen(
                             viewModel = gamesVm,
-                            onBack = { navController.popBackStack() },
+                            onBack = { popWithHistory() },
                             onBuyBerries = {
                                 settingsVm.startBerryPurchase(uriHandler::openUri)
                             },
@@ -1264,7 +1261,7 @@ fun App(
                     ) {
                         AiChatScreen(
                             viewModel = aiChatVm,
-                            onBack = { navController.popBackStack() },
+                            onBack = { popWithHistory() },
                             onAnimeClick = { animeId ->
                                 navController.navigate(Screen.Info(animeId).route) {
                                     launchSingleTop = true
@@ -1287,7 +1284,7 @@ fun App(
                             onRoomClick = { code, hasPassword ->
                                 navController.navigate(Screen.W2gRoom.route(code))
                             },
-                            onBack = { navController.popBackStack() },
+                            onBack = { popWithHistory() },
                             onExit = onAppExit,
                         )
                     }
@@ -1303,7 +1300,7 @@ fun App(
                             inviteCode = inviteCode,
                             viewModel = w2gVm,
                             userId = currentUserProfile?.effectiveId,
-                            onBack = { navController.popBackStack() },
+                            onBack = { popWithHistory() },
                             onExit = onAppExit,
                         )
                     }
@@ -1382,6 +1379,8 @@ fun App(
             }
         }
     }
+}
+}
 }
 }
 

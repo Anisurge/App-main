@@ -197,6 +197,10 @@ kotlin {
         desktopMain.dependencies {
             implementation(libs.apng.core)
             implementation(compose.desktop.currentOs)
+            // The runtime already resolves UI 1.10.1; compile against its modal Back API too.
+            implementation("org.jetbrains.compose.ui:ui:1.10.1")
+            implementation("org.jetbrains.compose.ui:ui-backhandler:1.10.1")
+            implementation("androidx.navigationevent:navigationevent:1.0.2")
             implementation(libs.kotlinx.coroutines.swing)
             // QR generation (2FA setup + pairing)
             implementation(libs.zxing.core)
@@ -237,6 +241,13 @@ kotlin {
 
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+        }
+
+        val desktopTest by getting {
+            dependencies {
+                // Match the Compose UI version resolved through navigation/savedstate.
+                implementation("org.jetbrains.compose.ui:ui-test-junit4:1.10.1")
+            }
         }
     }
 }

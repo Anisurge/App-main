@@ -45,7 +45,7 @@ expect fun LockScreenOrientation(landscape: Boolean)
 @Composable
 expect fun LockScreenOrientation(mode: ScreenOrientationMode)
 
-/** Intercepts hardware back button on Android, no-op on desktop */
+/** Intercepts Android hardware Back or desktop keyboard/mouse Back. */
 @Composable
 expect fun PlatformBackHandler(enabled: Boolean = true, onBack: () -> Unit)
 

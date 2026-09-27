@@ -282,11 +282,14 @@ fun WatchScreen(
     }
 
     val handleBack = {
-        if (uiState.isFullscreen) {
-            setFullscreenMode(false)
-        } else {
-            viewModel.flushLatestWatchProgress()
-            onBack()
+        when (watchBackAction(uiState.showSettingsOverlay, uiState.activeSidePanel != null, uiState.isFullscreen)) {
+            WatchBackAction.CloseSettings -> viewModel.toggleSettingsOverlay()
+            WatchBackAction.CloseSidePanel -> viewModel.toggleSidePanel(null)
+            WatchBackAction.ExitFullscreen -> setFullscreenMode(false)
+            WatchBackAction.LeaveWatch -> {
+                viewModel.flushLatestWatchProgress()
+                onBack()
+            }
         }
     }
 
