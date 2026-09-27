@@ -5086,7 +5086,23 @@ fun WatchVideoPlayer(
                             .clickable { playerState.error = null }
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                     ) {
-                        Text(err, color = Color(0xFFFFB74D), fontSize = 13.sp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(err, color = Color(0xFFFFB74D), fontSize = 13.sp, modifier = Modifier.weight(1f, fill = false))
+                            Text(
+                                "Report",
+                                color = Color.Black,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Color(0xFFFFB74D))
+                                    .clickable { viewModel.openPlaybackReport() }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
                     }
                 }
 
@@ -5495,6 +5511,16 @@ fun WatchVideoPlayer(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text("Change Server", color = Color.Black, fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = { viewModel.openPlaybackReport() },
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)),
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Icon(Icons.Default.BugReport, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Report this problem", color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }
 
