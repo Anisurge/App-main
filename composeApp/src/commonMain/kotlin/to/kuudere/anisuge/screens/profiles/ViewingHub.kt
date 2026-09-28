@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CollectionsBookmark
-import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material3.Icon
@@ -34,8 +32,6 @@ fun ViewingHubBar(
     context: ViewingContextState,
     insightsEnabled: Boolean,
     onProfiles: () -> Unit,
-    onCollections: () -> Unit,
-    onDiscovery: () -> Unit,
     onInsights: () -> Unit,
 ) {
     val strings = LocalAppStrings.current.viewing
@@ -48,14 +44,6 @@ fun ViewingHubBar(
             label = active?.name ?: strings.familyProfiles,
             onClick = onProfiles,
         ) { Icon(Icons.Outlined.People, contentDescription = null, tint = MizukiUi.Blue, modifier = Modifier.size(16.dp)) }
-        HubPill(
-            label = strings.collections,
-            onClick = onCollections,
-        ) { Icon(Icons.Outlined.CollectionsBookmark, contentDescription = null, tint = MizukiUi.Blue, modifier = Modifier.size(16.dp)) }
-        HubPill(
-            label = strings.discovery,
-            onClick = onDiscovery,
-        ) { Icon(Icons.Outlined.Explore, contentDescription = null, tint = MizukiUi.Blue, modifier = Modifier.size(16.dp)) }
         if (insightsEnabled) {
             HubPill(
                 label = strings.viewingInsights,

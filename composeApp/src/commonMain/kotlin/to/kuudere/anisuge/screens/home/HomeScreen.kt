@@ -298,9 +298,6 @@ fun HomeScreen(
     onHomeBackActionChange: ((() -> Boolean)?) -> Unit = {},
     onHomeForwardActionChange: ((() -> Boolean)?) -> Unit = {},
     onHomeNavigation: () -> Unit = {},
-    onOpenCollections: () -> Unit = {},
-    onOpenDiscovery: () -> Unit = {},
-    onAddToCollection: (AnimeItem) -> Unit = {},
 ) {
     val strings = LocalAppStrings.current
     val homeState by homeViewModel.uiState.collectAsState()
@@ -536,8 +533,6 @@ fun HomeScreen(
                                     onLogout = { showLogoutConfirm = true },
                                     onViewContinueWatchingMore = onViewContinueWatchingMore,
                                     onWatchlistClick = { showWatchlistFor = it },
-                                    onOpenCollections = onOpenCollections,
-                                    onAddToCollection = onAddToCollection,
                                     onViewLatestEpisodesMore = onViewLatestEpisodesMore,
                                     onViewNewOnAppMore = onViewNewOnAppMore,
                                     onSearchLatest = {
@@ -681,8 +676,6 @@ fun HomeScreen(
                                 onLogout = { showLogoutConfirm = true },
                                 onViewContinueWatchingMore = onViewContinueWatchingMore,
                                 onWatchlistClick = { showWatchlistFor = it },
-                                onOpenCollections = onOpenCollections,
-                                onAddToCollection = onAddToCollection,
                                 onViewLatestEpisodesMore = onViewLatestEpisodesMore,
                                 onViewNewOnAppMore = onViewNewOnAppMore,
                                 onSearchLatest = {
@@ -766,22 +759,7 @@ fun HomeScreen(
 
         // ── Watchlist Bottom Sheet ──────────────────────────────────────────
         if (showWatchlistFor != null) {
-            var chooseStatus by remember(showWatchlistFor) { mutableStateOf(false) }
-            if (!chooseStatus) {
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { showWatchlistFor = null },
-                    title = { Text(showWatchlistFor!!.displayTitle) },
-                    text = { Text(strings.viewing.collectionsDescription) },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            val anime = showWatchlistFor!!
-                            showWatchlistFor = null
-                            onAddToCollection(anime)
-                        }) { Text(strings.viewing.addToCollection) }
-                    },
-                    dismissButton = { TextButton(onClick = { chooseStatus = true }) { Text(strings.bookmarks) } },
-                )
-            } else WatchlistBottomSheet(
+            WatchlistBottomSheet(
                 currentFolder = null, // We don't have this info here easily
                 onSelect = { folder ->
                     val anime = showWatchlistFor!!
@@ -835,8 +813,6 @@ private fun TabContent(
     onOpenLayoutEditor: () -> Unit,
     initialSettingsTab: SettingsTab?,
     onHomeScrollOffsetChange: (Int) -> Unit = {},
-    onOpenCollections: () -> Unit = {},
-    onAddToCollection: (AnimeItem) -> Unit = {},
 ) {
     val profileContext by com.r3ap3redit.anisurgex.data.services.ViewingProfileContext.state.collectAsState()
     if (!profileContext.isPrimary && tab in setOf(AnisugTab.Settings, AnisugTab.Downloads)) {
@@ -910,8 +886,6 @@ private fun TabContent(
                 watchlistViewModel,
                 onAnimeClick,
                 onExit = onExit,
-                onOpenCollections = onOpenCollections,
-                onAddToCollection = onAddToCollection,
             )
             AnisugTab.Calendar -> {
                 val settingsState by settingsViewModel.uiState.collectAsState()

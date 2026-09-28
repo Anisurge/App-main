@@ -145,8 +145,7 @@ import com.r3ap3redit.anisurgex.screens.profiles.ViewingAccessGate
 import com.r3ap3redit.anisurgex.screens.profiles.ProfileContentGate
 import com.r3ap3redit.anisurgex.screens.profiles.HandoffReceiver
 import com.r3ap3redit.anisurgex.screens.profiles.OfflineViewingScreen
-import com.r3ap3redit.anisurgex.screens.collections.CollectionsDialog
-import com.r3ap3redit.anisurgex.screens.home.DiscoveryDialog
+import com.r3ap3redit.anisurgex.screens.profiles.ProfilePickerScreen
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.cancel
 
@@ -341,10 +340,7 @@ fun App(
         val viewingScope = remember(viewingContext.generation) { ViewingProfileContext.snapshotExpectation() }
         val viewingReady = viewingScope != null
         var showProfiles by remember { mutableStateOf(false) }
-        var showCollections by remember { mutableStateOf(false) }
-        var showDiscovery by remember { mutableStateOf(false) }
         var showInsights by remember { mutableStateOf(false) }
-        var collectionAnime by remember { mutableStateOf<com.r3ap3redit.anisurgex.data.models.AnimeItem?>(null) }
         val splashVm = remember {
             SplashViewModel(
                 AppComponent.authService,
@@ -597,10 +593,7 @@ fun App(
             val next = viewingContext.scopeKey
             val previous = previousViewingScopeKey
             if (next != previous) {
-                showCollections = false
-                showDiscovery = false
                 showInsights = false
-                collectionAnime = null
                 notificationDialog = null
                 desktopForwardStack.clear()
                 if (previous != null && navController.currentDestination != null &&
@@ -950,8 +943,6 @@ fun App(
                                 insightsEnabled = viewingScope != null && viewingFeatureState.viewingInsightsEnabled &&
                                     AppComponent.viewingFeaturesService.insightsEnabledFor(viewingScope),
                                 onProfiles = { showProfiles = true },
-                                onCollections = { collectionAnime = null; showCollections = true },
-                                onDiscovery = { showDiscovery = true },
                                 onInsights = { showInsights = true },
                             )
                         }
@@ -1073,9 +1064,6 @@ fun App(
                                 onHomeBackActionChange = { homeBackAction = it },
                                 onHomeForwardActionChange = { homeForwardAction = it },
                                 onHomeNavigation = { desktopForwardStack.clear() },
-                                onOpenCollections = { collectionAnime = null; showCollections = true },
-                                onOpenDiscovery = { showDiscovery = true },
-                                onAddToCollection = { anime -> collectionAnime = anime; showCollections = true },
                             )
                         }
                         }
@@ -1454,44 +1442,24 @@ fun App(
 
                 }
 
-                if (profileProtectedRoute && !viewingContext.offlineMode && (showProfiles || (viewingContext.locked && !viewingContext.loading &&
-                            viewingContext.error == null && viewingContext.profiles.isNotEmpty()))) {
+                if (profileProtectedRoute && !viewingContext.offlineMode && viewingContext.locked && !viewingContext.loading &&
+                            viewingContext.error == null && viewingContext.profiles.isNotEmpty()) {
+                    ProfilePickerScreen(
+                        context = viewingContext,
+                        onManage = { showProfiles = true },
+                    )
+                }
+                if (profileProtectedRoute && !viewingContext.offlineMode && showProfiles) {
                     FamilyProfilesDialog(
                         onDismiss = { showProfiles = false },
                         onProfileSelected = { showProfiles = false },
-                        required = viewingContext.locked,
-                    )
-                }
-                if (viewingReady && !viewingContext.offlineMode && showCollections) {
-                    CollectionsDialog(
-                        onDismiss = { showCollections = false; collectionAnime = null },
-                        onAnimeClick = { id ->
-                            showCollections = false
-                            navController.navigate(Screen.Info(id).route) { launchSingleTop = true }
-                        },
-                        initialAnime = collectionAnime,
-                    )
-                }
-                if (viewingReady && !viewingContext.offlineMode && showDiscovery) {
-                    DiscoveryDialog(
-                        viewModel = homeVm,
-                        onDismiss = { showDiscovery = false },
-                        onAnimeClick = { id ->
-                            showDiscovery = false
-                            navController.navigate(Screen.Info(id).route) { launchSingleTop = true }
-                        },
-                        onAddToCollection = { anime ->
-                            showDiscovery = false
-                            collectionAnime = anime
-                            showCollections = true
-                        },
                     )
                 }
                 if (showInsights && viewingReady && viewingFeatureState.viewingInsightsEnabled) {
                     ViewingInsightsDialog(onDismiss = { showInsights = false })
                 }
                 HandoffReceiver(
-                    enabled = viewingReady && !viewingContext.offlineMode && profileProtectedRoute && !showProfiles && !showCollections && !showDiscovery && !showInsights,
+                    enabled = viewingReady && !viewingContext.offlineMode && profileProtectedRoute && !showProfiles && !showInsights,
                     onAccept = { handoff ->
                         val episode = handoff.episodeId.removePrefix("ep-").toIntOrNull()
                         if (episode != null && episode > 0) {
