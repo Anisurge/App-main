@@ -22,7 +22,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -60,8 +59,6 @@ private enum class ProfileAction { SELECT, SETUP, CREATE, EDIT, DELETE }
 @Composable
 fun FamilyProfilesDialog(
     onDismiss: () -> Unit,
-    onProfileSelected: () -> Unit,
-    required: Boolean = false,
     service: ViewingFeaturesService = AppComponent.viewingFeaturesService,
 ) {
     val strings = LocalAppStrings.current.viewing
@@ -93,7 +90,7 @@ fun FamilyProfilesDialog(
         error = null
     }
 
-    fun submit(leaveOnSuccess: Boolean = false, operation: suspend () -> Result<ProfileState>) {
+    fun submit(operation: suspend () -> Result<ProfileState>) {
         if (busy) return
         busy = true
         error = null
@@ -102,7 +99,6 @@ fun FamilyProfilesDialog(
                 operation().fold(
                     onSuccess = {
                         resetForm(ProfileAction.SELECT)
-                        if (leaveOnSuccess) onProfileSelected()
                     },
                     onFailure = { error = it.message ?: strings.viewingError },
                 )
@@ -113,10 +109,22 @@ fun FamilyProfilesDialog(
     }
 
     AlertDialog(
-        onDismissRequest = { if (!busy && !required) onDismiss() },
+        onDismissRequest = { if (!busy) onDismiss() },
         containerColor = AppColors.surface,
         shape = MizukiUi.CornerContainer,
-        title = { Text(if (required) strings.chooseProfile else strings.familyProfiles, color = MizukiUi.LabelPrimary, fontWeight = FontWeight.ExtraBold) },
+        title = {
+            Text(
+                when (action) {
+                    ProfileAction.SELECT -> strings.manageProfiles
+                    ProfileAction.SETUP -> strings.setupFamily
+                    ProfileAction.CREATE -> strings.addProfile
+                    ProfileAction.EDIT -> strings.editProfile
+                    ProfileAction.DELETE -> strings.deleteProfile
+                },
+                color = MizukiUi.LabelPrimary,
+                fontWeight = FontWeight.Bold,
+            )
+        },
         text = {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
@@ -132,27 +140,21 @@ fun FamilyProfilesDialog(
                 when (action) {
                     ProfileAction.SELECT -> {
                         Text(strings.familyDescription, color = MizukiUi.LabelSecondary, fontSize = 13.sp)
+                        if (!parentSelected) Text(strings.profileManageHint, color = MizukiUi.LabelSecondary, fontSize = 13.sp)
                         context.profiles.forEach { profile ->
                             val active = profile.id == context.profileId && !context.locked
                             Row(
                                 Modifier
                                     .fillMaxWidth()
                                     .mizukiGlass(shape = MizukiUi.CornerCard, selected = active)
-                                    .clickable(enabled = !busy) {
-                                        if (active) {
-                                            onProfileSelected()
-                                        } else if (profile.hasPin || (profile.isPrimary && context.familyEnabled == true)) {
-                                            selected = profile
-                                            pin = ""
-                                            error = null
-                                        } else {
-                                            submit(leaveOnSuccess = true) { service.selectProfile(profile.id) }
-                                        }
+                                    .clickable(enabled = !busy && parentSelected && context.familyEnabled == true) {
+                                        resetForm(ProfileAction.EDIT, profile)
                                     }
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                ProfilePortrait(profile, Modifier.size(46.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(
                                         profile.name,
@@ -184,20 +186,6 @@ fun FamilyProfilesDialog(
                                     }
                                 }
                             }
-                        }
-                        selected?.let { profile ->
-                            HorizontalDivider(color = MizukiUi.Separator)
-                            Text(profile.name, color = MizukiUi.LabelPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                            PinField(pin, { pin = it }, strings.profilePin, enabled = !busy)
-                            Button(
-                                onClick = { submit(leaveOnSuccess = true) { service.selectProfile(profile.id, pin) } },
-                                enabled = !busy && isValidProfilePin(pin),
-                                shape = MizukiUi.CornerPill,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MizukiUi.Blue,
-                                    contentColor = AppColors.onAccent,
-                                ),
-                            ) { Text(strings.switchProfile, fontWeight = FontWeight.SemiBold) }
                         }
                         if (parentSelected) {
                             if (context.familyEnabled != true) {
@@ -338,7 +326,7 @@ fun FamilyProfilesDialog(
                 TextButton(onClick = { resetForm(ProfileAction.SELECT) }, enabled = !busy) {
                     Text(strings.back, color = MizukiUi.LabelSecondary)
                 }
-            } else if (!required) {
+            } else {
                 TextButton(onClick = onDismiss, enabled = !busy) { Text(strings.close, color = MizukiUi.LabelSecondary) }
             }
         },
@@ -349,7 +337,7 @@ fun FamilyProfilesDialog(
 private fun PinField(value: String, onValueChange: (String) -> Unit, label: String, enabled: Boolean) {
     OutlinedTextField(
         value = value,
-        onValueChange = { onValueChange(it.filter(Char::isDigit).take(8)) },
+        onValueChange = { onValueChange(it.filter { digit -> digit in '0'..'9' }.take(8)) },
         label = { Text(label) },
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),

@@ -147,7 +147,7 @@ data class SendPlaybackHandoffRequest(
     val language: String? = null,
 )
 
-/** A fresh server response is the only source of enabled=true. */
+/** A fresh server response is the only source of enabled=true; callers must also check the live service gate. */
 data class ViewingFeatureState(
     val viewingInsightsEnabled: Boolean = false,
     val loading: Boolean = false,
@@ -155,6 +155,11 @@ data class ViewingFeatureState(
     val generation: Long = 0L,
     val scope: ViewingScope? = null,
     val checkedAtEpochMillis: Long? = null,
+    val viewingInsightsStartsAt: String? = null,
+    val viewingInsightsEndsAt: String? = null,
+    val viewingInsightsTerms: String = "",
+    val viewingInsightsTermsVersion: String = "",
+    val viewingInsightsRecapEnabled: Boolean = false,
 )
 
 @Serializable
@@ -174,12 +179,14 @@ data class ViewingEvent(
 data class ViewingInsights(
     val year: Int,
     val watchSeconds: Double,
+    /** Distinct episodes and anime with measured viewing, not completion counts. */
     val episodes: Int,
     val anime: Int,
     val coverageStartedAt: String? = null,
     val months: List<ViewingInsightMonth>,
     val genres: List<ViewingInsightGenre>,
     val topAnime: List<ViewingInsightAnime>,
+    val completedSeries: Int = 0,
 )
 
 @Serializable

@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
@@ -186,36 +187,37 @@ class ViewingFeaturesService(
             disableFeatures("Select an unlocked viewing profile", null)
             return@withLock Result.failure(ViewingFeaturesException("PROFILE_UNAVAILABLE", "Select an unlocked viewing profile"))
         }
-        synchronized(featureLock) {
+        val requestGeneration = synchronized(featureLock) {
             val before = _features.value
             if (before.scope != scope) disableFeaturesLocked(null, scope)
             _features.value = _features.value.copy(loading = true)
+            _features.value.generation
         }
         try {
             val payload = scopedRequest<JsonObject>(HttpMethod.Get, "/features", scope, noStore = true)
-            val enabled = decodeInsightsEnabled(payload)
             synchronized(featureLock) {
                 if (!ViewingProfileContext.isCurrent(scope)) throw profileChanged()
                 val before = _features.value
-                checkedAtMonotonicMillis = monotonicMillis()
-                _features.value = ViewingFeatureState(
-                    viewingInsightsEnabled = enabled,
+                if (before.generation != requestGeneration) throw disabled()
+                val now = Clock.System.now()
+                val refreshed = decodeInsightsFeature(payload, now).copy(
                     scope = scope,
-                    generation = before.generation + if (before.scope != scope || before.viewingInsightsEnabled != enabled) 1 else 0,
-                    checkedAtEpochMillis = Clock.System.now().toEpochMilliseconds(),
+                    checkedAtEpochMillis = now.toEpochMilliseconds(),
                 )
+                checkedAtMonotonicMillis = monotonicMillis()
+                _features.value = refreshed.copy(generation = nextInsightsFeatureGeneration(before, refreshed))
                 Result.success(_features.value)
             }
         } catch (cancelled: CancellationException) {
-            disableFeaturesIfCurrent(scope, "Feature refresh cancelled")
+            disableFeaturesIfCurrent(scope, "Feature refresh cancelled", requestGeneration)
             throw cancelled
         } catch (error: Exception) {
-            disableFeaturesIfCurrent(scope, visibleMessage(error))
+            disableFeaturesIfCurrent(scope, visibleMessage(error), requestGeneration)
             Result.failure(error)
         }
     }
 
-    /** Freshness uses monotonic time; changing the system clock cannot extend a feature lease. */
+    /** Both the monotonic freshness lease and the server's absolute period must still be valid. */
     fun insightsEnabledFor(scope: ViewingScope): Boolean = synchronized(featureLock) {
         val value = _features.value
         if (ViewingProfileContext.state.value.offlineMode) {
@@ -228,12 +230,25 @@ class ViewingFeaturesService(
             if (value.viewingInsightsEnabled) disableFeaturesLocked(null, scope)
             return@synchronized false
         }
-        value.viewingInsightsEnabled
+        val enabled = viewingInsightsActiveAt(value, Clock.System.now())
+        if (value.viewingInsightsEnabled && !enabled) {
+            checkedAtMonotonicMillis = null
+            // Retain the last disclosure, but revoke this recorder generation immediately.
+            _features.value = value.copy(viewingInsightsEnabled = false, loading = false, generation = value.generation + 1)
+        }
+        enabled
     }
 
-    suspend fun submitViewingEvents(events: List<ViewingEvent>, expected: ViewingScope): Result<Int> {
+    suspend fun submitViewingEvents(
+        events: List<ViewingEvent>,
+        expected: ViewingScope,
+        expectedFeatureGeneration: Long? = null,
+    ): Result<Int> {
+        val originalGate = synchronized(featureLock) { _features.value }
+        val featureGeneration = expectedFeatureGeneration ?: originalGate.generation
         return try {
             val scope = requireScope(expected)
+            if (!originalGate.viewingInsightsEnabled || originalGate.scope != scope || originalGate.generation != featureGeneration) throw disabled()
             require(events.size in 1..30) { "Viewing event batches must contain 1–30 events" }
             events.forEach {
                 require(it.playedSeconds.isFinite() && it.playedSeconds > 0.0 && it.playedSeconds <= 60.0) { "Invalid played seconds" }
@@ -241,21 +256,19 @@ class ViewingFeaturesService(
                 requireCatalogId(it.animeId)
                 requireCatalogId(it.episodeId)
             }
-            val originalGate = synchronized(featureLock) { _features.value }
-            if (!originalGate.viewingInsightsEnabled || originalGate.scope != scope) throw disabled()
             if (featureCheckIsStale()) refreshFeatures().getOrThrow()
-            if (!insightsEnabledFor(scope) || features.value.generation != originalGate.generation) throw disabled()
+            requireInsightsGate(scope, featureGeneration)
             val response = scopedRequest<AcceptedEventsResponse>(HttpMethod.Post, "/insights/events", scope, buildJsonObject {
                 put("events", json.encodeToJsonElement(events))
-            }, noStore = true)
-            if (!insightsEnabledFor(scope) || features.value.generation != originalGate.generation) throw disabled()
+            }, noStore = true, insightsGeneration = featureGeneration)
+            requireInsightsGate(scope, featureGeneration)
             require(response.accepted in 0..events.size) { "Invalid viewing event acknowledgement" }
             Result.success(response.accepted)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            // Never keep a cached true after the server/transport rejects a telemetry batch.
-            disableFeaturesIfCurrent(expected, visibleMessage(error))
+            // An old batch must not disable a newer profile/terms/period generation.
+            disableFeaturesIfCurrent(expected, visibleMessage(error), featureGeneration)
             Result.failure(error)
         }
     }
@@ -263,16 +276,18 @@ class ViewingFeaturesService(
     suspend fun getInsights(year: Int, expected: ViewingScope? = null): Result<ViewingInsights> = result {
         val scope = requireScope(expected)
         if (featureCheckIsStale() || _features.value.scope != scope) refreshFeatures().getOrThrow()
-        if (!insightsEnabledFor(scope)) throw disabled()
+        val featureGeneration = synchronized(featureLock) { _features.value.generation }
+        requireInsightsGate(scope, featureGeneration)
         try {
-            scopedRequest<ViewingInsights>(HttpMethod.Get, "/insights?year=$year", scope, noStore = true).also {
-                require(it.year == year && it.watchSeconds.isFinite() && it.watchSeconds >= 0) { "Invalid insights response" }
-                if (!insightsEnabledFor(scope)) throw disabled()
+            scopedRequest<ViewingInsights>(HttpMethod.Get, "/insights?year=$year", scope, noStore = true, insightsGeneration = featureGeneration).also {
+                require(it.year == year && it.watchSeconds.isFinite() && it.watchSeconds >= 0 &&
+                    it.episodes >= 0 && it.anime >= 0 && it.completedSeries >= 0) { "Invalid insights response" }
+                requireInsightsGate(scope, featureGeneration)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            disableFeaturesIfCurrent(scope, visibleMessage(error))
+            disableFeaturesIfCurrent(scope, visibleMessage(error), featureGeneration)
             throw error
         }
     }
@@ -314,16 +329,20 @@ class ViewingFeaturesService(
         scope: ViewingScope,
         body: JsonElement? = null,
         noStore: Boolean = false,
+        insightsGeneration: Long? = null,
     ): T {
         try {
             if (ViewingProfileContext.state.value.offlineMode) throw offlineUnavailable()
+            insightsGeneration?.let { requireInsightsGate(scope, it) }
             val session = authenticatedSession()
             if (ViewingProfileContext.state.value.offlineMode) throw offlineUnavailable()
             if (!ViewingProfileContext.isCurrent(scope) || !ViewingProfileContext.matchesSession(scope, session)) throw profileChanged()
-            val response = rawRequest<T>(method, path, session, scope, body, noStore)
+            insightsGeneration?.let { requireInsightsGate(scope, it) }
+            val response = rawRequest<T>(method, path, session, scope, body, noStore, insightsGeneration)
             verifySameSession(session)
             if (ViewingProfileContext.state.value.offlineMode) throw offlineUnavailable()
             if (!ViewingProfileContext.isCurrent(scope)) throw profileChanged()
+            insightsGeneration?.let { requireInsightsGate(scope, it) }
             return response
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -343,6 +362,7 @@ class ViewingFeaturesService(
         scope: ViewingScope?,
         body: JsonElement? = null,
         noStore: Boolean = false,
+        insightsGeneration: Long? = null,
     ): T {
         val origin = scope?.apiOrigin ?: ViewingProfileContext.state.value.apiOrigin
         val jwt = session.anisurgeToken?.takeIf(String::isNotBlank)
@@ -361,6 +381,8 @@ class ViewingFeaturesService(
                 header(HttpHeaders.Pragma, "no-cache")
             }
             body?.let { setBody(it.toString()) }
+            // Last synchronous check before dispatch: token/device-header loading may have yielded.
+            insightsGeneration?.let { requireInsightsGate(scope ?: throw disabled(), it) }
         }
         if (response.status.value in setOf(401, 403, 409, 423)) sessionStore.verifiedOfflineProfiles.clear()
         val text = try {
@@ -379,6 +401,7 @@ class ViewingFeaturesService(
             throw ViewingFeaturesException(code.take(120), message.take(500), response.status.value)
         }
         currentCoroutineContext().ensureActive()
+        insightsGeneration?.let { requireInsightsGate(scope ?: throw disabled(), it) }
         return try { json.decodeFromString<T>(text) } catch (error: Exception) {
             throw ViewingFeaturesException("MALFORMED_RESPONSE", "The viewing server returned an invalid response", response.status.value)
         }
@@ -413,18 +436,21 @@ class ViewingFeaturesService(
     private fun featureCheckIsStale(): Boolean = synchronized(featureLock) {
         checkedAtMonotonicMillis?.let { monotonicMillis() - it !in 0 until FEATURE_TTL_MS } ?: true
     }
-    private fun disableFeaturesIfCurrent(scope: ViewingScope, message: String?) = synchronized(featureLock) {
-        if (_features.value.scope == scope) disableFeaturesLocked(message, ViewingProfileContext.snapshotExpectation())
+    private fun requireInsightsGate(scope: ViewingScope, generation: Long) = synchronized(featureLock) {
+        if (!insightsEnabledFor(scope) || _features.value.generation != generation) throw disabled()
+    }
+    private fun disableFeaturesIfCurrent(scope: ViewingScope, message: String?, generation: Long? = null) = synchronized(featureLock) {
+        val value = _features.value
+        if (value.scope == scope && (generation == null || value.generation == generation)) {
+            disableFeaturesLocked(message, ViewingProfileContext.snapshotExpectation())
+        }
     }
     private fun disableFeatures(message: String?, scope: ViewingScope?) = synchronized(featureLock) { disableFeaturesLocked(message, scope) }
     private fun disableFeaturesLocked(message: String?, scope: ViewingScope?) {
         val before = _features.value
         checkedAtMonotonicMillis = null
-        _features.value = ViewingFeatureState(
-            scope = scope,
-            error = message,
-            generation = before.generation + if (before.viewingInsightsEnabled || before.scope != scope) 1 else 0,
-        )
+        val disabled = ViewingFeatureState(scope = scope, error = message)
+        _features.value = disabled.copy(generation = nextInsightsFeatureGeneration(before, disabled))
     }
     private fun monotonicMillis(): Long = startedAt.elapsedNow().inWholeMilliseconds
     private fun collectionPath(id: String) = "/collections/${id.encodeURLPathPart()}"
@@ -459,15 +485,55 @@ class ViewingFeaturesService(
     }
 }
 
-/** Deliberately rejects quoted booleans, absent objects, nulls, and wrong shapes. */
-internal fun decodeInsightsEnabled(payload: JsonObject): Boolean {
+/** Missing metadata never grants permission; present fields must have their declared JSON types. */
+internal fun decodeInsightsFeature(payload: JsonObject, now: Instant): ViewingFeatureState {
     val feature = payload["viewingInsights"] as? JsonObject
         ?: throw ViewingFeaturesException("MALFORMED_RESPONSE", "Missing viewing insights feature flag")
-    val flag = feature["enabled"] as? JsonPrimitive
-        ?: throw ViewingFeaturesException("MALFORMED_RESPONSE", "Missing viewing insights feature flag")
-    if (flag.isString) throw ViewingFeaturesException("MALFORMED_RESPONSE", "Invalid viewing insights feature flag")
-    return flag.booleanOrNull
-        ?: throw ViewingFeaturesException("MALFORMED_RESPONSE", "Invalid viewing insights feature flag")
+    fun malformed(name: String): Nothing = throw ViewingFeaturesException(
+        "MALFORMED_RESPONSE", "Invalid viewing insights $name",
+    )
+    fun booleanField(name: String): Boolean? {
+        val value = feature[name] ?: return null
+        if (value !is JsonPrimitive || value.isString) malformed(name)
+        return value.booleanOrNull ?: malformed(name)
+    }
+    fun textField(name: String, nullable: Boolean = false): String? {
+        val value = feature[name] ?: return null
+        if (value == JsonNull && nullable) return null
+        if (value !is JsonPrimitive || !value.isString) malformed(name)
+        return value.content
+    }
+    val flag = booleanField("enabled") ?: malformed("enabled")
+    val recap = booleanField("recapEnabled")
+    val state = ViewingFeatureState(
+        viewingInsightsEnabled = flag && recap != null,
+        viewingInsightsStartsAt = textField("startsAt", nullable = true),
+        viewingInsightsEndsAt = textField("endsAt", nullable = true),
+        viewingInsightsTerms = textField("terms") ?: "",
+        viewingInsightsTermsVersion = textField("termsVersion") ?: "",
+        viewingInsightsRecapEnabled = recap ?: false,
+    )
+    return state.copy(viewingInsightsEnabled = viewingInsightsActiveAt(state, now))
+}
+
+internal fun decodeInsightsEnabled(payload: JsonObject, now: Instant = Clock.System.now()): Boolean =
+    decodeInsightsFeature(payload, now).viewingInsightsEnabled
+
+/** Pure call-time check: no open-ended periods, no local defaults, and an exclusive end instant. */
+internal fun viewingInsightsActiveAt(state: ViewingFeatureState, now: Instant): Boolean {
+    if (!state.viewingInsightsEnabled || state.viewingInsightsTerms.isBlank() || state.viewingInsightsTermsVersion.isBlank()) return false
+    val start = state.viewingInsightsStartsAt?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: return false
+    val end = state.viewingInsightsEndsAt?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: return false
+    return start < end && now >= start && now < end
+}
+
+/** Recorder ownership changes even if both the old and new policies are currently enabled. */
+internal fun nextInsightsFeatureGeneration(before: ViewingFeatureState, after: ViewingFeatureState): Long {
+    val changed = before.scope != after.scope || before.viewingInsightsEnabled != after.viewingInsightsEnabled ||
+        before.viewingInsightsStartsAt != after.viewingInsightsStartsAt || before.viewingInsightsEndsAt != after.viewingInsightsEndsAt ||
+        before.viewingInsightsTerms != after.viewingInsightsTerms || before.viewingInsightsTermsVersion != after.viewingInsightsTermsVersion ||
+        before.viewingInsightsRecapEnabled != after.viewingInsightsRecapEnabled
+    return before.generation + if (changed) 1 else 0
 }
 
 @Serializable private data class CollectionsResponse(val collections: List<AnimeCollection>)

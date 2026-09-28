@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -146,6 +147,10 @@ import com.r3ap3redit.anisurgex.screens.profiles.ProfileContentGate
 import com.r3ap3redit.anisurgex.screens.profiles.HandoffReceiver
 import com.r3ap3redit.anisurgex.screens.profiles.OfflineViewingScreen
 import com.r3ap3redit.anisurgex.screens.profiles.ProfilePickerScreen
+import com.r3ap3redit.anisurgex.screens.profiles.ProfileLaunchDecision
+import com.r3ap3redit.anisurgex.screens.profiles.ProfileLaunchState
+import com.r3ap3redit.anisurgex.screens.profiles.profileLaunchDecision
+import com.r3ap3redit.anisurgex.screens.profiles.profileLaunchKey
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.cancel
 
@@ -339,8 +344,39 @@ fun App(
         val viewingFeatureState by AppComponent.viewingFeaturesService.features.collectAsState()
         val viewingScope = remember(viewingContext.generation) { ViewingProfileContext.snapshotExpectation() }
         val viewingReady = viewingScope != null
-        var showProfiles by remember { mutableStateOf(false) }
-        var showInsights by remember { mutableStateOf(false) }
+        val profileLaunchSnapshot by ProfileLaunchState.state.collectAsState()
+        val launchKey = profileLaunchKey(viewingContext)
+        val launchDecision = profileLaunchDecision(viewingContext, profileLaunchSnapshot)
+        val profileChoiceReady = launchDecision == ProfileLaunchDecision.Ready
+        val showProfilePicker = launchDecision == ProfileLaunchDecision.PickProfile
+        var showProfileManagement by remember(launchKey) { mutableStateOf(false) }
+        var showInsights by remember(launchKey) { mutableStateOf(false) }
+
+        fun openProfilePicker() {
+            showInsights = false
+            ProfileLaunchState.requestPicker(profileLaunchKey(ViewingProfileContext.state.value))
+        }
+
+        LaunchedEffect(launchKey, launchDecision) {
+            when (val decision = launchDecision) {
+                ProfileLaunchDecision.PickProfile -> ProfileLaunchState.requestPicker(launchKey)
+                ProfileLaunchDecision.CompleteSoleProfile -> ProfileLaunchState.completeSoleProfile(launchKey)
+                is ProfileLaunchDecision.SelectSoleProfile -> {
+                    if (ProfileLaunchState.beginAutomaticSelection(launchKey, decision.profileId)) {
+                        // The request outlives this composition's transition to its loading state.
+                        AppComponent.appScope.launch {
+                            var selected = false
+                            try {
+                                selected = AppComponent.viewingFeaturesService.selectProfile(decision.profileId).isSuccess
+                            } finally {
+                                ProfileLaunchState.finishAutomaticSelection(launchKey, decision.profileId, selected)
+                            }
+                        }
+                    }
+                }
+                else -> Unit
+            }
+        }
         val splashVm = remember {
             SplashViewModel(
                 AppComponent.authService,
@@ -460,6 +496,22 @@ fun App(
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentNavRoute = navBackStackEntry?.destination?.route.orEmpty()
         val isWatchScreen = currentNavRoute.startsWith("watch/")
+        val profileProtectedRoute = currentNavRoute.isNotBlank() &&
+            currentNavRoute != Screen.Auth.route && currentNavRoute != Screen.Splash.route &&
+            !currentNavRoute.startsWith("update") && !currentNavRoute.startsWith("whats-new")
+        val primaryOnlyRoute = currentNavRoute in setOf(
+            Screen.LiveChat.route, Screen.Announcements.route, Screen.Games.route,
+            Screen.AiChat.route, Screen.HomeLayout.route, Screen.Latest.route, Screen.NewOnApp.route,
+        ) || currentNavRoute.startsWith("w2g")
+        val profileNavigationBlocked = !profileChoiceReady || showProfileManagement || !viewingReady
+        val protectedContentReady = profileChoiceReady && !showProfileManagement && viewingReady &&
+            (!primaryOnlyRoute || viewingContext.isPrimary) &&
+            (!viewingContext.offlineMode || isWatchScreen)
+
+        // Keep NavHost/its graph alive, but never mount a Home/Watch subtree behind the picker.
+        val protectedDestination: @Composable (@Composable () -> Unit) -> Unit = { content ->
+            if (protectedContentReady) content()
+        }
 
         val desktopForwardStack = remember { NavigationForwardStack<String>() }
         val navigatingHistory = remember { mutableStateOf(false) }
@@ -472,6 +524,7 @@ fun App(
         }
 
         fun popWithHistory(): Boolean {
+            if (profileNavigationBlocked) return false
             if (navController.previousBackStackEntry == null) return false
             val entry = navController.currentBackStackEntry
             val route = entry?.destination?.route
@@ -521,11 +574,13 @@ fun App(
         LaunchedEffect(
             authState is SessionCheckResult.Valid,
             viewingContext.generation,
+            profileChoiceReady,
+            showProfileManagement,
             notificationsEnabled,
             notificationsNewEpisodes,
             notificationReminderMinutes,
         ) {
-            if (authState is SessionCheckResult.Valid && viewingReady && viewingContext.isPrimary && !viewingContext.offlineMode) {
+            if (authState is SessionCheckResult.Valid && !profileNavigationBlocked && viewingContext.isPrimary && !viewingContext.offlineMode) {
                 // Defer non-critical work so first home frame is not fighting chat/FCM/watchlist.
                 kotlinx.coroutines.delay(900)
                 if (notificationsEnabled) {
@@ -545,7 +600,7 @@ fun App(
                 scheduleVm.refreshWatchlist()
             } else {
                 com.r3ap3redit.anisurgex.platform.stopNotificationListenerService()
-                if (viewingReady && !viewingContext.offlineMode) scheduleVm.refreshWatchlist()
+                if (!profileNavigationBlocked && !viewingContext.offlineMode) scheduleVm.refreshWatchlist()
             }
         }
 
@@ -561,7 +616,7 @@ fun App(
             }
         }
 
-        LaunchedEffect(authState) {
+        LaunchedEffect(authState, profileChoiceReady, viewingContext.generation) {
             if (authState is SessionCheckResult.NoSession || authState is SessionCheckResult.Expired) {
                 val current = navController.currentDestination?.route
                 if (current != null &&
@@ -571,7 +626,7 @@ fun App(
                 ) {
                     navigateToAuthOnLogout()
                 }
-            } else if (authState is SessionCheckResult.Valid && viewingReady && viewingContext.isPrimary) {
+            } else if (authState is SessionCheckResult.Valid && !profileNavigationBlocked && viewingContext.isPrimary) {
                 announcementsVm.refreshStatus()
             }
         }
@@ -588,24 +643,35 @@ fun App(
         var homeBackAction by remember { mutableStateOf<(() -> Boolean)?>(null) }
         var homeForwardAction by remember { mutableStateOf<(() -> Boolean)?>(null) }
         var notificationDialog by remember { mutableStateOf<NotificationLaunch?>(null) }
-        var previousViewingScopeKey by remember { mutableStateOf<String?>(null) }
-        LaunchedEffect(viewingContext.generation) {
-            val next = viewingContext.scopeKey
-            val previous = previousViewingScopeKey
-            if (next != previous) {
+        var previousViewingScopeKey by remember(launchKey) { mutableStateOf<String?>(null) }
+        var handledViewingGeneration by remember(launchKey) { mutableStateOf<Long?>(null) }
+        LaunchedEffect(viewingContext.generation, profileChoiceReady, showProfileManagement) {
+            if (profileNavigationBlocked) {
                 showInsights = false
                 notificationDialog = null
+                showExitConfirm = false
                 desktopForwardStack.clear()
-                if (previous != null && navController.currentDestination != null &&
-                    currentNavRoute != Screen.Auth.route && currentNavRoute != Screen.Splash.route) {
-                    navController.navigate(Screen.Home().route) {
-                        popUpTo(navController.graph.startDestinationId) { inclusive = true }
-                        launchSingleTop = true
-                    }
-                }
-                previousViewingScopeKey = next
             }
+            val next = viewingContext.scopeKey
+            val previous = previousViewingScopeKey
+            // beginProfileChange temporarily drops the scope. Do not consume a pending intent
+            // or reset its destination during that transient lock; settle navigation on success.
+            if (profileChoiceReady && !showProfileManagement && next != null) {
+                if (next != previous) {
+                    desktopForwardStack.clear()
+                    if (previous != null && navController.currentDestination != null && profileProtectedRoute) {
+                        navController.navigate(Screen.Home().route) {
+                            popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                    previousViewingScopeKey = next
+                }
+            }
+            handledViewingGeneration = viewingContext.generation
         }
+        val profileNavigationSettled = profileChoiceReady && !showProfileManagement && viewingReady &&
+            handledViewingGeneration == viewingContext.generation
 
         val handleDesktopNavigation by rememberUpdatedState<(DesktopMouseNav) -> Unit> { action ->
             val route = navController.currentDestination?.route.orEmpty()
@@ -613,6 +679,9 @@ fun App(
                 showExitConfirm -> if (action == DesktopMouseNav.Back) showExitConfirm = false
                 notificationDialog != null -> if (action == DesktopMouseNav.Back) notificationDialog = null
                 AppLockController.needsUnlock.value -> Unit
+                profileNavigationBlocked -> {
+                    if (action == DesktopMouseNav.Back && !showProfileManagement) backDispatcher.dispatch()
+                }
                 route == Screen.Splash.route || route == Screen.Auth.route ||
                     route.startsWith("update") || route.startsWith("whats-new") -> Unit
                 action == DesktopMouseNav.Back -> {
@@ -657,6 +726,7 @@ fun App(
         }
 
         val handleChatAction: (String) -> Unit = handleChatAction@{ raw ->
+            if (!ProfileLaunchState.allowsContent() || showProfileManagement) return@handleChatAction
             val deeplink = raw.trim()
             val normalized = when {
                 deeplink.startsWith("anisurge://", ignoreCase = true) &&
@@ -691,7 +761,7 @@ fun App(
                 (currentRoute.startsWith("home") || currentRoute == Screen.Auth.route)
 
         val onHomeRoute = currentRoute?.startsWith("home") == true
-        PlatformBackHandler(enabled = onHomeRoute && !showExitConfirm) {
+        PlatformBackHandler(enabled = onHomeRoute && !showExitConfirm && !profileNavigationBlocked) {
             if (homeBackAction?.invoke() == true) return@PlatformBackHandler
             if (isAtRoot) showExitConfirm = true
         }
@@ -713,31 +783,21 @@ fun App(
         }
 
         val pendingDeepLink by PendingDeepLinkHolder.pending.collectAsState()
-        LaunchedEffect(pendingDeepLink?.id) {
+        LaunchedEffect(pendingDeepLink?.id, profileNavigationSettled, currentNavRoute, authState, viewingContext.generation) {
             val launch = pendingDeepLink ?: return@LaunchedEffect
-            deepLinkLog("pending deep link wait nav ready id=${launch.id}")
+            if (!profileNavigationSettled || !profileProtectedRoute || viewingContext.offlineMode ||
+                authState !is SessionCheckResult.Valid) return@LaunchedEffect
+            val expected = ViewingProfileContext.snapshotExpectation() ?: return@LaunchedEffect
 
-            // Wait until past splash / forced-update, and session is valid (or user signed in).
-            // Do NOT wait for app-lock unlock — navigate under the lock overlay so biometric
-            // recreate cannot wipe a Compose-only pending and leave the user on Home.
-            snapshotFlow { navController.currentDestination?.route }
-                .first { route ->
-                    route != null &&
-                        route != Screen.Splash.route &&
-                        route != Screen.Auth.route &&
-                        !route.startsWith("update")
-                }
-            AppComponent.authService.authState.first { it is SessionCheckResult.Valid }
-
-            // If lock is still required, leave overlay up — nav target is already applied under it.
+            // Keep the process-owned intent pending through both choice and scope invalidation.
+            // App-lock remains an independent overlay and need not discard or delay the intent.
             if (AppComponent.settingsStore.getAppLockEnabled()) {
                 AppLockController.ensureLockedForNewProcess()
             }
+            if (!ProfileLaunchState.allowsContent() || !ViewingProfileContext.isCurrent(expected)) return@LaunchedEffect
 
-            val readyRoute = navController.currentDestination?.route
             val target = resolveDeepLink(launch)
-            deepLinkLog("nav ready route=$readyRoute → apply type=${launch.type} resolved=$target")
-
+            deepLinkLog("profile/nav ready route=$currentNavRoute → apply type=${launch.type} resolved=$target")
             applyResolvedDeepLink(
                 target = target,
                 navController = navController,
@@ -745,21 +805,21 @@ fun App(
                 onDialog = { notificationDialog = it },
                 onExtensionInstall = ::installExtensionFromDeeplink,
             )
-
             PendingDeepLinkHolder.clear(launch.id)
         }
 
-        LaunchedEffect(pendingStandalonePlay) {
-            pendingStandalonePlay?.let { play ->
-                AppComponent.clearPendingStandaloneExtensionPlay()
-                val dest = Screen.Watch(
-                    animeId = "ext-standalone-${play.sourceId}",
-                    episodeNumber = play.episodeNumber,
-                    server = play.serverId,
-                    standaloneExtensionTitle = play.mediaTitle,
-                ).route
-                navController.navigate(dest) { launchSingleTop = true }
-            }
+        LaunchedEffect(pendingStandalonePlay, profileNavigationSettled, currentNavRoute, authState, viewingContext.generation) {
+            val play = pendingStandalonePlay ?: return@LaunchedEffect
+            if (!profileNavigationSettled || !profileProtectedRoute || viewingContext.offlineMode ||
+                authState !is SessionCheckResult.Valid || !ProfileLaunchState.allowsContent()) return@LaunchedEffect
+            val dest = Screen.Watch(
+                animeId = "ext-standalone-${play.sourceId}",
+                episodeNumber = play.episodeNumber,
+                server = play.serverId,
+                standaloneExtensionTitle = play.mediaTitle,
+            ).route
+            navController.navigate(dest) { launchSingleTop = true }
+            AppComponent.clearPendingStandaloneExtensionPlay()
         }
 
 
@@ -787,7 +847,7 @@ fun App(
                     LockScreenOrientation(landscape = isAndroidTvPlatform)
                 }
 
-                if (showExitConfirm) {
+                if (showExitConfirm && !profileNavigationBlocked) {
                     ConfirmDialog(
                         title = appStrings.exitApp,
                         message = appStrings.exitAppMessage,
@@ -800,7 +860,7 @@ fun App(
                     )
                 }
 
-                notificationDialog?.let { launch ->
+                notificationDialog?.takeIf { profileNavigationSettled }?.let { launch ->
                     val openUrl = launch.actionUrl?.takeIf { it.startsWith("http", ignoreCase = true) }
                         ?: launch.mediaUrl?.takeIf { it.startsWith("http", ignoreCase = true) }
                     val mediaLabel = when (launch.mediaType?.lowercase()) {
@@ -826,26 +886,6 @@ fun App(
 
                 val navStartDestination =
                     if (initialSkipSplash) Screen.Home().route else Screen.Splash.route
-                val profileProtectedRoute = currentNavRoute.isNotBlank() &&
-                    currentNavRoute != Screen.Auth.route && currentNavRoute != Screen.Splash.route &&
-                    !currentNavRoute.startsWith("update") && !currentNavRoute.startsWith("whats-new")
-                val primaryOnlyRoute = currentNavRoute in setOf(
-                    Screen.LiveChat.route, Screen.Announcements.route, Screen.Games.route,
-                    Screen.AiChat.route, Screen.HomeLayout.route, Screen.Latest.route, Screen.NewOnApp.route,
-                ) || currentNavRoute.startsWith("w2g")
-                if (profileProtectedRoute && (!viewingReady || (primaryOnlyRoute && !viewingContext.isPrimary))) {
-                    ViewingAccessGate(primaryOnly = primaryOnlyRoute, onProfiles = { showProfiles = true }) {}
-                } else if (viewingContext.offlineMode && !currentNavRoute.startsWith("watch/")) {
-                    OfflineViewingScreen(
-                        onWatchOffline = { id, ep, path, title ->
-                            navController.navigate(Screen.Watch(
-                                animeId = id, episodeNumber = ep, offlinePath = path, offlineTitle = title,
-                                resumeAtSeconds = com.r3ap3redit.anisurgex.data.services.LocalProgressStore.get(id, "ep-$ep")?.currentTime,
-                            ).route) { launchSingleTop = true }
-                        },
-                        onExit = onAppExit,
-                    )
-                } else {
                 NavHost(
                     navController = navController,
                     startDestination = navStartDestination,
@@ -932,17 +972,18 @@ fun App(
                             }
                         )
                     ) { backStackEntry ->
+                        protectedDestination {
                         val downloadsArg = backStackEntry.arguments.str("downloads") == "true"
                         val requestedTab = backStackEntry.arguments.str("tab")
                         val requestedSettingsTab = settingsTabFromKey(backStackEntry.arguments.str("settingsTab"))
-                        ViewingAccessGate(onProfiles = { showProfiles = true }) {
+                        ViewingAccessGate(onProfiles = ::openProfilePicker) {
                         Column(Modifier.fillMaxSize()) {
                         if (viewingReady) {
                             ViewingHubBar(
                                 context = viewingContext,
                                 insightsEnabled = viewingScope != null && viewingFeatureState.viewingInsightsEnabled &&
                                     AppComponent.viewingFeaturesService.insightsEnabledFor(viewingScope),
-                                onProfiles = { showProfiles = true },
+                                onProfiles = ::openProfilePicker,
                                 onInsights = { showInsights = true },
                             )
                         }
@@ -1069,6 +1110,7 @@ fun App(
                         }
                         }
                         }
+                        }
                     }
 
                     composable(
@@ -1078,11 +1120,13 @@ fun App(
                         popEnterTransition = { smoothModalPopEnter },
                         popExitTransition = { smoothModalPopExit },
                     ) {
-                        SearchScreen(
-                            viewModel = searchVm,
-                            onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
-                            onBack = { popWithHistory() }
-                        )
+                        protectedDestination {
+                            SearchScreen(
+                                viewModel = searchVm,
+                                onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
+                                onBack = { popWithHistory() }
+                            )
+                        }
                     }
 
                     composable(
@@ -1106,6 +1150,7 @@ fun App(
                                 scaleOut(targetScale = 0.95f, animationSpec = tween(220, easing = FastOutLinearInEasing))
                         },
                     ) { backStackEntry ->
+                        protectedDestination {
                         val animeId = backStackEntry.arguments.str("animeId") ?: ""
                         ProfileContentGate(animeId, onBack = { popWithHistory() }) {
                         AnimeInfoScreen(
@@ -1139,6 +1184,7 @@ fun App(
                             },
                             onExit = onAppExit
                         )
+                        }
                         }
                     }
 
@@ -1185,6 +1231,7 @@ fun App(
                             },
                         )
                     ) { backStackEntry ->
+                        protectedDestination {
                         val animeId = backStackEntry.arguments.str("animeId") ?: ""
                         val episodeNumStr = backStackEntry.arguments.str("episodeNumber") ?: "1"
                         val episodeNum = episodeNumStr.toIntOrNull() ?: 1
@@ -1217,6 +1264,7 @@ fun App(
                             onExit = onAppExit
                         )
                         }
+                        }
                     }
 
                     composable(
@@ -1226,11 +1274,13 @@ fun App(
                         popEnterTransition = { smoothHorizontalPopEnter },
                         popExitTransition = { smoothHorizontalPopExit },
                     ) {
-                        LatestEpisodesScreen(
-                            viewModel = latestVm,
-                            onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
-                            onBack = { popWithHistory() }
-                        )
+                        protectedDestination {
+                            LatestEpisodesScreen(
+                                viewModel = latestVm,
+                                onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
+                                onBack = { popWithHistory() }
+                            )
+                        }
                     }
 
                     composable(
@@ -1240,11 +1290,13 @@ fun App(
                         popEnterTransition = { smoothHorizontalPopEnter },
                         popExitTransition = { smoothHorizontalPopExit },
                     ) {
-                        NewOnAppScreen(
-                            viewModel = newOnAppVm,
-                            onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
-                            onBack = { popWithHistory() }
-                        )
+                        protectedDestination {
+                            NewOnAppScreen(
+                                viewModel = newOnAppVm,
+                                onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
+                                onBack = { popWithHistory() }
+                            )
+                        }
                     }
 
                     composable(
@@ -1254,6 +1306,7 @@ fun App(
                         popEnterTransition = { smoothHorizontalPopEnter },
                         popExitTransition = { smoothHorizontalPopExit },
                     ) {
+                        protectedDestination {
                         ContinueWatchingScreen(
                             viewModel = homeVm,
                             onWatchClick = { id, lang, ep, server, resumeAt ->
@@ -1269,6 +1322,7 @@ fun App(
                             },
                             onBack = { popWithHistory() }
                         )
+                        }
                     }
 
                     composable(
@@ -1278,10 +1332,12 @@ fun App(
                         popEnterTransition = { smoothHorizontalPopEnter },
                         popExitTransition = { smoothHorizontalPopExit },
                     ) {
-                        LayoutEditorScreen(
-                            settingsViewModel = settingsVm,
-                            onBack = { popWithHistory() },
-                        )
+                        protectedDestination {
+                            LayoutEditorScreen(
+                                settingsViewModel = settingsVm,
+                                onBack = { popWithHistory() },
+                            )
+                        }
                     }
 
                     composable(
@@ -1291,6 +1347,7 @@ fun App(
                         popEnterTransition = { smoothModalPopEnter },
                         popExitTransition = { smoothModalPopExit },
                     ) {
+                        protectedDestination {
                         LiveChatScreen(
                             viewModel = liveChatVm,
                             onBack = { popWithHistory() },
@@ -1304,6 +1361,7 @@ fun App(
                             onAnnouncementsClick = { navController.navigate(Screen.Announcements.route) },
                             onExit = onAppExit,
                         )
+                        }
                     }
 
                     composable(
@@ -1313,6 +1371,7 @@ fun App(
                         popEnterTransition = { smoothHorizontalPopEnter },
                         popExitTransition = { smoothHorizontalPopExit },
                     ) {
+                        protectedDestination {
                         AnnouncementsScreen(
                             viewModel = announcementsVm,
                             onBack = { popWithHistory() },
@@ -1326,6 +1385,7 @@ fun App(
                                 openChatFromNotification(msgId, liveChatVm, navController)
                             },
                         )
+                        }
                     }
 
                     composable(
@@ -1335,14 +1395,16 @@ fun App(
                         popEnterTransition = { smoothModalPopEnter },
                         popExitTransition = { smoothModalPopExit },
                     ) {
-                        GamesScreen(
-                            viewModel = gamesVm,
-                            onBack = { popWithHistory() },
-                            onBuyBerries = {
-                                settingsVm.startBerryPurchase(uriHandler::openUri)
-                            },
-                            onExit = onAppExit,
-                        )
+                        protectedDestination {
+                            GamesScreen(
+                                viewModel = gamesVm,
+                                onBack = { popWithHistory() },
+                                onBuyBerries = {
+                                    settingsVm.startBerryPurchase(uriHandler::openUri)
+                                },
+                                onExit = onAppExit,
+                            )
+                        }
                     }
 
                     composable(
@@ -1352,6 +1414,7 @@ fun App(
                         popEnterTransition = { smoothModalPopEnter },
                         popExitTransition = { smoothModalPopExit },
                     ) {
+                        protectedDestination {
                         AiChatScreen(
                             viewModel = aiChatVm,
                             onBack = { popWithHistory() },
@@ -1363,6 +1426,7 @@ fun App(
                             onAction = handleChatAction,
                             onExit = onAppExit,
                         )
+                        }
                     }
 
                     composable(
@@ -1372,14 +1436,16 @@ fun App(
                         popEnterTransition = { smoothModalPopEnter },
                         popExitTransition = { smoothModalPopExit },
                     ) {
-                        W2gRoomListScreen(
-                            viewModel = w2gVm,
-                            onRoomClick = { code, hasPassword ->
-                                navController.navigate(Screen.W2gRoom.route(code))
-                            },
-                            onBack = { popWithHistory() },
-                            onExit = onAppExit,
-                        )
+                        protectedDestination {
+                            W2gRoomListScreen(
+                                viewModel = w2gVm,
+                                onRoomClick = { code, hasPassword ->
+                                    navController.navigate(Screen.W2gRoom.route(code))
+                                },
+                                onBack = { popWithHistory() },
+                                onExit = onAppExit,
+                            )
+                        }
                     }
 
                     composable(
@@ -1389,13 +1455,15 @@ fun App(
                         )
                     ) { backStackEntry ->
                         val inviteCode = backStackEntry.arguments.str("inviteCode") ?: return@composable
-                        W2gPlayerScreen(
-                            inviteCode = inviteCode,
-                            viewModel = w2gVm,
-                            userId = currentUserProfile?.effectiveId,
-                            onBack = { popWithHistory() },
-                            onExit = onAppExit,
-                        )
+                        protectedDestination {
+                            W2gPlayerScreen(
+                                inviteCode = inviteCode,
+                                viewModel = w2gVm,
+                                userId = currentUserProfile?.effectiveId,
+                                onBack = { popWithHistory() },
+                                onExit = onAppExit,
+                            )
+                        }
                     }
 
                     composable(
