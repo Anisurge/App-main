@@ -136,6 +136,19 @@ import com.r3ap3redit.anisurgex.i18n.AppLocale
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.i18n.LocalPreferRomajiAnimeTitles
 import com.r3ap3redit.anisurgex.i18n.appStringsFor
+import com.r3ap3redit.anisurgex.data.services.ViewingProfileContext
+import com.r3ap3redit.anisurgex.screens.profiles.FamilyProfilesDialog
+import com.r3ap3redit.anisurgex.screens.profiles.ViewingInsightsDialog
+import com.r3ap3redit.anisurgex.screens.profiles.ViewingHubBar
+import com.r3ap3redit.anisurgex.screens.profiles.ViewingRuntime
+import com.r3ap3redit.anisurgex.screens.profiles.ViewingAccessGate
+import com.r3ap3redit.anisurgex.screens.profiles.ProfileContentGate
+import com.r3ap3redit.anisurgex.screens.profiles.HandoffReceiver
+import com.r3ap3redit.anisurgex.screens.profiles.OfflineViewingScreen
+import com.r3ap3redit.anisurgex.screens.collections.CollectionsDialog
+import com.r3ap3redit.anisurgex.screens.home.DiscoveryDialog
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.cancel
 
 
 /** Compat helper: reads a String from the new KMP SavedState arguments type. */
@@ -322,6 +335,16 @@ fun App(
     SideEffect { applyUiStyleMetrics(AppUiStyle.fromId(uiStyleId)) }
     AnisugTheme(themeId = AppThemeId.fromId(themeId)) {
         val navController = rememberNavController()
+        ViewingRuntime()
+        val viewingContext by ViewingProfileContext.state.collectAsState()
+        val viewingFeatureState by AppComponent.viewingFeaturesService.features.collectAsState()
+        val viewingScope = remember(viewingContext.generation) { ViewingProfileContext.snapshotExpectation() }
+        val viewingReady = viewingScope != null
+        var showProfiles by remember { mutableStateOf(false) }
+        var showCollections by remember { mutableStateOf(false) }
+        var showDiscovery by remember { mutableStateOf(false) }
+        var showInsights by remember { mutableStateOf(false) }
+        var collectionAnime by remember { mutableStateOf<com.r3ap3redit.anisurgex.data.models.AnimeItem?>(null) }
         val splashVm = remember {
             SplashViewModel(
                 AppComponent.authService,
@@ -331,7 +354,7 @@ fun App(
             )
         }
         val authVm = remember { AuthViewModel(AppComponent.authService, AppComponent.settingsStore) }
-        val homeVm = remember {
+        val homeVm = remember(viewingContext.generation) {
             HomeViewModel(
                 AppComponent.homeService,
                 AppComponent.authService,
@@ -342,10 +365,11 @@ fun App(
                 AppComponent.searchService,
             )
         }
-        val searchVm = remember {
+        DisposableEffect(homeVm) { onDispose { homeVm.dispose() } }
+        val searchVm = remember(viewingContext.generation) {
             SearchViewModel(AppComponent.searchService, AppComponent.settingsStore)
         }
-        val infoVm = remember {
+        val infoVm = remember(viewingContext.generation) {
             AnimeInfoViewModel(
                 AppComponent.infoService,
                 AppComponent.watchlistService,
@@ -354,7 +378,7 @@ fun App(
                 AppComponent.settingsStore,
             )
         }
-        val watchVm = remember {
+        val watchVm = remember(viewingContext.generation) {
             WatchViewModel(
                 AppComponent.infoService,
                 AppComponent.homeService,
@@ -369,11 +393,12 @@ fun App(
                 AppComponent.trackingService,
             )
         }
-        val watchlistVm = remember { WatchlistViewModel() }
-        val scheduleVm = remember {
+        val watchlistVm = remember(viewingContext.generation) { WatchlistViewModel() }
+        DisposableEffect(watchlistVm) { onDispose { watchlistVm.clear(); watchlistVm.viewModelScope.cancel() } }
+        val scheduleVm = remember(viewingContext.generation) {
             ScheduleViewModel(AppComponent.scheduleService, AppComponent.watchlistService)
         }
-        val settingsVm = remember {
+        val settingsVm = remember(viewingContext.generation) {
             SettingsViewModel(
                 AppComponent.settingsService,
                 AppComponent.settingsStore,
@@ -397,7 +422,7 @@ fun App(
         val latestVm = remember { LatestViewModel(AppComponent.latestService) }
         val newOnAppVm = remember { NewOnAppViewModel(AppComponent.newOnAppService) }
         val updateVm = remember { UpdateViewModel(AppComponent.updateService) }
-        val liveChatVm = remember {
+        val liveChatVm = remember(viewingContext.generation) {
             LiveChatViewModel(
                 AppComponent.chatService,
                 AppComponent.authService,
@@ -405,7 +430,7 @@ fun App(
                 AppComponent.stickerService,
             )
         }
-        val announcementsVm = remember {
+        val announcementsVm = remember(viewingContext.generation) {
             AnnouncementsViewModel(
                 AppComponent.announcementService,
                 AppComponent.chatService,
@@ -416,9 +441,9 @@ fun App(
                 AppComponent.watchlistService,
             )
         }
-        val gamesVm = remember { GamesViewModel() }
-        val aiChatVm = remember { AiChatViewModel() }
-        val w2gVm = remember {
+        val gamesVm = remember(viewingContext.generation) { GamesViewModel() }
+        val aiChatVm = remember(viewingContext.generation) { AiChatViewModel() }
+        val w2gVm = remember(viewingContext.generation) {
             W2gViewModel(
                 AppComponent.sessionStore,
                 AppComponent.w2gRoomService,
@@ -428,6 +453,14 @@ fun App(
                 AppComponent.stickerService,
             )
         }
+        DisposableEffect(searchVm, infoVm, watchVm, settingsVm, liveChatVm, announcementsVm, gamesVm, aiChatVm, w2gVm) {
+            onDispose {
+                w2gVm.disconnect()
+                listOf(searchVm, infoVm, watchVm, settingsVm, liveChatVm, announcementsVm, gamesVm, aiChatVm, w2gVm)
+                    .forEach { it.viewModelScope.cancel() }
+            }
+        }
+        DisposableEffect(scheduleVm) { onDispose { scheduleVm.dispose() } }
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentNavRoute = navBackStackEntry?.destination?.route.orEmpty()
         val isWatchScreen = currentNavRoute.startsWith("watch/")
@@ -483,7 +516,7 @@ fun App(
         val notificationReminderMinutes by AppComponent.settingsStore.notificationReminderMinutesFlow.collectAsState(
             initial = 0
         )
-        val currentUserProfile = (authState as? SessionCheckResult.Valid)?.user
+        val currentUserProfile = (authState as? SessionCheckResult.Valid)?.user?.takeIf { viewingContext.isPrimary }
         val announcementsState by announcementsVm.uiState.collectAsState()
         val notificationUnreadCount = announcementsState.announcements.count { !it.read } +
             announcementsState.animeReleases.count { !it.isRead } +
@@ -491,11 +524,12 @@ fun App(
 
         LaunchedEffect(
             authState is SessionCheckResult.Valid,
+            viewingContext.generation,
             notificationsEnabled,
             notificationsNewEpisodes,
             notificationReminderMinutes,
         ) {
-            if (authState is SessionCheckResult.Valid) {
+            if (authState is SessionCheckResult.Valid && viewingReady && viewingContext.isPrimary && !viewingContext.offlineMode) {
                 // Defer non-critical work so first home frame is not fighting chat/FCM/watchlist.
                 kotlinx.coroutines.delay(900)
                 if (notificationsEnabled) {
@@ -513,6 +547,9 @@ fun App(
                 // Chat badge warm + schedule my-list filter — after home has painted.
                 liveChatVm.ensureBackgroundConnection()
                 scheduleVm.refreshWatchlist()
+            } else {
+                com.r3ap3redit.anisurgex.platform.stopNotificationListenerService()
+                if (viewingReady && !viewingContext.offlineMode) scheduleVm.refreshWatchlist()
             }
         }
 
@@ -538,7 +575,7 @@ fun App(
                 ) {
                     navigateToAuthOnLogout()
                 }
-            } else if (authState is SessionCheckResult.Valid) {
+            } else if (authState is SessionCheckResult.Valid && viewingReady && viewingContext.isPrimary) {
                 announcementsVm.refreshStatus()
             }
         }
@@ -555,6 +592,27 @@ fun App(
         var homeBackAction by remember { mutableStateOf<(() -> Boolean)?>(null) }
         var homeForwardAction by remember { mutableStateOf<(() -> Boolean)?>(null) }
         var notificationDialog by remember { mutableStateOf<NotificationLaunch?>(null) }
+        var previousViewingScopeKey by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(viewingContext.generation) {
+            val next = viewingContext.scopeKey
+            val previous = previousViewingScopeKey
+            if (next != previous) {
+                showCollections = false
+                showDiscovery = false
+                showInsights = false
+                collectionAnime = null
+                notificationDialog = null
+                desktopForwardStack.clear()
+                if (previous != null && navController.currentDestination != null &&
+                    currentNavRoute != Screen.Auth.route && currentNavRoute != Screen.Splash.route) {
+                    navController.navigate(Screen.Home().route) {
+                        popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+                previousViewingScopeKey = next
+            }
+        }
 
         val handleDesktopNavigation by rememberUpdatedState<(DesktopMouseNav) -> Unit> { action ->
             val route = navController.currentDestination?.route.orEmpty()
@@ -775,7 +833,26 @@ fun App(
 
                 val navStartDestination =
                     if (initialSkipSplash) Screen.Home().route else Screen.Splash.route
-
+                val profileProtectedRoute = currentNavRoute.isNotBlank() &&
+                    currentNavRoute != Screen.Auth.route && currentNavRoute != Screen.Splash.route &&
+                    !currentNavRoute.startsWith("update") && !currentNavRoute.startsWith("whats-new")
+                val primaryOnlyRoute = currentNavRoute in setOf(
+                    Screen.LiveChat.route, Screen.Announcements.route, Screen.Games.route,
+                    Screen.AiChat.route, Screen.HomeLayout.route, Screen.Latest.route, Screen.NewOnApp.route,
+                ) || currentNavRoute.startsWith("w2g")
+                if (profileProtectedRoute && (!viewingReady || (primaryOnlyRoute && !viewingContext.isPrimary))) {
+                    ViewingAccessGate(primaryOnly = primaryOnlyRoute, onProfiles = { showProfiles = true }) {}
+                } else if (viewingContext.offlineMode && !currentNavRoute.startsWith("watch/")) {
+                    OfflineViewingScreen(
+                        onWatchOffline = { id, ep, path, title ->
+                            navController.navigate(Screen.Watch(
+                                animeId = id, episodeNumber = ep, offlinePath = path, offlineTitle = title,
+                                resumeAtSeconds = com.r3ap3redit.anisurgex.data.services.LocalProgressStore.get(id, "ep-$ep")?.currentTime,
+                            ).route) { launchSingleTop = true }
+                        },
+                        onExit = onAppExit,
+                    )
+                } else {
                 NavHost(
                     navController = navController,
                     startDestination = navStartDestination,
@@ -865,6 +942,20 @@ fun App(
                         val downloadsArg = backStackEntry.arguments.str("downloads") == "true"
                         val requestedTab = backStackEntry.arguments.str("tab")
                         val requestedSettingsTab = settingsTabFromKey(backStackEntry.arguments.str("settingsTab"))
+                        ViewingAccessGate(onProfiles = { showProfiles = true }) {
+                        Column(Modifier.fillMaxSize()) {
+                        if (viewingReady) {
+                            ViewingHubBar(
+                                context = viewingContext,
+                                insightsEnabled = viewingScope != null && viewingFeatureState.viewingInsightsEnabled &&
+                                    AppComponent.viewingFeaturesService.insightsEnabledFor(viewingScope),
+                                onProfiles = { showProfiles = true },
+                                onCollections = { collectionAnime = null; showCollections = true },
+                                onDiscovery = { showDiscovery = true },
+                                onInsights = { showInsights = true },
+                            )
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
                         if (isAndroidTvPlatform) {
                             TvAppShell(
                                 homeViewModel = homeVm,
@@ -982,7 +1073,13 @@ fun App(
                                 onHomeBackActionChange = { homeBackAction = it },
                                 onHomeForwardActionChange = { homeForwardAction = it },
                                 onHomeNavigation = { desktopForwardStack.clear() },
+                                onOpenCollections = { collectionAnime = null; showCollections = true },
+                                onOpenDiscovery = { showDiscovery = true },
+                                onAddToCollection = { anime -> collectionAnime = anime; showCollections = true },
                             )
+                        }
+                        }
+                        }
                         }
                     }
 
@@ -1022,6 +1119,7 @@ fun App(
                         },
                     ) { backStackEntry ->
                         val animeId = backStackEntry.arguments.str("animeId") ?: ""
+                        ProfileContentGate(animeId, onBack = { popWithHistory() }) {
                         AnimeInfoScreen(
                             animeId = animeId,
                             viewModel = infoVm,
@@ -1053,6 +1151,7 @@ fun App(
                             },
                             onExit = onAppExit
                         )
+                        }
                     }
 
                     composable(
@@ -1093,6 +1192,9 @@ fun App(
                             navArgument("resumeAt") {
                                 type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null
                             },
+                            navArgument("authoritativeResume") {
+                                type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null
+                            },
                         )
                     ) { backStackEntry ->
                         val animeId = backStackEntry.arguments.str("animeId") ?: ""
@@ -1106,6 +1208,7 @@ fun App(
                         val resumeAtSeconds = resumeAtStr?.toDoubleOrNull()
                         val standaloneTitle = backStackEntry.arguments.str("standaloneTitle")
 
+                        ProfileContentGate(animeId, onBack = { popWithHistory() }) {
                         WatchScreen(
                             animeId = animeId,
                             episodeNumber = episodeNum,
@@ -1114,6 +1217,7 @@ fun App(
                             offlinePath = offlinePath,
                             offlineTitle = offlineTitle,
                             resumeAtSeconds = resumeAtSeconds,
+                            authoritativeResume = backStackEntry.arguments.str("authoritativeResume") == "true",
                             standaloneExtensionTitle = standaloneTitle,
                             viewModel = watchVm,
                             isPremiumUser = currentUserProfile?.isPremium == true,
@@ -1124,6 +1228,7 @@ fun App(
                             },
                             onExit = onAppExit
                         )
+                        }
                     }
 
                     composable(
@@ -1346,6 +1451,61 @@ fun App(
                         )
                     }
                 }
+
+                }
+
+                if (profileProtectedRoute && !viewingContext.offlineMode && (showProfiles || (viewingContext.locked && !viewingContext.loading &&
+                            viewingContext.error == null && viewingContext.profiles.isNotEmpty()))) {
+                    FamilyProfilesDialog(
+                        onDismiss = { showProfiles = false },
+                        onProfileSelected = { showProfiles = false },
+                        required = viewingContext.locked,
+                    )
+                }
+                if (viewingReady && !viewingContext.offlineMode && showCollections) {
+                    CollectionsDialog(
+                        onDismiss = { showCollections = false; collectionAnime = null },
+                        onAnimeClick = { id ->
+                            showCollections = false
+                            navController.navigate(Screen.Info(id).route) { launchSingleTop = true }
+                        },
+                        initialAnime = collectionAnime,
+                    )
+                }
+                if (viewingReady && !viewingContext.offlineMode && showDiscovery) {
+                    DiscoveryDialog(
+                        viewModel = homeVm,
+                        onDismiss = { showDiscovery = false },
+                        onAnimeClick = { id ->
+                            showDiscovery = false
+                            navController.navigate(Screen.Info(id).route) { launchSingleTop = true }
+                        },
+                        onAddToCollection = { anime ->
+                            showDiscovery = false
+                            collectionAnime = anime
+                            showCollections = true
+                        },
+                    )
+                }
+                if (showInsights && viewingReady && viewingFeatureState.viewingInsightsEnabled) {
+                    ViewingInsightsDialog(onDismiss = { showInsights = false })
+                }
+                HandoffReceiver(
+                    enabled = viewingReady && !viewingContext.offlineMode && profileProtectedRoute && !showProfiles && !showCollections && !showDiscovery && !showInsights,
+                    onAccept = { handoff ->
+                        val episode = handoff.episodeId.removePrefix("ep-").toIntOrNull()
+                        if (episode != null && episode > 0) {
+                            navController.navigate(Screen.Watch(
+                                animeId = handoff.animeId,
+                                episodeNumber = episode,
+                                server = handoff.server,
+                                lang = handoff.language,
+                                resumeAtSeconds = handoff.currentTime,
+                                authoritativeResume = true,
+                            ).route) { launchSingleTop = true }
+                        }
+                    },
+                )
 
                 // ── Global Level-Up Overlay ──────────────────────────────────
                 val levelUpEvent by LevelUpTrigger.current.collectAsState()

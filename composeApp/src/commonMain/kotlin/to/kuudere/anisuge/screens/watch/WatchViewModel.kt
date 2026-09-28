@@ -48,6 +48,9 @@ import com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId
 import com.r3ap3redit.anisurgex.extensions.parseExtensionServerId
 import kotlinx.coroutines.flow.first
 import com.r3ap3redit.anisurgex.data.services.InfoService
+import com.r3ap3redit.anisurgex.data.services.LocalProgressStore
+import com.r3ap3redit.anisurgex.data.services.ViewingProfileContext
+import com.r3ap3redit.anisurgex.data.services.ViewingScope
 import com.r3ap3redit.anisurgex.data.services.HomeService
 import com.r3ap3redit.anisurgex.data.services.SyncManager
 import com.r3ap3redit.anisurgex.data.services.TrackingService
@@ -97,6 +100,10 @@ data class WatchUiState(
     val videoScaleMode: String = "Fit",
     val isBoostSpeedActive: Boolean = false,
     val savedWatchPosition: Double = 0.0,
+    /** Captured once at initialize; never adopt a later profile from a disposal callback. */
+    val viewingScope: ViewingScope? = null,
+    val playbackGeneration: Int = 0,
+    val authoritativeResumeSeconds: Double? = null,
     val streamingAnilistId: Int? = null,
     val showSettingsOverlay: Boolean = false,
     val initialSettingsPage: SettingsMenuPage? = SettingsMenuPage.MAIN,
@@ -213,6 +220,46 @@ class WatchViewModel(
 
     private var currentAnimeId: String = ""
     private var loadJob: kotlinx.coroutines.Job? = null
+    private var initializedScope: ViewingScope? = null
+    private var scopeCaptured = false
+    private var playbackGeneration = 0
+    private var lastProgressSnapshot: WatchPlaybackSnapshot? = null
+
+    fun playbackSnapshot(state: WatchUiState = _uiState.value): WatchPlaybackSnapshot? {
+        val scope = initializedScope ?: return null
+        if (!ViewingProfileContext.isCurrent(scope) || state.viewingScope != scope) return null
+        val anime = state.episodeData?.anime
+        return WatchPlaybackSnapshot(
+            scope = scope,
+            ownerKey = ViewingProfileContext.storageKey(scope),
+            playbackGeneration = state.playbackGeneration,
+            routeAnimeId = state.animeId,
+            animeId = anime?.animeId?.takeIf(String::isNotBlank) ?: state.animeId,
+            episodeNumber = state.currentEpisodeNumber,
+            title = anime?.title?.displayTitle?.takeIf(String::isNotBlank) ?: state.offlineTitle ?: "Anime",
+            genres = anime?.genres?.toList().orEmpty(),
+            server = state.currentServer.takeIf(String::isNotBlank),
+            language = state.targetLang,
+            anilistId = anime?.anilistId,
+            malId = anime?.malId,
+            offline = state.offlinePath != null,
+            standalone = !state.standaloneExtensionTitle.isNullOrBlank(),
+        )
+    }
+
+    fun isCurrentPlayback(snapshot: WatchPlaybackSnapshot): Boolean {
+        val state = _uiState.value
+        return ViewingProfileContext.isCurrent(snapshot.scope) && snapshot.matchesPlayback(
+            initializedScope, state.playbackGeneration, state.animeId, state.currentEpisodeNumber,
+        )
+    }
+
+    fun consumeAuthoritativeResume(snapshot: WatchPlaybackSnapshot, seconds: Double) {
+        if (!isCurrentPlayback(snapshot)) return
+        _uiState.update { state ->
+            if (state.authoritativeResumeSeconds == seconds) state.copy(authoritativeResumeSeconds = null) else state
+        }
+    }
 
     /** Bumps when a new stream fetch starts; stale loads must not publish UI state. */
     private var streamLoadGeneration = 0
@@ -258,6 +305,28 @@ class WatchViewModel(
     private var hasSessionEnhancementOverride = false
 
     init {
+        viewModelScope.launch {
+            ViewingProfileContext.state.collect {
+                val expected = initializedScope
+                if (expected != null && !ViewingProfileContext.isCurrent(expected)) {
+                    loadJob?.cancel()
+                    progressSaveJob?.cancel()
+                    failoverJob?.cancel()
+                    serverProbeJob?.cancel()
+                    skipTimesJob?.cancel()
+                    nextStreamGeneration()
+                    lastProgressSnapshot = null
+                    _uiState.update { state ->
+                        state.copy(
+                            episodeData = null, episodeProgress = emptyMap(), streamingData = null,
+                            embedUrl = null, availableQualities = emptyList(), viewingScope = null,
+                            isLoading = false, isLoadingVideo = false,
+                            loadingMessage = "Select an unlocked viewing profile",
+                        )
+                    }
+                }
+            }
+        }
         viewModelScope.launch { settingsStore.autoPlayFlow.collect { v -> _uiState.update { it.copy(autoPlay = v) } } }
         viewModelScope.launch { settingsStore.autoNextFlow.collect { v -> _uiState.update { it.copy(autoNext = v) } } }
         viewModelScope.launch { settingsStore.autoSkipIntroFlow.collect { v -> _uiState.update { it.copy(autoSkipIntro = v) } } }
@@ -324,7 +393,23 @@ class WatchViewModel(
         offlineTitle: String? = null,
         resumeFromContinueSeconds: Double? = null,
         standaloneExtensionTitle: String? = null,
+        authoritativeResume: Boolean = false,
     ) {
+        if (!scopeCaptured) {
+            initializedScope = ViewingProfileContext.snapshotExpectation()
+            scopeCaptured = true
+        }
+        val expected = initializedScope
+        if (expected == null || !ViewingProfileContext.isCurrent(expected) ||
+            (ViewingProfileContext.state.value.offlineMode && offlinePath == null)
+        ) {
+            _uiState.value = WatchUiState(isLoading = false, loadingMessage = "Select an unlocked viewing profile")
+            return
+        }
+        flushLatestWatchProgress()
+        progressSaveJob?.cancel()
+        playbackGeneration += 1
+        val exactResume = authoritativeResumePosition(resumeFromContinueSeconds, authoritativeResume)
         // Cancel any ongoing loading IMMEDIATELY before touching state
         // This prevents race conditions when switching between videos
         loadJob?.cancel()
@@ -337,6 +422,7 @@ class WatchViewModel(
         lastKnownDurationSec = 0.0
         lastPlaybackPositionSec = 0.0
         lastSavedProgressKey = null
+        lastProgressSnapshot = null
         failoverJob?.cancel()
         if (newAnime) {
             userPinnedStreamServer = null
@@ -378,7 +464,11 @@ class WatchViewModel(
                 currentSubtitleUrl = null,
                 subtitlesDisabled = false,
                 currentFontsDir = null,
-                savedWatchPosition = resumeFromContinueSeconds?.takeIf { it >= 1.0 } ?: 0.0,
+                savedWatchPosition = exactResume ?: resumeFromContinueSeconds?.takeIf { it.isFinite() && it >= 1.0 } ?: 0.0,
+                viewingScope = expected,
+                playbackGeneration = playbackGeneration,
+                authoritativeResumeSeconds = exactResume,
+                episodeProgress = emptyMap(),
                 streamingAnilistId = null,
                 targetLang = if (newAnime) null else it.targetLang,
                 targetSubtitleLang = if (newAnime) null else it.targetSubtitleLang,

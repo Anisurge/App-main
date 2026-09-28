@@ -38,35 +38,17 @@ class WatchlistViewModel : ViewModel() {
     val uiState: StateFlow<WatchlistState> = _uiState.asStateFlow()
 
     private var searchJob: kotlinx.coroutines.Job? = null
-    private var loadedToken: String? = null
+    private val expected = com.r3ap3redit.anisurgex.data.services.ViewingProfileContext.snapshotExpectation()
+    private var requestJob: kotlinx.coroutines.Job? = null
+    private fun current() = expected != null && com.r3ap3redit.anisurgex.data.services.ViewingProfileContext.isCurrent(expected)
 
-    init {
-        viewModelScope.launch {
-            AppComponent.authService.authState.collect { result ->
-                when (result) {
-                    is SessionCheckResult.Valid -> {
-                        if (loadedToken != result.session.token) {
-                            loadedToken = result.session.token
-                            refresh()
-                        }
-                    }
-                    SessionCheckResult.NoSession,
-                    SessionCheckResult.Expired -> {
-                        loadedToken = null
-                        _uiState.update { WatchlistState() }
-                    }
-                    SessionCheckResult.NetworkError,
-                    SessionCheckResult.Checking -> Unit
-                }
-            }
-        }
-
-        fetchWatchlist()
-    }
+    init { if (current()) fetchWatchlist() }
 
     fun refresh() {
+        if (!current()) return
+        requestJob?.cancel()
         _uiState.update { it.copy(items = emptyList(), currentOffset = 0, total = 0) }
-        viewModelScope.launch {
+        requestJob = viewModelScope.launch {
             librarySyncService.syncWithReanime()
             loadWatchlistPage(append = false)
         }
@@ -122,10 +104,13 @@ class WatchlistViewModel : ViewModel() {
     }
 
     private fun fetchWatchlist(append: Boolean = false) {
-        viewModelScope.launch { loadWatchlistPage(append) }
+        if (!current()) return
+        requestJob?.cancel()
+        requestJob = viewModelScope.launch { loadWatchlistPage(append) }
     }
 
     private suspend fun loadWatchlistPage(append: Boolean) {
+            if (!current()) return
             val offset = if (append) _uiState.value.currentOffset else 0
             if (!append) {
                 _uiState.update { it.copy(isLoading = true, error = null) }
@@ -146,8 +131,10 @@ class WatchlistViewModel : ViewModel() {
                     limit = if (needsClientFiltering) 100 else 20,
                     offset = offset,
                     folder = folderParam,
-                    sort = state.sort
+                    sort = state.sort,
+                    expected = expected,
                 )
+                if (!current()) return
                 if (response != null) {
                     val allEntries = response.entries.toMutableList()
                     if (needsClientFiltering) {
@@ -158,7 +145,9 @@ class WatchlistViewModel : ViewModel() {
                                 offset = nextOffset,
                                 folder = folderParam,
                                 sort = state.sort,
+                                expected = expected,
                             ) ?: break
+                            if (!current()) return
                             if (nextPage.entries.isEmpty()) break
                             allEntries += nextPage.entries
                             nextOffset += nextPage.entries.size
@@ -203,12 +192,16 @@ class WatchlistViewModel : ViewModel() {
                 } else {
                     _uiState.update { it.copy(isLoading = false, isPaginating = false, isOffline = false, error = "Failed to load watchlist") }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
+                if (!current()) return
                 _uiState.update { it.copy(isLoading = false, isPaginating = false, isOffline = e.isNetworkError(), error = if (e.isNetworkError()) null else e.message) }
             }
     }
 
     fun updateAnimeStatus(animeId: String, newFolder: String) {
+        if (!current()) return
         viewModelScope.launch {
             _uiState.update { it.copy(isUpdating = true) }
             val anime = _uiState.value.items.firstOrNull { it.activeId == animeId || it.id == animeId }
@@ -217,7 +210,9 @@ class WatchlistViewModel : ViewModel() {
                 folder = newFolder,
                 anilistId = anime?.anilistId,
                 malId = anime?.malId,
+                expected = expected,
             )
+            if (!current()) return@launch
             if (response != null) {
                 val currentFolder = _uiState.value.selectedFolder
                 if (currentFolder != "All" && currentFolder != "All lists" && currentFolder != newFolder) {
@@ -235,7 +230,7 @@ class WatchlistViewModel : ViewModel() {
 
     fun clear() {
         searchJob?.cancel()
-        loadedToken = null
+        requestJob?.cancel()
         _uiState.update { WatchlistState() }
     }
 }

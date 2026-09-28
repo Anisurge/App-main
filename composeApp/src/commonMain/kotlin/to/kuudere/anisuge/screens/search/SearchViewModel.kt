@@ -225,12 +225,10 @@ class SearchViewModel(
                         id.isNotBlank() && seen.add(id)
                     }
                 }
-                val nextOffset = offset + newItems.size
+                val rawCount = response.rawResultCount.takeIf { it >= 0 } ?: newItems.size
+                val nextOffset = offset + rawCount
                 val total = response.total
-                // Short / empty page means end of list (API total is sometimes slightly off).
-                val hasMore = newItems.isNotEmpty() &&
-                    newItems.size >= pageLimit &&
-                    nextOffset < total
+                val hasMore = rawCount >= pageLimit && nextOffset < total
                 _uiState.value = _uiState.value.copy(
                     results = merged,
                     isLoading = false,
@@ -240,6 +238,10 @@ class SearchViewModel(
                     hasMore = hasMore,
                     currentOffset = nextOffset,
                 )
+                if (merged.isEmpty() && hasMore) {
+                    _uiState.value = _uiState.value.copy(isLoading = true)
+                    performSearch(loadMore = false, offset = nextOffset)
+                }
             } else {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,

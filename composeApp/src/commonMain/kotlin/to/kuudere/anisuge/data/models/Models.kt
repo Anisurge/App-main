@@ -9,6 +9,7 @@ data class SessionInfo(
     val token: String,
     /** Anisurge BFF JWT for versioned API routes. */
     val anisurgeToken: String? = null,
+    val anisurgeUserId: String? = null,
 )
 
 @Serializable

@@ -298,16 +298,21 @@ fun HomeScreen(
     onHomeBackActionChange: ((() -> Boolean)?) -> Unit = {},
     onHomeForwardActionChange: ((() -> Boolean)?) -> Unit = {},
     onHomeNavigation: () -> Unit = {},
+    onOpenCollections: () -> Unit = {},
+    onOpenDiscovery: () -> Unit = {},
+    onAddToCollection: (AnimeItem) -> Unit = {},
 ) {
     val strings = LocalAppStrings.current
     val homeState by homeViewModel.uiState.collectAsState()
     val settingsState by settingsViewModel.uiState.collectAsState()
     val liveChatState by liveChatViewModel.uiState.collectAsState()
-    val chatUnreadCount = liveChatState.unreadCount
+    val profileContext by com.r3ap3redit.anisurgex.data.services.ViewingProfileContext.state.collectAsState()
+    val primaryProfile = profileContext.isPrimary && !profileContext.locked
+    val chatUnreadCount = if (primaryProfile) liveChatState.unreadCount else 0
 
     // Chat WS for unread badge — delay so first home paint is not competing with chat.
     LaunchedEffect(homeState.userProfile?.effectiveId) {
-        if (homeState.userProfile != null) {
+        if (homeState.userProfile != null && primaryProfile) {
             kotlinx.coroutines.delay(1_200)
             liveChatViewModel.ensureBackgroundConnection()
         }
@@ -327,9 +332,13 @@ fun HomeScreen(
         }
         mutableStateOf(initial)
     }
+    LaunchedEffect(primaryProfile) {
+        if (!primaryProfile && currentTab in setOf(AnisugTab.Settings, AnisugTab.Downloads)) currentTab = AnisugTab.Home
+    }
     val tabHistory = remember { NavigationHistory(AnisugTab.Home).apply { visit(currentTab) } }
     var tabHistoryVersion by remember { mutableIntStateOf(0) }
     fun selectTab(newTab: AnisugTab) {
+        if (!primaryProfile && newTab in setOf(AnisugTab.Settings, AnisugTab.Downloads)) return
         if (currentTab == newTab) return
         tabHistory.visit(newTab)
         currentTab = newTab
@@ -494,7 +503,7 @@ fun HomeScreen(
                                 bottom = 0.dp,
                             )
                     ) {
-                        if (showDesktopLiveChat) {
+                        if (showDesktopLiveChat && primaryProfile) {
                             LiveChatScreen(
                                 viewModel = liveChatViewModel,
                                 onBack = { showDesktopLiveChat = false },
@@ -527,6 +536,8 @@ fun HomeScreen(
                                     onLogout = { showLogoutConfirm = true },
                                     onViewContinueWatchingMore = onViewContinueWatchingMore,
                                     onWatchlistClick = { showWatchlistFor = it },
+                                    onOpenCollections = onOpenCollections,
+                                    onAddToCollection = onAddToCollection,
                                     onViewLatestEpisodesMore = onViewLatestEpisodesMore,
                                     onViewNewOnAppMore = onViewNewOnAppMore,
                                     onSearchLatest = {
@@ -560,7 +571,7 @@ fun HomeScreen(
                                 settingsViewModel.onTabSelected(SettingsTab.Profile)
                                 switchTab(AnisugTab.Settings, SettingsTab.Profile)
                             },
-                            onLiveChatClick = { showDesktopLiveChat = true },
+                            onLiveChatClick = { if (primaryProfile) showDesktopLiveChat = true },
                             onAnnouncementsClick = onAnnouncementsClick,
                             onGamesClick = onGamesClick,
                             onAiChatClick = onAiChatClick,
@@ -670,6 +681,8 @@ fun HomeScreen(
                                 onLogout = { showLogoutConfirm = true },
                                 onViewContinueWatchingMore = onViewContinueWatchingMore,
                                 onWatchlistClick = { showWatchlistFor = it },
+                                onOpenCollections = onOpenCollections,
+                                onAddToCollection = onAddToCollection,
                                 onViewLatestEpisodesMore = onViewLatestEpisodesMore,
                                 onViewNewOnAppMore = onViewNewOnAppMore,
                                 onSearchLatest = {
@@ -753,12 +766,27 @@ fun HomeScreen(
 
         // ── Watchlist Bottom Sheet ──────────────────────────────────────────
         if (showWatchlistFor != null) {
-            WatchlistBottomSheet(
+            var chooseStatus by remember(showWatchlistFor) { mutableStateOf(false) }
+            if (!chooseStatus) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { showWatchlistFor = null },
+                    title = { Text(showWatchlistFor!!.displayTitle) },
+                    text = { Text(strings.viewing.collectionsDescription) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val anime = showWatchlistFor!!
+                            showWatchlistFor = null
+                            onAddToCollection(anime)
+                        }) { Text(strings.viewing.addToCollection) }
+                    },
+                    dismissButton = { TextButton(onClick = { chooseStatus = true }) { Text(strings.bookmarks) } },
+                )
+            } else WatchlistBottomSheet(
                 currentFolder = null, // We don't have this info here easily
                 onSelect = { folder ->
                     val anime = showWatchlistFor!!
                     homeViewModel.updateWatchlist(
-                        animeId = anime.id,
+                        animeId = anime.activeSlug,
                         folder = folder,
                         anilistId = anime.anilistId,
                         malId = anime.malId,
@@ -807,7 +835,14 @@ private fun TabContent(
     onOpenLayoutEditor: () -> Unit,
     initialSettingsTab: SettingsTab?,
     onHomeScrollOffsetChange: (Int) -> Unit = {},
+    onOpenCollections: () -> Unit = {},
+    onAddToCollection: (AnimeItem) -> Unit = {},
 ) {
+    val profileContext by com.r3ap3redit.anisurgex.data.services.ViewingProfileContext.state.collectAsState()
+    if (!profileContext.isPrimary && tab in setOf(AnisugTab.Settings, AnisugTab.Downloads)) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(LocalAppStrings.current.viewing.primaryOnly) }
+        return
+    }
     Box(Modifier.fillMaxSize()) {
         when (tab) {
             AnisugTab.Home -> {
@@ -875,6 +910,8 @@ private fun TabContent(
                 watchlistViewModel,
                 onAnimeClick,
                 onExit = onExit,
+                onOpenCollections = onOpenCollections,
+                onAddToCollection = onAddToCollection,
             )
             AnisugTab.Calendar -> {
                 val settingsState by settingsViewModel.uiState.collectAsState()

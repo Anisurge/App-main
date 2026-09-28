@@ -5,6 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -36,16 +38,19 @@ object LocalProgressStore {
         val server: String,
         val language: String,
         val savedAtMs: Long,
+        /** Missing on older installations. Never adopt unowned progress into a signed-in profile. */
+        val ownerKey: String? = null,
     )
 
     private val lock = Any()
-    private var cache: MutableMap<String, Entry>? = null
+    private val writeMutex = Mutex()
+    private var cache: OwnedProgressEntries? = null
     private var flushScheduled = false
 
-    private fun key(animeId: String, episodeId: String): String =
-        "${animeId.lowercase()}|${episodeId.lowercase()}"
+    fun currentOwnerKey(): String? = ViewingProfileContext.snapshotExpectation()
+        ?.let(ViewingProfileContext::storageKey)
 
-    /** Save or update a progress entry. */
+    /** Save to the caller's captured owner, or the current known/unlocked profile. */
     fun save(
         animeId: String,
         episodeId: String,
@@ -53,86 +58,81 @@ object LocalProgressStore {
         duration: Double,
         server: String,
         language: String,
-    ) {
+        ownerKey: String? = currentOwnerKey(),
+    ): Entry? {
+        if (ownerKey.isNullOrBlank()) return null
         synchronized(lock) {
             val entries = loadLocked()
-            val k = key(animeId, episodeId)
-            val existing = entries[k]
-            // Keep the later position
-            if (existing != null && existing.currentTime >= currentTime) return
-            entries[k] = Entry(
-                animeId = animeId,
-                episodeId = episodeId,
-                currentTime = currentTime,
-                duration = duration,
-                server = server,
-                language = language,
-                savedAtMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds(),
+            val previous = entries.get(animeId, episodeId, ownerKey)
+            val saved = entries.save(
+                Entry(
+                    animeId = animeId,
+                    episodeId = episodeId,
+                    currentTime = currentTime,
+                    duration = duration,
+                    server = server,
+                    language = language,
+                    savedAtMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds(),
+                    ownerKey = ownerKey,
+                )
             )
-            scheduleFlushLocked()
+            if (saved != previous) scheduleFlushLocked()
+            return saved
         }
     }
 
-    /** Get progress for a specific anime+episode. Returns null if not found. */
-    fun get(animeId: String, episodeId: String): Entry? {
-        synchronized(lock) { return loadLocked()[key(animeId, episodeId)] }
-    }
+    fun get(animeId: String, episodeId: String, ownerKey: String? = currentOwnerKey()): Entry? =
+        synchronized(lock) { loadLocked().get(animeId, episodeId, ownerKey) }
 
-    /** Get all progress entries for a specific anime (by animeId). */
-    fun getForAnime(animeId: String): Map<Int, Entry> {
-        val lower = animeId.lowercase()
+    fun getForAnime(animeId: String, ownerKey: String? = currentOwnerKey()): Map<Int, Entry> =
+        synchronized(lock) { loadLocked().forAnime(animeId, ownerKey) }
+
+    /** Supply the uploaded version so a completion cannot remove newer playback progress. */
+    fun remove(
+        animeId: String,
+        episodeId: String,
+        savedAtMs: Long? = null,
+        ownerKey: String? = currentOwnerKey(),
+    ) {
         synchronized(lock) {
-            return loadLocked().values
-                .filter { it.animeId.lowercase() == lower }
-                .mapNotNull { entry ->
-                    val epNum = entry.episodeId.removePrefix("ep-").toIntOrNull()
-                    if (epNum != null) epNum to entry else null
-                }
-                .toMap()
+            if (loadLocked().remove(animeId, episodeId, savedAtMs, ownerKey)) scheduleFlushLocked()
         }
     }
 
-    /** Remove a specific entry after successful server sync. */
-    fun remove(animeId: String, episodeId: String) {
+    /** Preferred after syncing a captured entry; checks both its owner and complete saved version. */
+    fun remove(entry: Entry) {
         synchronized(lock) {
-            loadLocked().remove(key(animeId, episodeId))
-            scheduleFlushLocked()
+            if (loadLocked().remove(entry)) scheduleFlushLocked()
         }
     }
 
-    /** All entries still pending sync. */
-    fun allPending(): List<Entry> {
-        synchronized(lock) { return loadLocked().values.toList() }
-    }
+    fun allPending(ownerKey: String? = currentOwnerKey()): List<Entry> =
+        synchronized(lock) { loadLocked().pending(ownerKey) }
 
-    /** Clear all local progress (e.g. after full sync). */
-    fun clear() {
+    /** Clears only this owner, preserving all other profiles and unowned legacy data. */
+    fun clear(ownerKey: String? = currentOwnerKey()) {
         synchronized(lock) {
-            loadLocked().clear()
-            scheduleFlushLocked()
+            if (loadLocked().clear(ownerKey)) scheduleFlushLocked()
         }
     }
 
     // ---- internal ----
 
     /** Must hold [lock]. Lazy-loads the file once; afterwards everything is memory-only. */
-    private fun loadLocked(): MutableMap<String, Entry> {
+    private fun loadLocked(): OwnedProgressEntries {
         cache?.let { return it }
         val loaded = try {
             if (!KmpFileSystem.exists(persistenceFile)) {
-                mutableMapOf()
+                emptyList()
             } else {
-                val content: String = KmpFileSystem.source(persistenceFile).buffer().use { it.readUtf8() }
-                json.decodeFromString<List<Entry>>(content).associateByTo(mutableMapOf()) {
-                    key(it.animeId, it.episodeId)
-                }
+                val content = KmpFileSystem.source(persistenceFile).buffer().use { it.readUtf8() }
+                json.decodeFromString<List<Entry>>(content)
             }
         } catch (e: Exception) {
             println("[LocalProgressStore] load error: ${e.message}")
-            mutableMapOf()
+            emptyList()
         }
-        cache = loaded
-        return loaded
+        return OwnedProgressEntries(loaded).also { cache = it }
     }
 
     /** Must hold [lock]. Coalesces rapid saves into one background file write. */
@@ -141,12 +141,14 @@ object LocalProgressStore {
         flushScheduled = true
         scope.launch {
             delay(FLUSH_DELAY_MS)
-            var snapshot: List<Entry>
-            synchronized(lock) {
-                flushScheduled = false
-                snapshot = loadLocked().values.toList()
+            // Serialize snapshot+write, so a slower old flush never overwrites a newer save.
+            writeMutex.withLock {
+                val snapshot = synchronized(lock) {
+                    flushScheduled = false
+                    loadLocked().snapshot()
+                }
+                writeAll(snapshot)
             }
-            writeAll(snapshot)
         }
     }
 
@@ -156,5 +158,65 @@ object LocalProgressStore {
         } catch (e: Exception) {
             println("[LocalProgressStore] write error: ${e.message}")
         }
+    }
+}
+
+/** Pure storage policy, separate from disk/context for isolation and migration tests. */
+internal class OwnedProgressEntries(initial: List<LocalProgressStore.Entry> = emptyList()) {
+    private data class Key(val owner: String?, val anime: String, val episode: String)
+    private fun key(animeId: String, episodeId: String, ownerKey: String?) =
+        Key(ownerKey, animeId.lowercase(), episodeId.lowercase())
+
+    private val entries = initial.associateByTo(linkedMapOf()) {
+        key(it.animeId, it.episodeId, it.ownerKey)
+    }
+
+    fun snapshot(): List<LocalProgressStore.Entry> = entries.values.toList()
+
+    fun get(animeId: String, episodeId: String, ownerKey: String?): LocalProgressStore.Entry? =
+        ownerKey?.takeIf { it.isNotBlank() }?.let { entries[key(animeId, episodeId, it)] }
+
+    fun pending(ownerKey: String?): List<LocalProgressStore.Entry> =
+        if (ownerKey.isNullOrBlank()) emptyList() else entries.values.filter { it.ownerKey == ownerKey }
+
+    fun forAnime(animeId: String, ownerKey: String?): Map<Int, LocalProgressStore.Entry> =
+        pending(ownerKey).filter { it.animeId.equals(animeId, ignoreCase = true) }
+            .mapNotNull { entry ->
+                entry.episodeId.lowercase().removePrefix("ep-").toIntOrNull()?.let { it to entry }
+            }.toMap()
+
+    fun save(entry: LocalProgressStore.Entry): LocalProgressStore.Entry? {
+        if (entry.ownerKey.isNullOrBlank() || !entry.currentTime.isFinite() || !entry.duration.isFinite()) return null
+        val k = key(entry.animeId, entry.episodeId, entry.ownerKey)
+        val previous = entries[k]
+        // Never reduce a profile's furthest progress or known duration.
+        if (previous != null && previous.currentTime >= entry.currentTime && previous.duration >= entry.duration) {
+            return previous
+        }
+        val saved = entry.copy(
+            currentTime = maxOf(previous?.currentTime ?: 0.0, entry.currentTime),
+            duration = maxOf(previous?.duration ?: 0.0, entry.duration),
+            savedAtMs = maxOf(entry.savedAtMs, (previous?.savedAtMs ?: 0L) + 1L),
+        )
+        entries[k] = saved
+        return saved
+    }
+
+    fun remove(animeId: String, episodeId: String, savedAtMs: Long?, ownerKey: String?): Boolean {
+        val entry = get(animeId, episodeId, ownerKey) ?: return false
+        if (savedAtMs != null && entry.savedAtMs != savedAtMs) return false
+        return entries.remove(key(animeId, episodeId, ownerKey)) != null
+    }
+
+    fun remove(entry: LocalProgressStore.Entry): Boolean {
+        if (get(entry.animeId, entry.episodeId, entry.ownerKey) != entry) return false
+        return remove(entry.animeId, entry.episodeId, entry.savedAtMs, entry.ownerKey)
+    }
+
+    fun clear(ownerKey: String?): Boolean {
+        if (ownerKey.isNullOrBlank()) return false
+        val keys = entries.keys.filter { it.owner == ownerKey }
+        keys.forEach(entries::remove)
+        return keys.isNotEmpty()
     }
 }

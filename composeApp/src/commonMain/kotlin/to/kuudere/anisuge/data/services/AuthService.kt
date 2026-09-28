@@ -334,22 +334,29 @@ class AuthService(
      */
     private val sessionCheckMutex = kotlinx.coroutines.sync.Mutex()
     private var inFlightSessionCheck: Deferred<SessionCheckResult>? = null
+    private var inFlightSessionIdentity: ViewingProfileContext.SessionIdentity? = null
 
     private suspend fun dedupedFetchMe(stored: SessionInfo): SessionCheckResult {
         sessionCheckMutex.lock()
         val existing = inFlightSessionCheck
-        if (existing != null) {
+        val identity = ViewingProfileContext.identityOf(stored)
+        if (existing != null && inFlightSessionIdentity == identity) {
             sessionCheckMutex.unlock()
             return runCatching { existing.await() }.getOrDefault(authState.value)
         }
+        existing?.cancel()
         val job = authScope.async { fetchMe(stored) }
         inFlightSessionCheck = job
+        inFlightSessionIdentity = identity
         sessionCheckMutex.unlock()
         return try {
             job.await()
         } finally {
             sessionCheckMutex.lock()
-            if (inFlightSessionCheck === job) inFlightSessionCheck = null
+                if (inFlightSessionCheck === job) {
+                    inFlightSessionCheck = null
+                    inFlightSessionIdentity = null
+                }
             sessionCheckMutex.unlock()
         }
     }
@@ -373,7 +380,7 @@ class AuthService(
             } catch (_: Exception) {
                 false
             }
-            if (confirmed401) {
+            if (confirmed401 && sameStoredSession(stored)) {
                 println("[AuthService] 401 confirmed by /me — clearing expired session")
                 sessionStore.clear()
                 _authState.value = SessionCheckResult.Expired
@@ -447,15 +454,26 @@ class AuthService(
         return result
     }
 
+    private suspend fun sameStoredSession(captured: SessionInfo): Boolean {
+        val current = sessionStore.get() ?: return false
+        return ViewingProfileContext.identityOf(current) == ViewingProfileContext.identityOf(captured)
+    }
+
     private suspend fun fetchMe(stored: SessionInfo): SessionCheckResult {
+        val generation = ViewingProfileContext.generation
         return try {
             val response = httpClient.get("${AnisurgeApi.v1Base}/me") {
                 applyAnisurgeAuth(stored)
             }
+            if (!sameStoredSession(stored)) return authState.value
             if (response.status == HttpStatusCode.OK) {
                 val body: BffMeResponse = response.body()
+                if (!sameStoredSession(stored)) return authState.value
+                if (generation != ViewingProfileContext.generation) {
+                    return SessionCheckResult.Valid(sessionStore.get() ?: stored).also { _authState.value = it }
+                }
                 val user = body.user.toUserProfile()
-                val result = SessionCheckResult.Valid(stored, user)
+                val result = SessionCheckResult.Valid(sessionStore.get() ?: stored, user)
                 _authState.value = result
                 authScope.launch { integrationsSyncService.restoreFromServer() }
                 result
@@ -466,8 +484,11 @@ class AuthService(
             } else {
                 SessionCheckResult.NetworkError.also { _authState.value = it }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             println("[AuthService] checkSession error: ${e.message}")
+            if (!sameStoredSession(stored)) return authState.value
             SessionCheckResult.NetworkError.also { _authState.value = it }
         }
     }
@@ -492,10 +513,32 @@ class AuthService(
         return session
     }
 
+    suspend fun refreshPrimaryCatalogSession(expected: ViewingScope) {
+        if (!expected.isPrimary || !ViewingProfileContext.isCurrent(expected)) return
+        val stored = sessionStore.get() ?: return
+        if (!ViewingProfileContext.matchesSession(expected, stored)) return
+        val response = httpClient.get("${AnisurgeApi.v1Base}/auth/catalog-session") {
+            applyAnisurgeAuth(stored)
+            header("X-Viewing-Profile", expected.profileId)
+        }
+        if (response.status != HttpStatusCode.OK || !ViewingProfileContext.isCurrent(expected)) return
+        val body: JsonObject = response.body()
+        val token = body["projectRToken"]?.jsonPrimitive?.contentOrNull ?: return
+        val updated = sessionStore.updateProjectRToken(token, expected) ?: return
+        val active = _authState.value as? SessionCheckResult.Valid ?: return
+        if (ViewingProfileContext.isCurrent(expected) && ViewingProfileContext.matchesSession(expected, active.session)) {
+            _authState.value = active.copy(session = updated)
+        }
+    }
+
     private fun sessionFromBff(body: BffAuthResponse): SessionInfo {
         if (body.projectRToken.isBlank() || body.anisurgeToken.isBlank()) {
             throw Exception("No token returned")
         }
-        return SessionInfo(token = body.projectRToken, anisurgeToken = body.anisurgeToken)
+        return SessionInfo(
+            token = body.projectRToken,
+            anisurgeToken = body.anisurgeToken,
+            anisurgeUserId = body.anisurgeUserId,
+        )
     }
 }

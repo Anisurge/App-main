@@ -2,6 +2,7 @@ package com.r3ap3redit.anisurgex.data.services
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -10,14 +11,18 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
+import com.r3ap3redit.anisurgex.data.models.BffIntegrationsPayload
 import com.r3ap3redit.anisurgex.data.models.LayoutConfig
+import com.r3ap3redit.anisurgex.data.models.TrackerSyncJob
 import com.r3ap3redit.anisurgex.data.models.AiChatUiMessage
 import com.r3ap3redit.anisurgex.platform.randomInstallUuid
 import com.r3ap3redit.anisurgex.player.PlayerEnhancementSettings
@@ -216,23 +221,26 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             ?.let { raw -> runCatching { json.decodeFromString<PlayerUtilitySettings>(raw).sanitized() }.getOrNull() }
             ?: PlayerUtilitySettings.DEFAULT
     }.distinctUntilChanged()
-    val trackerAutoSyncFlow: Flow<Boolean> = prefsData.map { it[TRACKER_AUTO_SYNC_KEY] ?: true }
-    val trackerSyncQueueFlow: Flow<List<com.r3ap3redit.anisurgex.data.models.TrackerSyncJob>> =
-        prefsData.map { preferences ->
-            preferences[TRACKER_SYNC_QUEUE_KEY]
-                ?.let { raw ->
-                    runCatching {
-                        json.decodeFromString<List<com.r3ap3redit.anisurgex.data.models.TrackerSyncJob>>(raw)
-                    }.getOrNull()
-                }
-                ?: emptyList()
-        }.distinctUntilChanged()
+    private val ownedTrackerStateFlow: Flow<TrackerCredentialState?> =
+        combine(prefsData, ViewingProfileContext.state) { preferences, context ->
+            TrackerCredentialStorage.read(preferences, context.toScope(), ViewingProfileContext.snapshotExpectation())
+        }
+    val trackerAutoSyncFlow: Flow<Boolean> = ownedTrackerStateFlow
+        .map { it?.let { state -> state.credentials.trackerAutoSync ?: true } ?: false }
+        .distinctUntilChanged()
+    // Internal wake-up signal only. Consumers must select owned jobs, never drain this raw legacy queue.
+    internal val trackerSyncQueueFlow: Flow<List<TrackerSyncJob>> = prefsData.map { preferences ->
+        decodeTrackerQueue(preferences) ?: emptyList()
+    }.distinctUntilChanged()
     val trackerSyncLastSuccessFlow: Flow<Long?> =
-        prefsData.map { it[TRACKER_SYNC_LAST_SUCCESS_KEY] }.distinctUntilChanged()
+        combine(prefsData, ViewingProfileContext.state) { preferences, context ->
+            TrackerCredentialStorage.namespace(context.toScope(), ViewingProfileContext.snapshotExpectation())
+                ?.let { preferences[longPreferencesKey("tracker_sync_last_success_v2:$it")] }
+        }.distinctUntilChanged()
     val discordRichPresenceFlow: Flow<Boolean> =
         prefsData.map { it[DISCORD_RICH_PRESENCE_KEY] ?: false }.distinctUntilChanged()
-    val discordTokenFlow: Flow<String?> =
-        prefsData.map { it[DISCORD_TOKEN_KEY] }.distinctUntilChanged()
+    val discordTokenFlow: Flow<String?> = ownedTrackerStateFlow
+        .map { it?.credentials?.discordToken?.takeIf(String::isNotBlank) }.distinctUntilChanged()
     val themeIdFlow: Flow<String> = prefsData.map { it[THEME_ID_KEY] ?: "default" }
     val uiStyleFlow: Flow<String> = prefsData.map { it[UI_STYLE_KEY] ?: "anisurge" }
     val legacyScheduleUiFlow: Flow<Boolean> = prefsData.map { it[LEGACY_SCHEDULE_UI_KEY] ?: false }
@@ -692,8 +700,28 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         return kotlinx.coroutines.runBlocking { notificationsNewEpisodeFlow.first() }
     }
 
+    suspend fun trackerCredentials(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): BffIntegrationsPayload? {
+        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return null
+        val prefs = prefsData.first()
+        return TrackerCredentialStorage.read(prefs, expected, ViewingProfileContext.snapshotExpectation())?.credentials
+    }
+
+    suspend fun updateTrackerCredentials(
+        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
+        transform: (BffIntegrationsPayload) -> BffIntegrationsPayload,
+    ) {
+        if (expected == null || !AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return
+        dataStore.edit { prefs ->
+            val before = TrackerCredentialStorage.read(prefs, expected, ViewingProfileContext.snapshotExpectation()) ?: return@edit
+            TrackerCredentialStorage.write(prefs, expected, ViewingProfileContext.snapshotExpectation(), transform(before.credentials))
+        }
+    }
+
+    private fun decodeTrackerQueue(preferences: Preferences): List<TrackerSyncJob>? = preferences[TRACKER_SYNC_QUEUE_KEY]
+        ?.let { runCatching { json.decodeFromString<List<TrackerSyncJob>>(it) }.getOrNull() }
+
     // ── MAL Tokens ─────────────────────────────────────────────────────────────
-    suspend fun getMalAccessToken(): String? = prefsData.first()[MAL_ACCESS_TOKEN_KEY]
+    suspend fun getMalAccessToken(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): String? = trackerCredentials(expected)?.malAccessToken
     suspend fun getMalRefreshToken(): String? = prefsData.first()[MAL_REFRESH_TOKEN_KEY]
     suspend fun getMalExpiresAt(): Long = prefsData.first()[MAL_EXPIRES_AT_KEY] ?: 0L
     suspend fun getMalUsername(): String? = prefsData.first()[MAL_USERNAME_KEY]

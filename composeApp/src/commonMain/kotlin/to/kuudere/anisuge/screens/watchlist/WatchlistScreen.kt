@@ -50,6 +50,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.PopupProperties
 import com.r3ap3redit.anisurgex.data.models.AnimeItem
+import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.AnimeCard
 import com.r3ap3redit.anisurgex.ui.OfflineState
@@ -60,6 +61,8 @@ fun WatchlistScreen(
     viewModel: WatchlistViewModel,
     onAnimeClick: (String) -> Unit,
     onExit: () -> Unit = {},
+    onOpenCollections: () -> Unit = {},
+    onAddToCollection: (AnimeItem) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
     val showFullAnimeTitles by com.r3ap3redit.anisurgex.AppComponent.settingsStore.showFullAnimeTitlesFlow.collectAsState(
@@ -151,6 +154,10 @@ fun WatchlistScreen(
                             fontSize = 13.sp,
                         )
                     }
+                }
+
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    TextButton(onClick = onOpenCollections) { Text(LocalAppStrings.current.viewing.collections) }
                 }
 
                 // 1. Search Bar

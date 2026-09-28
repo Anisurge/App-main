@@ -44,6 +44,14 @@ class CommunityService(
 
     private val baseUrl = "${AppComponent.PROJECT_R_BASE_URL}/community"
 
+    private suspend fun primaryToken(): String? {
+        val expected = ViewingProfileContext.snapshotExpectation()?.takeIf { it.isPrimary } ?: return null
+        val session = sessionStore.get() ?: return null
+        return session.token.takeIf {
+            ViewingProfileContext.isCurrent(expected) && ViewingProfileContext.matchesSession(expected, session)
+        }
+    }
+
     /** Avoid `Authorization: Bearer Bearer …` if the stored token already included the scheme. */
     private fun sanitizedBearerCredential(rawToken: String): String {
         val t = rawToken.trim().removeSurrounding("\"")
@@ -81,14 +89,14 @@ class CommunityService(
     }.getOrNull()
 
     suspend fun getPostComments(postId: String): CommentsResponse? = runCatching {
-        val requestToken = sessionStore.get()?.token
+        val requestToken = primaryToken()
         httpClient.get("$baseUrl/posts/$postId/comments") {
             requestToken?.let { header("Authorization", "Bearer ${sanitizedBearerCredential(it)}") }
         }.body<CommentsResponse>()
     }.getOrNull()
 
     suspend fun createPostComment(postId: String, payload: CommunityCommentCreateRequest): Result<PostCommentResponse> {
-        val token = sessionStore.get()?.token
+        val token = primaryToken()
             ?: return Result.failure(IllegalStateException("Please log in to comment."))
         val credential = sanitizedBearerCredential(token)
 
@@ -173,14 +181,14 @@ class CommunityService(
     }.getOrNull()
 
     suspend fun getUnreadCount(): CommunityUnreadCountResponse? = runCatching {
-        val requestToken = sessionStore.get()?.token
+        val requestToken = primaryToken()
         httpClient.get("$baseUrl/unread-count") {
             requestToken?.let { header("Authorization", "Bearer ${sanitizedBearerCredential(it)}") }
         }.body<CommunityUnreadCountResponse>()
     }.getOrNull()
 
     suspend fun createPost(payload: CommunityCreatePostRequest): Result<CommunityCreatePostResponse> {
-        val token = sessionStore.get()?.token
+        val token = primaryToken()
             ?: return Result.failure(IllegalStateException("Please log in to create a post."))
         val credential = sanitizedBearerCredential(token)
         return runCatching {
@@ -197,7 +205,7 @@ class CommunityService(
     }
 
     suspend fun votePost(postId: String, vote: Int): Result<CommunityVoteResponse> {
-        val token = sessionStore.get()?.token
+        val token = primaryToken()
             ?: return Result.failure(IllegalStateException("Please log in to vote."))
         val credential = sanitizedBearerCredential(token)
         return runCatching {

@@ -1,34 +1,19 @@
 package com.r3ap3redit.anisurgex.screens.home
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.datetime.toLocalDateTime
-import com.r3ap3redit.anisurgex.data.models.AnimeItem
-import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
-import com.r3ap3redit.anisurgex.data.models.LayoutConfig
-import com.r3ap3redit.anisurgex.data.models.RowId
-import com.r3ap3redit.anisurgex.data.models.toAnimeItem
 import com.r3ap3redit.anisurgex.AppComponent
-import com.r3ap3redit.anisurgex.data.services.HomeService
-import com.r3ap3redit.anisurgex.data.services.SearchService
-import com.r3ap3redit.anisurgex.data.models.SessionCheckResult
-import com.r3ap3redit.anisurgex.data.models.UserProfile
-import com.r3ap3redit.anisurgex.data.services.AuthService
-import kotlinx.coroutines.flow.update
-import com.r3ap3redit.anisurgex.data.services.LibrarySyncService
-import com.r3ap3redit.anisurgex.data.services.SettingsStore
-import com.r3ap3redit.anisurgex.data.services.SessionStore
-import com.r3ap3redit.anisurgex.data.services.WatchlistService
+import com.r3ap3redit.anisurgex.data.models.*
+import com.r3ap3redit.anisurgex.data.services.*
 import com.r3ap3redit.anisurgex.utils.latestPerAnime
 import com.r3ap3redit.anisurgex.utils.sortedByRecent
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.datetime.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 data class HomeUiState(
     val isLoading: Boolean = true,
@@ -42,13 +27,21 @@ data class HomeUiState(
     val newSeasons: List<AnimeItem> = emptyList(),
     val recommended: List<AnimeItem> = emptyList(),
     val hiddenGems: List<AnimeItem> = emptyList(),
-    /** Home row: one entry per anime (latest episode). */
     val continueWatching: List<ContinueWatchingItem> = emptyList(),
-    /** Full list screen source: every saved episode row from BFF. */
     val continueWatchingAll: List<ContinueWatchingItem> = emptyList(),
     val layout: LayoutConfig = LayoutConfig.DEFAULT,
     val isUpdatingWatchlist: Boolean = false,
     val error: String? = null,
+)
+
+data class DiscoveryUiState(
+    val preferences: DiscoveryPreferences = DiscoveryPreferences(),
+    val loading: Boolean = true,
+    val saving: Boolean = false,
+    val error: String? = null,
+    val seedTitles: List<String> = emptyList(),
+    val reasons: Map<String, List<String>> = emptyMap(),
+    val dismissedTitles: Map<String, String> = emptyMap(),
 )
 
 class HomeViewModel(
@@ -61,414 +54,267 @@ class HomeViewModel(
     private val searchService: SearchService,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private var homeDataJob: Job? = null
-
-    private val _uiState = MutableStateFlow(HomeUiState())
-    val uiState: StateFlow<HomeUiState> = _uiState
+    private val expected = ViewingProfileContext.snapshotExpectation()
+    private val features = AppComponent.viewingFeaturesService
+    private var refreshJob: Job? = null
+    private val personalMutex = Mutex()
+    private var raw = HomeUiState()
+    private var completedKeys = emptySet<String>()
+    private var library = emptyList<WatchlistEntry>()
+    private var seedKeys = emptySet<String>()
+    private var preferencesReady = false
+    private val _uiState = MutableStateFlow(raw)
+    val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+    private val _discoveryState = MutableStateFlow(DiscoveryUiState())
+    val discoveryState: StateFlow<DiscoveryUiState> = _discoveryState.asStateFlow()
 
     init {
         scope.launch {
-            settingsStore.homeLayoutFlow.collect { layout ->
-                _uiState.update { it.copy(layout = layout) }
-            }
+            settingsStore.homeLayoutFlow.collect { layout -> update { it.copy(layout = layout) } }
         }
-        scope.launch {
-            val firstLayout = settingsStore.homeLayoutFlow.first()
-            settingsStore.healHomeLayoutIfNeeded(firstLayout)
-        }
+        scope.launch { settingsStore.healHomeLayoutIfNeeded(settingsStore.homeLayoutFlow.first()) }
         scope.launch {
             authService.authState.collect { result ->
-                val userProfile = (result as? SessionCheckResult.Valid)?.user
-                _uiState.update { it.copy(userProfile = userProfile) }
-
-                if (userProfile != null) {
-                    if (!itHasHomeContent()) {
-                        loadHomeData(showLoading = true)
-                    }
-                    fetchPersonalizedData()
-                }
+                if (current()) update { it.copy(userProfile = (result as? SessionCheckResult.Valid)?.user?.takeIf { expected?.isPrimary == true }) }
             }
         }
         refresh()
     }
 
+    fun dispose() { scope.cancel() }
+    private fun current(): Boolean = expected != null && ViewingProfileContext.isCurrent(expected)
     fun visibleRowsForMobile(state: HomeUiState = _uiState.value): List<RowId> =
         state.layout.rows.filter { it.visible }.map { it.id }
-
     fun visibleRowsForTv(state: HomeUiState = _uiState.value): List<RowId> =
         state.layout.rows.filter { it.visible && it.id in RowId.TV_SUPPORTED }.map { it.id }
 
-    private fun itHasHomeContent(): Boolean {
-        val state = _uiState.value
-        return state.latestAired.isNotEmpty() ||
-                state.newOnSite.isNotEmpty() ||
-                state.upcoming.isNotEmpty()
+    private fun update(transform: (HomeUiState) -> HomeUiState) {
+        if (!current()) return
+        raw = transform(raw)
+        publish()
     }
 
-    private fun loadHomeData(force: Boolean = false, showLoading: Boolean = false) {
-        homeDataJob?.cancel()
-        homeDataJob = scope.launch {
-            if (showLoading) {
-                _uiState.update { it.copy(isLoading = true, isOffline = false, error = null) }
-            }
+    private fun publish() {
+        if (!current()) return
+        val prefs = _discoveryState.value.preferences
+        fun visible(items: List<AnimeItem>) = filterDiscoveryItems(items, prefs, completedKeys)
+        _uiState.value = raw.copy(
+            latestAired = visible(raw.latestAired), newOnSite = visible(raw.newOnSite),
+            upcoming = visible(raw.upcoming), trendingWeek = visible(raw.trendingWeek),
+            newSeasons = visible(raw.newSeasons), hiddenGems = visible(raw.hiddenGems),
+            recommended = if (preferencesReady) filterDiscoveryItems(raw.recommended, prefs, completedKeys, seedKeys) else emptyList(),
+        )
+    }
 
-            try {
-                val homeData = homeService.fetchHomeData(forceRefresh = force)
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        isOffline = false,
-                        error = null,
-                        latestAired = homeData?.latestAired ?: emptyList(),
-                        newOnSite = homeData?.newOnSite ?: emptyList(),
-                        upcoming = homeData?.upcoming ?: emptyList(),
-                        trendingWeek = (homeData?.trending ?: emptyList()).ifEmpty { it.trendingWeek },
-                    )
+    private suspend fun allowed(items: List<AnimeItem>): List<AnimeItem> {
+        if (expected?.isChild != true) return items
+        val semaphore = Semaphore(4)
+        return coroutineScope {
+            items.map { item -> async {
+                semaphore.withPermit {
+                    item.takeIf { !it.isAdult && features.checkContent(it.activeSlug, expected).getOrNull()?.allowed == true }
                 }
-            } catch (e: Exception) {
-                handleHomeLoadError(e)
-            }
-        }
-        loadDiscoveryRows()
-    }
-
-    /**
-     * Loads the non-personalized discovery rows (Trending This Week, New Seasons,
-     * Hidden Gems) independently of the main /home payload so a slow/failed row
-     * never blocks the rest of the page. Each failure leaves its row empty, which
-     * [HomeUiState.hasDataForRow] then hides.
-     */
-    private fun loadDiscoveryRows() {
-        scope.launch {
-            val top = async {
-                discoveryRequest("trending anime") {
-                    homeService.fetchTopAnime(period = "week", limit = 20)?.data
-                }.orEmpty()
-            }
-            val (season, year) = currentSeasonAndYear()
-            val seasons = async {
-                discoveryRequest("new seasons") {
-                    searchService.search(
-                        season = season,
-                        year = year,
-                        sort = "popularity_desc",
-                        limit = 24,
-                    )?.results
-                }.orEmpty()
-            }
-            val gems = async {
-                discoveryRequest("hidden gems") {
-                    searchService.search(
-                        sort = "score_desc",
-                        status = "Finished",
-                        limit = 40,
-                    )?.results
-                }.orEmpty()
-            }
-
-            val topItems = top.await()
-            val seasonItems = seasons.await()
-            // Hidden gems = highly rated but under a popularity threshold (underrated).
-            val gemItems = gems.await()
-                .filter { (it.popularity ?: Int.MAX_VALUE) < HIDDEN_GEM_MAX_POPULARITY }
-                .take(20)
-
-            _uiState.update {
-                it.copy(
-                    trendingWeek = if (topItems.isNotEmpty()) topItems else it.trendingWeek,
-                    newSeasons = if (seasonItems.isNotEmpty()) seasonItems else it.newSeasons,
-                    hiddenGems = if (gemItems.isNotEmpty()) gemItems else it.hiddenGems,
-                )
-            }
-        }
-    }
-
-    private suspend fun <T> discoveryRequest(label: String, block: suspend () -> T): T? {
-        return try {
-            block()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            println("[HomeVM] Failed to fetch $label: ${e.message}")
-            null
-        }
-    }
-
-    /** Recommendations seeded from the user's most recently watched anime. */
-    private suspend fun loadRecommendations() {
-        val seedSlug = _uiState.value.continueWatching.firstOrNull()
-            ?.let { it.effectiveAnimeId.ifBlank { it.animeId } }
-            ?.takeIf { it.isNotBlank() }
-            ?: return
-        try {
-            val recs = homeService.fetchRecommendations(seedSlug)
-                ?.recommendations
-                .orEmpty()
-                .map { it.toAnimeItem() }
-            if (recs.isNotEmpty()) {
-                _uiState.update { it.copy(recommended = recs) }
-            }
-        } catch (e: Exception) {
-            println("[HomeVM] Failed to fetch recommendations: ${e.message}")
-        }
-    }
-
-    private fun fetchPersonalizedData() {
-        scope.launch {
-            loadContinueWatching()
-            syncOfflineProgressToServer()
-        }
-    }
-
-    fun refreshContinueWatching() {
-        fetchPersonalizedData()
-    }
-
-    /**
-     * Push any locally-stored offline watch progress to the BFF, then clear local entries.
-     * Called automatically when the app comes online and on login.
-     */
-    suspend fun syncOfflineProgressToServer() {
-        val session = sessionStore.get() ?: return
-        if (!sessionStore.isValid(session) || authService.authState.value !is SessionCheckResult.Valid) {
-            return
-        }
-        val pending = com.r3ap3redit.anisurgex.data.services.LocalProgressStore.allPending()
-        if (pending.isEmpty()) return
-
-        println("[HomeVM] Syncing ${pending.size} offline progress entries to server...")
-        var synced = 0
-        for (entry in pending) {
-            try {
-                val epNum = entry.episodeId.removePrefix("ep-").toIntOrNull() ?: continue
-                val result = AppComponent.infoService.saveProgress(
-                    animeId = entry.animeId,
-                    anilistId = null,
-                    malId = null,
-                    episodeId = entry.episodeId,
-                    currentTime = entry.currentTime,
-                    duration = entry.duration,
-                    server = entry.server,
-                    language = entry.language,
-                )
-                if (result != null) {
-                    com.r3ap3redit.anisurgex.data.services.LocalProgressStore.remove(
-                        entry.animeId, entry.episodeId
-                    )
-                    synced++
-                }
-            } catch (e: Exception) {
-                println("[HomeVM] Offline sync failed for ${entry.animeId}/${entry.episodeId}: ${e.message}")
-            }
-        }
-        if (synced > 0) {
-            println("[HomeVM] Synced $synced/${pending.size} offline progress entries")
-            // Refresh continue watching so the UI reflects the newly synced progress
-            try {
-                val latest = homeService.fetchHomeContinueWatching().sortedByRecent()
-                applyContinueWatching(latest)
-            } catch (_: Exception) {
-            }
-        }
-    }
-
-    fun refreshAllContinueWatching() {
-        scope.launch {
-            try {
-                val all = homeService.fetchAllContinueWatching().sortedByRecent()
-                applyContinueWatching(all)
-            } catch (e: Exception) {
-                println("[HomeVM] Failed to fetch full continue history: ${e.message}")
-            }
-        }
-    }
-
-    private suspend fun loadContinueWatching() {
-        val session = sessionStore.get() ?: return
-        if (!sessionStore.isValid(session) || authService.authState.value !is SessionCheckResult.Valid) {
-            return
-        }
-
-        try {
-            val latest = homeService.fetchHomeContinueWatching().sortedByRecent()
-            applyContinueWatching(latest)
-        } catch (e: Exception) {
-            println("[HomeVM] Failed to fetch continue watching: ${e.message}")
-        }
-    }
-
-    /** Pull ReAnime library merge then refresh continue (watchlist screen / explicit refresh). */
-    fun syncLibraryAndRefreshContinue() {
-        scope.launch {
-            syncOfflineProgressToServer()
-            val synced = librarySyncService.syncWithReanime(force = true)
-            if (synced) {
-                try {
-                    val all = homeService.fetchAllContinueWatching().sortedByRecent()
-                    applyContinueWatching(all)
-                } catch (e: Exception) {
-                    println("[HomeVM] Failed to refresh continue after sync: ${e.message}")
-                }
-            }
-        }
-    }
-
-    private fun applyContinueWatching(
-        all: List<ContinueWatchingItem>,
-        loadRecommendations: Boolean = true,
-    ) {
-        _uiState.update {
-            it.copy(
-                continueWatchingAll = all,
-                continueWatching = all.latestPerAnime(),
-            )
-        }
-        if (loadRecommendations) {
-            scope.launch { loadRecommendations() }
-        }
-    }
-
-    fun removeContinueItem(item: ContinueWatchingItem) {
-        val animeId = item.effectiveAnimeId.ifBlank { item.animeId }
-        val episodeId = item.episodeId.ifBlank { item.displayEpisode.toString() }
-        val previous = _uiState.value.continueWatchingAll
-        applyContinueWatching(previous.filterNot { existing ->
-            val existingAnimeId = existing.effectiveAnimeId.ifBlank { existing.animeId }
-            val existingEpisodeId = existing.episodeId.ifBlank { existing.displayEpisode.toString() }
-            existingAnimeId == animeId && existingEpisodeId == episodeId
-        })
-        scope.launch {
-            val deleted = homeService.deleteContinueWatching(animeId, episodeId)
-            if (!deleted) {
-                applyContinueWatching(previous)
-            } else {
-                loadContinueWatching()
-            }
+            } }.awaitAll().filterNotNull()
         }
     }
 
     fun refresh(force: Boolean = false) {
-        scope.launch {
-            // Soft refresh: keep existing rows visible (no full-screen blank flash).
-            val coldStart = !itHasHomeContent()
-            if (coldStart) {
-                _uiState.update { it.copy(isLoading = true, isOffline = false, error = null) }
-            } else {
-                _uiState.update { it.copy(isOffline = false, error = null) }
-            }
-            try {
-                val authCheck = async { authService.checkSession() }
-                val homeData = async { homeService.fetchHomeData(forceRefresh = force) }
-                loadDiscoveryRows()
-                homeData.await()?.let { data ->
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            isOffline = false,
-                            error = null,
-                            latestAired = data.latestAired,
-                            newOnSite = data.newOnSite,
-                            upcoming = data.upcoming,
-                        )
-                    }
-                } ?: _uiState.update { it.copy(isLoading = false) }
-
-                when (val authResult = authCheck.await()) {
-                    is SessionCheckResult.Valid -> {
-                        _uiState.update { it.copy(userProfile = authResult.user) }
-                        if (force) {
-                            syncLibraryAndRefreshContinue()
-                        } else {
-                            loadContinueWatching()
-                        }
-                    }
-
-                    else -> Unit
+        if (!current() || ViewingProfileContext.state.value.offlineMode) { _uiState.value = HomeUiState(isLoading = false, isOffline = ViewingProfileContext.state.value.offlineMode); return }
+        refreshJob?.cancel()
+        refreshJob = scope.launch {
+            update { it.copy(isLoading = it.latestAired.isEmpty(), error = null) }
+            supervisorScope {
+                launch {
+                    try {
+                        val data = homeService.fetchHomeData(forceRefresh = force)
+                        val latest = allowed(data?.latestAired.orEmpty())
+                        val newTitles = allowed(data?.newOnSite.orEmpty())
+                        val upcoming = allowed(data?.upcoming.orEmpty())
+                        val trending = allowed(data?.trending.orEmpty())
+                        update { it.copy(isLoading = false, isOffline = false, latestAired = latest,
+                            newOnSite = newTitles, upcoming = upcoming, trendingWeek = trending) }
+                    } catch (cancelled: CancellationException) { throw cancelled }
+                    catch (error: Exception) { update { it.copy(isLoading = false, isOffline = true, error = error.message) } }
                 }
-            } catch (e: Exception) {
-                handleHomeLoadError(e)
+                launch { loadDiscoveryRows() }
+                launch { loadPersonalized(force) }
             }
         }
     }
 
-    private fun handleHomeLoadError(e: Exception) {
-        val isNetworkError = generateSequence(e as Throwable) { it.cause }.any { cause ->
-            val msg = cause.message ?: ""
-            msg.contains("UnknownHostException", ignoreCase = true)
-                    || msg.contains("ConnectException", ignoreCase = true)
-                    || msg.contains("SocketTimeoutException", ignoreCase = true)
-                    || msg.contains("NoRouteToHostException", ignoreCase = true)
-                    || msg.contains("Unable to resolve host", ignoreCase = true)
-                    || msg.contains("Failed to connect", ignoreCase = true)
-                    || msg.contains("timeout", ignoreCase = true)
-                    || msg.contains("Network is unreachable", ignoreCase = true)
+    private suspend fun loadDiscoveryRows() = supervisorScope {
+        launch {
+            val items = request { homeService.fetchTopAnime(period = "week", limit = 20)?.data }.orEmpty()
+            val permitted = allowed(items)
+            update { it.copy(trendingWeek = permitted.ifEmpty { it.trendingWeek }) }
         }
-        _uiState.update {
-            it.copy(
-                isLoading = false,
-                isOffline = isNetworkError,
-                error = if (isNetworkError) null else e.message
+        launch {
+            val (season, year) = currentSeasonAndYear()
+            val items = request { searchService.search(season = season, year = year, sort = "popularity_desc", limit = 24)?.results }.orEmpty()
+            update { it.copy(newSeasons = items) }
+        }
+        launch {
+            val items = request { searchService.search(sort = "score_desc", status = "Finished", limit = 40)?.results }.orEmpty()
+                .filter { (it.popularity ?: Int.MAX_VALUE) < HIDDEN_GEM_MAX_POPULARITY }.take(20)
+            update { it.copy(hiddenGems = items) }
+        }
+    }
+
+    private suspend fun loadPersonalized(force: Boolean = false) = personalMutex.withLock {
+        if (!current()) return@withLock
+        val captured = expected ?: return@withLock
+        if (force && captured.isPrimary) request { librarySyncService.syncWithReanime(force = true) }
+        _discoveryState.update { it.copy(loading = true, error = null) }
+        val preferenceResult = features.getDiscoveryPreferences(captured)
+        if (!current()) return@withLock
+        preferenceResult.onSuccess {
+            preferencesReady = true
+            _discoveryState.update { state -> state.copy(preferences = it) }
+        }.onFailure {
+            preferencesReady = false
+            _discoveryState.update { state -> state.copy(error = it.message) }
+        }
+        val rows = mutableListOf<WatchlistEntry>()
+        var offset = 0
+        var libraryLoaded = true
+        while (current()) {
+            val page = watchlistService.getWatchlist(limit = 100, offset = offset, expected = captured)
+            if (page == null) { libraryLoaded = false; break }
+            rows += page.entries
+            offset += page.entries.size
+            if (page.entries.isEmpty() || offset >= page.total) break
+        }
+        if (!current()) return@withLock
+        library = rows
+        completedKeys = rows.filter { it.displayFolder.equals("COMPLETED", true) }
+            .flatMap { animeIdentityKeys(it.anime) + it.effectiveAnimeId.lowercase() }.toSet()
+        if (!libraryLoaded && _discoveryState.value.preferences.hideCompleted) {
+            preferencesReady = false
+            _discoveryState.update { it.copy(error = "Could not load your library for discovery filtering.") }
+        }
+        loadContinueWatching()
+        syncOfflineProgressToServer()
+        if (!current()) return@withLock
+        _discoveryState.update { it.copy(loading = false) }
+        publish()
+        loadRecommendations()
+    }
+
+    private suspend fun loadRecommendations() {
+        if (!current() || !preferencesReady) { update { it.copy(recommended = emptyList()) }; return }
+        val recent = raw.continueWatching.map { it.effectiveAnimeId.ifBlank { it.animeId } to it.anime.title.displayTitle }
+        val saved = library.filter { it.displayFolder?.uppercase() in setOf("WATCHING", "COMPLETED") }
+            .map { it.effectiveAnimeId to it.anime.title.displayTitle }
+        val seeds = (recent + saved).filter { it.first.isNotBlank() }.distinctBy { it.first.lowercase() }.take(3)
+        seedKeys = seeds.map { it.first.lowercase() }.toSet()
+        _discoveryState.update { it.copy(seedTitles = seeds.map { row -> row.second.ifBlank { row.first } }, reasons = emptyMap()) }
+        if (seeds.isEmpty()) { update { it.copy(recommended = emptyList()) }; return }
+        val results = coroutineScope {
+            seeds.map { seed -> async {
+                seed to request { homeService.fetchRecommendations(seed.first)?.recommendations.orEmpty().map { it.toAnimeItem() } }.orEmpty()
+            } }.awaitAll()
+        }
+        if (!current()) return
+        val reasons = mutableMapOf<String, MutableList<String>>()
+        results.forEach { (seed, items) -> items.forEach { item ->
+            reasons.getOrPut(item.activeSlug) { mutableListOf() }.add(seed.second.ifBlank { seed.first })
+        } }
+        val permitted = allowed(results.flatMap { it.second })
+        if (!current()) return
+        _discoveryState.update { it.copy(reasons = reasons.mapValues { entry -> entry.value.distinct() }) }
+        update { it.copy(recommended = permitted) }
+    }
+
+    fun refreshDiscovery() { scope.launch { loadPersonalized() } }
+    fun setHideCompleted(enabled: Boolean) = saveDiscovery(_discoveryState.value.preferences.copy(hideCompleted = enabled))
+    fun dismissRecommendation(anime: AnimeItem) {
+        val id = anime.activeSlug.ifBlank { anime.animeId }
+        if (id.isBlank()) return
+        _discoveryState.update { it.copy(dismissedTitles = it.dismissedTitles + (id to anime.title.displayTitle)) }
+        saveDiscovery(_discoveryState.value.preferences.copy(notInterestedAnimeIds =
+            (_discoveryState.value.preferences.notInterestedAnimeIds + id).distinct()))
+    }
+    fun restoreRecommendation(id: String) = saveDiscovery(_discoveryState.value.preferences.copy(
+        notInterestedAnimeIds = _discoveryState.value.preferences.notInterestedAnimeIds.filterNot { it == id }))
+    fun restoreAllRecommendations() = saveDiscovery(_discoveryState.value.preferences.copy(notInterestedAnimeIds = emptyList()))
+
+    private fun saveDiscovery(next: DiscoveryPreferences) {
+        if (!current() || _discoveryState.value.saving || !preferencesReady) return
+        val captured = expected ?: return
+        val previous = _discoveryState.value.preferences
+        _discoveryState.update { it.copy(preferences = next, saving = true, error = null) }
+        publish()
+        scope.launch {
+            val result = features.updateDiscoveryPreferences(UpdateDiscoveryPreferencesRequest(next.hideCompleted, next.notInterestedAnimeIds), captured)
+            if (!current()) return@launch
+            result.fold(
+                onSuccess = { saved -> _discoveryState.update { it.copy(preferences = saved, saving = false) } },
+                onFailure = { error -> _discoveryState.update { it.copy(preferences = previous, saving = false, error = error.message) } },
             )
+            publish()
         }
     }
 
-    fun updateWatchlist(
-        animeId: String,
-        folder: String,
-        anilistId: Int? = null,
-        malId: Int? = null,
-    ) {
+    fun refreshContinueWatching() { scope.launch { loadContinueWatching(); loadRecommendations() } }
+    fun refreshAllContinueWatching() { scope.launch {
+        val captured = expected ?: return@launch
+        request { homeService.fetchAllContinueWatching(expected = captured) }?.let { applyContinueWatching(it) }
+    } }
+    private suspend fun loadContinueWatching() {
+        val captured = expected ?: return
+        if (!current()) return
+        request { homeService.fetchHomeContinueWatching(expected = captured) }?.let { applyContinueWatching(it) }
+    }
+    private fun applyContinueWatching(items: List<ContinueWatchingItem>) {
+        val sorted = items.sortedByRecent()
+        update { it.copy(continueWatchingAll = sorted, continueWatching = sorted.latestPerAnime()) }
+    }
+    fun syncLibraryAndRefreshContinue() { scope.launch { loadPersonalized(force = true) } }
+
+    suspend fun syncOfflineProgressToServer() {
+        val captured = expected ?: return
+        if (!current()) return
+        val ownerKey = ViewingProfileContext.storageKey(captured)
+        val pending = LocalProgressStore.allPending(ownerKey)
+        for (entry in pending) {
+            if (!current()) return
+            val saved = request { AppComponent.infoService.saveProgress(
+                animeId = entry.animeId, anilistId = null, malId = null, episodeId = entry.episodeId,
+                currentTime = entry.currentTime, duration = entry.duration, server = entry.server,
+                language = entry.language, expected = captured,
+            ) }
+            if (saved != null && current()) LocalProgressStore.remove(entry)
+        }
+    }
+    fun removeContinueItem(item: ContinueWatchingItem) {
+        val captured = expected ?: return
+        if (!current()) return
+        val id = item.effectiveAnimeId.ifBlank { item.animeId }
+        val episode = item.episodeId.ifBlank { "ep-${item.displayEpisode}" }
         scope.launch {
-            _uiState.update { it.copy(isUpdatingWatchlist = true) }
-            try {
-                watchlistService.updateStatus(
-                    animeId = animeId,
-                    folder = folder,
-                    anilistId = anilistId,
-                    malId = malId,
-                )
-            } finally {
-                _uiState.update { it.copy(isUpdatingWatchlist = false) }
-            }
+            if (homeService.deleteContinueWatching(id, episode, expected = captured) && current()) loadContinueWatching()
         }
     }
-
-    fun logout(onComplete: () -> Unit) {
+    fun updateWatchlist(animeId: String, folder: String, anilistId: Int? = null, malId: Int? = null) {
+        val captured = expected ?: return
         scope.launch {
-            _uiState.update { it.copy(isLoggingOut = true) }
-            try {
-                authService.logout()
-            } finally {
-                _uiState.update {
-                    it.copy(
-                        userProfile = null,
-                        continueWatching = emptyList(),
-                        continueWatchingAll = emptyList(),
-                        isLoggingOut = false,
-                    )
-                }
-                onComplete()
-            }
+            update { it.copy(isUpdatingWatchlist = true) }
+            try { watchlistService.updateStatus(animeId = animeId, folder = folder, anilistId = anilistId, malId = malId, expected = captured) }
+            finally { update { it.copy(isUpdatingWatchlist = false) } }
+            if (current()) loadPersonalized()
         }
     }
-
-    /** Current anime season (`WINTER|SPRING|SUMMER|FALL`) and year in UTC. */
+    fun logout(onComplete: () -> Unit) { scope.launch {
+        update { it.copy(isLoggingOut = true) }
+        try { authService.logout() } finally { onComplete() }
+    } }
+    private suspend fun <T> request(block: suspend () -> T): T? = try { block() }
+    catch (cancelled: CancellationException) { throw cancelled }
+    catch (_: Exception) { null }
     private fun currentSeasonAndYear(): Pair<String, Int> {
-        val now = kotlinx.datetime.Clock.System.now()
-            .toLocalDateTime(kotlinx.datetime.TimeZone.UTC)
-        val season = when (now.monthNumber) {
-            12, 1, 2 -> "WINTER"
-            3, 4, 5 -> "SPRING"
-            6, 7, 8 -> "SUMMER"
-            else -> "FALL"
-        }
-        // December belongs to next year's Winter season.
-        val year = if (now.monthNumber == 12) now.year + 1 else now.year
-        return season to year
+        val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
+        val season = when (now.monthNumber) { 12, 1, 2 -> "WINTER"; 3, 4, 5 -> "SPRING"; 6, 7, 8 -> "SUMMER"; else -> "FALL" }
+        return season to if (now.monthNumber == 12) now.year + 1 else now.year
     }
-
-    companion object {
-        /** Below this AniList popularity a highly-scored show counts as a "hidden gem". */
-        private const val HIDDEN_GEM_MAX_POPULARITY = 50_000
-    }
+    companion object { private const val HIDDEN_GEM_MAX_POPULARITY = 50_000 }
 }

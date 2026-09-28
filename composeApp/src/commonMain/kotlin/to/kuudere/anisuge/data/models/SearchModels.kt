@@ -9,4 +9,5 @@ data class SearchResponse(
     val limit: Int = 20,
     val offset: Int = 0,
     @kotlinx.serialization.Transient val hasMore: Boolean = false,
+    @kotlinx.serialization.Transient val rawResultCount: Int = -1,
 )

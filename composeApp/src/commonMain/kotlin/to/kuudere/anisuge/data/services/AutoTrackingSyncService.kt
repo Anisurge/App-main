@@ -6,6 +6,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -35,14 +36,29 @@ class AutoTrackingSyncService(
         scope.launch {
             settingsStore.trackerSyncQueueFlow.collect { refreshStatus() }
         }
+        scope.launch {
+            ViewingProfileContext.state.collectLatest {
+                refreshStatus()
+                val expected = ViewingProfileContext.snapshotExpectation()
+                if (AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) retryPending(expected)
+            }
+        }
     }
 
-    suspend fun setEnabled(enabled: Boolean) {
+    suspend fun setEnabled(
+        enabled: Boolean,
+        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
+    ) {
+        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return
         settingsStore.setTrackerAutoSync(enabled)
-        if (enabled) retryPending()
+        if (enabled && AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) retryPending(expected)
     }
 
-    suspend fun isEnabled(): Boolean = settingsStore.trackerAutoSyncFlow.first()
+    suspend fun isEnabled(): Boolean {
+        val expected = ViewingProfileContext.snapshotExpectation()
+        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return false
+        return settingsStore.trackerAutoSyncFlow.first() && AnisurgeApi.isCurrentScope(expected, primaryOnly = true)
+    }
 
     suspend fun enqueueUpsert(
         animeId: String,

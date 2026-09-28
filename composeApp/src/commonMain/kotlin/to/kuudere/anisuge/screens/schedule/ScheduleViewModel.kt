@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
 import kotlinx.datetime.Clock
 import com.r3ap3redit.anisurgex.data.models.ScheduleAnime
 import com.r3ap3redit.anisurgex.data.services.ScheduleService
@@ -50,6 +51,8 @@ class ScheduleViewModel(
 
     private val _uiState = MutableStateFlow(ScheduleUiState())
     val uiState: StateFlow<ScheduleUiState> = _uiState
+
+    fun dispose() { scope.cancel() }
 
     private var hasLoadedOnce = false
     private var lastSoftRefreshAtMs = 0L

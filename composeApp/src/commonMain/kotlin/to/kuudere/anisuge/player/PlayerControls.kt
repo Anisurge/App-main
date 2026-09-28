@@ -137,6 +137,8 @@ fun PlayerControls(
     onChatClick: (() -> Unit)? = null,
     chatActive: Boolean = false,
     modifier: Modifier = Modifier,
+    onSeekingChanged: (Boolean) -> Unit = {},
+    onHandoffClick: (() -> Unit)? = null,
 ) {
     // Desktop: slightly longer idle before chrome hides so the bottom bar is usable.
     // TV lean: longer still. Touch HUD follows the three-second player convention.
@@ -151,6 +153,9 @@ fun PlayerControls(
     var isSeeking by remember { mutableStateOf(false) }
     var seekValue by remember { mutableStateOf(0f) }
     var expectedPosition by remember { mutableStateOf<Double?>(null) }
+    // A drag can be in progress before seekTarget is set; do not count that time as playback.
+    SideEffect { onSeekingChanged(isSeeking || expectedPosition != null) }
+    DisposableEffect(Unit) { onDispose { onSeekingChanged(false) } }
     val scope = rememberCoroutineScope()
     var lastInteractionAt by remember { mutableStateOf(Clock.System.now().toEpochMilliseconds()) }
     var lastPointerMoveWakeAt by remember { mutableStateOf(0L) }
@@ -804,6 +809,26 @@ fun PlayerControls(
                                                 }
                                             }
                                         }
+                                    }
+                                }
+
+                                if (onHandoffClick != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(if (simple) 48.dp else if (compactControls) 40.dp else 34.dp)
+                                            .clip(CircleShape)
+                                            .chromeActivate(tv = simple, onClick = {
+                                                recordInteraction(forceShow = false)
+                                                onHandoffClick()
+                                            }),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Devices,
+                                            contentDescription = com.r3ap3redit.anisurgex.i18n.LocalAppStrings.current.viewing.handoffAction,
+                                            tint = chromeIcon,
+                                            modifier = Modifier.size(if (simple) 22.dp else 18.dp),
+                                        )
                                     }
                                 }
 

@@ -41,16 +41,18 @@ sealed class Screen(val route: String) {
         val resumeAtSeconds: Double? = null,
         /** For standalone extension use - provides the title for internal matching without catalog history */
         val standaloneExtensionTitle: String? = null,
+        val authoritativeResume: Boolean = false,
     ) : Screen(
         "watch/$animeId/$episodeNumber" + buildString {
             val params = mutableListOf<String>()
-            if (server != null) params.add("server=$server")
-            if (lang != null) params.add("lang=$lang")
+            if (server != null) params.add("server=${server.encodeURLParameter()}")
+            if (lang != null) params.add("lang=${lang.encodeURLParameter()}")
             if (offlinePath != null) params.add("offlinePath=${offlinePath.encodeURLParameter()}")
             if (offlineTitle != null) params.add("offlineTitle=${offlineTitle.encodeURLParameter()}")
-            if (resumeAtSeconds != null && resumeAtSeconds >= 1.0) {
+            if (resumeAtSeconds != null && resumeAtSeconds.isFinite() && resumeAtSeconds >= 0.0) {
                 params.add("resumeAt=$resumeAtSeconds")
             }
+            if (authoritativeResume) params.add("authoritativeResume=true")
             if (standaloneExtensionTitle != null) {
                 params.add("standaloneTitle=${standaloneExtensionTitle.encodeURLParameter()}")
             }
@@ -62,7 +64,7 @@ sealed class Screen(val route: String) {
     ) {
         companion object {
             const val route =
-                "watch/{animeId}/{episodeNumber}?server={server}&lang={lang}&offlinePath={offlinePath}&offlineTitle={offlineTitle}&resumeAt={resumeAt}&standaloneTitle={standaloneTitle}"
+                "watch/{animeId}/{episodeNumber}?server={server}&lang={lang}&offlinePath={offlinePath}&offlineTitle={offlineTitle}&resumeAt={resumeAt}&standaloneTitle={standaloneTitle}&authoritativeResume={authoritativeResume}"
         }
     }
 

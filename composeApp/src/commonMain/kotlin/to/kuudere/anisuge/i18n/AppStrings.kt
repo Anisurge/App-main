@@ -3,6 +3,7 @@ package com.r3ap3redit.anisurgex.i18n
 import androidx.compose.runtime.staticCompositionLocalOf
 
 data class AppStrings(
+    val viewing: ViewingStrings = ViewingStrings(),
     val appLanguage: String,
     val appLanguageDescription: String,
     val systemDefaultEnglishFallback: String,

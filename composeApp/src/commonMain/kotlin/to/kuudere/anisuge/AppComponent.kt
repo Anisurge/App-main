@@ -122,6 +122,10 @@ object AppComponent {
         SessionStore(dataStore)
     }
 
+    val viewingFeaturesService: com.r3ap3redit.anisurgex.data.services.ViewingFeaturesService by lazy {
+        com.r3ap3redit.anisurgex.data.services.ViewingFeaturesService(sessionStore, httpClient)
+    }
+
     /** Emitted after a MAL/AniList OAuth deep link is handled, so UI can refresh tracking state. */
     val trackingLinkedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 

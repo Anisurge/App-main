@@ -14,6 +14,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import com.r3ap3redit.anisurgex.data.models.SessionInfo
 
 class SessionStore(private val dataStore: DataStore<Preferences>) {
+    val verifiedOfflineProfiles = VerifiedOfflineProfileStore(dataStore)
     companion object {
         private val SESSION_KEY = stringPreferencesKey("session_info")
         private const val PROJECT_R_PREFIX = "project_r_"
@@ -31,8 +32,14 @@ class SessionStore(private val dataStore: DataStore<Preferences>) {
     suspend fun save(session: SessionInfo) {
         runCatching {
             dataStore.edit { prefs ->
+                val previous = prefs[SESSION_KEY]?.let { runCatching { json.decodeFromString<SessionInfo>(it) }.getOrNull() }
+                if (previous == null || strictSessionIdentity(previous)?.let { it.first to it.second } !=
+                    strictSessionIdentity(session)?.let { it.first to it.second }) {
+                    prefs.remove(stringPreferencesKey("verified_offline_primary_profile"))
+                }
                 prefs[SESSION_KEY] = json.encodeToString(session)
             }
+            ViewingProfileContext.onSessionChanged(session)
         }
     }
 
@@ -49,7 +56,11 @@ class SessionStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun clear() {
         runCatching {
-            dataStore.edit { it.remove(SESSION_KEY) }
+            dataStore.edit {
+                it.remove(SESSION_KEY)
+                it.remove(stringPreferencesKey("verified_offline_primary_profile"))
+            }
+            ViewingProfileContext.onSessionChanged(null)
         }
     }
 
@@ -70,9 +81,27 @@ class SessionStore(private val dataStore: DataStore<Preferences>) {
                     return@edit
                 }
                 val next = current.copy(anisurgeToken = newToken)
+                val before = strictSessionIdentity(current) ?: return@edit
+                val after = strictSessionIdentity(next) ?: return@edit
+                if (before.first != after.first || before.second != after.second) return@edit
                 prefs[SESSION_KEY] = json.encodeToString(next)
                 updated = next
             }
+        }
+        return updated
+    }
+
+    suspend fun updateProjectRToken(token: String, expected: ViewingScope): SessionInfo? {
+        if (!token.startsWith(PROJECT_R_PREFIX)) return null
+        var updated: SessionInfo? = null
+        dataStore.edit { prefs ->
+            val current = prefs[SESSION_KEY]?.let {
+                runCatching { json.decodeFromString<SessionInfo>(it) }.getOrNull()
+            } ?: return@edit
+            if (!ViewingProfileContext.isCurrent(expected) || !expected.isPrimary ||
+                !ViewingProfileContext.matchesSession(expected, current)) return@edit
+            updated = current.copy(token = token)
+            prefs[SESSION_KEY] = json.encodeToString(updated!!)
         }
         return updated
     }

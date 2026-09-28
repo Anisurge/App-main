@@ -4,10 +4,11 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
-import io.ktor.client.request.header
+import io.ktor.http.encodeURLPathPart
 import io.ktor.client.request.parameter
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
+import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.requireViewingScope
 import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
 import com.r3ap3redit.anisurgex.data.models.ContinueWatchingResponse
 import com.r3ap3redit.anisurgex.data.models.HomeData
@@ -21,21 +22,26 @@ class HomeService(
     private val sessionStore: SessionStore,
     private val httpClient: HttpClient,
 ) {
-    private var cachedHomeData: HomeData? = null
+    // Only anonymous catalog metadata may be shared across viewing profiles.
+    private var cachedHomeData: Pair<String?, HomeData>? = null
 
     suspend fun fetchHomeData(forceRefresh: Boolean = false, lang: String? = null): HomeData? {
-        if (!forceRefresh && cachedHomeData != null) {
-            return cachedHomeData
-        }
+        if (!forceRefresh) cachedHomeData?.takeIf { it.first == lang }?.let { return it.second }
 
         return try {
-            val stored = sessionStore.get()
             val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/home") {
                 lang?.let { parameter("lang", it) }
-                if (stored != null) header("Authorization", "Bearer ${stored.token}")
             }
-            val result: HomeData = response.body()
-            cachedHomeData = result
+            if (response.status.value !in 200..299) return null
+            val body: HomeData = response.body()
+            val result = body.copy(
+                latestAired = body.latestAired.map { it.copy(folder = null) },
+                newOnSite = body.newOnSite.map { it.copy(folder = null) },
+                trending = body.trending.map { it.copy(folder = null) },
+                upcoming = body.upcoming.map { it.copy(folder = null) },
+                hasContinueWatching = false,
+            )
+            cachedHomeData = lang to result
             result
         } catch (e: Exception) {
             println("[HomeService] fetchHomeData error: ${e.message}")
@@ -47,29 +53,42 @@ class HomeService(
         limit: Int = 100,
         offset: Int = 0,
         latestPerAnime: Boolean = false,
+        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
     ): ContinueWatchingResponse? {
+        if (!AnisurgeApi.isCurrentScope(expected)) return null
         val stored = sessionStore.get() ?: return null
+        if (!AnisurgeApi.isCurrentScope(expected, stored)) return null
         return try {
             val response = httpClient.get("${AnisurgeApi.v1Base}/watch/continue") {
+                requireViewingScope(stored, expected)
                 applyAnisurgeAuth(stored)
                 parameter("limit", limit)
                 if (offset > 0) parameter("offset", offset)
                 if (latestPerAnime) parameter("latestPerAnime", true)
             }
-            response.body<ContinueWatchingResponse>()
+            if (response.status.value !in 200..299 || !AnisurgeApi.isCurrentScope(expected, stored)) return null
+            response.body<ContinueWatchingResponse>().takeIf { AnisurgeApi.isCurrentScope(expected, stored) }
         } catch (e: Exception) {
             println("[HomeService] fetchContinueWatchingPage error: ${e.message}")
             null
         }
     }
 
-    suspend fun fetchHomeContinueWatching(limit: Int = 20): List<ContinueWatchingItem> =
-        fetchContinueWatchingPage(limit = limit, latestPerAnime = true)?.data.orEmpty()
+    suspend fun fetchHomeContinueWatching(
+        limit: Int = 20,
+        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
+    ): List<ContinueWatchingItem> =
+        fetchContinueWatchingPage(limit = limit, latestPerAnime = true, expected = expected)?.data.orEmpty()
 
-    /** Loads every saved continue row from the BFF (not capped like ReAnime's list). */
-    suspend fun fetchAllContinueWatching(): List<ContinueWatchingItem> = kotlinx.coroutines.coroutineScope {
+    /** Loads every saved continue row under one captured scope (including all async pages). */
+    suspend fun fetchAllContinueWatching(
+        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
+    ): List<ContinueWatchingItem> = coroutineScope {
+        if (!AnisurgeApi.isCurrentScope(expected)) return@coroutineScope emptyList()
         val pageSize = 100
-        val firstPage = fetchContinueWatchingPage(limit = pageSize, offset = 0) ?: return@coroutineScope emptyList<ContinueWatchingItem>()
+        val firstPage = fetchContinueWatchingPage(limit = pageSize, offset = 0, expected = expected)
+            ?: return@coroutineScope emptyList<ContinueWatchingItem>()
+        if (!AnisurgeApi.isCurrentScope(expected)) return@coroutineScope emptyList()
         val total = firstPage.total
         val all = mutableListOf<ContinueWatchingItem>()
         all.addAll(firstPage.data)
@@ -81,15 +100,15 @@ class HomeService(
         val pagesToFetch = (remainingCount + pageSize - 1) / pageSize
         val deferreds = (1..pagesToFetch).map { pageIdx ->
             async {
-                fetchContinueWatchingPage(limit = pageSize, offset = pageIdx * pageSize)
+                fetchContinueWatchingPage(limit = pageSize, offset = pageIdx * pageSize, expected = expected)
             }
         }
         deferreds.forEach { deferred ->
-            deferred.await()?.let { page ->
-                all.addAll(page.data)
-            }
+            val page = deferred.await()
+            if (!AnisurgeApi.isCurrentScope(expected)) return@coroutineScope emptyList()
+            page?.let { all.addAll(it.data) }
         }
-        all
+        all.takeIf { AnisurgeApi.isCurrentScope(expected) }.orEmpty()
     }
 
     /**
@@ -97,12 +116,15 @@ class HomeService(
      * Home can render from the first callback instead of waiting for every saved episode.
      */
     suspend fun fetchContinueWatchingProgressively(
+        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
         onFirstPage: (List<ContinueWatchingItem>) -> Unit,
-    ): List<ContinueWatchingItem> = kotlinx.coroutines.coroutineScope {
+    ): List<ContinueWatchingItem> = coroutineScope {
+        if (!AnisurgeApi.isCurrentScope(expected)) return@coroutineScope emptyList()
         val initialPageSize = 30
         val remainingPageSize = 100
-        val firstPage = fetchContinueWatchingPage(limit = initialPageSize, offset = 0)
+        val firstPage = fetchContinueWatchingPage(limit = initialPageSize, offset = 0, expected = expected)
             ?: return@coroutineScope emptyList()
+        if (!AnisurgeApi.isCurrentScope(expected)) return@coroutineScope emptyList()
         onFirstPage(firstPage.data)
 
         if (
@@ -120,22 +142,30 @@ class HomeService(
                 fetchContinueWatchingPage(
                     limit = remainingPageSize,
                     offset = initialPageSize + pageIdx * remainingPageSize,
+                    expected = expected,
                 )
                     ?.data
                     .orEmpty()
             }
         }.flatMap { it.await() }
 
-        firstPage.data + olderPages
+        if (AnisurgeApi.isCurrentScope(expected)) firstPage.data + olderPages else emptyList()
     }
 
-    suspend fun deleteContinueWatching(animeId: String, episodeId: String): Boolean {
+    suspend fun deleteContinueWatching(
+        animeId: String,
+        episodeId: String,
+        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
+    ): Boolean {
+        if (!AnisurgeApi.isCurrentScope(expected)) return false
         val stored = sessionStore.get() ?: return false
+        if (!AnisurgeApi.isCurrentScope(expected, stored)) return false
         return try {
-            httpClient.delete("${AnisurgeApi.v1Base}/watch/continue/$animeId/$episodeId") {
+            val response = httpClient.delete("${AnisurgeApi.v1Base}/watch/continue/${animeId.encodeURLPathPart()}/${episodeId.encodeURLPathPart()}") {
+                requireViewingScope(stored, expected)
                 applyAnisurgeAuth(stored)
             }
-            true
+            response.status.value in 200..299 && AnisurgeApi.isCurrentScope(expected, stored)
         } catch (e: Exception) {
             println("[HomeService] deleteContinueWatching error: ${e.message}")
             false
