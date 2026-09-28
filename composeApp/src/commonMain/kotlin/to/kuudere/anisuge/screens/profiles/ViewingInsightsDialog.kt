@@ -68,7 +68,11 @@ fun ViewingInsightsDialog(
         error = null
         copied = false
         loading = true
-        service.getInsights(year, expected).fold(
+        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            service.getInsights(year, expected)
+        }
+        println("[ViewingInsights] request completed: ${result.isSuccess}")
+        result.fold(
             onSuccess = { if (ViewingProfileContext.isCurrent(expected!!)) stats = it },
             onFailure = { error = it.message ?: strings.viewingError },
         )
