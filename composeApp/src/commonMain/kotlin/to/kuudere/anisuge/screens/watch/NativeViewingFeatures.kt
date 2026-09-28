@@ -79,7 +79,9 @@ fun HandoffSenderDialog(player: VideoPlayerState, snapshot: WatchPlaybackSnapsho
     var error by remember { mutableStateOf<String?>(null) }
     var sent by remember { mutableStateOf(false) }
     var refresh by remember { mutableStateOf(0) }
-    val requestId = remember { randomInstallUuid() }
+    val requestIds = remember(snapshot) { mutableMapOf<String, String>() }
+    val handoffPosition = remember(snapshot) { player.position }
+    val handoffDuration = remember(snapshot) { player.duration }
     LaunchedEffect(snapshot.scope, refresh) {
         busy = true
         error = null
@@ -103,7 +105,8 @@ fun HandoffSenderDialog(player: VideoPlayerState, snapshot: WatchPlaybackSnapsho
                     if (!busy && devices.isEmpty()) Text(strings.handoffNoDevices)
                     devices.forEach { device ->
                         OutlinedButton(onClick = {
-                            val request = snapshot.handoffRequest(device.id, requestId, player.position, player.duration)
+                            val requestId = requestIds.getOrPut(device.id) { randomInstallUuid() }
+                            val request = snapshot.handoffRequest(device.id, requestId, handoffPosition, handoffDuration)
                             if (request == null) { error = strings.handoffUnavailable; return@OutlinedButton }
                             busy = true
                             scope.launch {

@@ -126,7 +126,7 @@ fun ViewingInsightsDialog(
                         data.months.sortedBy { it.month }.forEach { month ->
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 InsightValue("${data.year}-${month.month.toString().padStart(2, '0')}", viewingDuration(month.watchSeconds))
-                                InsightBar(fraction = (month.watchSeconds / maximum).toFloat().coerceIn(0.02f, 1f))
+                                InsightBar(fraction = (month.watchSeconds / maximum).toFloat().coerceIn(0f, 1f))
                             }
                         }
                         if (data.genres.isNotEmpty()) {
