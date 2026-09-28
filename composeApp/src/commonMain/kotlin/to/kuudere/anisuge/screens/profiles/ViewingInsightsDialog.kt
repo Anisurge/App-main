@@ -48,9 +48,11 @@ fun ViewingInsightsDialog(
     val currentYear = remember { Clock.System.now().toLocalDateTime(TimeZone.UTC).year }
     var year by remember { mutableStateOf(currentYear) }
     var refresh by remember { mutableStateOf(0) }
-    var stats by remember { mutableStateOf<ViewingInsights?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val resultState = remember { kotlinx.coroutines.flow.MutableStateFlow(InsightLoadState()) }
+    val loaded by resultState.collectAsState()
+    val stats = loaded.stats
+    val loading = loaded.loading
+    val error = loaded.error
     var copied by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val enabled = expected != null && feature.viewingInsightsEnabled && service.insightsEnabledFor(expected)
