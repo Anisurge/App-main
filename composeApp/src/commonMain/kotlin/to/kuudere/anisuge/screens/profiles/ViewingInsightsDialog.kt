@@ -8,6 +8,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Check
@@ -39,10 +41,12 @@ import com.r3ap3redit.anisurgex.data.services.ViewingProfileContext
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
+import com.r3ap3redit.anisurgex.platform.saveRecapCardImage
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.theme.MizukiUi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
@@ -69,7 +73,12 @@ fun ViewingInsightsDialog(
     val loaded by resultState.collectAsState()
     var copied by remember { mutableStateOf(false) }
     var copyError by remember { mutableStateOf<String?>(null) }
+    var showStory by remember { mutableStateOf(false) }
+    var savingCard by remember { mutableStateOf(false) }
+    var cardMessage by remember { mutableStateOf<String?>(null) }
+    var cardError by remember { mutableStateOf<String?>(null) }
     val clipboard = LocalClipboardManager.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val enabled = !termExpired && expected != null && feature.viewingInsightsEnabled && service.insightsEnabledFor(expected)
 
     LaunchedEffect(feature.generation, feature.viewingInsightsEndsAt) {
@@ -84,6 +93,13 @@ fun ViewingInsightsDialog(
         }
     }
     if (!enabled) return
+
+    val wrappedProfileName = context.profiles.firstOrNull { it.id == context.profileId }?.name.orEmpty()
+    val storyStats = loaded.stats
+    if (showStory && storyStats != null) {
+        WrappedStoryDialog(data = storyStats, profileName = wrappedProfileName, onDismiss = { showStory = false })
+        return
+    }
 
     LaunchedEffect(year, refresh, expected, feature.generation) {
         resultState.value = InsightLoadState()
@@ -115,7 +131,12 @@ fun ViewingInsightsDialog(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(strings.wrappedTitle, Modifier.semantics { heading() }, color = MizukiUi.LabelPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.7).sp)
-                        Text(context.profiles.firstOrNull { it.id == context.profileId }?.name.orEmpty(), color = MizukiUi.LabelSecondary, fontSize = 13.sp)
+                        Text(wrappedProfileName, color = MizukiUi.LabelSecondary, fontSize = 13.sp)
+                    }
+                    if (feature.viewingInsightsRecapEnabled && loaded.stats?.watchSeconds?.let { it > 0 } == true) {
+                        IconButton(onClick = { showStory = true }, modifier = Modifier.size(48.dp).testTag("wrapped-play")) {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = strings.wrappedPlay, tint = MizukiUi.Blue, modifier = Modifier.size(28.dp))
+                        }
                     }
                     IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Outlined.Close, contentDescription = strings.close, tint = MizukiUi.LabelSecondary)
@@ -174,32 +195,75 @@ fun ViewingInsightsDialog(
                 }
                 if (feature.viewingInsightsRecapEnabled && loaded.stats?.watchSeconds?.let { it > 0 } == true) {
                     HorizontalDivider(color = MizukiUi.Separator)
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
+                    val recapData = loaded.stats
+                    val recapCard = recapData?.let { rememberRecapCardBitmap(it, wrappedProfileName) }
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         copyError?.let { Text(it, color = AppColors.error, fontSize = 13.sp) }
-                        Button(
-                            onClick = {
-                                val data = loaded.stats ?: return@Button
-                                if (expected == null || !service.insightsEnabledFor(expected) || !service.features.value.viewingInsightsRecapEnabled) return@Button
-                                val recap = buildString {
-                                    appendLine("${strings.wrappedTitle} · ${data.year}")
-                                    appendLine("${strings.watchedTime}: ${viewingDuration(data.watchSeconds)}")
-                                    appendLine("${strings.completedSeries}: ${data.completedSeries}")
-                                    appendLine("${strings.episodesWatched}: ${data.episodes}")
-                                    appendLine("${strings.animeWatched}: ${data.anime}")
-                                    data.topAnime.firstOrNull()?.let { appendLine("${strings.topAnime}: ${it.title}") }
-                                    append(strings.utcReporting)
-                                }
-                                runCatching { clipboard.setText(AnnotatedString(recap)) }
-                                    .onSuccess { copied = true; copyError = null }
-                                    .onFailure { copyError = strings.insightsCopyFailed }
-                            },
-                            modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp),
-                            shape = MizukiUi.CornerPill,
-                            colors = ButtonDefaults.buttonColors(containerColor = MizukiUi.Blue, contentColor = AppColors.onAccent),
+                        cardError?.let { Text(it, color = AppColors.error, fontSize = 13.sp) }
+                        cardMessage?.let { Text(it, color = MizukiUi.Green, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
                         ) {
-                            Icon(if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (copied) strings.recapCopied else strings.shareRecap, fontWeight = FontWeight.SemiBold)
+                            OutlinedButton(
+                                onClick = {
+                                    val data = recapData ?: return@OutlinedButton
+                                    val card = recapCard ?: return@OutlinedButton
+                                    if (expected == null || !service.insightsEnabledFor(expected) || !service.features.value.viewingInsightsRecapEnabled) return@OutlinedButton
+                                    scope.launch {
+                                        savingCard = true
+                                        cardError = null
+                                        cardMessage = null
+                                        try {
+                                            cardMessage = saveRecapCardImage(card, "mizuki-wrapped-${data.year}")
+                                        } catch (_: Exception) {
+                                            cardError = strings.wrappedSaveFailed
+                                        } finally {
+                                            savingCard = false
+                                        }
+                                    }
+                                },
+                                enabled = !savingCard,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                shape = MizukiUi.CornerPill,
+                            ) {
+                                if (savingCard) {
+                                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MizukiUi.LabelPrimary)
+                                } else {
+                                    Icon(Icons.Filled.SaveAlt, null, Modifier.size(18.dp))
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Text(strings.wrappedSaveCard, fontWeight = FontWeight.SemiBold, color = MizukiUi.LabelPrimary)
+                            }
+                            Button(
+                                onClick = {
+                                    val data = loaded.stats ?: return@Button
+                                    if (expected == null || !service.insightsEnabledFor(expected) || !service.features.value.viewingInsightsRecapEnabled) return@Button
+                                    val recap = buildString {
+                                        appendLine("${strings.wrappedTitle} · ${data.year}")
+                                        appendLine("${strings.watchedTime}: ${viewingDuration(data.watchSeconds)}")
+                                        appendLine("${strings.completedSeries}: ${data.completedSeries}")
+                                        appendLine("${strings.episodesWatched}: ${data.episodes}")
+                                        appendLine("${strings.animeWatched}: ${data.anime}")
+                                        data.topAnime.firstOrNull()?.let { appendLine("${strings.topAnime}: ${it.title}") }
+                                        append(strings.utcReporting)
+                                    }
+                                    runCatching { clipboard.setText(AnnotatedString(recap)) }
+                                        .onSuccess { copied = true; copyError = null }
+                                        .onFailure { copyError = strings.insightsCopyFailed }
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                shape = MizukiUi.CornerPill,
+                                colors = ButtonDefaults.buttonColors(containerColor = MizukiUi.Blue, contentColor = AppColors.onAccent),
+                            ) {
+                                Icon(if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(if (copied) strings.recapCopied else strings.shareRecap, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                 }
