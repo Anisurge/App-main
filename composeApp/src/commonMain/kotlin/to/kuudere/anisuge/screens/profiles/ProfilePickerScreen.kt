@@ -1,8 +1,11 @@
 package com.r3ap3redit.anisurgex.screens.profiles
 
+import anisurge.composeapp.generated.resources.Res
+import anisurge.composeapp.generated.resources.logo_txt
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -205,9 +209,13 @@ internal fun ProfilePickerContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.size(9.dp, 24.dp).clip(RoundedCornerShape(3.dp)).background(MizukiUi.Blue))
-                    Text("MIZUKI", color = MizukiUi.LabelPrimary, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(Res.drawable.logo_txt),
+                        contentDescription = "Mizuki",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.height(20.dp),
+                    )
                 }
                 if (onBack != null) {
                     Box(
