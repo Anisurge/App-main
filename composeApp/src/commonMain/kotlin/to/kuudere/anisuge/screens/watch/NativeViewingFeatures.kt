@@ -175,7 +175,7 @@ private fun HandoffSenderSession(player: VideoPlayerState, snapshot: WatchPlayba
                 refresh++
             }
         },
-        onDismiss = onDismiss,
+        onDismiss = ::dismiss,
     )
 }
 

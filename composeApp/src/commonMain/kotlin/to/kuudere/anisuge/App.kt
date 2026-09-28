@@ -668,7 +668,7 @@ fun App(
                     previousViewingScopeKey = next
                 }
             }
-            handledViewingGeneration = viewingContext.generation
+            handledViewingGeneration = if (profileNavigationBlocked) null else viewingContext.generation
         }
         val profileNavigationSettled = profileChoiceReady && !showProfileManagement && viewingReady &&
             handledViewingGeneration == viewingContext.generation
@@ -1508,26 +1508,50 @@ fun App(
                     }
                 }
 
-                }
-
-                if (profileProtectedRoute && !viewingContext.offlineMode && viewingContext.locked && !viewingContext.loading &&
-                            viewingContext.error == null && viewingContext.profiles.isNotEmpty()) {
-                    ProfilePickerScreen(
-                        context = viewingContext,
-                        onManage = { showProfiles = true },
+                // Registered after NavHost; picker/PIN handlers mounted below may handle Back,
+                // but an outstanding required choice must never pop into protected content.
+                PlatformBackHandler(enabled = profileProtectedRoute && profileNavigationBlocked) {}
+                if (profileProtectedRoute && showProfilePicker) {
+                    androidx.compose.runtime.key(launchKey) {
+                        ProfilePickerScreen(
+                            context = viewingContext,
+                            onProfileSelected = {
+                                if (ProfileLaunchState.completeSelection(launchKey)) showProfileManagement = false
+                            },
+                            onManage = { showProfileManagement = true },
+                            onDismiss = if (profileLaunchSnapshot.forContext(viewingContext).completed && viewingReady) {
+                                { ProfileLaunchState.dismissPicker(launchKey) }
+                            } else null,
+                        )
+                    }
+                } else if (profileProtectedRoute && (!profileChoiceReady || !viewingReady ||
+                        (primaryOnlyRoute && !viewingContext.isPrimary))) {
+                    ViewingAccessGate(primaryOnly = primaryOnlyRoute, onProfiles = ::openProfilePicker) {
+                        Box(Modifier.fillMaxSize().background(AppColors.background), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = AppColors.accent)
+                        }
+                    }
+                } else if (profileProtectedRoute && viewingContext.offlineMode && !isWatchScreen) {
+                    OfflineViewingScreen(
+                        onWatchOffline = { id, ep, path, title ->
+                            navController.navigate(Screen.Watch(
+                                animeId = id, episodeNumber = ep, offlinePath = path, offlineTitle = title,
+                                resumeAtSeconds = com.r3ap3redit.anisurgex.data.services.LocalProgressStore.get(id, "ep-$ep")?.currentTime,
+                            ).route) { launchSingleTop = true }
+                        },
+                        onExit = onAppExit,
                     )
                 }
-                if (profileProtectedRoute && !viewingContext.offlineMode && showProfiles) {
-                    FamilyProfilesDialog(
-                        onDismiss = { showProfiles = false },
-                        onProfileSelected = { showProfiles = false },
-                    )
+                if (profileProtectedRoute && !viewingContext.offlineMode && showProfileManagement) {
+                    FamilyProfilesDialog(onDismiss = { showProfileManagement = false })
                 }
-                if (showInsights && viewingReady && viewingFeatureState.viewingInsightsEnabled) {
+                if (showInsights && profileNavigationSettled && viewingScope != null &&
+                    AppComponent.viewingFeaturesService.insightsEnabledFor(viewingScope)) {
                     ViewingInsightsDialog(onDismiss = { showInsights = false })
                 }
                 HandoffReceiver(
-                    enabled = viewingReady && !viewingContext.offlineMode && profileProtectedRoute && !showProfiles && !showInsights,
+                    enabled = profileNavigationSettled && !viewingContext.offlineMode && profileProtectedRoute &&
+                        !showProfilePicker && !showProfileManagement && !showInsights,
                     onAccept = { handoff ->
                         val episode = handoff.episodeId.removePrefix("ep-").toIntOrNull()
                         if (episode != null && episode > 0) {
@@ -1545,7 +1569,7 @@ fun App(
 
                 // ── Global Level-Up Overlay ──────────────────────────────────
                 val levelUpEvent by LevelUpTrigger.current.collectAsState()
-                levelUpEvent?.let { level ->
+                levelUpEvent?.takeIf { profileNavigationSettled }?.let { level ->
                     LevelUpOverlay(
                         newLevel = level,
                         onDismiss = { LevelUpTrigger.clear() },
