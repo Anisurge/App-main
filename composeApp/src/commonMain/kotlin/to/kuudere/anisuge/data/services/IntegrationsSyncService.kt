@@ -1,232 +1,92 @@
 package com.r3ap3redit.anisurgex.data.services
 
+import com.r3ap3redit.anisurgex.data.models.BffIntegrationsPayload
+import com.r3ap3redit.anisurgex.data.models.BffIntegrationsResponse
+import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
+import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.requireViewingScope
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.patch
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
-import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.coroutines.flow.first
-import com.r3ap3redit.anisurgex.data.models.BffIntegrationsPayload
-import com.r3ap3redit.anisurgex.data.models.BffIntegrationsResponse
-import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 
-/**
- * Mirrors MAL / AniList tokens between local [SettingsStore] and the Anisurge BFF Postgres row
- * so links survive app reinstall when the user signs in again.
- */
 class IntegrationsSyncService(
     private val httpClient: HttpClient,
     private val sessionStore: SessionStore,
     private val settingsStore: SettingsStore,
 ) {
-    private val patchJson = Json {
-        explicitNulls = true
-        encodeDefaults = false
-    }
+    private val json = Json { explicitNulls = true; encodeDefaults = true }
 
-    /** Upload current local tracking tokens to the server (no-op if not signed in). */
-    suspend fun pushFromLocal(): Boolean {
-        val session = sessionStore.get() ?: return false
-        if (!sessionStore.isValid(session)) return false
-        return patch(session, payloadFromLocal())
+    suspend fun pushFromLocal(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): Boolean {
+        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return false
+        val payload = settingsStore.trackerCredentials(expected) ?: return false
+        return patchRaw(expected, json.encodeToString(payload))
     }
+    suspend fun clearMalOnServer(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()) = patchRaw(expected,
+        """{"malAccessToken":null,"malRefreshToken":null,"malExpiresAt":null,"malUsername":null,"malId":null}""")
+    suspend fun clearAnilistOnServer(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()) = patchRaw(expected,
+        """{"anilistAccessToken":null,"anilistExpiresAt":null,"anilistUsername":null,"anilistId":null}""")
+    suspend fun pushDiscordTokenToServer(token: String, expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()) =
+        patchRaw(expected, "{\"discordToken\":${json.encodeToString(token)}}")
+    suspend fun clearDiscordTokenOnServer(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()) = patchRaw(expected, """{"discordToken":null}""")
+    suspend fun clearLunarOnServer(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()) = patchRaw(expected,
+        """{"lunarAccessToken":null,"lunarRefreshToken":null,"lunarExpiresAt":null,"lunarUserId":null,"lunarUsername":null}""")
 
-    suspend fun clearMalOnServer(): Boolean {
+    suspend fun restoreFromServer(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): Boolean {
+        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return false
         val session = sessionStore.get() ?: return false
-        if (!sessionStore.isValid(session)) return false
-        return patchRaw(
-            session,
-            """{"malAccessToken":null,"malRefreshToken":null,"malExpiresAt":null,"malUsername":null,"malId":null}""",
-        )
-    }
-
-    suspend fun clearAnilistOnServer(): Boolean {
-        val session = sessionStore.get() ?: return false
-        if (!sessionStore.isValid(session)) return false
-        return patchRaw(
-            session,
-            """{"anilistAccessToken":null,"anilistExpiresAt":null,"anilistUsername":null,"anilistId":null}""",
-        )
-    }
-
-    suspend fun pushDiscordTokenToServer(token: String): Boolean {
-        val session = sessionStore.get() ?: return false
-        if (!sessionStore.isValid(session)) return false
-        return patch(
-            session,
-            BffIntegrationsPayload(discordToken = token),
-        )
-    }
-
-    suspend fun clearDiscordTokenOnServer(): Boolean {
-        val session = sessionStore.get() ?: return false
-        if (!sessionStore.isValid(session)) return false
-        return patchRaw(session, """{"discordToken":null}""")
-    }
-
-    suspend fun clearLunarOnServer(): Boolean {
-        val session = sessionStore.get() ?: return false
-        if (!sessionStore.isValid(session)) return false
-        return patchRaw(
-            session,
-            """{"lunarAccessToken":null,"lunarRefreshToken":null,"lunarExpiresAt":null,"lunarUserId":null,"lunarUsername":null}""",
-        )
-    }
-
-    /**
-     * Pull server credentials into local storage. Server wins for each provider:
-     * empty server token clears local; non-empty restores local.
-     */
-    suspend fun restoreFromServer(): Boolean {
-        val session = sessionStore.get() ?: return false
-        if (!sessionStore.isValid(session)) return false
+        if (!AnisurgeApi.isCurrentScope(expected, session, primaryOnly = true)) return false
         return try {
             val response = httpClient.get("${AnisurgeApi.v1Base}/me/integrations") {
+                requireViewingScope(session, expected, primaryOnly = true)
                 applyAnisurgeAuth(session)
             }
-            if (!response.status.isSuccess()) {
-                println("[IntegrationsSync] restore failed: HTTP ${response.status.value}")
-                return false
-            }
-            val body: BffIntegrationsResponse = response.body()
-            val remote = body.integrations
-            val localHasMal = !settingsStore.getMalAccessToken().isNullOrBlank()
-            val localHasAnilist = !settingsStore.getAnilistAccessToken().isNullOrBlank()
-            val localHasLunar = !settingsStore.getLunarAccessToken().isNullOrBlank()
-            val remoteHasMal = !remote.malAccessToken.isNullOrBlank()
-            val remoteHasAnilist = !remote.anilistAccessToken.isNullOrBlank()
-        val remoteHasLunar = !remote.lunarAccessToken.isNullOrBlank()
-
-            // One-time migration: local links from before server sync → upload instead of wiping.
-            if ((localHasMal && !remoteHasMal) || (localHasAnilist && !remoteHasAnilist) || (localHasLunar && !remoteHasLunar)) {
-                pushFromLocal()
-                return true
-            }
-
-            applyToLocal(remote)
-            val localDiscord = settingsStore.getDiscordToken().orEmpty()
-            val remoteDiscord = remote.discordToken.orEmpty()
-            if (remoteDiscord.isNotEmpty() && remoteDiscord != localDiscord) {
-                settingsStore.setDiscordToken(remoteDiscord)
-            }
-            true
-        } catch (e: Exception) {
-            println("[IntegrationsSync] restore error: ${e.message}")
-            false
-        }
+            if (!response.status.isSuccess()) return false
+            val remote = response.body<BffIntegrationsResponse>().integrations
+            if (!AnisurgeApi.isCurrentScope(expected, session, primaryOnly = true)) return false
+            val local = settingsStore.trackerCredentials(expected) ?: BffIntegrationsPayload()
+            val merged = remote.copy(
+                malAccessToken = remote.malAccessToken ?: local.malAccessToken,
+                malRefreshToken = remote.malRefreshToken ?: local.malRefreshToken,
+                malExpiresAt = remote.malExpiresAt ?: local.malExpiresAt,
+                malUsername = remote.malUsername ?: local.malUsername,
+                anilistAccessToken = remote.anilistAccessToken ?: local.anilistAccessToken,
+                anilistExpiresAt = remote.anilistExpiresAt ?: local.anilistExpiresAt,
+                anilistUsername = remote.anilistUsername ?: local.anilistUsername,
+                lunarAccessToken = remote.lunarAccessToken ?: local.lunarAccessToken,
+                lunarRefreshToken = remote.lunarRefreshToken ?: local.lunarRefreshToken,
+                lunarExpiresAt = remote.lunarExpiresAt ?: local.lunarExpiresAt,
+                lunarUserId = remote.lunarUserId ?: local.lunarUserId,
+                lunarUsername = remote.lunarUsername ?: local.lunarUsername,
+                discordToken = remote.discordToken ?: local.discordToken,
+                trackerAutoSync = remote.trackerAutoSync ?: local.trackerAutoSync,
+            )
+            settingsStore.updateTrackerCredentials(expected) { merged }
+            if (merged != remote) pushFromLocal(expected)
+            AnisurgeApi.isCurrentScope(expected, primaryOnly = true)
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { false }
     }
 
-    private suspend fun applyToLocal(remote: BffIntegrationsPayload) {
-        remote.trackerAutoSync?.let { settingsStore.setTrackerAutoSync(it) }
-        val malToken = remote.malAccessToken?.trim().orEmpty()
-        if (malToken.isEmpty()) {
-            settingsStore.clearMalTokens()
-        } else {
-            val refresh = remote.malRefreshToken?.trim().orEmpty()
-            val expiresAt = remote.malExpiresAt ?: 0L
-            if (expiresAt > 0) {
-                settingsStore.saveMalTokensWithRefresh(malToken, refresh, expiresAt)
-            } else {
-                settingsStore.saveMalTokens(malToken, refresh, 0L)
-            }
-            remote.malUsername?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                settingsStore.saveMalUsername(it)
-            }
-        }
-
-        val alToken = remote.anilistAccessToken?.trim().orEmpty()
-        if (alToken.isEmpty()) {
-            settingsStore.clearAnilistTokens()
-        } else {
-            val expiresAt = remote.anilistExpiresAt ?: 0L
-            val expiresInSec = if (expiresAt > 0) {
-                ((expiresAt - com.r3ap3redit.anisurgex.utils.currentTimeMillis()) / 1000).coerceAtLeast(0)
-            } else {
-                0L
-            }
-            settingsStore.saveAnilistTokens(alToken, expiresInSec)
-            remote.anilistUsername?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                settingsStore.saveAnilistUsername(it)
-            }
-        }
-
-        val lunToken = remote.lunarAccessToken?.trim().orEmpty()
-        if (lunToken.isEmpty()) {
-            settingsStore.clearLunarTokens()
-        } else {
-            val refresh = remote.lunarRefreshToken?.trim().orEmpty()
-            val expiresAt = remote.lunarExpiresAt ?: 0L
-            val expiresInSec = if (expiresAt > 0) {
-                ((expiresAt - com.r3ap3redit.anisurgex.utils.currentTimeMillis()) / 1000).coerceAtLeast(0)
-            } else {
-                0L
-            }
-            settingsStore.saveLunarTokens(lunToken, refresh, expiresInSec)
-            val lunUsername = remote.lunarUsername?.trim().orEmpty()
-            val lunUserId = remote.lunarUserId?.trim().orEmpty()
-            if (lunUsername.isNotEmpty() || lunUserId.isNotEmpty()) {
-                settingsStore.saveLunarUsernameAndId(lunUsername, lunUserId)
-            }
-        }
-    }
-
-    private suspend fun payloadFromLocal(): BffIntegrationsPayload {
-        val malAccess = settingsStore.getMalAccessToken()
-        val malRefresh = settingsStore.getMalRefreshToken()
-        val malExpires = settingsStore.getMalExpiresAt().takeIf { it > 0 }
-        val malUser = settingsStore.getMalUsername()
-        val alAccess = settingsStore.getAnilistAccessToken()
-        val alExpires = settingsStore.getAnilistExpiresAt().takeIf { it > 0 }
-        val alUser = settingsStore.getAnilistUsername()
-        val lunAccess = settingsStore.getLunarAccessToken()
-        val lunRefresh = settingsStore.getLunarRefreshToken()
-        val lunExpires = settingsStore.getLunarExpiresAt().takeIf { it > 0 }
-        val lunUser = settingsStore.getLunarUsername()
-        val lunUserId = settingsStore.getLunarUserId()
-        val trackerAutoSync = settingsStore.trackerAutoSyncFlow.first()
-        return BffIntegrationsPayload(
-            malAccessToken = malAccess,
-            malRefreshToken = malRefresh,
-            malExpiresAt = malExpires,
-            malUsername = malUser,
-            anilistAccessToken = alAccess,
-            anilistExpiresAt = alExpires,
-            anilistUsername = alUser,
-            lunarAccessToken = lunAccess,
-            lunarRefreshToken = lunRefresh,
-            lunarExpiresAt = lunExpires,
-            lunarUsername = lunUser,
-            lunarUserId = lunUserId,
-            trackerAutoSync = trackerAutoSync,
-        )
-    }
-
-    private suspend fun patch(session: com.r3ap3redit.anisurgex.data.models.SessionInfo, payload: BffIntegrationsPayload): Boolean {
-        return patchRaw(session, patchJson.encodeToString(payload))
-    }
-
-    private suspend fun patchRaw(session: com.r3ap3redit.anisurgex.data.models.SessionInfo, body: String): Boolean {
+    private suspend fun patchRaw(expected: ViewingScope?, body: String): Boolean {
+        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return false
+        val session = sessionStore.get() ?: return false
+        if (!AnisurgeApi.isCurrentScope(expected, session, primaryOnly = true)) return false
         return try {
             val response = httpClient.patch("${AnisurgeApi.v1Base}/me/integrations") {
+                requireViewingScope(session, expected, primaryOnly = true)
                 applyAnisurgeAuth(session)
                 contentType(ContentType.Application.Json)
                 setBody(body)
             }
-            if (response.status == HttpStatusCode.OK) {
-                true
-            } else {
-                println("[IntegrationsSync] patch failed: HTTP ${response.status.value}")
-                false
-            }
-        } catch (e: Exception) {
-            println("[IntegrationsSync] patch error: ${e.message}")
-            false
-        }
+            response.status.isSuccess() && AnisurgeApi.isCurrentScope(expected, session, primaryOnly = true)
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { false }
     }
 }
