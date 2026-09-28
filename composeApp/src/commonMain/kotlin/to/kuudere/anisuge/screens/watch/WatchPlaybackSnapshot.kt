@@ -34,7 +34,7 @@ data class WatchPlaybackSnapshot(
         duration: Double,
     ): SendPlaybackHandoffRequest? {
         if (!isOnlineCatalog || targetDeviceId.isBlank() || requestId.isBlank() ||
-            !currentTime.isFinite() || currentTime < 0.0 || !duration.isFinite() || duration < 0.0
+            !currentTime.isFinite() || currentTime < 0.0 || !duration.isFinite() || duration <= 0.0 || currentTime > duration
         ) return null
         return SendPlaybackHandoffRequest(
             targetDeviceId = targetDeviceId,

@@ -3568,7 +3568,7 @@ fun WatchVideoPlayer(
                     val bucket = effectivePosition.toInt() / 5
                     if (bucket != lastEmbedProgressSaveBucket) {
                         lastEmbedProgressSaveBucket = bucket
-                        viewModel.saveProgress(effectivePosition, duration, uiState.targetLang ?: "sub")
+                        viewModel.saveProgress(effectivePosition, duration, uiState.targetLang ?: "sub", snapshot = playbackSnapshot)
                         val watchedPercent = if (duration > 0.0) {
                             (embedPlayerState.peakPlaybackPosition.coerceAtLeast(effectivePosition) / duration) * 100.0
                         } else {
@@ -3599,6 +3599,7 @@ fun WatchVideoPlayer(
                             effectivePos,
                             duration,
                             uiState.targetLang ?: "sub",
+                            snapshot = playbackSnapshot,
                         )
                     }
                 }
@@ -3672,6 +3673,7 @@ fun WatchVideoPlayer(
                             completePos,
                             completeDur,
                             uiState.targetLang ?: "sub",
+                            snapshot = playbackSnapshot,
                         )
                         val anime = uiState.episodeData?.anime
                         viewModel.markEpisodeWatched(
@@ -3939,6 +3941,13 @@ fun WatchVideoPlayer(
                 screenshotEpisodeNumber = uiState.currentEpisodeNumber,
             )
 
+            var viewingSeeking by remember(playerState) { mutableStateOf(false) }
+            var showHandoff by remember(playerState) { mutableStateOf(false) }
+            NativeViewingObserver(playerState, playbackSnapshot, viewModel, viewingSeeking)
+            if (showHandoff && playbackSnapshot?.isOnlineCatalog == true) {
+                HandoffSenderDialog(playerState, playbackSnapshot, onDismiss = { showHandoff = false })
+            }
+
             DisposableEffect(playerState) {
                 onPlayerStateReady?.invoke(playerState)
                 onDispose { }
@@ -3999,6 +4008,7 @@ fun WatchVideoPlayer(
                             playerState.position,
                             duration,
                             trackLang,
+                            snapshot = playbackSnapshot,
                         )
                     }
                     if (shouldUseLocalStreamProxy(currentUrl, uiState.currentServer, streamHeaders)) {
@@ -4288,8 +4298,9 @@ fun WatchVideoPlayer(
             // arrive after the player is created (e.g. GET /watch returns after the stream is ready).
             // Seek once duration is known and playback is still at the beginning.
             LaunchedEffect(playbackUrl, uiState.currentEpisodeNumber, uiState.savedWatchPosition) {
-                val resumeAt = uiState.savedWatchPosition
-                if (resumeAt < 1.0) return@LaunchedEffect
+                val exact = uiState.authoritativeResumeSeconds
+                val resumeAt = exact ?: uiState.savedWatchPosition
+                if (exact == null && resumeAt < 1.0) return@LaunchedEffect
                 var waited = 0
                 fun durationIsPlausible(): Boolean {
                     val duration = playerState.duration
@@ -4301,10 +4312,11 @@ fun WatchVideoPlayer(
                     waited += 24
                 }
                 if (!durationIsPlausible()) return@LaunchedEffect
-                if (playerState.position > 2.0) return@LaunchedEffect
+                if (exact == null && playerState.position > 2.0) return@LaunchedEffect
                 val safeEnd = (playerState.duration - 0.75).coerceAtLeast(0.0)
                 val target = resumeAt.coerceIn(0.0, safeEnd)
                 playerState.seekTarget = target
+                if (exact != null && playbackSnapshot != null) viewModel.consumeAuthoritativeResume(playbackSnapshot, exact)
             }
 
             LaunchedEffect(Unit) {
@@ -4509,7 +4521,7 @@ fun WatchVideoPlayer(
                             playerState.position
                         }
                         if (safePosition >= 5.0) {
-                            viewModel.saveProgress(safePosition, duration, language = trackLang)
+                            viewModel.saveProgress(safePosition, duration, language = trackLang, snapshot = playbackSnapshot)
                         }
                         val watchedPercent = if (duration > 0.0) {
                             (playerState.peakPlaybackPosition.coerceAtLeast(safePosition) / duration) * 100.0
@@ -5169,6 +5181,8 @@ fun WatchVideoPlayer(
                     onCaptionsClick = { viewModel.toggleSettingsOverlay(SettingsMenuPage.SUBTITLES) },
                     onSettingsClick = { viewModel.toggleSettingsOverlay() },
                     onReportClick = viewModel::openPlaybackReport,
+                    onSeekingChanged = { viewingSeeking = it },
+                    onHandoffClick = if (playbackSnapshot?.isOnlineCatalog == true) { { showHandoff = true } } else null,
                     onInfoClick = { if (!isOffline) (onInfoClick ?: { viewModel.toggleSidePanel("info") }).invoke() },
                     onEpisodesClick = {
                         if (!isOffline) (onEpisodesClick ?: { viewModel.toggleSidePanel("episodes") }).invoke()

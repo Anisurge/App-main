@@ -65,7 +65,7 @@ class TrackingService(
                 }
             }
             val body: Map<String, String> = response.body()
-            body["url"]
+            body["url"]?.also { if (expected != null) TrackerLinkAttempt.begin("mal", expected) }
         } catch (e: Exception) {
             null
         }
@@ -84,7 +84,7 @@ class TrackingService(
                 }
             }
             val body: Map<String, String> = response.body()
-            body["url"]
+            body["url"]?.also { if (expected != null) TrackerLinkAttempt.begin("anilist", expected) }
         } catch (e: Exception) {
             null
         }
@@ -97,7 +97,7 @@ class TrackingService(
         return try {
             val response = httpClient.get("https://www.anisurge.lol/api/lunar/login")
             val body: Map<String, String> = response.body()
-            body["url"]
+            body["url"]?.also { if (expected != null) TrackerLinkAttempt.begin("lunar", expected) }
         } catch (e: Exception) {
             null
         }

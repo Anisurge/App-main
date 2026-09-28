@@ -127,15 +127,16 @@ class MainActivity : FragmentActivity() {
         lifecycleScope.launch {
             when (data.host) {
                 "mal" -> {
+                    val expected = com.r3ap3redit.anisurgex.data.services.TrackerLinkAttempt.consume("mal") ?: return@launch
                     val accessToken = data.getQueryParameter("access_token") ?: return@launch
                     val refreshToken = data.getQueryParameter("refresh_token") ?: ""
                     val expiresIn = data.getQueryParameter("expires_in")?.toLongOrNull() ?: 0L
-                    AppComponent.settingsStore.saveMalTokens(accessToken, refreshToken, expiresIn)
+                    AppComponent.settingsStore.saveMalTokens(accessToken, refreshToken, expiresIn, expected)
                     try {
                         val username: String? = AppComponent.trackingService.fetchMalUsername()
-                        if (username != null) AppComponent.settingsStore.saveMalUsername(username)
+                        if (username != null) AppComponent.settingsStore.saveMalUsername(username, expected)
                     } catch (_: Exception) {}
-                    AppComponent.integrationsSyncService.pushFromLocal()
+                    AppComponent.integrationsSyncService.pushFromLocal(expected)
                     AppComponent.trackingLinkedFlow.tryEmit(Unit)
                 }
                 "mal-linked" -> {
@@ -143,14 +144,15 @@ class MainActivity : FragmentActivity() {
                     AppComponent.trackingLinkedFlow.tryEmit(Unit)
                 }
                 "anilist" -> {
+                    val expected = com.r3ap3redit.anisurgex.data.services.TrackerLinkAttempt.consume("anilist") ?: return@launch
                     val accessToken = data.getQueryParameter("access_token") ?: return@launch
                     val expiresIn = data.getQueryParameter("expires_in")?.toLongOrNull() ?: 0L
-                    AppComponent.settingsStore.saveAnilistTokens(accessToken, expiresIn)
+                    AppComponent.settingsStore.saveAnilistTokens(accessToken, expiresIn, expected)
                     try {
                         val username: String? = AppComponent.trackingService.fetchAnilistUsername()
-                        if (username != null) AppComponent.settingsStore.saveAnilistUsername(username)
+                        if (username != null) AppComponent.settingsStore.saveAnilistUsername(username, expected)
                     } catch (_: Exception) {}
-                    AppComponent.integrationsSyncService.pushFromLocal()
+                    AppComponent.integrationsSyncService.pushFromLocal(expected)
                     AppComponent.trackingLinkedFlow.tryEmit(Unit)
                 }
                 "anilist-linked" -> {
@@ -158,17 +160,18 @@ class MainActivity : FragmentActivity() {
                     AppComponent.trackingLinkedFlow.tryEmit(Unit)
                 }
                 "lunar" -> {
+                    val expected = com.r3ap3redit.anisurgex.data.services.TrackerLinkAttempt.consume("lunar") ?: return@launch
                     val accessToken = data.getQueryParameter("access_token") ?: return@launch
                     val refreshToken = data.getQueryParameter("refresh_token") ?: ""
                     val expiresIn = data.getQueryParameter("expires_in")?.toLongOrNull() ?: 0L
-                    AppComponent.settingsStore.saveLunarTokens(accessToken, refreshToken, expiresIn)
+                    AppComponent.settingsStore.saveLunarTokens(accessToken, refreshToken, expiresIn, expected)
                     try {
                         val profile = AppComponent.trackingService.fetchLunarProfile(accessToken)
                         if (profile != null) {
-                            AppComponent.settingsStore.saveLunarUsernameAndId(profile.username, profile.userId)
+                            AppComponent.settingsStore.saveLunarUsernameAndId(profile.username, profile.userId, expected)
                         }
                     } catch (_: Exception) {}
-                    AppComponent.integrationsSyncService.pushFromLocal()
+                    AppComponent.integrationsSyncService.pushFromLocal(expected)
                     AppComponent.trackingLinkedFlow.tryEmit(Unit)
                 }
             }

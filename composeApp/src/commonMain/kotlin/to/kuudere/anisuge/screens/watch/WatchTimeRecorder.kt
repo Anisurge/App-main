@@ -58,6 +58,7 @@ class WatchTimeRecorder(
     private var lastMonotonicMillis: Long? = null
     private var lastPositionChangeMillis: Long? = null
     private var accumulatedSeconds = 0.0
+    private var lastCountedAt: String? = null
     private var sequence = 0
     private var terminal = false
     private var finished = false
@@ -84,6 +85,9 @@ class WatchTimeRecorder(
             positionDelta <= (elapsed / 1000.0 * maxOf(observation.playbackSpeed, before.playbackSpeed) + 2.0)
         if (continuousClock && elapsed!! > 0 && before?.canCount == true && observation.canCount && plausibleStep && positionFresh) {
             accumulatedSeconds += elapsed / 1000.0
+            lastCountedAt = occurredAt
+        } else if (accumulatedSeconds > 0.0) {
+            emitAccumulated(lastCountedAt ?: occurredAt, final = true)
         }
         previous = observation
         lastMonotonicMillis = monotonicMillis
@@ -93,7 +97,7 @@ class WatchTimeRecorder(
     /** Flush observed time only; never invent a last interval while the surface is being disposed. */
     fun finish(occurredAt: String, permission: WatchTimePermission): List<ViewingEvent> {
         if (!validate(permission)) return emptyList()
-        if (!finished) emitAccumulated(occurredAt, final = true)
+        if (!finished) emitAccumulated(lastCountedAt ?: occurredAt, final = true)
         finished = true
         previous = null
         lastMonotonicMillis = null

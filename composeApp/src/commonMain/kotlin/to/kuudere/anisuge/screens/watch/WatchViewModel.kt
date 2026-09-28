@@ -401,6 +401,7 @@ class WatchViewModel(
         }
         val expected = initializedScope
         if (expected == null || !ViewingProfileContext.isCurrent(expected) ||
+            (!expected.isPrimary && (offlinePath != null || !standaloneExtensionTitle.isNullOrBlank())) ||
             (ViewingProfileContext.state.value.offlineMode && offlinePath == null)
         ) {
             _uiState.value = WatchUiState(isLoading = false, loadingMessage = "Select an unlocked viewing profile")
@@ -1060,7 +1061,7 @@ class WatchViewModel(
 
         // Merge local (offline) progress — local takes priority when newer/higher
         val localProgress = com.r3ap3redit.anisurgex.data.services.LocalProgressStore
-            .getForAnime(requestedAnimeId)
+            .getForAnime(requestedAnimeId, ownerKey = initializedScope?.let(ViewingProfileContext::storageKey))
             .mapValues { (_, entry) -> WatchEpisodeProgress(entry.currentTime, entry.duration) }
 
         if (localProgress.isEmpty()) return serverProgress
