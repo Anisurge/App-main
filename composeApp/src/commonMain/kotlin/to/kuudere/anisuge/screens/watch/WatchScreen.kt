@@ -126,6 +126,7 @@ fun WatchScreen(
     offlinePath: String? = null,
     offlineTitle: String? = null,
     resumeAtSeconds: Double? = null,
+    authoritativeResume: Boolean = false,
     standaloneExtensionTitle: String? = null,
     viewModel: WatchViewModel,
     isPremiumUser: Boolean = false,
@@ -213,6 +214,7 @@ fun WatchScreen(
         lang,
         offlineTitle,
         resumeAtSeconds,
+        authoritativeResume,
         standaloneExtensionTitle
     ) {
         viewModel.initialize(
@@ -223,6 +225,7 @@ fun WatchScreen(
             offlinePath,
             offlineTitle,
             resumeFromContinueSeconds = resumeAtSeconds,
+            authoritativeResume = authoritativeResume,
             standaloneExtensionTitle = standaloneExtensionTitle,
         )
     }
@@ -3406,6 +3409,9 @@ fun WatchVideoPlayer(
     onPlayerStateReady: ((VideoPlayerState) -> Unit)? = null,
 ) {
     var showWatchlistSheet by remember { mutableStateOf(false) }
+    val playbackSnapshot = remember(uiState.animeId, uiState.currentEpisodeNumber, uiState.playbackGeneration, uiState.episodeData) {
+        viewModel.playbackSnapshot(uiState)
+    }
     val focusRequester = remember { FocusRequester() }
     // Compose logs a FocusRelatedWarning if we request focus before the surface modifier is attached.
     val focusAttached = remember { BooleanArray(1) }

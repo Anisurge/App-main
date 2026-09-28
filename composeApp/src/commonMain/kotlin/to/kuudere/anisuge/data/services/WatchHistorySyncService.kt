@@ -99,10 +99,13 @@ class WatchHistorySyncService(
         differential: Boolean = false,
         onProgress: (WatchHistorySyncProgress) -> Unit,
     ): Result<WatchHistorySyncOutcome> {
+        val expected = ViewingProfileContext.snapshotExpectation()
+        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return Result.failure(Exception("Primary profile required"))
         lastMalAt = 0L
         lastAnilistAt = 0L
 
         val session = sessionStore.get() ?: return Result.failure(Exception("Not logged in"))
+        if (!AnisurgeApi.isCurrentScope(expected, session, primaryOnly = true)) return Result.failure(Exception("Viewing profile changed"))
         val token = session.token
         if (token.isBlank()) return Result.failure(Exception("Not logged in"))
 
@@ -162,6 +165,7 @@ class WatchHistorySyncService(
 
         val total = entries.size
         entries.forEachIndexed { index, rawEntry ->
+            if (!AnisurgeApi.isCurrentScope(expected, session, primaryOnly = true)) return Result.failure(Exception("Viewing profile changed"))
             val i = index + 1
             val entry = rawEntry.withResolvedIds()
             onProgress(
@@ -188,6 +192,7 @@ class WatchHistorySyncService(
                 if (settingsStore.getMalIsExpired() && trackingService.refreshMalToken()) {
                     malToken = settingsStore.getMalAccessToken()
                 }
+                if (!AnisurgeApi.isCurrentScope(expected, session, primaryOnly = true)) return Result.failure(Exception("Viewing profile changed"))
                 val mt = malToken
                 if (mt != null && patchMal(mt, entry)) malOk++ else malFail++
             }
@@ -218,6 +223,7 @@ class WatchHistorySyncService(
                     // Already matches, or the tracker has further progress.
                 } else {
                     waitAnilist()
+                    if (!AnisurgeApi.isCurrentScope(expected, session, primaryOnly = true)) return Result.failure(Exception("Viewing profile changed"))
                     if (saveAnilist(alToken, anilistId, entry)) alOk++ else alFail++
                 }
             }

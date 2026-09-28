@@ -940,7 +940,7 @@ class WatchViewModel(
                 val apiResume = data.progress
                     ?.takeIf { progressMatchesEpisode(it.episodeId, episodeNumber) }
                     ?.currentTime
-                val mergedResume = mergeResumeHint(apiResume, state.savedWatchPosition)
+                val mergedResume = resolveWatchResume(apiResume, state.savedWatchPosition, state.authoritativeResumeSeconds)
                 state.copy(
                     isLoading = false,
                     loadingMessage = "Fetching streaming URL...",
@@ -3135,6 +3135,8 @@ class WatchViewModel(
             return
         }
 
+        flushLatestWatchProgress()
+        playbackGeneration++
         loadJob?.cancel()
         failoverJob?.cancel()
         val episodeGeneration = nextStreamGeneration()
@@ -3148,6 +3150,8 @@ class WatchViewModel(
         _uiState.update {
             it.copy(
                 currentEpisodeNumber = episodeNumber,
+                playbackGeneration = playbackGeneration,
+                authoritativeResumeSeconds = null,
                 activeSidePanel = it.activeSidePanel,
                 didMarkWatched = false,
                 offlinePath = null,
@@ -3172,15 +3176,14 @@ class WatchViewModel(
         }
     }
 
-    fun saveProgress(currentTime: Double, duration: Double, language: String = "sub") {
+    fun saveProgress(currentTime: Double, duration: Double, language: String = "sub", snapshot: WatchPlaybackSnapshot? = playbackSnapshot()) {
+        val captured = snapshot ?: return
+        if (!isCurrentPlayback(captured) || captured.standalone || !currentTime.isFinite() || !duration.isFinite()) return
         val currState = _uiState.value
-        // Standalone extension use has no main app history (only internal extension caches)
-        if (!currState.standaloneExtensionTitle.isNullOrBlank()) return
-
-        val episodeId = "ep-${currState.currentEpisodeNumber}"
-        val animeId = currState.episodeData?.anime?.animeId?.takeIf { it.isNotBlank() }
-            ?: currentAnimeId
-        val server = currState.currentServer.ifBlank { userPinnedStreamServer.orEmpty() }.ifBlank { "suzu" }
+        val episodeId = captured.episodeId
+        val animeId = captured.animeId
+        val server = captured.server.orEmpty().ifBlank { "auto" }
+        lastProgressSnapshot = captured
         val effectiveDuration = when {
             duration > 0 -> duration.also { lastKnownDurationSec = it }
             lastKnownDurationSec > 0 -> lastKnownDurationSec
@@ -3198,13 +3201,14 @@ class WatchViewModel(
         lastSavedProgressKey = progressKey
 
         // Always persist locally so resume position is available for offline playback
-        com.r3ap3redit.anisurgex.data.services.LocalProgressStore.save(
+        val localEntry = com.r3ap3redit.anisurgex.data.services.LocalProgressStore.save(
             animeId = animeId,
             episodeId = episodeId,
             currentTime = currentTime,
             duration = effectiveDuration,
             server = server,
             language = language,
+            ownerKey = captured.ownerKey,
         )
 
         if (currState.offlinePath != null) {
@@ -3220,18 +3224,20 @@ class WatchViewModel(
         progressSaveJob = viewModelScope.launch {
             val result = infoService.saveProgress(
                 animeId = animeId,
-                anilistId = currState.episodeData?.anime?.anilistId ?: currState.episodeData?.anilistId,
-                malId = currState.episodeData?.anime?.malId ?: currState.episodeData?.malId,
+                anilistId = captured.anilistId,
+                malId = captured.malId,
                 episodeId = episodeId,
                 currentTime = currentTime,
                 duration = effectiveDuration,
                 server = server,
                 language = language,
+                expected = captured.scope,
             )
+            if (!isCurrentPlayback(captured)) return@launch
             println("[WatchVM] saveProgress server done anime=$animeId ep=$episodeId time=${currentTime.toInt()} ok=${result != null}")
             // Server sync succeeded — remove from local pending (keeps it clean)
-            if (result != null) {
-                com.r3ap3redit.anisurgex.data.services.LocalProgressStore.remove(animeId, episodeId)
+            if (result != null && localEntry != null) {
+                com.r3ap3redit.anisurgex.data.services.LocalProgressStore.remove(localEntry)
             }
             val reward = result?.reward
             if (reward?.granted == true && reward.amount > 0) {
@@ -3299,9 +3305,10 @@ class WatchViewModel(
     }
 
     /** Call when leaving the player so continue-watching is updated even if playback paused. */
-    fun flushWatchProgress(position: Double, duration: Double, language: String = "sub") {
+    fun flushWatchProgress(position: Double, duration: Double, language: String = "sub", snapshot: WatchPlaybackSnapshot? = playbackSnapshot()) {
+        if (snapshot == null || !isCurrentPlayback(snapshot)) return
         lastSavedProgressKey = null
-        saveProgress(position, duration, language)
+        saveProgress(position, duration, language, snapshot)
     }
 
     fun flushLatestWatchProgress() {
