@@ -2,6 +2,7 @@ package com.r3ap3redit.anisurgex.screens.profiles
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +38,7 @@ import com.r3ap3redit.anisurgex.data.services.ViewingFeaturesService
 import com.r3ap3redit.anisurgex.data.services.ViewingProfileContext
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
+import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.theme.MizukiUi
 import kotlinx.coroutines.delay
@@ -152,7 +154,7 @@ fun ViewingInsightsDialog(
                     }
                     loaded.stats?.let { ViewingInsightsContent(it) }
                     Column(
-                        Modifier.fillMaxWidth().clip(MizukiUi.CornerCard).background(MizukiUi.SurfaceElevated).padding(16.dp),
+                        Modifier.fillMaxWidth().mizukiGlass(shape = MizukiUi.CornerCard).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -286,10 +288,7 @@ private fun Double?.orZero(): Double = this ?: 0.0
 @Composable
 private fun InsightStatCard(label: String, value: String, modifier: Modifier, emphasized: Boolean) {
     Column(
-        modifier.clip(MizukiUi.CornerCard)
-            .background(if (emphasized) MizukiUi.Blue.copy(alpha = 0.1f) else MizukiUi.SurfaceElevated)
-            .border(1.dp, if (emphasized) MizukiUi.Blue.copy(alpha = 0.25f) else MizukiUi.HairlineBorder, MizukiUi.CornerCard)
-            .padding(16.dp),
+        modifier.mizukiGlass(shape = MizukiUi.CornerCard, selected = emphasized).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(value, color = if (emphasized) MizukiUi.Blue else MizukiUi.LabelPrimary, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
@@ -299,7 +298,7 @@ private fun InsightStatCard(label: String, value: String, modifier: Modifier, em
 
 @Composable
 private fun InsightSectionLabel(text: String) {
-    Text(text, Modifier.semantics { heading() }, color = MizukiUi.LabelPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    Text(text, Modifier.semantics { heading() }, color = MizukiUi.LabelPrimary, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)
 }
 
 @Composable

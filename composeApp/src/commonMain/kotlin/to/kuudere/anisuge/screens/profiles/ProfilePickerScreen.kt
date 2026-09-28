@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -59,6 +60,7 @@ import com.r3ap3redit.anisurgex.data.services.ViewingFeaturesService
 import com.r3ap3redit.anisurgex.data.services.ViewingProfileContext
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
+import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.theme.MizukiUi
 import com.r3ap3redit.anisurgex.ui.SafeRequestFocusEffect
@@ -187,9 +189,14 @@ internal fun ProfilePickerContent(
         val accent = MizukiUi.Blue
         Canvas(Modifier.fillMaxSize()) {
             drawRect(Brush.radialGradient(
-                colors = listOf(accent.copy(alpha = 0.07f), Color.Transparent),
-                center = Offset(size.width / 2, size.height * 0.35f),
-                radius = size.maxDimension * 0.6f,
+                colors = listOf(accent.copy(alpha = 0.16f), Color.Transparent),
+                center = Offset(size.width * 0.5f, size.height * 0.34f),
+                radius = size.maxDimension * 0.62f,
+            ))
+            drawRect(Brush.radialGradient(
+                colors = listOf(Color(0xFF6366F1).copy(alpha = 0.10f), Color.Transparent),
+                center = Offset(size.width * 0.12f, size.height * 0.88f),
+                radius = size.maxDimension * 0.55f,
             ))
         }
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -203,11 +210,17 @@ internal fun ProfilePickerContent(
                     Text("MIZUKI", color = MizukiUi.LabelPrimary, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
                 }
                 if (onBack != null) {
-                    IconButton(onClick = onBack, enabled = !busy, modifier = Modifier.size(48.dp)) {
+                    Box(
+                        Modifier.size(48.dp)
+                            .mizukiGlass(shape = CircleShape)
+                            .clickable(enabled = !busy, onClick = onBack),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
                             if (pinProfile == null) Icons.Outlined.Close else Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = if (pinProfile == null) strings.close else strings.back,
-                            tint = MizukiUi.LabelSecondary,
+                            tint = MizukiUi.LabelPrimary,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 } else Spacer(Modifier.height(48.dp))
@@ -224,8 +237,8 @@ internal fun ProfilePickerContent(
                         color = MizukiUi.LabelPrimary,
                         fontSize = if (compact) 32.sp else 48.sp,
                         lineHeight = if (compact) 38.sp else 56.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-1).sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-1.2).sp,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(Modifier.height(12.dp))
@@ -255,20 +268,25 @@ internal fun ProfilePickerContent(
                         Spacer(Modifier.height(12.dp))
                         Text(strings.loading, color = MizukiUi.LabelSecondary)
                     } else {
-                        OutlinedButton(
-                            onClick = onManage,
-                            enabled = context.profiles.any { it.isPrimary },
-                            shape = MizukiUi.CornerSmall,
-                            modifier = Modifier.heightIn(min = 48.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MizukiUi.LabelSecondary),
+                        Row(
+                            Modifier.heightIn(min = 48.dp)
+                                .mizukiGlass(shape = MizukiUi.CornerPill)
+                                .tvFocusableClick(shape = MizukiUi.CornerPill, onClick = onManage)
+                                .padding(horizontal = 22.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp),
                         ) {
-                            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Text(strings.manageProfiles, fontWeight = FontWeight.Medium)
+                            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp), tint = MizukiUi.Blue)
+                            Text(strings.manageProfiles, color = MizukiUi.LabelPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 } else {
-                    Column(Modifier.widthIn(max = 360.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        Modifier.widthIn(max = 380.dp).fillMaxWidth()
+                            .mizukiGlass(shape = MizukiUi.CornerContainer)
+                            .padding(horizontal = 24.dp, vertical = 28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
                         ProfilePortrait(pinProfile, Modifier.size(96.dp))
                         Spacer(Modifier.height(24.dp))
                         Text(
@@ -301,7 +319,7 @@ internal fun ProfilePickerContent(
                             onClick = onUnlock,
                             enabled = !busy && isValidProfilePin(pin),
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            shape = MizukiUi.CornerInput,
+                            shape = MizukiUi.CornerPill,
                             colors = ButtonDefaults.buttonColors(containerColor = MizukiUi.Blue, contentColor = AppColors.onAccent),
                         ) {
                             if (busy) {
@@ -367,7 +385,9 @@ private fun ProfileTile(
             .padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box {
+        Box(
+            Modifier.mizukiGlass(shape = MizukiUi.CornerCard, selected = active || focused || hovered).padding(3.dp)
+        ) {
             ProfilePortrait(
                 profile,
                 Modifier.fillMaxWidth().aspectRatio(1f)

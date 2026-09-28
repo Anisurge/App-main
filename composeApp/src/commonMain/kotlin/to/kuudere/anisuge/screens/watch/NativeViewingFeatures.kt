@@ -33,6 +33,7 @@ import com.r3ap3redit.anisurgex.platform.AppLockController
 import com.r3ap3redit.anisurgex.platform.randomInstallUuid
 import com.r3ap3redit.anisurgex.player.VideoPlayerState
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.theme.MizukiUi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
@@ -265,18 +266,19 @@ internal fun HandoffSenderPresentation(
 @Composable
 internal fun HandoffPlaybackPreview(title: String, episode: Int, position: Double, duration: Double) {
     val strings = LocalAppStrings.current
-    Surface(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, shape = MizukiUi.CornerCard, color = MizukiUi.SurfaceElevated) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, color = MizukiUi.LabelPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(strings.episodeShort(episode), color = MizukiUi.LabelSecondary)
-            Text(strings.viewing.handoffResumeAt(handoffPlaybackTime(position)), color = MizukiUi.LabelPrimary)
-            if (validHandoffPosition(position, duration)) {
-                LinearProgressIndicator(
-                    progress = { (position / duration).toFloat().coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
-                    color = MizukiUi.Blue, trackColor = MizukiUi.SurfaceInteractive,
-                )
-            }
+    Column(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.mizukiGlass(shape = MizukiUi.CornerCard).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(title, color = MizukiUi.LabelPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(strings.episodeShort(episode), color = MizukiUi.LabelSecondary)
+        Text(strings.viewing.handoffResumeAt(handoffPlaybackTime(position)), color = MizukiUi.LabelPrimary)
+        if (validHandoffPosition(position, duration)) {
+            LinearProgressIndicator(
+                progress = { (position / duration).toFloat().coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+                color = MizukiUi.Blue, trackColor = MizukiUi.SurfaceInteractive,
+            )
         }
     }
 }
