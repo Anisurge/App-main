@@ -978,7 +978,9 @@ fun App(
                         val requestedSettingsTab = settingsTabFromKey(backStackEntry.arguments.str("settingsTab"))
                         ViewingAccessGate(onProfiles = ::openProfilePicker) {
                         Column(Modifier.fillMaxSize()) {
-                        if (viewingReady) {
+                        if (isAndroidTvPlatform && viewingReady) {
+                            // TV has its own shell without the desktop top bar, so it keeps
+                            // the standalone profile/Wrapped pill row.
                             ViewingHubBar(
                                 context = viewingContext,
                                 insightsEnabled = viewingScope != null && viewingFeatureState.viewingInsightsEnabled &&
@@ -1105,6 +1107,11 @@ fun App(
                                 onHomeBackActionChange = { homeBackAction = it },
                                 onHomeForwardActionChange = { homeForwardAction = it },
                                 onHomeNavigation = { desktopForwardStack.clear() },
+                                activeViewingProfile = viewingContext.activeProfile,
+                                onSwitchProfile = ::openProfilePicker,
+                                insightsEntryEnabled = viewingScope != null && viewingFeatureState.viewingInsightsEnabled &&
+                                    AppComponent.viewingFeaturesService.insightsEnabledFor(viewingScope),
+                                onOpenInsights = { showInsights = true },
                             )
                         }
                         }

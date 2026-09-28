@@ -8,6 +8,7 @@ import com.r3ap3redit.anisurgex.data.models.Announcement
 import com.r3ap3redit.anisurgex.screens.announcements.AnnouncementsUiState
 import androidx.compose.material.icons.outlined.Person
 import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
+import com.r3ap3redit.anisurgex.screens.profiles.ProfilePortrait
 import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
 
@@ -112,6 +113,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Info
@@ -298,6 +301,10 @@ fun HomeScreen(
     onHomeBackActionChange: ((() -> Boolean)?) -> Unit = {},
     onHomeForwardActionChange: ((() -> Boolean)?) -> Unit = {},
     onHomeNavigation: () -> Unit = {},
+    activeViewingProfile: com.r3ap3redit.anisurgex.data.models.ViewingProfile? = null,
+    onSwitchProfile: () -> Unit = {},
+    insightsEntryEnabled: Boolean = false,
+    onOpenInsights: () -> Unit = {},
 ) {
     val strings = LocalAppStrings.current
     val homeState by homeViewModel.uiState.collectAsState()
@@ -555,6 +562,10 @@ fun HomeScreen(
                             avatarUrl = homeState.userProfile?.effectiveAvatar,
                             avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
                             avatarOuterFrameUrl = homeState.userProfile?.equippedOuterFrameUrl,
+                            activeViewingProfile = activeViewingProfile,
+                            onSwitchProfile = onSwitchProfile,
+                            insightsEntryEnabled = insightsEntryEnabled,
+                            onOpenInsights = onOpenInsights,
                             onDownloadClick = {
                                 selectTab(AnisugTab.Downloads)
                             },
@@ -697,6 +708,10 @@ fun HomeScreen(
                             avatarUrl = homeState.userProfile?.effectiveAvatar,
                             avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
                             avatarOuterFrameUrl = homeState.userProfile?.equippedOuterFrameUrl,
+                            activeViewingProfile = activeViewingProfile,
+                            onSwitchProfile = onSwitchProfile,
+                            insightsEntryEnabled = insightsEntryEnabled,
+                            onOpenInsights = onOpenInsights,
                             onDownloadClick = {
                                 selectTab(AnisugTab.Downloads)
                             },
@@ -3815,10 +3830,14 @@ private fun HeaderIconButton(
 }
 
 @Composable
-private fun MobileTopBar(
+internal fun MobileTopBar(
     avatarUrl: String?,
     avatarFrameUrl: String? = null,
     avatarOuterFrameUrl: String? = null,
+    activeViewingProfile: com.r3ap3redit.anisurgex.data.models.ViewingProfile? = null,
+    onSwitchProfile: () -> Unit = {},
+    insightsEntryEnabled: Boolean = false,
+    onOpenInsights: () -> Unit = {},
     onDownloadClick: () -> Unit,
     onProfileClick: () -> Unit,
     onLiveChatClick: () -> Unit,
@@ -3890,6 +3909,15 @@ private fun MobileTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
+                // Mizuki Wrapped (only while the server enables it)
+                if (insightsEntryEnabled) {
+                    AppleNavIcon(
+                        icon = Icons.Default.Insights,
+                        contentDescription = "Mizuki Wrapped",
+                        onClick = onOpenInsights,
+                    )
+                }
+
                 // Search
                 AppleNavIcon(
                     icon = Icons.Default.Search,
@@ -4060,24 +4088,52 @@ private fun MobileTopBar(
                     }
                 }
 
-                Spacer(Modifier.width(2.dp))
+                Spacer(Modifier.width(4.dp))
 
-                // Profile Avatar
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .border(0.8.dp, Color.White.copy(alpha = 0.18f + 0.12f * p), CircleShape)
-                        .clickable(onClick = onProfileClick),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ProfileAvatar(
-                        url = avatarUrl,
-                        frameUrl = avatarFrameUrl,
-                        outerFrameUrl = avatarOuterFrameUrl,
-                        avatarSize = 32.dp,
-                        contentDescription = "Profile",
-                    )
+                if (activeViewingProfile != null) {
+                    // Netflix-style viewing-profile switcher, integrated into the top bar.
+                    Row(
+                        modifier = Modifier
+                            .heightIn(min = 40.dp)
+                            .mizukiGlass(shape = MizukiUi.CornerPill)
+                            .clickable(onClick = onSwitchProfile)
+                            .padding(start = 5.dp, end = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ProfilePortrait(activeViewingProfile, Modifier.size(30.dp))
+                        Text(
+                            activeViewingProfile.name,
+                            color = MizukiUi.LabelPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                        Icon(
+                            Icons.Default.KeyboardArrowDown,
+                            contentDescription = "Switch profile",
+                            tint = MizukiUi.LabelSecondary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                } else {
+                    // Profile Avatar
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .border(0.8.dp, Color.White.copy(alpha = 0.18f + 0.12f * p), CircleShape)
+                            .clickable(onClick = onProfileClick),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ProfileAvatar(
+                            url = avatarUrl,
+                            frameUrl = avatarFrameUrl,
+                            outerFrameUrl = avatarOuterFrameUrl,
+                            avatarSize = 32.dp,
+                            contentDescription = "Profile",
+                        )
+                    }
                 }
             }
         }
