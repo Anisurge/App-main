@@ -245,7 +245,6 @@ fun FamilyProfilesDialog(
                                             onClick = { maxAge = age },
                                             label = { Text(strings.ageRating(age)) },
                                             enabled = !busy,
-                                            shape = MizukiUi.CornerPill,
                                             colors = FilterChipDefaults.filterChipColors(
                                                 selectedContainerColor = MizukiUi.Blue,
                                                 selectedLabelColor = AppColors.onAccent,

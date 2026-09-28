@@ -6,19 +6,25 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.*
 import com.r3ap3redit.anisurgex.data.services.ViewingFeaturesService
 import com.r3ap3redit.anisurgex.data.services.ViewingProfileContext
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
+import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.theme.MizukiUi
 import kotlinx.coroutines.launch
 
 @Composable
@@ -98,81 +104,113 @@ fun CollectionsDialog(
     if (confirmDelete && selected != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text(strings.collectionDeleteTitle) },
-            text = { Text(strings.collectionDeleteConfirmation(selected.name)) },
+            containerColor = AppColors.surface,
+            shape = MizukiUi.CornerContainer,
+            title = { Text(strings.collectionDeleteTitle, color = MizukiUi.LabelPrimary, fontWeight = FontWeight.ExtraBold) },
+            text = { Text(strings.collectionDeleteConfirmation(selected.name), color = MizukiUi.LabelSecondary, fontSize = 13.sp) },
             confirmButton = { TextButton(onClick = {
                 confirmDelete = false
                 mutate { service.deleteCollection(selected.id, expected).onSuccess { selectedId = null } }
-            }) { Text(strings.delete) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(strings.cancel) } },
+            }) { Text(strings.delete, color = MizukiUi.Red, fontWeight = FontWeight.SemiBold) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(strings.cancel, color = MizukiUi.LabelSecondary) } },
         )
         return
     }
     if (confirmShare && selected != null) {
         AlertDialog(
             onDismissRequest = { confirmShare = false },
-            title = { Text(strings.shareCollectionTitle) },
-            text = { Text(strings.shareCollectionDescription) },
+            containerColor = AppColors.surface,
+            shape = MizukiUi.CornerContainer,
+            title = { Text(strings.shareCollectionTitle, color = MizukiUi.LabelPrimary, fontWeight = FontWeight.ExtraBold) },
+            text = { Text(strings.shareCollectionDescription, color = MizukiUi.LabelSecondary, fontSize = 13.sp) },
             confirmButton = { TextButton(onClick = {
                 confirmShare = false
                 mutate { service.shareCollection(selected.id, expected).onSuccess { notice = strings.sharedCollection } }
-            }) { Text(strings.createShareLink) } },
-            dismissButton = { TextButton(onClick = { confirmShare = false }) { Text(strings.cancel) } },
+            }) { Text(strings.createShareLink, color = MizukiUi.Blue, fontWeight = FontWeight.SemiBold) } },
+            dismissButton = { TextButton(onClick = { confirmShare = false }) { Text(strings.cancel, color = MizukiUi.LabelSecondary) } },
         )
         return
     }
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(if (editing) strings.editCollection else selected?.name ?: strings.collections) },
+        containerColor = AppColors.surface,
+        shape = MizukiUi.CornerContainer,
+        title = {
+            Text(
+                if (editing) strings.editCollection else selected?.name ?: strings.collections,
+                color = MizukiUi.LabelPrimary,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        },
         text = {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 620.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                error?.let { Text(it, color = AppColors.accent); TextButton(onClick = { scope.launch { reload() } }) { Text(strings.retry) } }
-                notice?.let { Text(it, color = AppColors.accent) }
+                if (busy) LinearProgressIndicator(
+                    Modifier.fillMaxWidth(),
+                    color = MizukiUi.Blue,
+                    trackColor = MizukiUi.SurfaceInteractive,
+                )
+                error?.let {
+                    Text(it, color = MizukiUi.Red, fontSize = 13.sp)
+                    TextButton(onClick = { scope.launch { reload() } }) { Text(strings.retry, color = MizukiUi.Blue, fontWeight = FontWeight.SemiBold) }
+                }
+                notice?.let { Text(it, color = MizukiUi.Green, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                 when {
                     editing -> {
-                        OutlinedTextField(name, { name = it.take(80) }, label = { Text(strings.collectionName) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(description, { description = it.take(1000) }, label = { Text(strings.collectionDescription) }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(cover, { cover = it.take(2000) }, label = { Text(strings.collectionCover) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        Text(strings.collectionCoverHint, color = AppColors.textMuted)
-                        OutlinedTextField(tags, { tags = it.take(600) }, label = { Text(strings.collectionTags) }, modifier = Modifier.fillMaxWidth())
-                        Text(strings.collectionTagsHint, color = AppColors.textMuted)
+                        OutlinedTextField(name, { name = it.take(80) }, label = { Text(strings.collectionName) }, singleLine = true, shape = MizukiUi.CornerInput, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(description, { description = it.take(1000) }, label = { Text(strings.collectionDescription) }, shape = MizukiUi.CornerInput, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(cover, { cover = it.take(2000) }, label = { Text(strings.collectionCover) }, singleLine = true, shape = MizukiUi.CornerInput, modifier = Modifier.fillMaxWidth())
+                        Text(strings.collectionCoverHint, color = MizukiUi.LabelTertiary, fontSize = 12.sp)
+                        OutlinedTextField(tags, { tags = it.take(600) }, label = { Text(strings.collectionTags) }, shape = MizukiUi.CornerInput, modifier = Modifier.fillMaxWidth())
+                        Text(strings.collectionTagsHint, color = MizukiUi.LabelTertiary, fontSize = 12.sp)
                     }
                     selected == null -> {
-                        Text(strings.collectionsDescription, color = AppColors.textMuted)
-                        if (initialAnime != null) Text(strings.addTitleToCollection(initialAnime.displayTitle))
-                        if (collections.isEmpty() && !busy) Text(strings.collectionEmptyDescription)
+                        Text(strings.collectionsDescription, color = MizukiUi.LabelSecondary, fontSize = 13.sp)
+                        if (initialAnime != null) Text(strings.addTitleToCollection(initialAnime.displayTitle), color = MizukiUi.LabelPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        if (collections.isEmpty() && !busy) Text(strings.collectionEmptyDescription, color = MizukiUi.LabelSecondary, fontSize = 13.sp)
                         collections.forEach { collection ->
-                            OutlinedButton(onClick = { selectedId = collection.id; adding = initialAnime != null }, modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.fillMaxWidth()) {
-                                    Text(collection.name, fontWeight = FontWeight.Bold)
-                                    Text(strings.collectionItemCount(collection.items.size))
-                                    if (collection.tags.isNotEmpty()) Text(collection.tags.joinToString(" · "))
-                                }
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .mizukiGlass(shape = MizukiUi.CornerCard)
+                                    .clickable(enabled = !busy) { selectedId = collection.id; adding = initialAnime != null }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(collection.name, color = MizukiUi.LabelPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text(strings.collectionItemCount(collection.items.size), color = MizukiUi.LabelSecondary, fontSize = 12.sp)
+                                if (collection.tags.isNotEmpty()) Text(collection.tags.joinToString(" · "), color = MizukiUi.LabelTertiary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        Button(onClick = { edit(null) }, enabled = !busy) { Text(strings.newCollection) }
+                        Button(
+                            onClick = { edit(null) },
+                            enabled = !busy,
+                            shape = MizukiUi.CornerPill,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MizukiUi.Blue,
+                                contentColor = AppColors.onAccent,
+                            ),
+                        ) { Text(strings.newCollection, fontWeight = FontWeight.SemiBold) }
                     }
                     adding -> {
-                        OutlinedTextField(query, { query = it }, label = { Text(strings.searchCollectionCandidates) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(itemTags, { itemTags = it.take(600) }, label = { Text(strings.collectionItemTags) }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(query, { query = it }, label = { Text(strings.searchCollectionCandidates) }, singleLine = true, shape = MizukiUi.CornerInput, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(itemTags, { itemTags = it.take(600) }, label = { Text(strings.collectionItemTags) }, shape = MizukiUi.CornerInput, modifier = Modifier.fillMaxWidth())
                         val visible = candidates.filter { it.displayTitle.contains(query, true) || it.activeSlug.contains(query, true) }
-                        if (visible.isEmpty()) Text(strings.noCollectionCandidates)
+                        if (visible.isEmpty()) Text(strings.noCollectionCandidates, color = MizukiUi.LabelSecondary, fontSize = 13.sp)
                         visible.take(100).forEach { anime ->
                             val added = selected.items.any { it.animeId == anime.activeSlug }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(anime.displayTitle, Modifier.weight(1f))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(anime.displayTitle, Modifier.weight(1f), color = MizukiUi.LabelPrimary, fontSize = 13.sp)
                                 TextButton(onClick = { mutate {
                                     service.addCollectionItem(selected.id, CollectionItemRequest(
                                         animeId = anime.activeSlug, title = anime.displayTitle,
                                         poster = anime.imageUrl.takeIf { it.startsWith("https://") || it.startsWith("http://") },
                                         anilistId = anime.anilistId, malId = anime.malId, tags = parseCollectionTags(itemTags),
                                     ), expected)
-                                } }, enabled = !busy && !added) { Text(if (added) strings.added else strings.add) }
+                                } }, enabled = !busy && !added) { Text(if (added) strings.added else strings.add, color = if (added) MizukiUi.Green else MizukiUi.Blue, fontWeight = FontWeight.SemiBold) }
                             }
                         }
                     }
@@ -182,47 +220,62 @@ fun CollectionsDialog(
                             model = coverImage,
                             contentDescription = selected.name,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth().height(140.dp),
+                            modifier = Modifier.fillMaxWidth().height(140.dp).clip(MizukiUi.CornerCard),
                         )
-                        if (selected.description.isNotBlank()) Text(selected.description)
-                        if (selected.tags.isNotEmpty()) Text(selected.tags.joinToString(" · "), color = AppColors.textMuted)
+                        if (selected.description.isNotBlank()) Text(selected.description, color = MizukiUi.LabelSecondary, fontSize = 13.sp)
+                        if (selected.tags.isNotEmpty()) Text(selected.tags.joinToString(" · "), color = MizukiUi.LabelTertiary, fontSize = 12.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TextButton(onClick = { adding = true }) { Text(strings.addAnime) }
-                            TextButton(onClick = { edit(selected) }) { Text(strings.edit) }
-                            TextButton(onClick = { confirmDelete = true }) { Text(strings.delete) }
+                            TextButton(onClick = { adding = true }) { Text(strings.addAnime, color = MizukiUi.Blue, fontWeight = FontWeight.SemiBold) }
+                            TextButton(onClick = { edit(selected) }) { Text(strings.edit, color = MizukiUi.Blue, fontWeight = FontWeight.SemiBold) }
+                            TextButton(onClick = { confirmDelete = true }) { Text(strings.delete, color = MizukiUi.Red, fontWeight = FontWeight.SemiBold) }
                         }
-                        if (selected.items.isEmpty()) Text(strings.collectionItemsEmpty)
+                        if (selected.items.isEmpty()) Text(strings.collectionItemsEmpty, color = MizukiUi.LabelSecondary, fontSize = 13.sp)
                         selected.items.sortedBy { it.position }.forEachIndexed { index, item ->
-                            Surface(tonalElevation = 2.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) {
-                                Column(Modifier.fillMaxWidth().padding(10.dp)) {
-                                    Text(item.title, Modifier.clickable { onAnimeClick(item.animeId) }, fontWeight = FontWeight.SemiBold)
-                                    if (item.tags.isNotEmpty()) Text(item.tags.joinToString(" · "), color = AppColors.textMuted)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        TextButton(onClick = { mutate {
-                                            val ids = selected.items.sortedBy { it.position }.map { it.animeId }.toMutableList()
-                                            ids.add(index - 1, ids.removeAt(index))
-                                            service.reorderCollection(selected.id, ids, selected.revision, expected)
-                                        } }, enabled = !busy && index > 0) { Text(strings.moveUp) }
-                                        TextButton(onClick = { mutate {
-                                            val ids = selected.items.sortedBy { it.position }.map { it.animeId }.toMutableList()
-                                            ids.add(index + 1, ids.removeAt(index))
-                                            service.reorderCollection(selected.id, ids, selected.revision, expected)
-                                        } }, enabled = !busy && index < selected.items.lastIndex) { Text(strings.moveDown) }
-                                        TextButton(onClick = { mutate { service.removeCollectionItem(selected.id, item.animeId, expected) } }, enabled = !busy) { Text(strings.remove) }
-                                    }
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .mizukiGlass(shape = MizukiUi.CornerCard)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    item.title,
+                                    Modifier.clickable { onAnimeClick(item.animeId) },
+                                    color = MizukiUi.LabelPrimary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                )
+                                if (item.tags.isNotEmpty()) Text(item.tags.joinToString(" · "), color = MizukiUi.LabelTertiary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    TextButton(onClick = { mutate {
+                                        val ids = selected.items.sortedBy { it.position }.map { it.animeId }.toMutableList()
+                                        ids.add(index - 1, ids.removeAt(index))
+                                        service.reorderCollection(selected.id, ids, selected.revision, expected)
+                                    } }, enabled = !busy && index > 0) { Text(strings.moveUp, color = MizukiUi.LabelSecondary) }
+                                    TextButton(onClick = { mutate {
+                                        val ids = selected.items.sortedBy { it.position }.map { it.animeId }.toMutableList()
+                                        ids.add(index + 1, ids.removeAt(index))
+                                        service.reorderCollection(selected.id, ids, selected.revision, expected)
+                                    } }, enabled = !busy && index < selected.items.lastIndex) { Text(strings.moveDown, color = MizukiUi.LabelSecondary) }
+                                    TextButton(onClick = { mutate { service.removeCollectionItem(selected.id, item.animeId, expected) } }, enabled = !busy) { Text(strings.remove, color = MizukiUi.Red) }
                                 }
                             }
                         }
-                        HorizontalDivider()
-                        Text(if (selected.shareUrl == null) strings.privateCollection else strings.sharedCollection)
+                        HorizontalDivider(color = MizukiUi.Separator)
+                        Text(
+                            if (selected.shareUrl == null) strings.privateCollection else strings.sharedCollection,
+                            color = MizukiUi.LabelPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                        )
                         if (selected.shareUrl != null) {
                             TextButton(onClick = {
                                 runCatching { clipboard.setText(AnnotatedString(selected.shareUrl)) }
                                     .onSuccess { notice = strings.shareLinkCopied }.onFailure { error = strings.clipboardFailed }
-                            }) { Text(strings.copyShareLink) }
-                            TextButton(onClick = { mutate { service.revokeCollectionShare(selected.id, expected) } }, enabled = !busy) { Text(strings.revokeShareLink) }
+                            }) { Text(strings.copyShareLink, color = MizukiUi.Blue, fontWeight = FontWeight.SemiBold) }
+                            TextButton(onClick = { mutate { service.revokeCollectionShare(selected.id, expected) } }, enabled = !busy) { Text(strings.revokeShareLink, color = MizukiUi.LabelSecondary) }
                         } else if (expected?.isChild != true) {
-                            TextButton(onClick = { confirmShare = true }, enabled = !busy) { Text(strings.createShareLink) }
+                            TextButton(onClick = { confirmShare = true }, enabled = !busy) { Text(strings.createShareLink, color = MizukiUi.Blue, fontWeight = FontWeight.SemiBold) }
                         }
                     }
                 }
@@ -240,15 +293,18 @@ fun CollectionsDialog(
                     else service.updateCollection(id, UpdateCollectionRequest(name.trim(), description.trim(), cover.trim(), parsedTags, collections.firstOrNull { it.id == id }?.revision), expected)
                     result.onSuccess { selectedId = it.id; editing = false }
                 }
-            }, enabled = !busy) { Text(strings.save) }
-            else TextButton(onClick = onDismiss, enabled = !busy) { Text(strings.close) }
+            }, enabled = !busy, shape = MizukiUi.CornerPill, colors = ButtonDefaults.buttonColors(
+                containerColor = MizukiUi.Blue,
+                contentColor = AppColors.onAccent,
+            )) { Text(strings.save, fontWeight = FontWeight.SemiBold) }
+            else TextButton(onClick = onDismiss, enabled = !busy) { Text(strings.close, color = MizukiUi.LabelSecondary) }
         },
         dismissButton = {
             if (editing || selectedId != null) TextButton(onClick = {
                 when { editing -> editing = false; adding -> adding = false; else -> selectedId = null }
                 error = null
                 notice = null
-            }, enabled = !busy) { Text(strings.back) }
+            }, enabled = !busy) { Text(strings.back, color = MizukiUi.LabelSecondary) }
         },
     )
 }
