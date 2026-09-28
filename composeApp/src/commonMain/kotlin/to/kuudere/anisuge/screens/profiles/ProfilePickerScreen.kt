@@ -391,7 +391,7 @@ private fun ProfileTile(
         ) {
             if (protected) Icon(Icons.Outlined.Lock, null, Modifier.size(13.dp), tint = MizukiUi.LabelSecondary)
             Text(
-                if (profile.isChild) strings.childProfile else if (profile.isPrimary) strings.primaryProfile else strings.profileName,
+                if (profile.isChild) strings.childProfile else if (profile.isPrimary) strings.primaryProfile else strings.profileStandard,
                 color = MizukiUi.LabelSecondary,
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center,

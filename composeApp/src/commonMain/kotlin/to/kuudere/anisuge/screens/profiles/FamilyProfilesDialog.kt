@@ -166,7 +166,7 @@ fun FamilyProfilesDialog(
                                         when {
                                             profile.isPrimary -> strings.primaryProfile
                                             profile.isChild -> strings.childProfile
-                                            else -> strings.profileName
+                                            else -> strings.profileStandard
                                         },
                                         color = MizukiUi.LabelSecondary,
                                         fontSize = 12.sp,
