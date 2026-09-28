@@ -52,7 +52,7 @@ fun NativeViewingObserver(player: VideoPlayerState, snapshot: WatchPlaybackSnaps
         )
         try {
             val ticks = flow { while (true) { emit(Unit); delay(1000) } }
-            combine(snapshotFlow { observation() }, ticks) { state, _ -> state }.collect { observed ->
+            combine(snapshotFlow { observation() }, ticks) { _, _ -> observation() }.collect { observed ->
                 if (!viewModel.isCurrentPlayback(captured)) return@collect
                 recorder.observe(observed, started.elapsedNow().inWholeMilliseconds, Clock.System.now().toString(), permission())
                 val pending = recorder.pendingEvents(permission())
