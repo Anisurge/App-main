@@ -1552,8 +1552,7 @@ fun App(
                 if (profileProtectedRoute && !viewingContext.offlineMode && showProfileManagement) {
                     FamilyProfilesDialog(onDismiss = { showProfileManagement = false })
                 }
-                if (showInsights && profileNavigationSettled && viewingScope != null &&
-                    AppComponent.viewingFeaturesService.insightsEnabledFor(viewingScope)) {
+                if (showInsights && profileNavigationSettled && viewingScope != null) {
                     ViewingInsightsDialog(onDismiss = { showInsights = false })
                 }
                 HandoffReceiver(

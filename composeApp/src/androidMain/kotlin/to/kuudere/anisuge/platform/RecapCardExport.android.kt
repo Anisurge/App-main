@@ -1,43 +1,60 @@
 package com.r3ap3redit.anisurgex.platform
 
-import android.content.ContentValues
 import android.graphics.Bitmap
-import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
+import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import io.github.vinceglb.filekit.FileKit
+import io.github.vinceglb.filekit.dialogs.openFileSaver
+import io.github.vinceglb.filekit.dialogs.toAndroidUri
 import java.io.ByteArrayOutputStream
-import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import java.io.IOException
 
-actual suspend fun saveRecapCardImage(bitmap: ImageBitmap, fileName: String): String? = withContext(Dispatchers.IO) {
-    val bytes = ByteArrayOutputStream().use { out ->
-        bitmap.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, out)
-        out.toByteArray()
-    }
+actual suspend fun saveRecapCardImage(
+    bitmap: ImageBitmap,
+    fileName: String,
+    isAuthorized: () -> Boolean,
+): RecapCardExportResult = exportRecapCardPng(
+    isAuthorized = isAuthorized,
+    encodePng = {
+        ByteArrayOutputStream().use { output ->
+            check(bitmap.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                "PNG encoding failed"
+            }
+            output.toByteArray()
+        }
+    },
+    chooseDestination = {
+        // FileKit uses ACTION_CREATE_DOCUMENT on all supported Android versions.
+        // The user chooses the public destination; no storage permission, app-private
+        // fallback, MediaStore pending row, or automatic upload is involved.
+        FileKit.openFileSaver(
+            suggestedName = recapCardExportBaseName(fileName),
+            extension = "png",
+        )?.toAndroidUri()
+    },
+    writePng = { destination, bytes, checkCanExport ->
+        val resolver = androidAppContext.contentResolver
+        checkCanExport() // Before opening/truncating even the empty document.
+        val output = resolver.openOutputStream(destination, "wt")
+            ?: throw IOException("Could not open the selected recap document")
+        output.use {
+            // Opening a document can block while its provider initializes. Check the
+            // live authorization again afterwards, immediately before any PNG bytes.
+            checkCanExport()
+            it.write(bytes)
+        }
+        checkCanExport()
+    },
+    discardDestination = ::discardRecapDocument,
+)
+
+private fun discardRecapDocument(uri: Uri) {
+    // CreateDocument creates a new document (it does not overwrite an existing name).
+    // Delete incomplete/empty output on write failure, revocation or cancellation.
     val resolver = androidAppContext.contentResolver
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, "$fileName.png")
-            put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
-            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Mizuki")
-            put(MediaStore.MediaColumns.IS_PENDING, 1)
-        }
-        val uri = resolver.insert(collection, values) ?: error("Could not create the recap image")
-        try {
-            resolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error("Could not write the recap image")
-        } finally {
-            val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-            runCatching { resolver.update(uri, done, null, null) }
-        }
-        "Saved to Pictures/Mizuki"
-    } else {
-        val dir = File(androidAppContext.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "Mizuki").apply { mkdirs() }
-        val out = File(dir, "$fileName.png")
-        out.writeBytes(bytes)
-        "Saved to ${out.absolutePath}"
+    if (!DocumentsContract.deleteDocument(resolver, uri)) {
+        throw IOException("Could not remove the incomplete recap document")
     }
 }

@@ -21,6 +21,8 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import io.github.vinceglb.filekit.FileKit
+import io.github.vinceglb.filekit.dialogs.init
 import com.r3ap3redit.anisurgex.notifications.NotificationChannels
 import com.r3ap3redit.anisurgex.notifications.NotificationIntentParser
 import com.r3ap3redit.anisurgex.notifications.NotificationTopicManager
@@ -51,6 +53,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         androidAppContext = applicationContext
+        FileKit.init(this)
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 

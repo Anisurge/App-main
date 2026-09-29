@@ -26,6 +26,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.HandoffDevice
+import com.r3ap3redit.anisurgex.data.models.ViewingEvent
 import com.r3ap3redit.anisurgex.data.services.ViewingFeaturesException
 import com.r3ap3redit.anisurgex.data.services.ViewingProfileContext
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
@@ -35,7 +36,10 @@ import com.r3ap3redit.anisurgex.player.VideoPlayerState
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.theme.MizukiUi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
@@ -51,7 +55,7 @@ fun NativeViewingObserver(player: VideoPlayerState, snapshot: WatchPlaybackSnaps
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val latestSeeking by rememberUpdatedState(seeking)
     val enabled = snapshot != null && snapshot.isOnlineCatalog && !context.offlineMode && service.insightsEnabledFor(snapshot.scope)
-    LaunchedEffect(player, snapshot, enabled, feature.generation) {
+    LaunchedEffect(player, snapshot, enabled, feature.generation, lifecycle, viewModel) {
         val captured = snapshot ?: return@LaunchedEffect
         if (!enabled) return@LaunchedEffect
         val recorder = WatchTimeRecorder(WatchTimeIdentity(
@@ -64,7 +68,7 @@ fun NativeViewingObserver(player: VideoPlayerState, snapshot: WatchPlaybackSnaps
             scope = ViewingProfileContext.snapshotExpectation(), featureGeneration = service.features.value.generation,
         )
         fun observation() = NativePlaybackObservation(
-            knownPlaying = player.isPlaying && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED),
+            knownPlaying = player.isPlaying,
             loaded = player.hasLoadedMedia,
             paused = player.isPaused, pauseRequested = player.pauseRequested,
             buffering = player.isBuffering,
@@ -72,22 +76,92 @@ fun NativeViewingObserver(player: VideoPlayerState, snapshot: WatchPlaybackSnaps
             remoteCasting = player.isRemoteCasting, hasError = player.error != null,
             positionSeconds = player.position, playbackSpeed = player.playbackSpeed,
         )
-        try {
-            val ticks = flow { while (true) { emit(Unit); delay(1000) } }
-            combine(snapshotFlow { observation() }, ticks) { _, _ -> observation() }.collect { observed ->
-                if (!viewModel.isCurrentPlayback(captured)) return@collect
-                recorder.observe(observed, started.elapsedNow().inWholeMilliseconds, Clock.System.now().toString(), permission())
-                val pending = recorder.pendingEvents(permission())
-                if (pending.isNotEmpty()) {
-                    service.submitViewingEvents(pending, captured.scope, expectedFeatureGeneration = recorder.identity.featureGeneration).onSuccess { recorder.acknowledge(pending.map { it.eventId }.toSet()) }
+        val foreground = combine(lifecycle.currentStateFlow, AppLockController.needsUnlock) { state, locked ->
+            state.isAtLeast(Lifecycle.State.RESUMED) && !locked
+        }
+        val ticks = flow { while (true) { emit(Unit); delay(1000) } }
+        collectNativeViewingSession(
+            recorder = recorder,
+            samples = nativeViewingSamples(
+                observations = snapshotFlow { observation() }, foreground = foreground, ticks = ticks,
+                monotonicMillis = { started.elapsedNow().inWholeMilliseconds },
+                occurredAt = { Clock.System.now().toString() },
+            ),
+            permission = ::permission,
+            isCurrentPlayback = { viewModel.isCurrentPlayback(captured) },
+            submit = { events -> service.submitViewingEvents(events, captured.scope, expectedFeatureGeneration = recorder.identity.featureGeneration) },
+            onFinish = { pending ->
+                // Only already observed intervals survive disposal; the service rechecks their
+                // captured profile/policy before dispatch. Retries keep the same event ids.
+                AppComponent.appScope.launch {
+                    service.submitViewingEvents(pending, captured.scope, expectedFeatureGeneration = recorder.identity.featureGeneration)
+                }
+            },
+        )
+    }
+}
+
+/** The observation and its clocks travel together, never reread after a suspended HTTP request. */
+internal data class NativeViewingSample(
+    val observation: NativePlaybackObservation,
+    val monotonicMillis: Long,
+    val occurredAt: String,
+)
+
+internal fun nativeViewingSamples(
+    observations: Flow<NativePlaybackObservation>,
+    foreground: Flow<Boolean>,
+    ticks: Flow<Unit>,
+    monotonicMillis: () -> Long,
+    occurredAt: () -> String,
+): Flow<NativeViewingSample> = combine(observations, foreground, ticks) { observed, visible, _ ->
+    NativeViewingSample(
+        observation = observed.copy(knownPlaying = observed.knownPlaying && visible),
+        monotonicMillis = monotonicMillis(),
+        occurredAt = occurredAt(),
+    )
+}
+
+/** Sampling must never wait for the network: short pause/seek/background transitions matter. */
+internal suspend fun collectNativeViewingSession(
+    recorder: WatchTimeRecorder,
+    samples: Flow<NativeViewingSample>,
+    permission: () -> WatchTimePermission,
+    isCurrentPlayback: () -> Boolean,
+    submit: suspend (List<ViewingEvent>) -> Result<Int>,
+    onFinish: (List<ViewingEvent>) -> Unit,
+) = coroutineScope {
+    val recorderLock = Any()
+    // Conflate wakeups, NOT observations/events. The recorder owns a bounded, idempotent queue.
+    val uploads = Channel<Unit>(Channel.CONFLATED)
+    val uploader = launch {
+        for (ignored in uploads) {
+            val pending = synchronized(recorderLock) { recorder.pendingEvents(permission()) }
+            if (pending.isNotEmpty()) {
+                submit(pending).onSuccess {
+                    synchronized(recorderLock) { recorder.acknowledge(pending.map { it.eventId }.toSet()) }
                 }
             }
-        } finally {
-            val pending = recorder.finish(Clock.System.now().toString(), permission())
-            if (pending.isNotEmpty() && permission().enabled && ViewingProfileContext.isCurrent(captured.scope)) {
-                AppComponent.appScope.launch { service.submitViewingEvents(pending, captured.scope, expectedFeatureGeneration = recorder.identity.featureGeneration) }
-            }
         }
+    }
+    var lastObservedAt: String? = null
+    try {
+        samples.collect { sample ->
+            if (!isCurrentPlayback()) return@collect
+            val hasPending = synchronized(recorderLock) {
+                lastObservedAt = sample.occurredAt
+                recorder.observe(sample.observation, sample.monotonicMillis, sample.occurredAt, permission())
+                recorder.pendingEvents(permission()).isNotEmpty()
+            }
+            if (hasPending) uploads.trySend(Unit)
+        }
+    } finally {
+        uploads.close()
+        uploader.cancel()
+        val pending = synchronized(recorderLock) {
+            recorder.finish(lastObservedAt ?: Clock.System.now().toString(), permission())
+        }
+        if (pending.isNotEmpty()) onFinish(pending)
     }
 }
 

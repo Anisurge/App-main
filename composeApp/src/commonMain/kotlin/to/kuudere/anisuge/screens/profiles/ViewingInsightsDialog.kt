@@ -1,20 +1,14 @@
 package com.r3ap3redit.anisurgex.screens.profiles
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,12 +16,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -35,18 +27,24 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.data.models.ViewingFeatureState
 import com.r3ap3redit.anisurgex.data.models.ViewingInsights
 import com.r3ap3redit.anisurgex.data.services.ViewingFeaturesService
 import com.r3ap3redit.anisurgex.data.services.ViewingProfileContext
+import com.r3ap3redit.anisurgex.data.services.ViewingScope
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
+import com.r3ap3redit.anisurgex.platform.AppLockController
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
-import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
+import com.r3ap3redit.anisurgex.platform.RecapCardExportResult
 import com.r3ap3redit.anisurgex.platform.saveRecapCardImage
+import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.theme.MizukiUi
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
@@ -60,7 +58,84 @@ fun ViewingInsightsDialog(
     val strings = LocalAppStrings.current.viewing
     val context by ViewingProfileContext.state.collectAsState()
     val feature by service.features.collectAsState()
-    val expected = remember(context.generation) { ViewingProfileContext.snapshotExpectation() }
+    val appLocked by AppLockController.needsUnlock.collectAsState()
+    val expected = context.toScope()
+    val dismissLatest by rememberUpdatedState(onDismiss)
+    var gateClosed by remember(service, expected, feature.generation) { mutableStateOf(false) }
+    var retry by remember(service, expected, feature.generation) { mutableStateOf(0) }
+    var retrying by remember(service, expected, feature.generation) { mutableStateOf(false) }
+    var closed by remember { mutableStateOf(false) }
+    val ownerCurrent = !closed && !appLocked && !context.offlineMode && expected != null &&
+        ViewingProfileContext.isCurrent(expected)
+    val enabled = ownerCurrent && !gateClosed && expected != null &&
+        feature.viewingInsightsEnabled && service.insightsEnabledFor(expected) &&
+        service.features.value.generation == feature.generation
+    fun dismiss() {
+        closed = true
+        dismissLatest()
+    }
+
+    // Expiry and the service's freshness lease still apply while the story (or native saver) is open.
+    LaunchedEffect(service, expected, feature.generation) {
+        if (expected == null || !feature.viewingInsightsEnabled) return@LaunchedEffect
+        val end = runCatching { Instant.parse(feature.viewingInsightsEndsAt.orEmpty()) }.getOrNull()
+        while (isActive) {
+            if (!service.insightsEnabledFor(expected) || service.features.value.generation != feature.generation) {
+                gateClosed = true
+                return@LaunchedEffect
+            }
+            val untilEnd = end?.let { it.toEpochMilliseconds() - Clock.System.now().toEpochMilliseconds() } ?: 0L
+            delay(untilEnd.coerceIn(1L, 1_000L))
+        }
+    }
+    LaunchedEffect(service, expected, feature.generation, retry) {
+        if (retry == 0 || expected == null || !ownerCurrent ||
+            !ViewingProfileContext.isCurrent(expected) || AppLockController.needsUnlock.value ||
+            service.features.value.generation != feature.generation) return@LaunchedEffect
+        try {
+            service.refreshFeatures()
+            if (ViewingProfileContext.isCurrent(expected) && service.insightsEnabledFor(expected)) gateClosed = false
+        } finally {
+            retrying = false
+        }
+    }
+    LaunchedEffect(ownerCurrent) { if (!ownerCurrent && !closed) dismissLatest() }
+    if (!ownerCurrent || expected == null) return
+
+    if (!enabled) {
+        // Fail closed without turning an expired or failed report into a zero-filled recap.
+        WrappedAvailabilityDialog(
+            loading = retrying || feature.loading,
+            error = if (feature.error != null) strings.viewingError else strings.insightsDisabled,
+            coverageStartedAt = null,
+            onRetry = {
+                if (!retrying && !feature.loading && !closed && ViewingProfileContext.isCurrent(expected) &&
+                    !ViewingProfileContext.state.value.offlineMode && !AppLockController.needsUnlock.value &&
+                    service.features.value.generation == feature.generation) {
+                    retrying = true
+                    retry++
+                }
+            },
+            onDismiss = ::dismiss,
+        )
+        return
+    }
+
+    // Remove all private state before rendering a different profile or terms/period generation.
+    key(service, expected, feature.generation) {
+        ViewingInsightsSession(expected, feature, context.activeProfile?.name.orEmpty(), ::dismiss, service)
+    }
+}
+
+@Composable
+private fun ViewingInsightsSession(
+    expected: ViewingScope,
+    feature: ViewingFeatureState,
+    wrappedProfileName: String,
+    onDismiss: () -> Unit,
+    service: ViewingFeaturesService,
+) {
+    val strings = LocalAppStrings.current.viewing
     val currentYear = remember { Clock.System.now().toLocalDateTime(TimeZone.UTC).year }
     val minimumYear = remember(feature.viewingInsightsStartsAt) {
         runCatching { Instant.parse(feature.viewingInsightsStartsAt.orEmpty()).toLocalDateTime(TimeZone.UTC).year }
@@ -68,52 +143,95 @@ fun ViewingInsightsDialog(
     }
     var year by remember { mutableStateOf(currentYear) }
     var refresh by remember { mutableStateOf(0) }
-    var termExpired by remember(feature.generation) { mutableStateOf(false) }
-    val resultState = remember { MutableStateFlow(InsightLoadState()) }
-    val loaded by resultState.collectAsState()
-    var copied by remember { mutableStateOf(false) }
-    var copyError by remember { mutableStateOf<String?>(null) }
-    var showStory by remember { mutableStateOf(false) }
-    var savingCard by remember { mutableStateOf(false) }
-    var cardMessage by remember { mutableStateOf<String?>(null) }
-    var cardError by remember { mutableStateOf<String?>(null) }
-    val clipboard = LocalClipboardManager.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val enabled = !termExpired && expected != null && feature.viewingInsightsEnabled && service.insightsEnabledFor(expected)
-
-    LaunchedEffect(feature.generation, feature.viewingInsightsEndsAt) {
-        val end = runCatching { Instant.parse(feature.viewingInsightsEndsAt.orEmpty()) }.getOrNull() ?: return@LaunchedEffect
-        delay((end.toEpochMilliseconds() - Clock.System.now().toEpochMilliseconds()).coerceAtLeast(0))
-        termExpired = true
+    val request = remember(expected, feature.generation, year, refresh) {
+        InsightRequest(expected, feature.generation, year, refresh)
     }
-    LaunchedEffect(enabled) {
-        if (!enabled) {
-            resultState.value = InsightLoadState()
-            onDismiss()
+    val requestActive = remember(request) { MutableStateFlow(true) }
+    val resultState = remember(request) { MutableStateFlow(InsightLoadState(request)) }
+    val observed by resultState.collectAsState()
+
+    DisposableEffect(request) {
+        onDispose {
+            requestActive.value = false
+            resultState.value = InsightLoadState(request, loading = false)
         }
     }
-    if (!enabled) return
+    fun requestIsCurrent(): Boolean = requestActive.value && year == request.year && refresh == request.refresh &&
+        !AppLockController.needsUnlock.value && !ViewingProfileContext.state.value.offlineMode &&
+        ViewingProfileContext.isCurrent(request.scope) && service.insightsEnabledFor(request.scope) &&
+        service.features.value.generation == request.featureGeneration
 
-    val wrappedProfileName = context.profiles.firstOrNull { it.id == context.profileId }?.name.orEmpty()
-    val storyStats = loaded.stats
-    if (showStory && storyStats != null) {
-        WrappedStoryDialog(data = storyStats, profileName = wrappedProfileName, onDismiss = { showStory = false })
+    fun recapIsCurrent(data: ViewingInsights): Boolean {
+        val result = resultState.value
+        return requestIsCurrent() && service.features.value.viewingInsightsRecapEnabled &&
+            result.request == request && !result.loading && result.error == null && result.stats === data &&
+            data.year == request.year && data.watchSeconds.isFinite() && data.watchSeconds > 0.0
+    }
+
+    val refreshAfterDelivery by rememberUpdatedState<() -> Unit>({
+        val current = resultState.value
+        if (requestIsCurrent() && (current.stats?.watchSeconds ?: 0.0) <= 0.0) refresh++
+    })
+    LaunchedEffect(service, expected, feature.generation) {
+        service.insightsUpdates.collect { scope ->
+            if (scope == expected) refreshAfterDelivery()
+        }
+    }
+
+    // Keep this effect mounted in BOTH views. Opening/closing the story must not restart the request.
+    LaunchedEffect(request) {
+        if (!requestIsCurrent()) return@LaunchedEffect
+        val result = service.getInsights(request.year, request.scope)
+        currentCoroutineContext().ensureActive()
+        if (!requestIsCurrent()) {
+            resultState.value = InsightLoadState(request, loading = false)
+            return@LaunchedEffect
+        }
+        resultState.value = result.fold(
+            onSuccess = { data ->
+                if (data.year == request.year && data.watchSeconds.isFinite() && data.watchSeconds >= 0.0) {
+                    InsightLoadState(request, stats = data, loading = false)
+                } else {
+                    InsightLoadState(request, loading = false, error = strings.viewingError)
+                }
+            },
+            onFailure = { InsightLoadState(request, loading = false, error = it.message ?: strings.viewingError) },
+        )
+    }
+
+    // collectAsState can retain its previous value until its new collector starts. Never display it.
+    val loaded = observed.takeIf { it.request == request && requestIsCurrent() } ?: InsightLoadState(request)
+    val recapData = loaded.stats?.takeIf(::recapIsCurrent)
+    if (loaded.loading || loaded.error != null || loaded.stats?.watchSeconds?.let { it <= 0.0 } != false) {
+        WrappedAvailabilityDialog(
+            loading = loaded.loading,
+            error = loaded.error,
+            coverageStartedAt = loaded.stats?.coverageStartedAt,
+            onRetry = { if (requestIsCurrent()) refresh++ },
+            onDismiss = onDismiss,
+        )
         return
     }
-
-    LaunchedEffect(year, refresh, expected, feature.generation) {
-        resultState.value = InsightLoadState()
-        copied = false
-        copyError = null
-        val generation = feature.generation
-        val result = service.getInsights(year, expected)
-        if (expected != null && ViewingProfileContext.isCurrent(expected) &&
-            service.features.value.generation == generation && service.insightsEnabledFor(expected)) {
-            resultState.value = result.fold(
-                onSuccess = { InsightLoadState(stats = it, loading = false) },
-                onFailure = { InsightLoadState(loading = false, error = it.message ?: strings.viewingError) },
-            )
-        }
+    if (recapData != null) {
+        WrappedStoryDialog(
+            data = recapData,
+            profileName = wrappedProfileName,
+            onDismiss = onDismiss,
+            onSaveCard = { bitmap ->
+                currentCoroutineContext().ensureActive()
+                if (!recapIsCurrent(recapData)) {
+                    RecapCardExportResult.Unauthorized
+                } else {
+                    val result = saveRecapCardImage(bitmap, "mizuki-wrapped-${request.year}") { recapIsCurrent(recapData) }
+                    currentCoroutineContext().ensureActive()
+                    if (recapIsCurrent(recapData)) result else RecapCardExportResult.Unauthorized
+                }
+            },
+            isAuthorized = { recapIsCurrent(recapData) },
+            terms = feature.viewingInsightsTerms,
+            reportingPeriod = strings.insightsTerm(feature.viewingInsightsStartsAt.orEmpty(), feature.viewingInsightsEndsAt.orEmpty()),
+        )
+        return
     }
 
     PlatformBackHandler(enabled = true, onBack = onDismiss)
@@ -133,11 +251,6 @@ fun ViewingInsightsDialog(
                         Text(strings.wrappedTitle, Modifier.semantics { heading() }, color = MizukiUi.LabelPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.7).sp)
                         Text(wrappedProfileName, color = MizukiUi.LabelSecondary, fontSize = 13.sp)
                     }
-                    if (feature.viewingInsightsRecapEnabled && loaded.stats?.watchSeconds?.let { it > 0 } == true) {
-                        IconButton(onClick = { showStory = true }, modifier = Modifier.size(48.dp).testTag("wrapped-play")) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = strings.wrappedPlay, tint = MizukiUi.Blue, modifier = Modifier.size(28.dp))
-                        }
-                    }
                     IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Outlined.Close, contentDescription = strings.close, tint = MizukiUi.LabelSecondary)
                     }
@@ -155,11 +268,11 @@ fun ViewingInsightsDialog(
                     ) {
                         Text(strings.viewingYear, color = MizukiUi.LabelSecondary, fontSize = 14.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { year-- }, enabled = year > minimumYear && !loaded.loading) {
+                            IconButton(onClick = { if (requestIsCurrent() && year > minimumYear && !loaded.loading) year-- }, enabled = year > minimumYear && !loaded.loading) {
                                 Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = strings.previousYear)
                             }
                             Text(year.toString(), color = MizukiUi.LabelPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            IconButton(onClick = { year++ }, enabled = year < currentYear && !loaded.loading) {
+                            IconButton(onClick = { if (requestIsCurrent() && year < currentYear && !loaded.loading) year++ }, enabled = year < currentYear && !loaded.loading) {
                                 Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = strings.nextYear)
                             }
                         }
@@ -171,7 +284,7 @@ fun ViewingInsightsDialog(
                     }
                     loaded.error?.let {
                         Text(it, color = AppColors.error)
-                        OutlinedButton(onClick = { refresh++ }) { Text(strings.retry) }
+                        OutlinedButton(onClick = { if (requestIsCurrent()) refresh++ }) { Text(strings.retry) }
                     }
                     loaded.stats?.let { ViewingInsightsContent(it) }
                     Column(
@@ -189,90 +302,20 @@ fun ViewingInsightsDialog(
                         Text(strings.insightsCompletionNote, color = MizukiUi.LabelSecondary, fontSize = 12.sp, lineHeight = 18.sp)
                         loaded.stats?.coverageStartedAt?.let { Text(strings.coverageSince(it.take(10)), color = MizukiUi.LabelSecondary, fontSize = 12.sp) }
                     }
-                    if (feature.viewingInsightsRecapEnabled && loaded.stats?.watchSeconds?.let { it > 0 } == true) {
-                        Text(strings.recapPrivacy, color = MizukiUi.LabelSecondary, fontSize = 12.sp)
-                    }
-                }
-                if (feature.viewingInsightsRecapEnabled && loaded.stats?.watchSeconds?.let { it > 0 } == true) {
-                    HorizontalDivider(color = MizukiUi.Separator)
-                    val recapData = loaded.stats
-                    val recapCard = recapData?.let { rememberRecapCardBitmap(it, wrappedProfileName) }
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        copyError?.let { Text(it, color = AppColors.error, fontSize = 13.sp) }
-                        cardError?.let { Text(it, color = AppColors.error, fontSize = 13.sp) }
-                        cardMessage?.let { Text(it, color = MizukiUi.Green, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    val data = recapData ?: return@OutlinedButton
-                                    val card = recapCard ?: return@OutlinedButton
-                                    if (expected == null || !service.insightsEnabledFor(expected) || !service.features.value.viewingInsightsRecapEnabled) return@OutlinedButton
-                                    scope.launch {
-                                        savingCard = true
-                                        cardError = null
-                                        cardMessage = null
-                                        try {
-                                            cardMessage = saveRecapCardImage(card, "mizuki-wrapped-${data.year}")
-                                        } catch (_: Exception) {
-                                            cardError = strings.wrappedSaveFailed
-                                        } finally {
-                                            savingCard = false
-                                        }
-                                    }
-                                },
-                                enabled = !savingCard,
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                shape = MizukiUi.CornerPill,
-                            ) {
-                                if (savingCard) {
-                                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MizukiUi.LabelPrimary)
-                                } else {
-                                    Icon(Icons.Filled.SaveAlt, null, Modifier.size(18.dp))
-                                }
-                                Spacer(Modifier.width(8.dp))
-                                Text(strings.wrappedSaveCard, fontWeight = FontWeight.SemiBold, color = MizukiUi.LabelPrimary)
-                            }
-                            Button(
-                                onClick = {
-                                    val data = loaded.stats ?: return@Button
-                                    if (expected == null || !service.insightsEnabledFor(expected) || !service.features.value.viewingInsightsRecapEnabled) return@Button
-                                    val recap = buildString {
-                                        appendLine("${strings.wrappedTitle} · ${data.year}")
-                                        appendLine("${strings.watchedTime}: ${viewingDuration(data.watchSeconds)}")
-                                        appendLine("${strings.completedSeries}: ${data.completedSeries}")
-                                        appendLine("${strings.episodesWatched}: ${data.episodes}")
-                                        appendLine("${strings.animeWatched}: ${data.anime}")
-                                        data.topAnime.firstOrNull()?.let { appendLine("${strings.topAnime}: ${it.title}") }
-                                        append(strings.utcReporting)
-                                    }
-                                    runCatching { clipboard.setText(AnnotatedString(recap)) }
-                                        .onSuccess { copied = true; copyError = null }
-                                        .onFailure { copyError = strings.insightsCopyFailed }
-                                },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                shape = MizukiUi.CornerPill,
-                                colors = ButtonDefaults.buttonColors(containerColor = MizukiUi.Blue, contentColor = AppColors.onAccent),
-                            ) {
-                                Icon(if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(if (copied) strings.recapCopied else strings.shareRecap, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
                 }
             }
         }
     }
 }
 
-private data class InsightLoadState(val stats: ViewingInsights? = null, val loading: Boolean = true, val error: String? = null)
+private data class InsightRequest(val scope: ViewingScope, val featureGeneration: Long, val year: Int, val refresh: Int)
+
+private data class InsightLoadState(
+    val request: InsightRequest,
+    val stats: ViewingInsights? = null,
+    val loading: Boolean = true,
+    val error: String? = null,
+)
 
 @Composable
 internal fun ViewingInsightsContent(data: ViewingInsights) {

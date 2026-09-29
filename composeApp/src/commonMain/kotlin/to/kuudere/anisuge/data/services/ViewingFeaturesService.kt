@@ -19,8 +19,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -54,6 +58,11 @@ class ViewingFeaturesService(
     private val observerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _features = MutableStateFlow(ViewingFeatureState())
     val features: StateFlow<ViewingFeatureState> = _features.asStateFlow()
+    private val _insightsUpdates = MutableSharedFlow<ViewingScope>(
+        replay = 0, extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+    /** New measured rows committed for this exact scope; no history or replay across profiles. */
+    val insightsUpdates: SharedFlow<ViewingScope> = _insightsUpdates.asSharedFlow()
     private var checkedAtMonotonicMillis: Long? = null
     private val contentLock = Any()
     private val contentCache = linkedMapOf<Pair<ViewingScope, String>, CachedContent>()
@@ -263,6 +272,10 @@ class ViewingFeaturesService(
             }, noStore = true, insightsGeneration = featureGeneration)
             requireInsightsGate(scope, featureGeneration)
             require(response.accepted in 0..events.size) { "Invalid viewing event acknowledgement" }
+            if (response.accepted > 0) synchronized(featureLock) {
+                requireInsightsGate(scope, featureGeneration)
+                _insightsUpdates.tryEmit(scope)
+            }
             Result.success(response.accepted)
         } catch (cancelled: CancellationException) {
             throw cancelled

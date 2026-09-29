@@ -1,10 +1,12 @@
 package com.r3ap3redit.anisurgex.screens.profiles
 
+import anisurge.composeapp.generated.resources.Res
+import anisurge.composeapp.generated.resources.logo_txt
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
@@ -12,209 +14,354 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.data.models.ViewingInsights
+import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
+import com.r3ap3redit.anisurgex.i18n.ViewingStrings
+import com.r3ap3redit.anisurgex.theme.PlusJakartaSansFamily
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.painterResource
+import kotlin.math.min
 
+internal const val RecapCardWidth = 1080
+internal const val RecapCardHeight = 1620
+
+private val CardDensity = Density(density = 1f, fontScale = 1f)
 private val CardAmber = Color(0xFFF59E0B)
 private val CardIndigo = Color(0xFF6366F1)
-private val CardBgTop = Color(0xFF08080B)
-private val CardBgBottom = Color(0xFF050507)
-private val CardText = Color(0xFFFFFFFF)
-private val CardMuted = Color(0xFF9E9E9E)
-private val CardDim = Color(0xFF6E6E6E)
+private val CardText = Color(0xFFFFF8EB)
+private val CardMuted = Color(0xFFB9B7C9)
+private val CardInk = Color(0xFF19131C)
+private val CardContent = Rect(64f, 48f, 1016f, 1592f)
+private val TimePanel = Rect(48f, 398f, 1032f, 588f)
+private val MonthPlot = Rect(64f, 834f, 1016f, 976f)
 
-/** Fixed density so sp sizes in the card map 1:1 to the 1080x1620 pixel design. */
-private val CardDensity = Density(1f)
+/** Measured content, not drawing cursors: every item owns a bounded, non-overlapping region. */
+internal data class RecapCardText(
+    val id: String,
+    val layout: TextLayoutResult,
+    val bounds: Rect,
+    val region: Rect,
+)
+
+internal data class RecapCardMonth(
+    val month: Int,
+    val watchSeconds: Double,
+    val bounds: Rect,
+    val isPeak: Boolean,
+)
+
+/** Also exposed to tests so clipping/column collisions can be checked without pixel heuristics. */
+internal data class RecapCardLayout(
+    val texts: List<RecapCardText>,
+    val months: List<RecapCardMonth>,
+    val logoBounds: Rect,
+    val animeRows: List<Rect>,
+    val genreCards: List<Rect>,
+)
 
 /**
- * Renders the shareable Wrapped recap card offscreen at a fixed 1080x1620 (density 1),
- * so the exported PNG looks identical on every device and theme.
+ * One final-size bitmap (about 6.7 MiB), shared by preview and export. Device density, font scale,
+ * and the surrounding light/dark theme cannot change the exported layout or resource metrics.
  */
 @Composable
 internal fun rememberRecapCardBitmap(data: ViewingInsights, profileName: String): ImageBitmap {
-    val textMeasurer = rememberTextMeasurer()
-    return remember(data, profileName, textMeasurer) { drawRecapCardBitmap(textMeasurer, data, profileName) }
+    val strings = LocalAppStrings.current.viewing
+    val direction = LocalLayoutDirection.current
+    val textMeasurer = rememberTextMeasurer(cacheSize = 0)
+    val logoPainter = painterResource(Res.drawable.logo_txt)
+    val fontFamily = PlusJakartaSansFamily()
+    return remember(data, profileName, textMeasurer, logoPainter, strings, fontFamily, direction) {
+        drawRecapCardBitmap(textMeasurer, data, profileName, logoPainter, strings, fontFamily, direction)
+    }
 }
 
-internal fun drawRecapCardBitmap(textMeasurer: TextMeasurer, data: ViewingInsights, profileName: String): ImageBitmap {
-    val width = 1080
-    val height = 1620
-    val bitmap = ImageBitmap(width, height)
-    val canvas = Canvas(bitmap)
-    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, Size(width.toFloat(), height.toFloat())) {
-        drawRecapCard(width.toFloat(), height.toFloat(), textMeasurer, data, profileName)
+/** Explicit assets/resolver allow desktop tests to exercise exactly the production renderer. */
+internal fun drawRecapCardBitmap(
+    textMeasurer: TextMeasurer,
+    data: ViewingInsights,
+    profileName: String,
+    logoPainter: Painter,
+    strings: ViewingStrings,
+    fontFamily: FontFamily,
+    layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+    onLayout: ((RecapCardLayout) -> Unit)? = null,
+): ImageBitmap {
+    val layout = measureRecapCardLayout(textMeasurer, data, profileName, logoPainter, strings, fontFamily, layoutDirection)
+    onLayout?.invoke(layout)
+    val bitmap = ImageBitmap(RecapCardWidth, RecapCardHeight)
+    CanvasDrawScope().draw(
+        CardDensity, layoutDirection, Canvas(bitmap),
+        Size(RecapCardWidth.toFloat(), RecapCardHeight.toFloat()),
+    ) {
+        drawRecapBackground()
+        drawRecapPanels(layout)
+        translate(layout.logoBounds.left, layout.logoBounds.top) {
+            // Keep the bundled wordmark's original colors and aspect ratio. Never replace it with text.
+            with(logoPainter) { draw(layout.logoBounds.size) }
+        }
+        layout.texts.forEach { drawText(it.layout, topLeft = it.bounds.topLeft) }
     }
     return bitmap
 }
 
-private fun DrawScope.drawRecapCard(
-    width: Float,
-    height: Float,
+/** Layout measurement allocates no bitmaps and does not depend on the host screen's dimensions. */
+internal fun measureRecapCardLayout(
     textMeasurer: TextMeasurer,
     data: ViewingInsights,
     profileName: String,
-) {
-    drawRect(Brush.verticalGradient(listOf(CardBgTop, CardBgBottom), startY = 0f, endY = height))
-    drawRect(Brush.radialGradient(
-        colors = listOf(CardAmber.copy(alpha = 0.20f), Color.Transparent),
-        center = Offset(width * 0.85f, height * 0.10f),
-        radius = width * 0.75f,
-    ))
-    drawRect(Brush.radialGradient(
-        colors = listOf(CardIndigo.copy(alpha = 0.12f), Color.Transparent),
-        center = Offset(width * 0.08f, height * 0.97f),
-        radius = width * 0.65f,
-    ))
+    logoPainter: Painter,
+    strings: ViewingStrings,
+    fontFamily: FontFamily,
+    layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+): RecapCardLayout {
+    val text = RecapTextLayout(textMeasurer, fontFamily, layoutDirection)
+    val logoSlot = Rect(64f, 56f, 294f, 120f)
+    val intrinsic = logoPainter.intrinsicSize
+    require(intrinsic.width.isFinite() && intrinsic.height.isFinite() && intrinsic.width > 0f && intrinsic.height > 0f) {
+        "The recap requires a loaded logo_txt painter with a finite intrinsic size."
+    }
+    val logoScale = min(logoSlot.width / intrinsic.width, logoSlot.height / intrinsic.height)
+    val logoSize = Size(intrinsic.width * logoScale, intrinsic.height * logoScale)
+    val logoBounds = Rect(Offset(logoSlot.left, logoSlot.center.y - logoSize.height / 2f), logoSize)
 
-    val margin = 90f
-    var y = 96f
-    drawRoundRect(
-        color = CardAmber,
-        topLeft = Offset(margin, y),
-        size = Size(12f, 52f),
-        cornerRadius = CornerRadius(6f, 6f),
+    text.add("wrapped", strings.wrappedLabel, Rect(508f, 61f, 1016f, 121f), 44f,
+        weight = FontWeight.ExtraBold, align = TextAlign.Right, minSize = 24f)
+    text.add("year", data.year.toString(), Rect(64f, 133f, 752f, 315f), 168f,
+        weight = FontWeight.ExtraBold, minSize = 72f, numeric = true, tracking = -6f)
+    text.add("profile", profileName.ifBlank { strings.wrappedRecordedViewing }, Rect(64f, 325f, 1016f, 374f), 31f,
+        weight = FontWeight.Medium, minSize = 29f)
+
+    text.add("time-label", strings.watchedTime, Rect(80f, 416f, 1000f, 452f), 25f,
+        weight = FontWeight.Bold, color = CardInk, minSize = 18f)
+    text.add("time", recapCardDuration(data.watchSeconds), Rect(76f, 452f, 1000f, 578f), 108f,
+        weight = FontWeight.ExtraBold, color = CardInk, minSize = 36f, numeric = true, tracking = -2f)
+
+    val stats = listOf(
+        Triple("completed", data.completedSeries, strings.completedSeries),
+        Triple("episodes", data.episodes, strings.episodesWatched),
+        Triple("anime", data.anime, strings.animeWatched),
     )
-    y += recapText(textMeasurer, "MIZUKI WRAPPED", margin + 40f, y - 4f, cardStyle(32f, FontWeight.Bold, letterSpacing = 7f)) + 18f
-    y += 40f
-    y += recapText(textMeasurer, data.year.toString(), margin - 6f, y, cardStyle(190f, FontWeight.ExtraBold)) + 24f
-    val title = if (profileName.isBlank()) "Your year in anime" else "$profileName's year in anime"
-    y += recapText(textMeasurer, title, margin - 2f, y, cardStyle(40f, FontWeight.Medium, CardMuted)) + 44f
+    val columnWidth = (CardContent.width - 48f) / 3f
+    stats.forEachIndexed { index, (id, count, label) ->
+        val left = CardContent.left + index * (columnWidth + 24f)
+        text.add("$id-count", if (count >= 0) count.toString() else "—", Rect(left, 614f, left + columnWidth, 683f), 54f,
+            weight = FontWeight.ExtraBold, minSize = 30f, numeric = true)
+        text.add("$id-label", label, Rect(left, 686f, left + columnWidth, 741f), 23f,
+            color = CardMuted, maxLines = 2, minSize = 18f)
+    }
 
-    recapHairline(margin, y, width - margin * 2)
-    y += 54f
+    val reportedMonths = data.months.filter { it.month in 1..12 }.associate { it.month to it.watchSeconds }
+    val monthSeconds = (1..12).map { reportedMonths[it]?.takeIf { seconds -> seconds.isFinite() && seconds > 0.0 } ?: 0.0 }
+    val peak = monthSeconds.maxOrNull() ?: 0.0
+    text.add("months-heading", strings.monthlyViewing, Rect(64f, 770f, 690f, 814f), 28f,
+        weight = FontWeight.ExtraBold, minSize = 20f)
+    text.add("months-scale", "${recapCardDuration(peak)} ${strings.wrappedTimeUnit}", Rect(708f, 776f, 1016f, 811f), 21f,
+        color = CardMuted, align = TextAlign.Right, minSize = 14f, numeric = true)
+    val slotWidth = MonthPlot.width / 12f
+    val months = monthSeconds.mapIndexed { index, seconds ->
+        val left = MonthPlot.left + index * slotWidth
+        val barHeight = if (seconds > 0.0 && peak > 0.0) (seconds / peak * MonthPlot.height).toFloat() else 0f
+        text.add("month-${index + 1}", strings.monthlyViewingLabel(index + 1), Rect(left, 985f, left + slotWidth, 1020f), 20f,
+            color = CardMuted, align = TextAlign.Center, minSize = 14f)
+        RecapCardMonth(index + 1, seconds,
+            Rect(left + 12f, MonthPlot.bottom - barHeight, left + slotWidth - 12f, MonthPlot.bottom),
+            isPeak = seconds > 0.0 && seconds == peak)
+    }
+    if (data.watchSeconds == 0.0 && peak == 0.0) {
+        text.add("empty", strings.noViewingInsights, Rect(96f, 876f, 984f, 934f), 25f,
+            color = CardMuted, align = TextAlign.Center, maxLines = 2, minSize = 20f)
+    }
 
-    y += recapText(textMeasurer, "TIME WATCHED", margin, y, cardStyle(28f, FontWeight.Bold, CardMuted, letterSpacing = 5f)) + 20f
-    y += recapText(textMeasurer, viewingDurationLong(data.watchSeconds), margin - 4f, y, cardStyle(132f, FontWeight.ExtraBold, CardAmber)) + 60f
-
-    val columnWidth = (width - margin * 2 - 60f) / 2f
-    recapStatColumn(textMeasurer, data.completedSeries.toString(), "Completed series", margin, y)
-    recapStatColumn(textMeasurer, data.episodes.toString(), "Episodes watched", margin + columnWidth + 60f, y)
-    y += 120f
-
-    recapHairline(margin, y, width - margin * 2)
-    y += 54f
-
-    y += recapText(textMeasurer, "MONTHLY VIEWING", margin, y, cardStyle(28f, FontWeight.Bold, CardMuted, letterSpacing = 5f)) + 32f
-    y += drawRecapMonths(textMeasurer, data, margin, y, width - margin * 2) + 44f
-
-    recapHairline(margin, y, width - margin * 2)
-    y += 54f
-
-    if (data.topAnime.isNotEmpty()) {
-        y += recapText(textMeasurer, "MOST WATCHED ANIME", margin, y, cardStyle(28f, FontWeight.Bold, CardMuted, letterSpacing = 5f)) + 28f
-        data.topAnime.take(3).forEachIndexed { index, anime ->
-            y += recapText(textMeasurer, "%02d".format(index + 1), margin, y + 4f, cardStyle(34f, FontWeight.ExtraBold, CardAmber)) + 0f
-            val shownTitle = anime.title.take(38) + if (anime.title.length > 38) "…" else ""
-            val rowHeight = recapTopRow(textMeasurer, shownTitle, viewingDurationLong(anime.watchSeconds), margin + 58f, y, width - margin)
-            y += rowHeight + 26f
+    val topAnime = data.topAnime
+        .filter { it.watchSeconds.isFinite() && it.watchSeconds > 0.0 && it.title.isNotBlank() }
+        .sortedByDescending { it.watchSeconds }.take(3)
+    val animeRows = mutableListOf<Rect>()
+    if (topAnime.isNotEmpty()) {
+        text.add("anime-heading", strings.topAnime, Rect(64f, 1051f, 858f, 1094f), 28f,
+            weight = FontWeight.ExtraBold, minSize = 20f)
+        text.add("anime-unit", strings.wrappedTimeUnit, Rect(880f, 1058f, 1016f, 1094f), 20f,
+            color = CardMuted, align = TextAlign.Right, minSize = 16f)
+        // Reserve the same measured time column for every row, BEFORE laying out any title.
+        val timeWidth = topAnime.maxOf { text.width(recapCardDuration(it.watchSeconds), 26f) }.coerceIn(120f, 344f)
+        topAnime.forEachIndexed { index, anime ->
+            val top = 1108f + index * 70f
+            animeRows += Rect(64f, top, 1016f, top + 64f)
+            text.add("rank-$index", (index + 1).toString().padStart(2, '0'), Rect(80f, top + 9f, 134f, top + 55f), 29f,
+                weight = FontWeight.ExtraBold, color = CardAmber, numeric = true)
+            text.add("anime-$index-title", anime.title, Rect(154f, top + 1f, 976f - timeWidth, top + 63f), 26f,
+                weight = FontWeight.SemiBold, maxLines = 2)
+            text.add("anime-$index-time", recapCardDuration(anime.watchSeconds), Rect(1000f - timeWidth, top + 12f, 1000f, top + 52f), 26f,
+                weight = FontWeight.Medium, align = TextAlign.Right, minSize = 20f, numeric = true)
         }
-        y += 6f
     }
 
-    if (data.genres.isNotEmpty()) {
-        y += recapText(textMeasurer, "MOST WATCHED GENRES", margin, y, cardStyle(28f, FontWeight.Bold, CardMuted, letterSpacing = 5f)) + 20f
-        y += recapText(textMeasurer, data.genres.take(3).joinToString("  ·  ") { it.name }, margin - 2f, y, cardStyle(38f, FontWeight.SemiBold)) + 28f
+    val genres = data.genres.filter { it.watchSeconds.isFinite() && it.watchSeconds > 0.0 && it.name.isNotBlank() }
+        .sortedByDescending { it.watchSeconds }.take(3)
+    val genreCards = mutableListOf<Rect>()
+    if (genres.isNotEmpty()) {
+        text.add("genres-heading", strings.favoriteGenres, Rect(64f, 1338f, 552f, 1374f), 25f,
+            weight = FontWeight.ExtraBold, minSize = 18f)
+        text.add("genres-overlap", strings.wrappedGenreOverlap, Rect(576f, 1341f, 1016f, 1374f), 18f,
+            color = CardMuted, align = TextAlign.Right, minSize = 14f)
+        val width = (CardContent.width - 24f) / 3f
+        genres.forEachIndexed { index, genre ->
+            val left = 64f + index * (width + 12f)
+            genreCards += Rect(left, 1384f, left + width, 1472f)
+            text.add("genre-$index-name", genre.name, Rect(left + 14f, 1391f, left + width - 14f, 1431f), 21f,
+                weight = FontWeight.SemiBold, maxLines = 1)
+            text.add("genre-$index-time", "${recapCardDuration(genre.watchSeconds)} ${strings.wrappedTimeUnit}",
+                Rect(left + 14f, 1435f, left + width - 14f, 1465f), 20f,
+                color = CardMuted, minSize = 12f, numeric = true)
+        }
     }
 
-    recapText(
-        textMeasurer,
-        "Measured playback · Never estimated",
-        margin,
-        height - 132f,
-        cardStyle(26f, FontWeight.Normal, CardDim),
-    )
-    recapText(
-        textMeasurer,
-        data.coverageStartedAt?.let { "Recording since ${it.take(10)} · Monthly totals use UTC" } ?: "Monthly totals use UTC",
-        margin,
-        height - 92f,
-        cardStyle(24f, FontWeight.Normal, CardDim),
-    )
+    // A coverage timestamp is not evidence that an entire year was recorded. Never make that claim.
+    val coverage = recapCoverageDate(data.coverageStartedAt)?.let(strings.coverageSince) ?: strings.wrappedCoverageUnknown
+    text.add("coverage", "${strings.wrappedMeasured} · $coverage", Rect(64f, 1504f, 1016f, 1537f), 19f,
+        color = CardMuted, minSize = 14f)
+    text.add("utc", strings.utcReporting, Rect(64f, 1542f, 1016f, 1589f), 19f,
+        color = CardMuted, maxLines = 2, minSize = 16f)
+    return RecapCardLayout(text.items.toList(), months, logoBounds, animeRows, genreCards)
 }
 
-private fun DrawScope.recapStatColumn(textMeasurer: TextMeasurer, value: String, label: String, x: Float, y: Float) {
-    var cursor = y
-    cursor += recapText(textMeasurer, value, x, cursor, cardStyle(64f, FontWeight.Bold, CardText)) + 8f
-    recapText(textMeasurer, label, x, cursor, cardStyle(28f, FontWeight.Normal, CardMuted))
+/** No rounding up, hours/minutes confusion, Int overflow, or invented zero for an invalid total. */
+internal fun recapCardDuration(seconds: Double): String {
+    val minutes = seconds / 60.0
+    if (!seconds.isFinite() || seconds < 0.0 || minutes >= Long.MAX_VALUE.toDouble()) return "—"
+    val totalMinutes = minutes.toLong()
+    return "${totalMinutes / 60}:${(totalMinutes % 60).toString().padStart(2, '0')}"
 }
 
-private fun DrawScope.recapTopRow(
-    textMeasurer: TextMeasurer,
-    title: String,
-    time: String,
-    x: Float,
-    y: Float,
-    rightEdge: Float,
-): Int {
-    val titleLayout = textMeasurer.measure(title, cardStyle(36f, FontWeight.SemiBold), density = CardDensity)
-    drawText(titleLayout, topLeft = Offset(x, y))
-    val timeLayout = textMeasurer.measure(time, cardStyle(30f, FontWeight.Normal, CardMuted), density = CardDensity)
-    drawText(timeLayout, topLeft = Offset(rightEdge - timeLayout.size.width, y + 6f))
-    return titleLayout.size.height
+private fun recapCoverageDate(value: String?): String? {
+    if (value.isNullOrBlank()) return null
+    return runCatching { Instant.parse(value).toLocalDateTime(TimeZone.UTC).date.toString() }.getOrNull()
+        ?: runCatching { LocalDate.parse(value).toString() }.getOrNull()
 }
 
-private fun DrawScope.drawRecapMonths(
-    textMeasurer: TextMeasurer,
-    data: ViewingInsights,
-    left: Float,
-    top: Float,
-    chartWidth: Float,
-): Int {
-    val months = (1..12).map { month -> data.months.firstOrNull { it.month == month }?.watchSeconds ?: 0.0 }
-    val maximum = months.maxOrNull()?.takeIf { it > 0 } ?: return 0
-    val letters = listOf("J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D")
-    val peakMonths = months.mapIndexedNotNull { index, value -> if (value == maximum) index else null }
-    val chartHeight = 240f
-    val gap = 14f
-    val barWidth = (chartWidth - gap * 11) / 12f
-    months.forEachIndexed { index, seconds ->
-        val fraction = (seconds / maximum).toFloat().coerceIn(0f, 1f)
-        val barHeight = (chartHeight * fraction).coerceAtLeast(if (seconds > 0) 10f else 6f)
-        val x = left + index * (barWidth + gap)
-        val yTop = top + chartHeight - barHeight
-        drawRoundRect(
-            color = if (index in peakMonths) CardAmber else CardText.copy(alpha = 0.20f),
-            topLeft = Offset(x, yTop),
-            size = Size(barWidth, barHeight),
-            cornerRadius = CornerRadius(10f, 10f),
+private class RecapTextLayout(
+    private val measurer: TextMeasurer,
+    private val fontFamily: FontFamily,
+    private val direction: LayoutDirection,
+) {
+    val items = mutableListOf<RecapCardText>()
+
+    fun width(value: String, size: Float): Float = measurer.measure(
+        value, style(size, FontWeight.Medium, CardText, TextAlign.Left, true, 0f),
+        maxLines = 1, constraints = Constraints(maxWidth = RecapCardWidth), density = CardDensity,
+        layoutDirection = LayoutDirection.Ltr,
+    ).size.width.toFloat()
+
+    fun add(
+        id: String,
+        value: String,
+        region: Rect,
+        size: Float,
+        weight: FontWeight = FontWeight.Normal,
+        color: Color = CardText,
+        align: TextAlign = TextAlign.Left,
+        maxLines: Int = 1,
+        minSize: Float = size,
+        numeric: Boolean = false,
+        tracking: Float = 0f,
+    ) {
+        // Metadata can contain newlines/tabs. Treat it as a title, not as layout instructions.
+        val content = value.replace(Regex("\\s+"), " ").trim()
+        var fontSize = size
+        fun measure() = measurer.measure(
+            content, style(fontSize, weight, color, align, numeric, tracking),
+            overflow = TextOverflow.Ellipsis, softWrap = maxLines > 1, maxLines = maxLines,
+            constraints = Constraints(maxWidth = region.width.toInt(), maxHeight = region.height.toInt()),
+            density = CardDensity, layoutDirection = if (numeric) LayoutDirection.Ltr else direction,
         )
-        recapText(textMeasurer, letters[index], x + barWidth / 2f - 8f, top + chartHeight + 16f, cardStyle(24f, FontWeight.Normal, CardDim))
+        var result = measure()
+        while (fontSize > minSize && (result.hasVisualOverflow || (0 until result.lineCount).any { result.isLineEllipsized(it) })) {
+            fontSize = (fontSize - 2f).coerceAtLeast(minSize)
+            result = measure()
+        }
+        val x = when (align) {
+            TextAlign.Right, TextAlign.End -> region.right - result.size.width
+            TextAlign.Center -> region.center.x - result.size.width / 2f
+            else -> region.left
+        }
+        val y = region.center.y - result.size.height / 2f
+        items += RecapCardText(id, result, Rect(Offset(x, y), Size(result.size.width.toFloat(), result.size.height.toFloat())), region)
     }
-    return (chartHeight + 52f).toInt()
+
+    private fun style(size: Float, weight: FontWeight, color: Color, align: TextAlign, numeric: Boolean, tracking: Float) = TextStyle(
+        fontFamily = fontFamily, fontSize = size.sp, lineHeight = (size * 1.15f).sp,
+        fontWeight = weight, color = color, textAlign = align, letterSpacing = tracking.sp,
+        textDirection = if (numeric) TextDirection.Ltr else TextDirection.Content,
+        fontFeatureSettings = if (numeric) "tnum" else null,
+    )
 }
 
-private fun DrawScope.recapHairline(x: Float, y: Float, width: Float) {
-    drawRect(color = CardText.copy(alpha = 0.10f), topLeft = Offset(x, y), size = Size(width, 2f))
+private fun DrawScope.drawRecapBackground() {
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF101016), Color(0xFF0A0912))))
+    drawRect(Brush.radialGradient(listOf(CardAmber.copy(alpha = 0.17f), Color.Transparent), Offset(990f, 120f), 670f))
+    drawRect(Brush.radialGradient(listOf(CardIndigo.copy(alpha = 0.20f), Color.Transparent), Offset(0f, 1120f), 750f))
+    // A compact orbital motif, drawn directly on the final canvas rather than a blurred bitmap layer.
+    val pivot = Offset(873f, 226f)
+    rotate(-32f, pivot) {
+        drawOval(Brush.linearGradient(listOf(CardIndigo, Color(0xFFA5A7FF))), Offset(775f, 177f), Size(196f, 98f), style = Stroke(19f))
+        drawOval(Brush.linearGradient(listOf(Color(0xFFFCD58D), CardAmber)), Offset(816f, 136f), Size(114f, 180f), style = Stroke(16f))
+    }
+    drawCircle(CardText, 5f, Offset(973f, 157f))
+    drawCircle(CardAmber, 4f, Offset(773f, 287f))
 }
 
-private fun cardStyle(
-    sizePx: Float,
-    weight: FontWeight,
-    color: Color = CardText,
-    letterSpacing: Float = 0f,
-) = TextStyle(
-    fontSize = sizePx.sp,
-    fontWeight = weight,
-    color = color,
-    letterSpacing = letterSpacing.sp,
-)
-
-private fun DrawScope.recapText(
-    textMeasurer: TextMeasurer,
-    value: String,
-    x: Float,
-    y: Float,
-    style: TextStyle,
-): Int {
-    val layout = textMeasurer.measure(value, style, density = CardDensity)
-    drawText(layout, topLeft = Offset(x, y))
-    return layout.size.height
+private fun DrawScope.drawRecapPanels(layout: RecapCardLayout) {
+    drawRoundRect(
+        Brush.linearGradient(listOf(Color(0xFFFBD17F), CardAmber), TimePanel.topLeft, TimePanel.bottomRight),
+        TimePanel.topLeft, TimePanel.size, CornerRadius(30f),
+    )
+    val columnWidth = (CardContent.width - 48f) / 3f
+    repeat(2) { index ->
+        val x = CardContent.left + (index + 1) * (columnWidth + 24f) - 12f
+        drawLine(CardText.copy(alpha = 0.13f), Offset(x, 624f), Offset(x, 731f), 1f)
+    }
+    listOf(760f, 1037f, 1489f).forEach { y ->
+        drawLine(CardText.copy(alpha = 0.13f), Offset(64f, y), Offset(1016f, y), 1f)
+    }
+    listOf(MonthPlot.top, MonthPlot.center.y, MonthPlot.bottom).forEach { y ->
+        drawLine(CardText.copy(alpha = if (y == MonthPlot.bottom) 0.25f else 0.08f), Offset(MonthPlot.left, y), Offset(MonthPlot.right, y), 1f)
+    }
+    layout.months.forEach { month ->
+        // In particular: no minimum bar height and no filled tracks masquerading as zero values.
+        if (month.watchSeconds > 0.0 && month.bounds.height > 0f) {
+            drawRoundRect(
+                Brush.verticalGradient(if (month.isPeak) listOf(Color(0xFFFBD17F), CardAmber) else listOf(Color(0xFFA6A8FF), CardIndigo)),
+                month.bounds.topLeft, month.bounds.size,
+                CornerRadius(min(8f, month.bounds.height / 2f)),
+            )
+        }
+    }
+    layout.animeRows.forEachIndexed { index, row ->
+        drawRoundRect(if (index == 0) CardIndigo.copy(alpha = 0.13f) else CardText.copy(alpha = 0.025f), row.topLeft, row.size, CornerRadius(13f))
+    }
+    layout.genreCards.forEach { card ->
+        drawRoundRect(CardText.copy(alpha = 0.045f), card.topLeft, card.size, CornerRadius(16f))
+        drawRoundRect(CardText.copy(alpha = 0.10f), card.topLeft, card.size, CornerRadius(16f), style = Stroke(1f))
+    }
 }
