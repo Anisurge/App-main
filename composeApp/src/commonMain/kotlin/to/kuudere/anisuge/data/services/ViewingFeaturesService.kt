@@ -63,6 +63,9 @@ class ViewingFeaturesService(
     )
     /** New measured rows committed for this exact scope; no history or replay across profiles. */
     val insightsUpdates: SharedFlow<ViewingScope> = _insightsUpdates.asSharedFlow()
+    private val _viewingUploadStatus = MutableStateFlow<ViewingUploadStatus?>(null)
+    val viewingUploadStatus: StateFlow<ViewingUploadStatus?> = _viewingUploadStatus.asStateFlow()
+    private var uploadAttempt = 0L
     private var checkedAtMonotonicMillis: Long? = null
     private val contentLock = Any()
     private val contentCache = linkedMapOf<Pair<ViewingScope, String>, CachedContent>()
@@ -75,6 +78,7 @@ class ViewingFeaturesService(
                 val current = ViewingProfileContext.snapshotExpectation()
                 synchronized(featureLock) {
                     if (_features.value.scope != current || it.offlineMode) disableFeaturesLocked(null, current)
+                    if (_viewingUploadStatus.value?.scope != current || it.offlineMode) _viewingUploadStatus.value = null
                 }
                 synchronized(contentLock) { contentCache.keys.removeAll { key -> it.offlineMode || key.first != current } }
             }
@@ -255,6 +259,7 @@ class ViewingFeaturesService(
     ): Result<Int> {
         val originalGate = synchronized(featureLock) { _features.value }
         val featureGeneration = expectedFeatureGeneration ?: originalGate.generation
+        var attempt: Long? = null
         return try {
             val scope = requireScope(expected)
             if (!originalGate.viewingInsightsEnabled || originalGate.scope != scope || originalGate.generation != featureGeneration) throw disabled()
@@ -267,19 +272,46 @@ class ViewingFeaturesService(
             }
             if (featureCheckIsStale()) refreshFeatures().getOrThrow()
             requireInsightsGate(scope, featureGeneration)
+            attempt = synchronized(featureLock) {
+                uploadAttempt++
+                val before = _viewingUploadStatus.value?.takeIf { it.scope == scope } ?: ViewingUploadStatus(scope)
+                _viewingUploadStatus.value = before.copy(uploading = true)
+                uploadAttempt
+            }
             val response = scopedRequest<AcceptedEventsResponse>(HttpMethod.Post, "/insights/events", scope, buildJsonObject {
                 put("events", json.encodeToJsonElement(events))
             }, noStore = true, insightsGeneration = featureGeneration)
             requireInsightsGate(scope, featureGeneration)
             require(response.accepted in 0..events.size) { "Invalid viewing event acknowledgement" }
-            if (response.accepted > 0) synchronized(featureLock) {
+            synchronized(featureLock) {
                 requireInsightsGate(scope, featureGeneration)
-                _insightsUpdates.tryEmit(scope)
+                if (attempt == uploadAttempt) {
+                    _viewingUploadStatus.value = ViewingUploadStatus(
+                        scope = scope,
+                        acceptedEvents = response.accepted,
+                        lastAcceptedAt = if (response.accepted > 0) Clock.System.now().toString() else _viewingUploadStatus.value?.lastAcceptedAt,
+                    )
+                }
+                if (response.accepted > 0) _insightsUpdates.tryEmit(scope)
             }
             Result.success(response.accepted)
         } catch (cancelled: CancellationException) {
+            if (attempt != null) synchronized(featureLock) {
+                if (attempt == uploadAttempt && _viewingUploadStatus.value?.scope == expected) {
+                    _viewingUploadStatus.value = _viewingUploadStatus.value?.copy(uploading = false)
+                }
+            }
             throw cancelled
         } catch (error: Exception) {
+            if (attempt != null) synchronized(featureLock) {
+                if (attempt == uploadAttempt && ViewingProfileContext.isCurrent(expected) && _features.value.generation == featureGeneration) {
+                    val before = _viewingUploadStatus.value?.takeIf { it.scope == expected } ?: ViewingUploadStatus(expected)
+                    _viewingUploadStatus.value = before.copy(
+                        uploading = false, failureCode = viewingUploadFailureCode(error),
+                        httpStatus = (error as? ViewingFeaturesException)?.status,
+                    )
+                }
+            }
             // An old batch must not disable a newer profile/terms/period generation.
             disableFeaturesIfCurrent(expected, visibleMessage(error), featureGeneration)
             Result.failure(error)

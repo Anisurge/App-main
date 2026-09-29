@@ -310,6 +310,7 @@ internal fun WrappedAvailabilityDialog(
     coverageStartedAt: String?,
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
+    deliveryStatus: String? = null,
 ) {
     val strings = LocalAppStrings.current.viewing
     PlatformBackHandler(enabled = true, onBack = onDismiss)
@@ -347,6 +348,10 @@ internal fun WrappedAvailabilityDialog(
                                 Spacer(Modifier.height(12.dp))
                                 StoryCaption(strings.coverageSince(it.take(10)), 12f)
                             }
+                        }
+                        deliveryStatus?.let {
+                            Spacer(Modifier.height(18.dp))
+                            Text(it, Modifier.widthIn(max = 620.dp).testTag("wrapped-upload-status"), color = StoryMuted, fontSize = 13.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
                         }
                         Spacer(Modifier.height(30.dp))
                         Button(

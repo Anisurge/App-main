@@ -67,15 +67,7 @@ fun NativeViewingObserver(player: VideoPlayerState, snapshot: WatchPlaybackSnaps
             enabled = service.insightsEnabledFor(captured.scope) && !ViewingProfileContext.state.value.offlineMode,
             scope = ViewingProfileContext.snapshotExpectation(), featureGeneration = service.features.value.generation,
         )
-        fun observation() = NativePlaybackObservation(
-            knownPlaying = player.isPlaying,
-            loaded = player.hasLoadedMedia,
-            paused = player.isPaused, pauseRequested = player.pauseRequested,
-            buffering = player.isBuffering,
-            seeking = latestSeeking || player.seekTarget != null || Clock.System.now().toEpochMilliseconds() - player.lastUserSeekAtMs < 750,
-            remoteCasting = player.isRemoteCasting, hasError = player.error != null,
-            positionSeconds = player.position, playbackSpeed = player.playbackSpeed,
-        )
+        fun observation() = nativePlaybackObservation(player, latestSeeking, Clock.System.now().toEpochMilliseconds())
         val foreground = combine(lifecycle.currentStateFlow, AppLockController.needsUnlock) { state, locked ->
             state.isAtLeast(Lifecycle.State.RESUMED) && !locked
         }
@@ -100,6 +92,19 @@ fun NativeViewingObserver(player: VideoPlayerState, snapshot: WatchPlaybackSnaps
         )
     }
 }
+
+internal fun nativePlaybackObservation(player: VideoPlayerState, seeking: Boolean, nowMillis: Long): NativePlaybackObservation = NativePlaybackObservation(
+    knownPlaying = player.isPlaying,
+    loaded = player.hasLoadedMedia,
+    paused = player.isPaused,
+    pauseRequested = player.pauseRequested,
+    buffering = player.isBuffering,
+    seeking = seeking || player.seekTarget != null || nowMillis - player.lastUserSeekAtMs < 750,
+    remoteCasting = player.isRemoteCasting,
+    hasError = player.error != null,
+    positionSeconds = player.position,
+    playbackSpeed = player.playbackSpeed,
+)
 
 /** The observation and its clocks travel together, never reread after a suspended HTTP request. */
 internal data class NativeViewingSample(

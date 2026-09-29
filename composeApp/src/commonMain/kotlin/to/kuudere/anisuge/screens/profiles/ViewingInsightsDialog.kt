@@ -58,6 +58,7 @@ fun ViewingInsightsDialog(
     val strings = LocalAppStrings.current.viewing
     val context by ViewingProfileContext.state.collectAsState()
     val feature by service.features.collectAsState()
+    val uploadStatus by service.viewingUploadStatus.collectAsState()
     val appLocked by AppLockController.needsUnlock.collectAsState()
     val expected = context.toScope()
     val dismissLatest by rememberUpdatedState(onDismiss)
@@ -117,6 +118,7 @@ fun ViewingInsightsDialog(
                 }
             },
             onDismiss = ::dismiss,
+            deliveryStatus = viewingUploadStatusText(uploadStatus?.takeIf { it.scope == expected }, strings),
         )
         return
     }
@@ -149,6 +151,7 @@ private fun ViewingInsightsSession(
     val requestActive = remember(request) { MutableStateFlow(true) }
     val resultState = remember(request) { MutableStateFlow(InsightLoadState(request)) }
     val observed by resultState.collectAsState()
+    val uploadStatus by service.viewingUploadStatus.collectAsState()
 
     DisposableEffect(request) {
         onDispose {
@@ -209,6 +212,7 @@ private fun ViewingInsightsSession(
             coverageStartedAt = loaded.stats?.coverageStartedAt,
             onRetry = { if (requestIsCurrent()) refresh++ },
             onDismiss = onDismiss,
+            deliveryStatus = viewingUploadStatusText(uploadStatus?.takeIf { it.scope == expected }, strings),
         )
         return
     }
@@ -306,6 +310,18 @@ private fun ViewingInsightsSession(
             }
         }
     }
+}
+
+internal fun viewingUploadStatusText(
+    status: com.r3ap3redit.anisurgex.data.services.ViewingUploadStatus?,
+    strings: com.r3ap3redit.anisurgex.i18n.ViewingStrings,
+): String? = when {
+    status == null -> null
+    status.uploading -> strings.wrappedUploading
+    status.failureCode != null -> strings.wrappedUploadFailed(listOfNotNull(status.httpStatus?.toString(), status.failureCode).joinToString(" · "))
+    status.acceptedEvents == 0 -> strings.wrappedUploadNotAccepted
+    (status.acceptedEvents ?: 0) > 0 -> strings.wrappedUploadAccepted
+    else -> null
 }
 
 private data class InsightRequest(val scope: ViewingScope, val featureGeneration: Long, val year: Int, val refresh: Int)
