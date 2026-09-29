@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -278,9 +279,24 @@ class ViewingFeaturesService(
                 _viewingUploadStatus.value = before.copy(uploading = true)
                 uploadAttempt
             }
-            val response = scopedRequest<AcceptedEventsResponse>(HttpMethod.Post, "/insights/events", scope, buildJsonObject {
-                put("events", json.encodeToJsonElement(events))
-            }, noStore = true, insightsGeneration = featureGeneration)
+            val body = buildJsonObject { put("events", json.encodeToJsonElement(events)) }
+            suspend fun send() = scopedRequest<AcceptedEventsResponse>(
+                HttpMethod.Post, "/insights/events", scope, body, noStore = true, insightsGeneration = featureGeneration,
+            )
+            val response = try {
+                send()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (firstFailure: Exception) {
+                if (!retryableViewingUpload(firstFailure)) throw firstFailure
+                // Never retry measured intervals under cached permission or a different policy.
+                // Identical event ids make a lost-success response safe to send once more.
+                delay(500)
+                requireInsightsGate(scope, featureGeneration)
+                refreshFeatures().getOrThrow()
+                requireInsightsGate(scope, featureGeneration)
+                send()
+            }
             requireInsightsGate(scope, featureGeneration)
             require(response.accepted in 0..events.size) { "Invalid viewing event acknowledgement" }
             synchronized(featureLock) {
