@@ -62,7 +62,7 @@ class ViewingFeaturesService(
     private val _insightsUpdates = MutableSharedFlow<ViewingScope>(
         replay = 0, extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
-    /** New measured rows committed for this exact scope; no history or replay across profiles. */
+    /** Confirmed upload for this scope, including a retry after a lost acknowledgement; no cross-profile replay. */
     val insightsUpdates: SharedFlow<ViewingScope> = _insightsUpdates.asSharedFlow()
     private val _viewingUploadStatus = MutableStateFlow<ViewingUploadStatus?>(null)
     val viewingUploadStatus: StateFlow<ViewingUploadStatus?> = _viewingUploadStatus.asStateFlow()
@@ -283,6 +283,7 @@ class ViewingFeaturesService(
             suspend fun send() = scopedRequest<AcceptedEventsResponse>(
                 HttpMethod.Post, "/insights/events", scope, body, noStore = true, insightsGeneration = featureGeneration,
             )
+            var retried = false
             val response = try {
                 send()
             } catch (cancelled: CancellationException) {
@@ -295,6 +296,7 @@ class ViewingFeaturesService(
                 requireInsightsGate(scope, featureGeneration)
                 refreshFeatures().getOrThrow()
                 requireInsightsGate(scope, featureGeneration)
+                retried = true
                 send()
             }
             requireInsightsGate(scope, featureGeneration)
@@ -308,7 +310,7 @@ class ViewingFeaturesService(
                         lastAcceptedAt = if (response.accepted > 0) Clock.System.now().toString() else _viewingUploadStatus.value?.lastAcceptedAt,
                     )
                 }
-                if (response.accepted > 0) _insightsUpdates.tryEmit(scope)
+                if (response.accepted > 0 || retried) _insightsUpdates.tryEmit(scope)
             }
             Result.success(response.accepted)
         } catch (cancelled: CancellationException) {
@@ -320,12 +322,11 @@ class ViewingFeaturesService(
             throw cancelled
         } catch (error: Exception) {
             if (attempt != null) synchronized(featureLock) {
-                if (attempt == uploadAttempt && ViewingProfileContext.isCurrent(expected) && _features.value.generation == featureGeneration) {
+                if (attempt == uploadAttempt && ViewingProfileContext.isCurrent(expected)) {
                     val before = _viewingUploadStatus.value?.takeIf { it.scope == expected } ?: ViewingUploadStatus(expected)
-                    _viewingUploadStatus.value = before.copy(
-                        uploading = false, failureCode = viewingUploadFailureCode(error),
-                        httpStatus = (error as? ViewingFeaturesException)?.status,
-                    )
+                    _viewingUploadStatus.value = if (_features.value.generation == featureGeneration) {
+                        before.copy(uploading = false, failureCode = viewingUploadFailureCode(error), httpStatus = (error as? ViewingFeaturesException)?.status)
+                    } else before.copy(uploading = false)
                 }
             }
             // An old batch must not disable a newer profile/terms/period generation.

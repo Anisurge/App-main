@@ -170,7 +170,7 @@ data class ViewingStrings(
     val wrappedRecordingHint: String = "Play an online episode in Mizuki's native player while insights are enabled, then refresh. Cast, iframe, and offline playback are not recorded.",
     val wrappedUnavailableHeadline: String = "Your recap isn't ready.",
     val wrappedUploading: String = "Sending measured viewing to the server…",
-    val wrappedUploadFailed: (String) -> String = { code -> "The last viewing upload failed ($code). No watch time was added by that request. Check the connection or server error, then play again." },
+    val wrappedUploadFailed: (String) -> String = { code -> "The last viewing upload could not be confirmed ($code). Refresh to check saved totals. If this continues, check the connection or server error before playing again." },
     val wrappedUploadNotAccepted: String = "The server received the last upload but added no new sessions. It may have already received those events or rejected an overlapping interval.",
     val wrappedUploadAccepted: String = "The server accepted measured viewing. Refresh to load the latest totals.",
     val wrappedDistinctTitlesNote: String = "Distinct episodes and anime with recorded playback, not completion counts.",
