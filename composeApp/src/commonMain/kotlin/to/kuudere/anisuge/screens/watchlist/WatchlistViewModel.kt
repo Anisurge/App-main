@@ -30,9 +30,26 @@ data class WatchlistState(
     val isOffline: Boolean = false,
 )
 
-class WatchlistViewModel : ViewModel() {
-    private val watchlistService = AppComponent.watchlistService
-    private val librarySyncService = AppComponent.librarySyncService
+internal fun WatchlistState.browseQueryKey(): List<Any?> = listOf(
+    normalizeLibraryFolder(selectedFolder), searchQuery, sort, selectedGenres.sorted(), format, status,
+)
+
+internal fun WatchlistState.withStatusChange(animeId: String, folder: String): WatchlistState {
+    if (items.none { it.activeId == animeId }) return this
+    val nextFolder = normalizeLibraryFolder(folder)
+    val currentFolder = normalizeLibraryFolder(selectedFolder)
+    if (nextFolder == "REMOVE" || (currentFolder != "ALL" && currentFolder != nextFolder)) {
+        val remaining = items.filterNot { it.activeId == animeId }
+        val removed = items.size - remaining.size
+        return copy(items = remaining, currentOffset = (currentOffset - removed).coerceAtLeast(0), total = (total - removed).coerceAtLeast(0))
+    }
+    return copy(items = items.map { if (it.activeId == animeId) it.copy(folder = nextFolder) else it })
+}
+
+class WatchlistViewModel(
+    private val watchlistService: com.r3ap3redit.anisurgex.data.services.WatchlistService = AppComponent.watchlistService,
+    private val librarySyncService: com.r3ap3redit.anisurgex.data.services.LibrarySyncService = AppComponent.librarySyncService,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WatchlistState())
     val uiState: StateFlow<WatchlistState> = _uiState.asStateFlow()
@@ -42,7 +59,18 @@ class WatchlistViewModel : ViewModel() {
     private var requestJob: kotlinx.coroutines.Job? = null
     private fun current() = expected != null && com.r3ap3redit.anisurgex.data.services.ViewingProfileContext.isCurrent(expected)
 
-    init { if (current()) fetchWatchlist() }
+    init {
+        viewModelScope.launch {
+            watchlistService.statusChanges.collect { change ->
+                if (current() && change.scope == expected) applyStatusChange(change.animeId, change.folder)
+            }
+        }
+        if (current()) fetchWatchlist()
+    }
+
+    private fun applyStatusChange(animeId: String, folder: String) {
+        _uiState.update { it.withStatusChange(animeId, folder) }
+    }
 
     fun refresh() {
         if (!current()) return
@@ -55,6 +83,7 @@ class WatchlistViewModel : ViewModel() {
     }
 
     fun onFolderChange(folder: String) {
+        if (normalizeLibraryFolder(_uiState.value.selectedFolder) == normalizeLibraryFolder(folder)) return
         _uiState.update { it.copy(selectedFolder = folder, items = emptyList(), currentOffset = 0, total = 0) }
         fetchWatchlist()
     }
@@ -181,7 +210,7 @@ class WatchlistViewModel : ViewModel() {
                         base.copy(folder = e.displayFolder)
                     }
                     _uiState.update { it.copy(
-                        items = if (append) it.items + mapped else mapped,
+                        items = (if (append) it.items + mapped else mapped).filter { anime -> anime.activeId.isNotBlank() }.distinctBy { anime -> anime.activeId },
                         isLoading = false,
                         isPaginating = false,
                         isOffline = false,
@@ -213,17 +242,7 @@ class WatchlistViewModel : ViewModel() {
                 expected = expected,
             )
             if (!current()) return@launch
-            if (response != null) {
-                val currentFolder = _uiState.value.selectedFolder
-                if (currentFolder != "All" && currentFolder != "All lists" && currentFolder != newFolder) {
-                    _uiState.update { state -> state.copy(items = state.items.filter { it.activeId != animeId && it.id != animeId }) }
-                } else {
-                    _uiState.update { state ->
-                        val updatedItems = state.items.map { if (it.activeId == animeId || it.id == animeId) it.copy(folder = newFolder) else it }
-                        state.copy(items = updatedItems)
-                    }
-                }
-            }
+            if (response != null && response.success != false) applyStatusChange(animeId, newFolder)
             _uiState.update { it.copy(isUpdating = false) }
         }
     }

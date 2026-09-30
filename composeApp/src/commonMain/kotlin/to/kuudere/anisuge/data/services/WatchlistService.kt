@@ -12,16 +12,23 @@ import io.ktor.http.ContentType
 import io.ktor.http.isSuccess
 import io.ktor.http.contentType
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.requireViewingScope
 import com.r3ap3redit.anisurgex.data.models.WatchlistResponse
 import com.r3ap3redit.anisurgex.data.models.WatchlistUpdateResponse
+
+data class WatchlistStatusChange(val scope: ViewingScope, val animeId: String, val folder: String)
 
 class WatchlistService(
     private val sessionStore: SessionStore,
     private val httpClient: HttpClient,
     private val autoTrackingSyncService: AutoTrackingSyncService? = null,
 ) {
+    private val _statusChanges = MutableSharedFlow<WatchlistStatusChange>(extraBufferCapacity = 64)
+    val statusChanges = _statusChanges.asSharedFlow()
+
     suspend fun getWatchlist(
         limit: Int = 20,
         offset: Int = 0,
@@ -114,6 +121,9 @@ class WatchlistService(
             if (response.status.value in 200..299) {
                 val result = response.body<WatchlistUpdateResponse>()
                 if (!AnisurgeApi.isCurrentScope(expected, stored)) return null
+                if (result.success != false && expected != null) {
+                    _statusChanges.emit(WatchlistStatusChange(expected, animeId, normalizedFolder))
+                }
                 if (!suppressTrackerSync && AnisurgeApi.isCurrentScope(expected, stored, primaryOnly = true)) {
                     autoTrackingSyncService?.enqueueUpsert(
                         animeId = animeId,
@@ -150,6 +160,7 @@ class WatchlistService(
             }
             if (!AnisurgeApi.isCurrentScope(expected, stored)) return false
             val success = response.status.value in 200..299
+            if (success && expected != null) _statusChanges.emit(WatchlistStatusChange(expected, animeId, "REMOVE"))
             if (success && !suppressTrackerSync && AnisurgeApi.isCurrentScope(expected, stored, primaryOnly = true)) {
                 autoTrackingSyncService?.enqueueDelete(animeId, malId, anilistId, expected)
             }

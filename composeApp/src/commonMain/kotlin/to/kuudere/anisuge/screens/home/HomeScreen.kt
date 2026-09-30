@@ -9,6 +9,8 @@ import com.r3ap3redit.anisurgex.screens.announcements.AnnouncementsUiState
 import androidx.compose.material.icons.outlined.Person
 import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
 import com.r3ap3redit.anisurgex.screens.profiles.ProfilePortrait
+import com.r3ap3redit.anisurgex.ui.rememberBrowseTabStateHolder
+import com.r3ap3redit.anisurgex.ui.ApplyBrowseRouteRequest
 import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
 
@@ -312,6 +314,7 @@ fun HomeScreen(
     val liveChatState by liveChatViewModel.uiState.collectAsState()
     val profileContext by com.r3ap3redit.anisurgex.data.services.ViewingProfileContext.state.collectAsState()
     val primaryProfile = profileContext.isPrimary && !profileContext.locked
+    val tabStateHolder = rememberBrowseTabStateHolder(profileContext.scopeKey)
     val chatUnreadCount = if (primaryProfile) liveChatState.unreadCount else 0
 
     // Chat WS for unread badge — delay so first home paint is not competing with chat.
@@ -351,7 +354,7 @@ fun HomeScreen(
     }
     // Deep links that re-navigate to home?tab=… / settingsTab=… must switch tabs even when
     // Home is already in the back stack (launchSingleTop updates args, not initial remember).
-    LaunchedEffect(startOnDownloads, startTab, startSettingsTab) {
+    ApplyBrowseRouteRequest(listOf(startOnDownloads.toString(), startTab, startSettingsTab?.toString())) {
         val target = when {
             startOnDownloads -> AnisugTab.Downloads
             !startTab.isNullOrBlank() ->
@@ -526,32 +529,34 @@ fun HomeScreen(
                                 },
                                 label = "desktop_tab",
                             ) { tab ->
-                                TabContent(
-                                    tab = tab,
-                                    homeState = homeState,
-                                    homeViewModel = homeViewModel,
-                                    searchViewModel = searchViewModel,
-                                    watchlistViewModel = watchlistViewModel,
-                                    scheduleViewModel = scheduleViewModel,
-                                    settingsViewModel = settingsViewModel,
-                                    onAnimeClick = onAnimeClick,
-                                    onWatchClick = onWatchClick,
-                                    onWatchOffline = onWatchOffline,
-                                    onLogout = { showLogoutConfirm = true },
-                                    onViewContinueWatchingMore = onViewContinueWatchingMore,
-                                    onWatchlistClick = { showWatchlistFor = it },
-                                    onViewLatestEpisodesMore = onViewLatestEpisodesMore,
-                                    onViewNewOnAppMore = onViewNewOnAppMore,
-                                    onSearchLatest = {
-                                        searchViewModel.onSortChange("Latest")
-                                        searchViewModel.search()
-                                        selectTab(AnisugTab.Search)
-                                    },
-                                    onExit = onExit,
-                                    onOpenLayoutEditor = onOpenLayoutEditor,
-                                    initialSettingsTab = initialSettingsTab,
-                                    onHomeScrollOffsetChange = { homeScrollPx = it },
-                                )
+                                tabStateHolder.SaveableStateProvider(tab.name) {
+                                    TabContent(
+                                        tab = tab,
+                                        homeState = homeState,
+                                        homeViewModel = homeViewModel,
+                                        searchViewModel = searchViewModel,
+                                        watchlistViewModel = watchlistViewModel,
+                                        scheduleViewModel = scheduleViewModel,
+                                        settingsViewModel = settingsViewModel,
+                                        onAnimeClick = onAnimeClick,
+                                        onWatchClick = onWatchClick,
+                                        onWatchOffline = onWatchOffline,
+                                        onLogout = { showLogoutConfirm = true },
+                                        onViewContinueWatchingMore = onViewContinueWatchingMore,
+                                        onWatchlistClick = { showWatchlistFor = it },
+                                        onViewLatestEpisodesMore = onViewLatestEpisodesMore,
+                                        onViewNewOnAppMore = onViewNewOnAppMore,
+                                        onSearchLatest = {
+                                            searchViewModel.onSortChange("Latest")
+                                            searchViewModel.search()
+                                            selectTab(AnisugTab.Search)
+                                        },
+                                        onExit = onExit,
+                                        onOpenLayoutEditor = onOpenLayoutEditor,
+                                        initialSettingsTab = initialSettingsTab,
+                                        onHomeScrollOffsetChange = { homeScrollPx = it },
+                                    )
+                                }
                             }
                         }
                     }
@@ -673,32 +678,34 @@ fun HomeScreen(
                             },
                             label = "mobile_tab",
                         ) { tab ->
-                            TabContent(
-                                tab = tab,
-                                homeState = homeState,
-                                homeViewModel = homeViewModel,
-                                searchViewModel = searchViewModel,
-                                watchlistViewModel = watchlistViewModel,
-                                scheduleViewModel = scheduleViewModel,
-                                settingsViewModel = settingsViewModel,
-                                onAnimeClick = onAnimeClick,
-                                onWatchClick = onWatchClick,
-                                onWatchOffline = onWatchOffline,
-                                onLogout = { showLogoutConfirm = true },
-                                onViewContinueWatchingMore = onViewContinueWatchingMore,
-                                onWatchlistClick = { showWatchlistFor = it },
-                                onViewLatestEpisodesMore = onViewLatestEpisodesMore,
-                                onViewNewOnAppMore = onViewNewOnAppMore,
-                                onSearchLatest = {
-                                    searchViewModel.onSortChange("Latest")
-                                    searchViewModel.search()
-                                    selectTab(AnisugTab.Search)
-                                },
-                                onExit = onExit,
-                                onOpenLayoutEditor = onOpenLayoutEditor,
-                                initialSettingsTab = initialSettingsTab,
-                                onHomeScrollOffsetChange = { homeScrollPx = it },
-                            )
+                            tabStateHolder.SaveableStateProvider(tab.name) {
+                                TabContent(
+                                    tab = tab,
+                                    homeState = homeState,
+                                    homeViewModel = homeViewModel,
+                                    searchViewModel = searchViewModel,
+                                    watchlistViewModel = watchlistViewModel,
+                                    scheduleViewModel = scheduleViewModel,
+                                    settingsViewModel = settingsViewModel,
+                                    onAnimeClick = onAnimeClick,
+                                    onWatchClick = onWatchClick,
+                                    onWatchOffline = onWatchOffline,
+                                    onLogout = { showLogoutConfirm = true },
+                                    onViewContinueWatchingMore = onViewContinueWatchingMore,
+                                    onWatchlistClick = { showWatchlistFor = it },
+                                    onViewLatestEpisodesMore = onViewLatestEpisodesMore,
+                                    onViewNewOnAppMore = onViewNewOnAppMore,
+                                    onSearchLatest = {
+                                        searchViewModel.onSortChange("Latest")
+                                        searchViewModel.search()
+                                        selectTab(AnisugTab.Search)
+                                    },
+                                    onExit = onExit,
+                                    onOpenLayoutEditor = onOpenLayoutEditor,
+                                    initialSettingsTab = initialSettingsTab,
+                                    onHomeScrollOffsetChange = { homeScrollPx = it },
+                                )
+                            }
                         }
                     }
 

@@ -378,7 +378,11 @@ class ViewingFeaturesService(
                     sessionStore.verifiedOfflineProfiles.restoreAfterTransportFailure(session, origin, error, expectedGeneration)
                 if (!restored) {
                     if (error is ViewingFeaturesException) sessionStore.verifiedOfflineProfiles.clear()
-                    ViewingProfileContext.failClosed(visibleMessage(error), expectedGeneration)
+                    ViewingProfileContext.failClosed(
+                        visibleMessage(error), expectedGeneration,
+                        authRequired = error is ViewingFeaturesException &&
+                            (error.status == 401 || error.code in setOf("SESSION_REVOKED", "AUTH_REQUIRED")),
+                    )
                 }
                 throw error
             }
@@ -409,8 +413,14 @@ class ViewingFeaturesService(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            if (error is ViewingFeaturesException && (error.status == 401 || error.code in setOf("PROFILE_CHANGED", "PROFILE_LOCKED", "PROFILE_REQUIRED", "PROFILE_UNAVAILABLE", "SESSION_REVOKED"))) {
-                ViewingProfileContext.failClosed(visibleMessage(error), scope.generation)
+            if (error is ViewingFeaturesException && (error.status == 401 || error.code in setOf("PROFILE_CHANGED", "PROFILE_REQUIRED", "PROFILE_UNAVAILABLE", "SESSION_REVOKED"))) {
+                // PROFILE_LOCKED is deliberately absent: a locked session is the normal
+                // pre-selection state — /profiles still answers and the picker unlocks it,
+                // so failing closed here would dead-end every locked family device.
+                ViewingProfileContext.failClosed(
+                    visibleMessage(error), scope.generation,
+                    authRequired = error.status == 401 || error.code in setOf("SESSION_REVOKED", "AUTH_REQUIRED"),
+                )
                 disableFeaturesIfCurrent(scope, visibleMessage(error))
             }
             throw error

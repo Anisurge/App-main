@@ -54,6 +54,8 @@ import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.AnimeCard
 import com.r3ap3redit.anisurgex.ui.OfflineState
+import com.r3ap3redit.anisurgex.ui.rememberBrowseGridState
+import androidx.compose.ui.platform.testTag
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -67,6 +69,7 @@ fun WatchlistScreen(
         initial = false
     )
     val selectedList = normalizeLibraryFolder(state.selectedFolder)
+    val listState = rememberBrowseGridState(state.browseQueryKey())
     var searchQuery by remember { mutableStateOf(state.searchQuery) }
     var showFilterSheet by remember { mutableStateOf(false) }
 
@@ -106,11 +109,9 @@ fun WatchlistScreen(
         val showOffline = state.isOffline && state.items.isEmpty()
 
         if (showOffline) {
-            OfflineState(onRetry = { viewModel.onFolderChange(state.selectedFolder) }, isLoading = state.isLoading)
+            OfflineState(onRetry = viewModel::refresh, isLoading = state.isLoading)
         } else {
-            val listState = rememberLazyGridState()
-
-            val endReached by remember {
+            val endReached by remember(listState) {
                 derivedStateOf {
                     val lastVisibleItem = listState.layoutInfo.visibleItemsInfo.lastOrNull()
                     lastVisibleItem?.index != 0 && lastVisibleItem?.index == listState.layoutInfo.totalItemsCount - 1
@@ -134,7 +135,7 @@ fun WatchlistScreen(
                 ),
                 horizontalArrangement = Arrangement.spacedBy(itemSpacing),
                 verticalArrangement = Arrangement.spacedBy(itemSpacing),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().testTag("watchlist-results")
             ) {
                 // 0. Page title
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -201,7 +202,7 @@ fun WatchlistScreen(
                     var hasAnyItems = false
 
                     if (showAll) {
-                        items(state.items) {
+                        items(state.items, key = { it.activeId }) {
                             AnimeCard(
                                 item = it,
                                 modifier = Modifier.animateItem(),
@@ -216,7 +217,7 @@ fun WatchlistScreen(
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 WatchlistSectionHeader("Watching", currentList.size)
                             }
-                            items(currentList) {
+                            items(currentList, key = { it.activeId }) {
                                 AnimeCard(
                                     item = it,
                                     modifier = Modifier.animateItem(),
@@ -231,7 +232,7 @@ fun WatchlistScreen(
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 WatchlistSectionHeader("On Hold", onHoldList.size)
                             }
-                            items(onHoldList) {
+                            items(onHoldList, key = { it.activeId }) {
                                 AnimeCard(
                                     item = it,
                                     modifier = Modifier.animateItem(),
@@ -246,7 +247,7 @@ fun WatchlistScreen(
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 WatchlistSectionHeader("Plan To Watch", planningList.size)
                             }
-                            items(planningList) {
+                            items(planningList, key = { it.activeId }) {
                                 AnimeCard(
                                     item = it,
                                     modifier = Modifier.animateItem(),
@@ -261,7 +262,7 @@ fun WatchlistScreen(
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 WatchlistSectionHeader("Dropped", droppedList.size)
                             }
-                            items(droppedList) {
+                            items(droppedList, key = { it.activeId }) {
                                 AnimeCard(
                                     item = it,
                                     modifier = Modifier.animateItem(),
@@ -276,7 +277,7 @@ fun WatchlistScreen(
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 WatchlistSectionHeader("Completed", completedList.size)
                             }
-                            items(completedList) {
+                            items(completedList, key = { it.activeId }) {
                                 AnimeCard(
                                     item = it,
                                     modifier = Modifier.animateItem(),
@@ -1032,7 +1033,7 @@ private val libraryFolderTabs = listOf(
     LibraryFolderTab("DROPPED", "Dropped", Icons.Default.Cancel),
 )
 
-private fun normalizeLibraryFolder(folder: String): String =
+internal fun normalizeLibraryFolder(folder: String): String =
     when (folder.trim().uppercase().replace('-', '_').replace(' ', '_')) {
         "", "ALL", "ALL_LISTS" -> "ALL"
         "CURRENT" -> "WATCHING"

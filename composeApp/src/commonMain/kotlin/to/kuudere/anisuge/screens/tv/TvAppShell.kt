@@ -47,6 +47,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.r3ap3redit.anisurgex.ui.ApplyBrowseRouteRequest
+import com.r3ap3redit.anisurgex.ui.rememberBrowseTabStateHolder
+import com.r3ap3redit.anisurgex.data.services.ViewingProfileContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -113,8 +117,10 @@ fun TvAppShell(
     val searchState by searchViewModel.uiState.collectAsState()
     val watchlistState by watchlistViewModel.uiState.collectAsState()
 
-    var currentTab by remember { mutableStateOf(TvTab.Home) }
-    var query by remember { mutableStateOf(searchState.keyword) }
+    val profileContext by ViewingProfileContext.state.collectAsState()
+    val tabStateHolder = rememberBrowseTabStateHolder(profileContext.scopeKey)
+    var currentTab by rememberSaveable { mutableStateOf(TvTab.Home) }
+    var query by rememberSaveable { mutableStateOf(searchState.keyword) }
 
     val homeRailFocus = remember { FocusRequester() }
     val searchRailFocus = remember { FocusRequester() }
@@ -126,11 +132,10 @@ fun TvAppShell(
     LaunchedEffect(Unit) {
         // Start on rail; content takes over once data is ready (see TvHomeTab).
         runCatching { homeRailFocus.requestFocus() }
-        homeViewModel.refresh(force = true)
+    }
+    ApplyBrowseRouteRequest(listOf(profileContext.scopeKey)) {
         homeViewModel.refreshContinueWatching()
-        watchlistViewModel.refresh()
-        scheduleViewModel.refresh()
-        scheduleViewModel.refreshWatchlist()
+        scheduleViewModel.ensureLoaded()
     }
 
     // Search / Schedule / Watchlist: content entry is always mounted — park focus there on tab switch.
@@ -199,53 +204,55 @@ fun TvAppShell(
             Box(
                 modifier = Modifier.fillMaxSize(),
             ) {
-                when (currentTab) {
-                    TvTab.Home -> TvHomeTab(
-                        state = homeState,
-                        contentFocus = contentFocus,
-                        railFocus = homeRailFocus,
-                        onAnimeClick = onAnimeClick,
-                        onWatchClick = onWatchClick,
-                        onViewContinueWatchingMore = onViewContinueWatchingMore,
-                        onViewLatestEpisodesMore = onViewLatestEpisodesMore,
-                        onViewNewOnAppMore = onViewNewOnAppMore,
-                    )
-
-                    TvTab.Search -> TvSearchTab(
-                        query = query,
-                        onQueryChange = { value ->
-                            query = value
-                            searchViewModel.onKeywordChange(value)
-                        },
-                        state = searchState,
-                        contentFocus = contentFocus,
-                        railFocus = searchRailFocus,
-                        onSearch = { searchViewModel.search() },
-                        onLoadMore = { searchViewModel.search(loadMore = true) },
-                        onGenreToggle = { genre -> searchViewModel.onGenreToggle(genre) },
-                        onClearGenres = { searchViewModel.clearGenres() },
-                        onAnimeClick = onAnimeClick,
-                    )
-
-                    TvTab.Schedule -> {
-                        // Pass contentFocus into day chips — do NOT wrap in a focusable Box
-                        // (that trapped the remote and left schedule controls unfocusable).
-                        ScheduleScreen(
-                            viewModel = scheduleViewModel,
-                            onAnimeClick = onAnimeClick,
-                            onExit = { currentTab = TvTab.Home },
-                            useLegacyUi = false,
+                tabStateHolder.SaveableStateProvider(currentTab.name) {
+                    when (currentTab) {
+                        TvTab.Home -> TvHomeTab(
+                            state = homeState,
                             contentFocus = contentFocus,
+                            railFocus = homeRailFocus,
+                            onAnimeClick = onAnimeClick,
+                            onWatchClick = onWatchClick,
+                            onViewContinueWatchingMore = onViewContinueWatchingMore,
+                            onViewLatestEpisodesMore = onViewLatestEpisodesMore,
+                            onViewNewOnAppMore = onViewNewOnAppMore,
+                        )
+
+                        TvTab.Search -> TvSearchTab(
+                            query = query,
+                            onQueryChange = { value ->
+                                query = value
+                                searchViewModel.onKeywordChange(value)
+                            },
+                            state = searchState,
+                            contentFocus = contentFocus,
+                            railFocus = searchRailFocus,
+                            onSearch = { searchViewModel.search() },
+                            onLoadMore = { searchViewModel.search(loadMore = true) },
+                            onGenreToggle = { genre -> searchViewModel.onGenreToggle(genre) },
+                            onClearGenres = { searchViewModel.clearGenres() },
+                            onAnimeClick = onAnimeClick,
+                        )
+
+                        TvTab.Schedule -> {
+                            // Pass contentFocus into day chips — do NOT wrap in a focusable Box
+                            // (that trapped the remote and left schedule controls unfocusable).
+                            ScheduleScreen(
+                                viewModel = scheduleViewModel,
+                                onAnimeClick = onAnimeClick,
+                                onExit = { currentTab = TvTab.Home },
+                                useLegacyUi = false,
+                                contentFocus = contentFocus,
+                            )
+                        }
+
+                        TvTab.Watchlist -> TvWatchlistTab(
+                            state = watchlistState,
+                            contentFocus = contentFocus,
+                            railFocus = watchlistRailFocus,
+                            onFolderSelected = { watchlistViewModel.onFolderChange(it) },
+                            onAnimeClick = onAnimeClick,
                         )
                     }
-
-                    TvTab.Watchlist -> TvWatchlistTab(
-                        state = watchlistState,
-                        contentFocus = contentFocus,
-                        railFocus = watchlistRailFocus,
-                        onFolderSelected = { watchlistViewModel.onFolderChange(it) },
-                        onAnimeClick = onAnimeClick,
-                    )
                 }
             }
         }

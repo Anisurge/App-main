@@ -137,20 +137,8 @@ import com.r3ap3redit.anisurgex.i18n.AppLocale
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.i18n.LocalPreferRomajiAnimeTitles
 import com.r3ap3redit.anisurgex.i18n.appStringsFor
-import com.r3ap3redit.anisurgex.data.services.ViewingProfileContext
-import com.r3ap3redit.anisurgex.screens.profiles.FamilyProfilesDialog
 import com.r3ap3redit.anisurgex.screens.profiles.ViewingInsightsDialog
-import com.r3ap3redit.anisurgex.screens.profiles.ViewingHubBar
-import com.r3ap3redit.anisurgex.screens.profiles.ViewingRuntime
-import com.r3ap3redit.anisurgex.screens.profiles.ViewingAccessGate
-import com.r3ap3redit.anisurgex.screens.profiles.ProfileContentGate
 import com.r3ap3redit.anisurgex.screens.profiles.HandoffReceiver
-import com.r3ap3redit.anisurgex.screens.profiles.OfflineViewingScreen
-import com.r3ap3redit.anisurgex.screens.profiles.ProfilePickerScreen
-import com.r3ap3redit.anisurgex.screens.profiles.ProfileLaunchDecision
-import com.r3ap3redit.anisurgex.screens.profiles.ProfileLaunchState
-import com.r3ap3redit.anisurgex.screens.profiles.profileLaunchDecision
-import com.r3ap3redit.anisurgex.screens.profiles.profileLaunchKey
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.cancel
 
@@ -339,44 +327,8 @@ fun App(
     SideEffect { applyUiStyleMetrics(AppUiStyle.fromId(uiStyleId)) }
     AnisugTheme(themeId = AppThemeId.fromId(themeId)) {
         val navController = rememberNavController()
-        ViewingRuntime()
-        val viewingContext by ViewingProfileContext.state.collectAsState()
         val viewingFeatureState by AppComponent.viewingFeaturesService.features.collectAsState()
-        val viewingScope = remember(viewingContext.generation) { ViewingProfileContext.snapshotExpectation() }
-        val viewingReady = viewingScope != null
-        val profileLaunchSnapshot by ProfileLaunchState.state.collectAsState()
-        val launchKey = profileLaunchKey(viewingContext)
-        val launchDecision = profileLaunchDecision(viewingContext, profileLaunchSnapshot)
-        val profileChoiceReady = launchDecision == ProfileLaunchDecision.Ready
-        val showProfilePicker = launchDecision == ProfileLaunchDecision.PickProfile
-        var showProfileManagement by remember(launchKey) { mutableStateOf(false) }
-        var showInsights by remember(launchKey) { mutableStateOf(false) }
-
-        fun openProfilePicker() {
-            showInsights = false
-            ProfileLaunchState.requestPicker(profileLaunchKey(ViewingProfileContext.state.value))
-        }
-
-        LaunchedEffect(launchKey, launchDecision) {
-            when (val decision = launchDecision) {
-                ProfileLaunchDecision.PickProfile -> ProfileLaunchState.requestPicker(launchKey)
-                ProfileLaunchDecision.CompleteSoleProfile -> ProfileLaunchState.completeSoleProfile(launchKey)
-                is ProfileLaunchDecision.SelectSoleProfile -> {
-                    if (ProfileLaunchState.beginAutomaticSelection(launchKey, decision.profileId)) {
-                        // The request outlives this composition's transition to its loading state.
-                        AppComponent.appScope.launch {
-                            var selected = false
-                            try {
-                                selected = AppComponent.viewingFeaturesService.selectProfile(decision.profileId).isSuccess
-                            } finally {
-                                ProfileLaunchState.finishAutomaticSelection(launchKey, decision.profileId, selected)
-                            }
-                        }
-                    }
-                }
-                else -> Unit
-            }
-        }
+        var showInsights by remember { mutableStateOf(false) }
         val splashVm = remember {
             SplashViewModel(
                 AppComponent.authService,
@@ -386,7 +338,7 @@ fun App(
             )
         }
         val authVm = remember { AuthViewModel(AppComponent.authService, AppComponent.settingsStore) }
-        val homeVm = remember(viewingContext.generation) {
+        val homeVm = remember {
             HomeViewModel(
                 AppComponent.homeService,
                 AppComponent.authService,
@@ -398,10 +350,10 @@ fun App(
             )
         }
         DisposableEffect(homeVm) { onDispose { homeVm.dispose() } }
-        val searchVm = remember(viewingContext.generation) {
+        val searchVm = remember {
             SearchViewModel(AppComponent.searchService, AppComponent.settingsStore)
         }
-        val infoVm = remember(viewingContext.generation) {
+        val infoVm = remember {
             AnimeInfoViewModel(
                 AppComponent.infoService,
                 AppComponent.watchlistService,
@@ -410,7 +362,7 @@ fun App(
                 AppComponent.settingsStore,
             )
         }
-        val watchVm = remember(viewingContext.generation) {
+        val watchVm = remember {
             WatchViewModel(
                 AppComponent.infoService,
                 AppComponent.homeService,
@@ -425,12 +377,12 @@ fun App(
                 AppComponent.trackingService,
             )
         }
-        val watchlistVm = remember(viewingContext.generation) { WatchlistViewModel() }
+        val watchlistVm = remember { WatchlistViewModel() }
         DisposableEffect(watchlistVm) { onDispose { watchlistVm.clear(); watchlistVm.viewModelScope.cancel() } }
-        val scheduleVm = remember(viewingContext.generation) {
+        val scheduleVm = remember {
             ScheduleViewModel(AppComponent.scheduleService, AppComponent.watchlistService)
         }
-        val settingsVm = remember(viewingContext.generation) {
+        val settingsVm = remember {
             SettingsViewModel(
                 AppComponent.settingsService,
                 AppComponent.settingsStore,
@@ -454,7 +406,7 @@ fun App(
         val latestVm = remember { LatestViewModel(AppComponent.latestService) }
         val newOnAppVm = remember { NewOnAppViewModel(AppComponent.newOnAppService) }
         val updateVm = remember { UpdateViewModel(AppComponent.updateService) }
-        val liveChatVm = remember(viewingContext.generation) {
+        val liveChatVm = remember {
             LiveChatViewModel(
                 AppComponent.chatService,
                 AppComponent.authService,
@@ -462,7 +414,7 @@ fun App(
                 AppComponent.stickerService,
             )
         }
-        val announcementsVm = remember(viewingContext.generation) {
+        val announcementsVm = remember {
             AnnouncementsViewModel(
                 AppComponent.announcementService,
                 AppComponent.chatService,
@@ -473,9 +425,9 @@ fun App(
                 AppComponent.watchlistService,
             )
         }
-        val gamesVm = remember(viewingContext.generation) { GamesViewModel() }
-        val aiChatVm = remember(viewingContext.generation) { AiChatViewModel() }
-        val w2gVm = remember(viewingContext.generation) {
+        val gamesVm = remember { GamesViewModel() }
+        val aiChatVm = remember { AiChatViewModel() }
+        val w2gVm = remember {
             W2gViewModel(
                 AppComponent.sessionStore,
                 AppComponent.w2gRoomService,
@@ -496,22 +448,6 @@ fun App(
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentNavRoute = navBackStackEntry?.destination?.route.orEmpty()
         val isWatchScreen = currentNavRoute.startsWith("watch/")
-        val profileProtectedRoute = currentNavRoute.isNotBlank() &&
-            currentNavRoute != Screen.Auth.route && currentNavRoute != Screen.Splash.route &&
-            !currentNavRoute.startsWith("update") && !currentNavRoute.startsWith("whats-new")
-        val primaryOnlyRoute = currentNavRoute in setOf(
-            Screen.LiveChat.route, Screen.Announcements.route, Screen.Games.route,
-            Screen.AiChat.route, Screen.HomeLayout.route, Screen.Latest.route, Screen.NewOnApp.route,
-        ) || currentNavRoute.startsWith("w2g")
-        val profileNavigationBlocked = !profileChoiceReady || showProfileManagement || !viewingReady
-        val protectedContentReady = profileChoiceReady && !showProfileManagement && viewingReady &&
-            (!primaryOnlyRoute || viewingContext.isPrimary) &&
-            (!viewingContext.offlineMode || isWatchScreen)
-
-        // Keep NavHost/its graph alive, but never mount a Home/Watch subtree behind the picker.
-        val protectedDestination: @Composable (@Composable () -> Unit) -> Unit = { content ->
-            if (protectedContentReady) content()
-        }
 
         val desktopForwardStack = remember { NavigationForwardStack<String>() }
         val navigatingHistory = remember { mutableStateOf(false) }
@@ -524,7 +460,6 @@ fun App(
         }
 
         fun popWithHistory(): Boolean {
-            if (profileNavigationBlocked) return false
             if (navController.previousBackStackEntry == null) return false
             val entry = navController.currentBackStackEntry
             val route = entry?.destination?.route
@@ -565,7 +500,7 @@ fun App(
         val notificationReminderMinutes by AppComponent.settingsStore.notificationReminderMinutesFlow.collectAsState(
             initial = 0
         )
-        val currentUserProfile = (authState as? SessionCheckResult.Valid)?.user?.takeIf { viewingContext.isPrimary }
+        val currentUserProfile = (authState as? SessionCheckResult.Valid)?.user
         val announcementsState by announcementsVm.uiState.collectAsState()
         val notificationUnreadCount = announcementsState.announcements.count { !it.read } +
             announcementsState.animeReleases.count { !it.isRead } +
@@ -573,14 +508,11 @@ fun App(
 
         LaunchedEffect(
             authState is SessionCheckResult.Valid,
-            viewingContext.generation,
-            profileChoiceReady,
-            showProfileManagement,
             notificationsEnabled,
             notificationsNewEpisodes,
             notificationReminderMinutes,
         ) {
-            if (authState is SessionCheckResult.Valid && !profileNavigationBlocked && viewingContext.isPrimary && !viewingContext.offlineMode) {
+            if (authState is SessionCheckResult.Valid) {
                 // Defer non-critical work so first home frame is not fighting chat/FCM/watchlist.
                 kotlinx.coroutines.delay(900)
                 if (notificationsEnabled) {
@@ -600,7 +532,7 @@ fun App(
                 scheduleVm.refreshWatchlist()
             } else {
                 com.r3ap3redit.anisurgex.platform.stopNotificationListenerService()
-                if (!profileNavigationBlocked && !viewingContext.offlineMode) scheduleVm.refreshWatchlist()
+                scheduleVm.refreshWatchlist()
             }
         }
 
@@ -616,7 +548,7 @@ fun App(
             }
         }
 
-        LaunchedEffect(authState, profileChoiceReady, viewingContext.generation) {
+        LaunchedEffect(authState) {
             if (authState is SessionCheckResult.NoSession || authState is SessionCheckResult.Expired) {
                 val current = navController.currentDestination?.route
                 if (current != null &&
@@ -626,7 +558,7 @@ fun App(
                 ) {
                     navigateToAuthOnLogout()
                 }
-            } else if (authState is SessionCheckResult.Valid && !profileNavigationBlocked && viewingContext.isPrimary) {
+            } else if (authState is SessionCheckResult.Valid) {
                 announcementsVm.refreshStatus()
             }
         }
@@ -643,45 +575,12 @@ fun App(
         var homeBackAction by remember { mutableStateOf<(() -> Boolean)?>(null) }
         var homeForwardAction by remember { mutableStateOf<(() -> Boolean)?>(null) }
         var notificationDialog by remember { mutableStateOf<NotificationLaunch?>(null) }
-        var previousViewingScopeKey by remember(launchKey) { mutableStateOf<String?>(null) }
-        var handledViewingGeneration by remember(launchKey) { mutableStateOf<Long?>(null) }
-        LaunchedEffect(viewingContext.generation, profileChoiceReady, showProfileManagement) {
-            if (profileNavigationBlocked) {
-                showInsights = false
-                notificationDialog = null
-                showExitConfirm = false
-                desktopForwardStack.clear()
-            }
-            val next = viewingContext.scopeKey
-            val previous = previousViewingScopeKey
-            // beginProfileChange temporarily drops the scope. Do not consume a pending intent
-            // or reset its destination during that transient lock; settle navigation on success.
-            if (profileChoiceReady && !showProfileManagement && next != null) {
-                if (next != previous) {
-                    desktopForwardStack.clear()
-                    if (previous != null && navController.currentDestination != null && profileProtectedRoute) {
-                        navController.navigate(Screen.Home().route) {
-                            popUpTo(navController.graph.startDestinationId) { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    }
-                    previousViewingScopeKey = next
-                }
-            }
-            handledViewingGeneration = if (profileNavigationBlocked) null else viewingContext.generation
-        }
-        val profileNavigationSettled = profileChoiceReady && !showProfileManagement && viewingReady &&
-            handledViewingGeneration == viewingContext.generation
-
         val handleDesktopNavigation by rememberUpdatedState<(DesktopMouseNav) -> Unit> { action ->
             val route = navController.currentDestination?.route.orEmpty()
             when {
                 showExitConfirm -> if (action == DesktopMouseNav.Back) showExitConfirm = false
                 notificationDialog != null -> if (action == DesktopMouseNav.Back) notificationDialog = null
                 AppLockController.needsUnlock.value -> Unit
-                profileNavigationBlocked -> {
-                    if (action == DesktopMouseNav.Back && !showProfileManagement) backDispatcher.dispatch()
-                }
                 route == Screen.Splash.route || route == Screen.Auth.route ||
                     route.startsWith("update") || route.startsWith("whats-new") -> Unit
                 action == DesktopMouseNav.Back -> {
@@ -726,7 +625,6 @@ fun App(
         }
 
         val handleChatAction: (String) -> Unit = handleChatAction@{ raw ->
-            if (!ProfileLaunchState.allowsContent() || showProfileManagement) return@handleChatAction
             val deeplink = raw.trim()
             val normalized = when {
                 deeplink.startsWith("anisurge://", ignoreCase = true) &&
@@ -761,7 +659,7 @@ fun App(
                 (currentRoute.startsWith("home") || currentRoute == Screen.Auth.route)
 
         val onHomeRoute = currentRoute?.startsWith("home") == true
-        PlatformBackHandler(enabled = onHomeRoute && !showExitConfirm && !profileNavigationBlocked) {
+        PlatformBackHandler(enabled = onHomeRoute && !showExitConfirm) {
             if (homeBackAction?.invoke() == true) return@PlatformBackHandler
             if (isAtRoot) showExitConfirm = true
         }
@@ -783,18 +681,14 @@ fun App(
         }
 
         val pendingDeepLink by PendingDeepLinkHolder.pending.collectAsState()
-        LaunchedEffect(pendingDeepLink?.id, profileNavigationSettled, currentNavRoute, authState, viewingContext.generation) {
+        LaunchedEffect(pendingDeepLink?.id, currentNavRoute, authState) {
             val launch = pendingDeepLink ?: return@LaunchedEffect
-            if (!profileNavigationSettled || !profileProtectedRoute || viewingContext.offlineMode ||
-                authState !is SessionCheckResult.Valid) return@LaunchedEffect
-            val expected = ViewingProfileContext.snapshotExpectation() ?: return@LaunchedEffect
+            if (authState !is SessionCheckResult.Valid) return@LaunchedEffect
 
-            // Keep the process-owned intent pending through both choice and scope invalidation.
             // App-lock remains an independent overlay and need not discard or delay the intent.
             if (AppComponent.settingsStore.getAppLockEnabled()) {
                 AppLockController.ensureLockedForNewProcess()
             }
-            if (!ProfileLaunchState.allowsContent() || !ViewingProfileContext.isCurrent(expected)) return@LaunchedEffect
 
             val target = resolveDeepLink(launch)
             deepLinkLog("profile/nav ready route=$currentNavRoute → apply type=${launch.type} resolved=$target")
@@ -808,10 +702,9 @@ fun App(
             PendingDeepLinkHolder.clear(launch.id)
         }
 
-        LaunchedEffect(pendingStandalonePlay, profileNavigationSettled, currentNavRoute, authState, viewingContext.generation) {
+        LaunchedEffect(pendingStandalonePlay, currentNavRoute, authState) {
             val play = pendingStandalonePlay ?: return@LaunchedEffect
-            if (!profileNavigationSettled || !profileProtectedRoute || viewingContext.offlineMode ||
-                authState !is SessionCheckResult.Valid || !ProfileLaunchState.allowsContent()) return@LaunchedEffect
+            if (authState !is SessionCheckResult.Valid) return@LaunchedEffect
             val dest = Screen.Watch(
                 animeId = "ext-standalone-${play.sourceId}",
                 episodeNumber = play.episodeNumber,
@@ -847,7 +740,7 @@ fun App(
                     LockScreenOrientation(landscape = isAndroidTvPlatform)
                 }
 
-                if (showExitConfirm && !profileNavigationBlocked) {
+                if (showExitConfirm) {
                     ConfirmDialog(
                         title = appStrings.exitApp,
                         message = appStrings.exitAppMessage,
@@ -860,7 +753,7 @@ fun App(
                     )
                 }
 
-                notificationDialog?.takeIf { profileNavigationSettled }?.let { launch ->
+                notificationDialog?.let { launch ->
                     val openUrl = launch.actionUrl?.takeIf { it.startsWith("http", ignoreCase = true) }
                         ?: launch.mediaUrl?.takeIf { it.startsWith("http", ignoreCase = true) }
                     val mediaLabel = when (launch.mediaType?.lowercase()) {

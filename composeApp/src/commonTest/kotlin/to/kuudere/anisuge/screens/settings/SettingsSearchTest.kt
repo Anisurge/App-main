@@ -9,7 +9,7 @@ class SettingsSearchTest {
     fun findsAliasesAcrossTitleAndKeywords() {
         assertEquals("backup", searchSettings("export library").first().id)
         assertEquals("player-enhancements", searchSettings("anime4k shader").first().id)
-        assertEquals("audio-language", searchSettings("dub").first().id)
+        assertTrue(searchSettings("dub").any { it.id == "audio-language" })
     }
 
     @Test

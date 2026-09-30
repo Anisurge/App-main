@@ -49,6 +49,7 @@ data class ViewingStrings(
     val cancel: String = "Cancel",
     val close: String = "Close",
     val retry: String = "Retry",
+    val signInAgain: String = "Sign in again",
     val done: String = "Done",
     val delete: String = "Delete",
     val edit: String = "Edit",

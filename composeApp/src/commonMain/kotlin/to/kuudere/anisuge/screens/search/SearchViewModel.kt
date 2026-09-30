@@ -35,6 +35,11 @@ data class SearchUiState(
     val includeHentai: Boolean = false,
 )
 
+internal fun SearchUiState.browseQueryKey(): List<Any?> = listOf(
+    keyword, selectedGenres.sorted(), selectedSeason, selectedYear, selectedType,
+    selectedStatus, selectedSort, selectedCountry, includeHentai,
+)
+
 class SearchViewModel(
     private val searchService: SearchService,
     private val settingsStore: SettingsStore,

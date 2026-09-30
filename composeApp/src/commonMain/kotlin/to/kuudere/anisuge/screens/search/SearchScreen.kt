@@ -58,6 +58,8 @@ import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.AnimeCard
 import com.r3ap3redit.anisurgex.ui.OfflineState
+import com.r3ap3redit.anisurgex.ui.rememberBrowseGridState
+import androidx.compose.ui.platform.testTag
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -69,23 +71,8 @@ fun SearchScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val strings = LocalAppStrings.current
-    val scrollState = rememberLazyGridState()
+    val scrollState = rememberBrowseGridState(state.browseQueryKey())
     var showFilterSheet by remember { mutableStateOf(false) }
-
-    // Scroll to top when filters change
-    val filterEpoch = listOf(
-        state.keyword,
-        state.selectedGenres,
-        state.selectedSeason,
-        state.selectedYear,
-        state.selectedType,
-        state.selectedStatus,
-        state.selectedSort,
-        state.selectedCountry,
-    )
-    LaunchedEffect(filterEpoch) {
-        scrollState.scrollToItem(0)
-    }
 
     // Infinite-scroll collector
     LaunchedEffect(scrollState) {
@@ -124,7 +111,7 @@ fun SearchScreen(
                 LazyVerticalGrid(
                     columns = columns,
                     state = scrollState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().testTag("search-results"),
                     contentPadding = PaddingValues(
                         start = hPadding,
                         end = hPadding,
