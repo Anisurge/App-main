@@ -2,7 +2,6 @@ package com.r3ap3redit.anisurgex.data.services
 
 /** Process-local delivery status, never watch history or authorization. */
 data class ViewingUploadStatus(
-    val scope: ViewingScope,
     val uploading: Boolean = false,
     val acceptedEvents: Int? = null,
     val lastAcceptedAt: String? = null,

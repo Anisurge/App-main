@@ -32,8 +32,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.put
 import kotlin.time.TimeSource
 
 class ViewingFeaturesException(
@@ -198,7 +205,7 @@ class ViewingFeaturesService(
     }
 
     suspend fun getInsights(year: Int): Result<ViewingInsights> = result {
-        if (featureCheckIsStale() || _features.value.viewingInsightsEnabled.not() && featureCheckIsStale()) refreshFeatures().getOrThrow()
+        if (featureCheckIsStale()) refreshFeatures().getOrThrow()
         val featureGeneration = synchronized(featureLock) { _features.value.generation }
         requireInsightsGate(featureGeneration)
         try {
@@ -272,7 +279,7 @@ class ViewingFeaturesService(
             }
             if (!response.status.isSuccess()) {
                 val payload = try { json.parseToJsonElement(text) as? JsonObject } catch (_: Exception) { null }
-                val textField: (String) -> String? = { name -> (payload?.get(name) as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull }
+                val textField: (String) -> String? = { name -> (payload?.get(name) as? JsonPrimitive)?.contentOrNull }
                 val code = textField("code") ?: textField("error") ?: "HTTP_${response.status.value}"
                 val message = textField("message") ?: textField("error") ?: "Viewing request failed (${response.status.value})"
                 throw ViewingFeaturesException(code.take(120), message.take(500), response.status.value)
@@ -340,13 +347,13 @@ internal fun decodeInsightsFeature(payload: JsonObject, now: Instant): ViewingFe
     )
     fun booleanField(name: String): Boolean? {
         val value = feature[name] ?: return null
-        if (value !is kotlinx.serialization.json.JsonPrimitive || value.isString) malformed(name)
+        if (value !is JsonPrimitive || value.isString) malformed(name)
         return value.booleanOrNull ?: malformed(name)
     }
     fun textField(name: String, nullable: Boolean = false): String? {
         val value = feature[name] ?: return null
-        if (value == kotlinx.serialization.json.JsonNull && nullable) return null
-        if (value !is kotlinx.serialization.json.JsonPrimitive || !value.isString) malformed(name)
+        if (value == JsonNull && nullable) return null
+        if (value !is JsonPrimitive || !value.isString) malformed(name)
         return value.content
     }
     val flag = booleanField("enabled") ?: malformed("enabled")
@@ -387,7 +394,3 @@ internal fun nextInsightsFeatureGeneration(before: ViewingFeatureState, after: V
 @Serializable private data class HandoffResponse(val handoff: PlaybackHandoff)
 @Serializable private data class InboxResponse(val handoffs: List<PlaybackHandoff>)
 @Serializable private data class AcceptedEventsResponse(val accepted: Int)
-
-private fun kotlinx.serialization.json.JsonObjectBuilder.put(key: String, element: kotlinx.serialization.json.JsonElement?) {
-    if (element != null) put(key, element as kotlinx.serialization.json.JsonElement)
-}
