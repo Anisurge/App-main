@@ -58,7 +58,7 @@ class SearchService(
             if (includeAdult) parameter("include_adult", true)
             if (stored != null) applyProjectRAuth(stored)
         }
-        response.body<SearchResponse>()
+        return response.body<SearchResponse>()
     }
 
     suspend fun searchFacets(

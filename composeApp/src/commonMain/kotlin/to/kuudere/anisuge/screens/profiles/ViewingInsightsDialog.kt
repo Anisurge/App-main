@@ -30,8 +30,6 @@ import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.ViewingFeatureState
 import com.r3ap3redit.anisurgex.data.models.ViewingInsights
 import com.r3ap3redit.anisurgex.data.services.ViewingFeaturesService
-import com.r3ap3redit.anisurgex.data.services.ViewingProfileContext
-import com.r3ap3redit.anisurgex.data.services.ViewingScope
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.platform.AppLockController
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
@@ -56,20 +54,17 @@ fun ViewingInsightsDialog(
     service: ViewingFeaturesService = AppComponent.viewingFeaturesService,
 ) {
     val strings = LocalAppStrings.current.viewing
-    val context by ViewingProfileContext.state.collectAsState()
     val feature by service.features.collectAsState()
     val uploadStatus by service.viewingUploadStatus.collectAsState()
     val appLocked by AppLockController.needsUnlock.collectAsState()
-    val expected = context.toScope()
     val dismissLatest by rememberUpdatedState(onDismiss)
-    var gateClosed by remember(service, expected, feature.generation) { mutableStateOf(false) }
-    var retry by remember(service, expected, feature.generation) { mutableStateOf(0) }
-    var retrying by remember(service, expected, feature.generation) { mutableStateOf(false) }
+    var gateClosed by remember(service, feature.generation) { mutableStateOf(false) }
+    var retry by remember(service, feature.generation) { mutableStateOf(0) }
+    var retrying by remember(service, feature.generation) { mutableStateOf(false) }
     var closed by remember { mutableStateOf(false) }
-    val ownerCurrent = !closed && !appLocked && !context.offlineMode && expected != null &&
-        ViewingProfileContext.isCurrent(expected)
-    val enabled = ownerCurrent && !gateClosed && expected != null &&
-        feature.viewingInsightsEnabled && service.insightsEnabledFor(expected) &&
+    val ownerCurrent = !closed && !appLocked
+    val enabled = ownerCurrent && !gateClosed &&
+        feature.viewingInsightsEnabled && service.insightsEnabledFor() &&
         service.features.value.generation == feature.generation
     fun dismiss() {
         closed = true
@@ -77,11 +72,11 @@ fun ViewingInsightsDialog(
     }
 
     // Expiry and the service's freshness lease still apply while the story (or native saver) is open.
-    LaunchedEffect(service, expected, feature.generation) {
-        if (expected == null || !feature.viewingInsightsEnabled) return@LaunchedEffect
+    LaunchedEffect(service, feature.generation) {
+        if (!feature.viewingInsightsEnabled) return@LaunchedEffect
         val end = runCatching { Instant.parse(feature.viewingInsightsEndsAt.orEmpty()) }.getOrNull()
         while (isActive) {
-            if (!service.insightsEnabledFor(expected) || service.features.value.generation != feature.generation) {
+            if (!service.insightsEnabledFor() || service.features.value.generation != feature.generation) {
                 gateClosed = true
                 return@LaunchedEffect
             }
@@ -89,19 +84,19 @@ fun ViewingInsightsDialog(
             delay(untilEnd.coerceIn(1L, 1_000L))
         }
     }
-    LaunchedEffect(service, expected, feature.generation, retry) {
-        if (retry == 0 || expected == null || !ownerCurrent ||
-            !ViewingProfileContext.isCurrent(expected) || AppLockController.needsUnlock.value ||
+    LaunchedEffect(service, feature.generation, retry) {
+        if (retry == 0 || !ownerCurrent ||
+            AppLockController.needsUnlock.value ||
             service.features.value.generation != feature.generation) return@LaunchedEffect
         try {
             service.refreshFeatures()
-            if (ViewingProfileContext.isCurrent(expected) && service.insightsEnabledFor(expected)) gateClosed = false
+            if (service.insightsEnabledFor()) gateClosed = false
         } finally {
             retrying = false
         }
     }
     LaunchedEffect(ownerCurrent) { if (!ownerCurrent && !closed) dismissLatest() }
-    if (!ownerCurrent || expected == null) return
+    if (!ownerCurrent) return
 
     if (!enabled) {
         // Fail closed without turning an expired or failed report into a zero-filled recap.
@@ -110,30 +105,27 @@ fun ViewingInsightsDialog(
             error = if (feature.error != null) strings.viewingError else strings.insightsDisabled,
             coverageStartedAt = null,
             onRetry = {
-                if (!retrying && !feature.loading && !closed && ViewingProfileContext.isCurrent(expected) &&
-                    !ViewingProfileContext.state.value.offlineMode && !AppLockController.needsUnlock.value &&
+                if (!retrying && !feature.loading && !closed && !AppLockController.needsUnlock.value &&
                     service.features.value.generation == feature.generation) {
                     retrying = true
                     retry++
                 }
             },
             onDismiss = ::dismiss,
-            deliveryStatus = viewingUploadStatusText(uploadStatus?.takeIf { it.scope == expected }, strings),
+            deliveryStatus = viewingUploadStatusText(uploadStatus, strings),
         )
         return
     }
 
-    // Remove all private state before rendering a different profile or terms/period generation.
-    key(service, expected, feature.generation) {
-        ViewingInsightsSession(expected, feature, context.activeProfile?.name.orEmpty(), ::dismiss, service)
+    // Remove all private state before rendering a new terms/period generation.
+    key(service, feature.generation) {
+        ViewingInsightsSession(feature, ::dismiss, service)
     }
 }
 
 @Composable
 private fun ViewingInsightsSession(
-    expected: ViewingScope,
     feature: ViewingFeatureState,
-    wrappedProfileName: String,
     onDismiss: () -> Unit,
     service: ViewingFeaturesService,
 ) {
@@ -145,8 +137,8 @@ private fun ViewingInsightsSession(
     }
     var year by remember { mutableStateOf(currentYear) }
     var refresh by remember { mutableStateOf(0) }
-    val request = remember(expected, feature.generation, year, refresh) {
-        InsightRequest(expected, feature.generation, year, refresh)
+    val request = remember(feature.generation, year, refresh) {
+        InsightRequest(feature.generation, year, refresh)
     }
     val requestActive = remember(request) { MutableStateFlow(true) }
     val resultState = remember(request) { MutableStateFlow(InsightLoadState(request)) }
@@ -160,8 +152,7 @@ private fun ViewingInsightsSession(
         }
     }
     fun requestIsCurrent(): Boolean = requestActive.value && year == request.year && refresh == request.refresh &&
-        !AppLockController.needsUnlock.value && !ViewingProfileContext.state.value.offlineMode &&
-        ViewingProfileContext.isCurrent(request.scope) && service.insightsEnabledFor(request.scope) &&
+        !AppLockController.needsUnlock.value && service.insightsEnabledFor() &&
         service.features.value.generation == request.featureGeneration
 
     fun recapIsCurrent(data: ViewingInsights): Boolean {
@@ -175,16 +166,14 @@ private fun ViewingInsightsSession(
         val current = resultState.value
         if (requestIsCurrent() && (current.stats?.watchSeconds ?: 0.0) <= 0.0) refresh++
     })
-    LaunchedEffect(service, expected, feature.generation) {
-        service.insightsUpdates.collect { scope ->
-            if (scope == expected) refreshAfterDelivery()
-        }
+    LaunchedEffect(service, feature.generation) {
+        service.insightsUpdates.collect { refreshAfterDelivery() }
     }
 
     // Keep this effect mounted in BOTH views. Opening/closing the story must not restart the request.
     LaunchedEffect(request) {
         if (!requestIsCurrent()) return@LaunchedEffect
-        val result = service.getInsights(request.year, request.scope)
+        val result = service.getInsights(request.year)
         currentCoroutineContext().ensureActive()
         if (!requestIsCurrent()) {
             resultState.value = InsightLoadState(request, loading = false)
@@ -212,14 +201,13 @@ private fun ViewingInsightsSession(
             coverageStartedAt = loaded.stats?.coverageStartedAt,
             onRetry = { if (requestIsCurrent()) refresh++ },
             onDismiss = onDismiss,
-            deliveryStatus = viewingUploadStatusText(uploadStatus?.takeIf { it.scope == expected }, strings),
+            deliveryStatus = viewingUploadStatusText(uploadStatus, strings),
         )
         return
     }
     if (recapData != null) {
         WrappedStoryDialog(
             data = recapData,
-            profileName = wrappedProfileName,
             onDismiss = onDismiss,
             onSaveCard = { bitmap ->
                 currentCoroutineContext().ensureActive()
@@ -253,7 +241,6 @@ private fun ViewingInsightsSession(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(strings.wrappedTitle, Modifier.semantics { heading() }, color = MizukiUi.LabelPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.7).sp)
-                        Text(wrappedProfileName, color = MizukiUi.LabelSecondary, fontSize = 13.sp)
                     }
                     IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Outlined.Close, contentDescription = strings.close, tint = MizukiUi.LabelSecondary)
@@ -324,7 +311,7 @@ internal fun viewingUploadStatusText(
     else -> null
 }
 
-private data class InsightRequest(val scope: ViewingScope, val featureGeneration: Long, val year: Int, val refresh: Int)
+private data class InsightRequest(val featureGeneration: Long, val year: Int, val refresh: Int)
 
 private data class InsightLoadState(
     val request: InsightRequest,

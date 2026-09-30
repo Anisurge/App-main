@@ -1,11 +1,9 @@
 package com.r3ap3redit.anisurgex.screens.watch
 
 import com.r3ap3redit.anisurgex.data.models.SendPlaybackHandoffRequest
-import com.r3ap3redit.anisurgex.data.services.ViewingScope
 
 /** Ownership and catalog metadata captured by a playback surface, never looked up at disposal. */
 data class WatchPlaybackSnapshot(
-    val scope: ViewingScope,
     val ownerKey: String,
     val playbackGeneration: Int,
     val routeAnimeId: String,
@@ -23,8 +21,8 @@ data class WatchPlaybackSnapshot(
     val episodeId: String get() = "ep-$episodeNumber"
     val isOnlineCatalog: Boolean get() = !offline && !standalone && episodeNumber > 0 && isCatalogIdentifier(animeId)
 
-    fun matchesPlayback(scope: ViewingScope?, generation: Int, animeId: String, episode: Int): Boolean =
-        this.scope == scope && playbackGeneration == generation && routeAnimeId == animeId && episodeNumber == episode
+    fun matchesPlayback(generation: Int, animeId: String, episode: Int): Boolean =
+        playbackGeneration == generation && routeAnimeId == animeId && episodeNumber == episode
 
     /** Only the actual observed position is accepted; no continue maxima, wall-clock estimates or media URLs. */
     fun handoffRequest(

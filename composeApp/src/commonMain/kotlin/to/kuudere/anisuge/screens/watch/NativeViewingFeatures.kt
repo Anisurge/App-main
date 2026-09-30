@@ -28,7 +28,6 @@ import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.HandoffDevice
 import com.r3ap3redit.anisurgex.data.models.ViewingEvent
 import com.r3ap3redit.anisurgex.data.services.ViewingFeaturesException
-import com.r3ap3redit.anisurgex.data.services.ViewingProfileContext
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.platform.AppLockController
 import com.r3ap3redit.anisurgex.platform.randomInstallUuid
@@ -51,21 +50,19 @@ import kotlin.time.TimeSource
 fun NativeViewingObserver(player: VideoPlayerState, snapshot: WatchPlaybackSnapshot?, viewModel: WatchViewModel, seeking: Boolean) {
     val service = AppComponent.viewingFeaturesService
     val feature by service.features.collectAsState()
-    val context by ViewingProfileContext.state.collectAsState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val latestSeeking by rememberUpdatedState(seeking)
-    val enabled = snapshot != null && snapshot.isOnlineCatalog && !context.offlineMode && service.insightsEnabledFor(snapshot.scope)
+    val enabled = snapshot != null && snapshot.isOnlineCatalog && service.insightsEnabledFor()
     LaunchedEffect(player, snapshot, enabled, feature.generation, lifecycle, viewModel) {
         val captured = snapshot ?: return@LaunchedEffect
         if (!enabled) return@LaunchedEffect
         val recorder = WatchTimeRecorder(WatchTimeIdentity(
-            captured.scope, captured.playbackGeneration, feature.generation, randomInstallUuid(),
+            captured.ownerKey, captured.playbackGeneration, feature.generation, randomInstallUuid(),
             captured.animeId, captured.episodeId, captured.title, captured.genres,
         ), ::randomInstallUuid)
         val started = TimeSource.Monotonic.markNow()
         fun permission() = WatchTimePermission(
-            enabled = service.insightsEnabledFor(captured.scope) && !ViewingProfileContext.state.value.offlineMode,
-            scope = ViewingProfileContext.snapshotExpectation(), featureGeneration = service.features.value.generation,
+            enabled = service.insightsEnabledFor(), featureGeneration = service.features.value.generation,
         )
         fun observation() = nativePlaybackObservation(player, latestSeeking, Clock.System.now().toEpochMilliseconds())
         val foreground = combine(lifecycle.currentStateFlow, AppLockController.needsUnlock) { state, locked ->
@@ -81,12 +78,12 @@ fun NativeViewingObserver(player: VideoPlayerState, snapshot: WatchPlaybackSnaps
             ),
             permission = ::permission,
             isCurrentPlayback = { viewModel.isCurrentPlayback(captured) },
-            submit = { events -> service.submitViewingEvents(events, captured.scope, expectedFeatureGeneration = recorder.identity.featureGeneration) },
+            submit = { events -> service.submitViewingEvents(events, expectedFeatureGeneration = recorder.identity.featureGeneration) },
             onFinish = { pending ->
-                // Only already observed intervals survive disposal; the service rechecks their
-                // captured profile/policy before dispatch. Retries keep the same event ids.
+                // Only already observed intervals survive disposal; the service rechecks the
+                // policy before dispatch. Retries keep the same event ids.
                 AppComponent.appScope.launch {
-                    service.submitViewingEvents(pending, captured.scope, expectedFeatureGeneration = recorder.identity.featureGeneration)
+                    service.submitViewingEvents(pending, expectedFeatureGeneration = recorder.identity.featureGeneration)
                 }
             },
         )
@@ -172,10 +169,9 @@ internal suspend fun collectNativeViewingSession(
 
 @Composable
 fun HandoffSenderDialog(player: VideoPlayerState, snapshot: WatchPlaybackSnapshot, onDismiss: () -> Unit) {
-    val context by ViewingProfileContext.state.collectAsState()
     val appLocked by AppLockController.needsUnlock.collectAsState()
     val snapshotAtOpen = remember { snapshot }
-    if (snapshot != snapshotAtOpen || !ViewingProfileContext.isCurrent(snapshot.scope) || context.offlineMode || appLocked) {
+    if (snapshot != snapshotAtOpen || appLocked) {
         LaunchedEffect(Unit) { onDismiss() }
         return
     }
@@ -191,8 +187,7 @@ private fun HandoffSenderSession(player: VideoPlayerState, snapshot: WatchPlayba
     var mounted by remember { mutableStateOf(true) }
     DisposableEffect(Unit) { onDispose { mounted = false } }
     fun dismiss() { mounted = false; onDismiss() }
-    fun current() = mounted && ViewingProfileContext.isCurrent(snapshot.scope) &&
-        !ViewingProfileContext.state.value.offlineMode && !AppLockController.needsUnlock.value
+    fun current() = mounted && !AppLockController.needsUnlock.value
 
     val requestIds = remember(snapshot) { mutableMapOf<String, String>() }
     val handoffPosition = remember(snapshot) { player.position }
@@ -204,17 +199,17 @@ private fun HandoffSenderSession(player: VideoPlayerState, snapshot: WatchPlayba
     }
     var state by remember { mutableStateOf(HandoffSenderUiState(loading = unavailable == null, error = unavailable, terminal = unavailable != null)) }
     var refresh by remember { mutableStateOf(0) }
-    LaunchedEffect(snapshot.scope, refresh) {
+    LaunchedEffect(refresh) {
         if (unavailable != null || state.terminal || state.sentDevice != null || !current()) return@LaunchedEffect
         state = state.copy(loading = true, error = null, failedDevice = null)
-        val heartbeat = service.heartbeat(snapshot.scope)
+        val heartbeat = service.heartbeat()
         if (!isActive || !current()) return@LaunchedEffect
-        val result = if (heartbeat.isSuccess) service.getDevices(snapshot.scope)
+        val result = if (heartbeat.isSuccess) service.getDevices()
             else Result.failure(heartbeat.exceptionOrNull()!!)
         if (!isActive || !current()) return@LaunchedEffect
         state = result.fold(
             onSuccess = { state.copy(loading = false, devices = it.filter { device ->
-                device.available && !device.current && device.profileId == snapshot.scope.profileId
+                device.available && !device.current
             }) },
             onFailure = { state.copy(loading = false, devices = emptyList(), error = strings.handoffDevicesLoadFailed) },
         )
@@ -231,7 +226,7 @@ private fun HandoffSenderSession(player: VideoPlayerState, snapshot: WatchPlayba
         state = state.copy(sendingTo = device.id, error = null, failedDevice = null)
         scope.launch {
             try {
-                val result = service.sendHandoff(request, snapshot.scope)
+                val result = service.sendHandoff(request)
                 if (!isActive || !current()) return@launch
                 state = result.fold(
                     onSuccess = { state.copy(sentDevice = device) },
@@ -294,7 +289,7 @@ internal fun HandoffSenderPresentation(
                     HandoffNotice(strings.handoffSentTo(sentDevice.deviceName), icon = Icons.Rounded.CheckCircle)
                     Text(strings.handoffConfirmOnDevice)
                 } else {
-                    Text(strings.handoffSameProfileHint)
+                    Text(strings.handoffDeviceHint)
                     if (state.loading) {
                         Text(strings.loading, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                         LinearProgressIndicator(Modifier.fillMaxWidth(), color = MizukiUi.Blue, trackColor = MizukiUi.SurfaceInteractive)

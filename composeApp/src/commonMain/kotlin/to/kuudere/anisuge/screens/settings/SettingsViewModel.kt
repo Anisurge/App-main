@@ -383,7 +383,7 @@ class SettingsViewModel(
 
     init {
         // Seed from current session so Settings never flashes a spinner when we already know the user.
-        when (val existing = authService.authState.value.takeIf { com.r3ap3redit.anisurgex.data.services.ViewingProfileContext.isPrimary() }) {
+        when (val existing = authService.authState.value) {
             is SessionCheckResult.Valid -> {
                 val user = existing.user
                 if (user != null) {
@@ -406,7 +406,7 @@ class SettingsViewModel(
 
         viewModelScope.launch {
             authService.authState.collect { result ->
-                if (result is SessionCheckResult.Valid && com.r3ap3redit.anisurgex.data.services.ViewingProfileContext.isPrimary()) {
+                if (result is SessionCheckResult.Valid) {
                     val incoming = result.user
                     val previous = _uiState.value.userProfile
                     // Prefer keeping a richer BFF profile over a thin session seed.
@@ -443,7 +443,7 @@ class SettingsViewModel(
             }
         }
 
-        if (com.r3ap3redit.anisurgex.data.services.ViewingProfileContext.isPrimary()) refresh()
+        refresh()
 
         viewModelScope.launch {
             com.r3ap3redit.anisurgex.AppComponent.trackingLinkedFlow.collect {

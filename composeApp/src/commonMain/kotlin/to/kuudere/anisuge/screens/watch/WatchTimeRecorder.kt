@@ -1,13 +1,12 @@
 package com.r3ap3redit.anisurgex.screens.watch
 
 import com.r3ap3redit.anisurgex.data.models.ViewingEvent
-import com.r3ap3redit.anisurgex.data.services.ViewingScope
 import kotlin.math.abs
 import kotlin.math.min
 
 /** Immutable ownership of one native playback observation session. No mutable WatchVM lookup. */
 data class WatchTimeIdentity(
-    val scope: ViewingScope,
+    val ownerKey: String,
     val playbackGeneration: Int,
     val featureGeneration: Long,
     val playbackSessionId: String,
@@ -19,7 +18,6 @@ data class WatchTimeIdentity(
 
 data class WatchTimePermission(
     val enabled: Boolean,
-    val scope: ViewingScope?,
     val featureGeneration: Long,
 )
 
@@ -124,7 +122,7 @@ class WatchTimeRecorder(
 
     private fun validate(permission: WatchTimePermission): Boolean {
         if (terminal) return false
-        if (!permission.enabled || permission.scope != identity.scope || permission.featureGeneration != identity.featureGeneration) {
+        if (!permission.enabled || permission.featureGeneration != identity.featureGeneration) {
             discard()
             return false
         }
