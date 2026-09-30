@@ -691,7 +691,7 @@ fun App(
             }
 
             val target = resolveDeepLink(launch)
-            deepLinkLog("profile/nav ready route=$currentNavRoute → apply type=${launch.type} resolved=$target")
+            deepLinkLog("nav ready route=$currentNavRoute → apply type=${launch.type} resolved=$target")
             applyResolvedDeepLink(
                 target = target,
                 navController = navController,
@@ -1001,13 +1001,11 @@ fun App(
                         popEnterTransition = { smoothModalPopEnter },
                         popExitTransition = { smoothModalPopExit },
                     ) {
-                        protectedDestination {
-                            SearchScreen(
-                                viewModel = searchVm,
-                                onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
-                                onBack = { popWithHistory() }
-                            )
-                        }
+                        SearchScreen(
+                            viewModel = searchVm,
+                            onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
+                            onBack = { popWithHistory() }
+                        )
                     }
 
                     composable(
@@ -1147,7 +1145,6 @@ fun App(
                         popEnterTransition = { smoothHorizontalPopEnter },
                         popExitTransition = { smoothHorizontalPopExit },
                     ) {
-                        protectedDestination {
                             LatestEpisodesScreen(
                                 viewModel = latestVm,
                                 onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
@@ -1163,7 +1160,6 @@ fun App(
                         popEnterTransition = { smoothHorizontalPopEnter },
                         popExitTransition = { smoothHorizontalPopExit },
                     ) {
-                        protectedDestination {
                             NewOnAppScreen(
                                 viewModel = newOnAppVm,
                                 onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
@@ -1179,7 +1175,6 @@ fun App(
                         popEnterTransition = { smoothHorizontalPopEnter },
                         popExitTransition = { smoothHorizontalPopExit },
                     ) {
-                        protectedDestination {
                         ContinueWatchingScreen(
                             viewModel = homeVm,
                             onWatchClick = { id, lang, ep, server, resumeAt ->
@@ -1194,8 +1189,7 @@ fun App(
                                 )
                             },
                             onBack = { popWithHistory() }
-                        )
-                        }
+                    )
                     }
 
                     composable(
@@ -1205,12 +1199,10 @@ fun App(
                         popEnterTransition = { smoothHorizontalPopEnter },
                         popExitTransition = { smoothHorizontalPopExit },
                     ) {
-                        protectedDestination {
                             LayoutEditorScreen(
                                 settingsViewModel = settingsVm,
                                 onBack = { popWithHistory() },
-                            )
-                        }
+                    )
                     }
 
                     composable(
@@ -1220,7 +1212,6 @@ fun App(
                         popEnterTransition = { smoothModalPopEnter },
                         popExitTransition = { smoothModalPopExit },
                     ) {
-                        protectedDestination {
                         LiveChatScreen(
                             viewModel = liveChatVm,
                             onBack = { popWithHistory() },
@@ -1233,8 +1224,7 @@ fun App(
                             announcementUnreadCount = notificationUnreadCount,
                             onAnnouncementsClick = { navController.navigate(Screen.Announcements.route) },
                             onExit = onAppExit,
-                        )
-                        }
+                    )
                     }
 
                     composable(
@@ -1244,7 +1234,6 @@ fun App(
                         popEnterTransition = { smoothHorizontalPopEnter },
                         popExitTransition = { smoothHorizontalPopExit },
                     ) {
-                        protectedDestination {
                         AnnouncementsScreen(
                             viewModel = announcementsVm,
                             onBack = { popWithHistory() },
@@ -1258,7 +1247,7 @@ fun App(
                                 openChatFromNotification(msgId, liveChatVm, navController)
                             },
                         )
-                        }
+                    }
                     }
 
                     composable(
@@ -1268,7 +1257,6 @@ fun App(
                         popEnterTransition = { smoothModalPopEnter },
                         popExitTransition = { smoothModalPopExit },
                     ) {
-                        protectedDestination {
                             GamesScreen(
                                 viewModel = gamesVm,
                                 onBack = { popWithHistory() },
@@ -1276,8 +1264,7 @@ fun App(
                                     settingsVm.startBerryPurchase(uriHandler::openUri)
                                 },
                                 onExit = onAppExit,
-                            )
-                        }
+                    )
                     }
 
                     composable(
@@ -1287,7 +1274,6 @@ fun App(
                         popEnterTransition = { smoothModalPopEnter },
                         popExitTransition = { smoothModalPopExit },
                     ) {
-                        protectedDestination {
                         AiChatScreen(
                             viewModel = aiChatVm,
                             onBack = { popWithHistory() },
@@ -1298,8 +1284,7 @@ fun App(
                             },
                             onAction = handleChatAction,
                             onExit = onAppExit,
-                        )
-                        }
+                    )
                     }
 
                     composable(
@@ -1309,7 +1294,6 @@ fun App(
                         popEnterTransition = { smoothModalPopEnter },
                         popExitTransition = { smoothModalPopExit },
                     ) {
-                        protectedDestination {
                             W2gRoomListScreen(
                                 viewModel = w2gVm,
                                 onRoomClick = { code, hasPassword ->
@@ -1317,8 +1301,7 @@ fun App(
                                 },
                                 onBack = { popWithHistory() },
                                 onExit = onAppExit,
-                            )
-                        }
+                    )
                     }
 
                     composable(
@@ -1328,15 +1311,13 @@ fun App(
                         )
                     ) { backStackEntry ->
                         val inviteCode = backStackEntry.arguments.str("inviteCode") ?: return@composable
-                        protectedDestination {
                             W2gPlayerScreen(
                                 inviteCode = inviteCode,
                                 viewModel = w2gVm,
                                 userId = currentUserProfile?.effectiveId,
                                 onBack = { popWithHistory() },
                                 onExit = onAppExit,
-                            )
-                        }
+                    )
                     }
 
                     composable(
@@ -1381,49 +1362,11 @@ fun App(
                     }
                 }
 
-                // Registered after NavHost; picker/PIN handlers mounted below may handle Back,
-                // but an outstanding required choice must never pop into protected content.
-                PlatformBackHandler(enabled = profileProtectedRoute && profileNavigationBlocked) {}
-                if (profileProtectedRoute && showProfilePicker) {
-                    androidx.compose.runtime.key(launchKey) {
-                        ProfilePickerScreen(
-                            context = viewingContext,
-                            onProfileSelected = {
-                                if (ProfileLaunchState.completeSelection(launchKey)) showProfileManagement = false
-                            },
-                            onManage = { showProfileManagement = true },
-                            onDismiss = if (profileLaunchSnapshot.forContext(viewingContext).completed && viewingReady) {
-                                { ProfileLaunchState.dismissPicker(launchKey) }
-                            } else null,
-                        )
-                    }
-                } else if (profileProtectedRoute && (!profileChoiceReady || !viewingReady ||
-                        (primaryOnlyRoute && !viewingContext.isPrimary))) {
-                    ViewingAccessGate(primaryOnly = primaryOnlyRoute, onProfiles = ::openProfilePicker) {
-                        Box(Modifier.fillMaxSize().background(AppColors.background), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = AppColors.accent)
-                        }
-                    }
-                } else if (profileProtectedRoute && viewingContext.offlineMode && !isWatchScreen) {
-                    OfflineViewingScreen(
-                        onWatchOffline = { id, ep, path, title ->
-                            navController.navigate(Screen.Watch(
-                                animeId = id, episodeNumber = ep, offlinePath = path, offlineTitle = title,
-                                resumeAtSeconds = com.r3ap3redit.anisurgex.data.services.LocalProgressStore.get(id, "ep-$ep")?.currentTime,
-                            ).route) { launchSingleTop = true }
-                        },
-                        onExit = onAppExit,
-                    )
-                }
-                if (profileProtectedRoute && !viewingContext.offlineMode && showProfileManagement) {
-                    FamilyProfilesDialog(onDismiss = { showProfileManagement = false })
-                }
-                if (showInsights && profileNavigationSettled && viewingScope != null) {
+                if (showInsights) {
                     ViewingInsightsDialog(onDismiss = { showInsights = false })
                 }
                 HandoffReceiver(
-                    enabled = profileNavigationSettled && !viewingContext.offlineMode && profileProtectedRoute &&
-                        !showProfilePicker && !showProfileManagement && !showInsights,
+                    enabled = true,
                     onAccept = { handoff ->
                         val episode = handoff.episodeId.removePrefix("ep-").toIntOrNull()
                         if (episode != null && episode > 0) {
@@ -1441,7 +1384,7 @@ fun App(
 
                 // ── Global Level-Up Overlay ──────────────────────────────────
                 val levelUpEvent by LevelUpTrigger.current.collectAsState()
-                levelUpEvent?.takeIf { profileNavigationSettled }?.let { level ->
+                levelUpEvent?.let { level ->
                     LevelUpOverlay(
                         newLevel = level,
                         onDismiss = { LevelUpTrigger.clear() },
