@@ -661,7 +661,7 @@ fun App(
         val onHomeRoute = currentRoute?.startsWith("home") == true
         PlatformBackHandler(enabled = onHomeRoute && !showExitConfirm) {
             if (homeBackAction?.invoke() == true) return@PlatformBackHandler
-            if (isAtRoot) showExitConfirm = true
+            if (isAtRoot && !isDesktopPlatform) showExitConfirm = true
         }
 
         LaunchedEffect(skipSplash) {

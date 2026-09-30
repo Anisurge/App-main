@@ -23,9 +23,13 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DesktopInputBridgeTest {
+    private val isLinux = System.getProperty("os.name").orEmpty().lowercase().contains("linux")
+    private val backButton = if (isLinux) 8 else 4
+    private val forwardButton = if (isLinux) 9 else 5
+
     @Test
     fun sideButtonsMapOncePerPressReleaseClickSequence() = withWindow { window, child ->
-        val actions = listOf(4, 5).flatMap { button ->
+        val actions = listOf(backButton, forwardButton).flatMap { button ->
             listOf(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED)
                 .mapNotNull { id -> desktopMouseNavigation(mouseEvent(child, button, id), window) }
         }
@@ -34,11 +38,16 @@ class DesktopInputBridgeTest {
 
     @Test
     fun ignoresOtherButtonsMotionScrollingAndNonMouseEvents() = withWindow { window, child ->
-        for (button in listOf(MouseEvent.NOBUTTON, MouseEvent.BUTTON1, MouseEvent.BUTTON2, MouseEvent.BUTTON3, 6)) {
+        val ignoredButtons = if (isLinux) {
+            listOf(MouseEvent.NOBUTTON, MouseEvent.BUTTON1, MouseEvent.BUTTON2, MouseEvent.BUTTON3, 4, 5, 6, 7)
+        } else {
+            listOf(MouseEvent.NOBUTTON, MouseEvent.BUTTON1, MouseEvent.BUTTON2, MouseEvent.BUTTON3, 6, 7)
+        }
+        for (button in ignoredButtons) {
             assertNull(desktopMouseNavigation(mouseEvent(child, button), window), "button=$button")
         }
         for (id in listOf(MouseEvent.MOUSE_MOVED, MouseEvent.MOUSE_DRAGGED, MouseEvent.MOUSE_ENTERED, MouseEvent.MOUSE_EXITED)) {
-            assertNull(desktopMouseNavigation(mouseEvent(child, 4, id), window), "id=$id")
+            assertNull(desktopMouseNavigation(mouseEvent(child, backButton, id), window), "id=$id")
         }
         val wheel = MouseWheelEvent(
             child, MouseEvent.MOUSE_WHEEL, 0L, 0, 0, 0, 0, false,
@@ -50,8 +59,8 @@ class DesktopInputBridgeTest {
 
     @Test
     fun acceptsExactTargetWindowAndNestedChildSources() = withWindow { window, child ->
-        assertEquals(DesktopMouseNav.Back, desktopMouseNavigation(mouseEvent(window, 4), window))
-        assertEquals(DesktopMouseNav.Forward, desktopMouseNavigation(mouseEvent(child, 5), window))
+        assertEquals(DesktopMouseNav.Back, desktopMouseNavigation(mouseEvent(window, backButton), window))
+        assertEquals(DesktopMouseNav.Forward, desktopMouseNavigation(mouseEvent(child, forwardButton), window))
     }
 
     @Test
@@ -62,9 +71,9 @@ class DesktopInputBridgeTest {
             val otherChild = Canvas().also { other.add(it) }
             val dialogChild = Canvas().also { dialog.add(it) }
             for (source in listOf(other, otherChild, dialog, dialogChild, Canvas())) {
-                assertNull(desktopMouseNavigation(mouseEvent(source, 4), window))
+                assertNull(desktopMouseNavigation(mouseEvent(source, backButton), window))
             }
-            val nonComponentSource = mouseEvent(window, 4).apply { setSource(Any()) }
+            val nonComponentSource = mouseEvent(window, backButton).apply { setSource(Any()) }
             assertNull(desktopMouseNavigation(nonComponentSource, window))
         } finally {
             dialog.dispose()
@@ -74,7 +83,7 @@ class DesktopInputBridgeTest {
 
     @Test
     fun ignoresConsumedEventsAndInactiveOrDisabledTargets() = withWindow { window, child ->
-        val release = mouseEvent(child, 4)
+        val release = mouseEvent(child, backButton)
         assertEquals(DesktopMouseNav.Back, desktopMouseNavigation(release, window))
 
         window.active = false
@@ -99,17 +108,17 @@ class DesktopInputBridgeTest {
             val disposeAgain = DesktopInputBridge.attach(window) { actions += it }
             assertEquals(initialCount + 1, toolkit.getAWTEventListeners(AWTEvent.MOUSE_EVENT_MASK).size)
 
-            child.dispatchEvent(mouseEvent(child, 4, MouseEvent.MOUSE_PRESSED))
-            child.dispatchEvent(mouseEvent(child, 4))
-            child.dispatchEvent(mouseEvent(child, 4, MouseEvent.MOUSE_CLICKED))
-            child.dispatchEvent(mouseEvent(child, 5))
+            child.dispatchEvent(mouseEvent(child, backButton, MouseEvent.MOUSE_PRESSED))
+            child.dispatchEvent(mouseEvent(child, backButton))
+            child.dispatchEvent(mouseEvent(child, backButton, MouseEvent.MOUSE_CLICKED))
+            child.dispatchEvent(mouseEvent(child, forwardButton))
             assertEquals(listOf(DesktopMouseNav.Back, DesktopMouseNav.Forward), actions)
 
             disposeAgain()
             disposeAgain()
             dispose()
             assertEquals(initialCount, toolkit.getAWTEventListeners(AWTEvent.MOUSE_EVENT_MASK).size)
-            child.dispatchEvent(mouseEvent(child, 4))
+            child.dispatchEvent(mouseEvent(child, backButton))
             assertEquals(listOf(DesktopMouseNav.Back, DesktopMouseNav.Forward), actions)
         } finally {
             dispose()
@@ -128,7 +137,7 @@ class DesktopInputBridgeTest {
         try {
             staleDispose()
             assertEquals(initialCount + 1, toolkit.getAWTEventListeners(AWTEvent.MOUSE_EVENT_MASK).size)
-            child.dispatchEvent(mouseEvent(child, 5))
+            child.dispatchEvent(mouseEvent(child, forwardButton))
             assertEquals(listOf(DesktopMouseNav.Forward), actions)
         } finally {
             dispose()
@@ -145,7 +154,7 @@ class DesktopInputBridgeTest {
             withWindow { window, child ->
                 val dispose = DesktopInputBridge.attach(window)
                 try {
-                    child.dispatchEvent(mouseEvent(child, 4))
+                    child.dispatchEvent(mouseEvent(child, backButton))
                 } finally {
                     dispose()
                 }

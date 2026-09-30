@@ -46,6 +46,7 @@ object DesktopInputBridge {
 }
 
 internal fun desktopMouseNavigation(event: AWTEvent, window: Window): DesktopMouseNav? {
+    if (event is java.awt.event.MouseWheelEvent) return null
     if (event !is MouseEvent || event.id != MouseEvent.MOUSE_RELEASED || event.isConsumed) return null
     if (!window.isActive || !window.isEnabled) return null
 
@@ -53,9 +54,21 @@ internal fun desktopMouseNavigation(event: AWTEvent, window: Window): DesktopMou
     val sourceWindow = source as? Window ?: SwingUtilities.getWindowAncestor(source)
     if (sourceWindow !== window) return null
 
-    return when (event.button) {
-        4 -> DesktopMouseNav.Back
-        5 -> DesktopMouseNav.Forward
-        else -> null
+    val isLinux = System.getProperty("os.name").orEmpty().lowercase().contains("linux")
+    return if (isLinux) {
+        // On Linux / X11: 4=Wheel Up, 5=Wheel Down, 6=Wheel Left, 7=Wheel Right.
+        // Side buttons (thumb back/forward) are 8 and 9.
+        when (event.button) {
+            8 -> DesktopMouseNav.Back
+            9 -> DesktopMouseNav.Forward
+            else -> null
+        }
+    } else {
+        // On Windows: 4=XBUTTON1 (Back), 5=XBUTTON2 (Forward).
+        when (event.button) {
+            4 -> DesktopMouseNav.Back
+            5 -> DesktopMouseNav.Forward
+            else -> null
+        }
     }
 }
