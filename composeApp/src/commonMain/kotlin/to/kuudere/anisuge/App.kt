@@ -865,23 +865,10 @@ fun App(
                             }
                         )
                     ) { backStackEntry ->
-                        protectedDestination {
                         val downloadsArg = backStackEntry.arguments.str("downloads") == "true"
                         val requestedTab = backStackEntry.arguments.str("tab")
                         val requestedSettingsTab = settingsTabFromKey(backStackEntry.arguments.str("settingsTab"))
-                        ViewingAccessGate(onProfiles = ::openProfilePicker) {
                         Column(Modifier.fillMaxSize()) {
-                        if (isAndroidTvPlatform && viewingReady) {
-                            // TV has its own shell without the desktop top bar, so it keeps
-                            // the standalone profile/Wrapped pill row.
-                            ViewingHubBar(
-                                context = viewingContext,
-                                insightsEnabled = viewingScope != null && viewingFeatureState.viewingInsightsEnabled &&
-                                    AppComponent.viewingFeaturesService.insightsEnabledFor(viewingScope),
-                                onProfiles = ::openProfilePicker,
-                                onInsights = { showInsights = true },
-                            )
-                        }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                         if (isAndroidTvPlatform) {
                             TvAppShell(
@@ -1000,15 +987,9 @@ fun App(
                                 onHomeBackActionChange = { homeBackAction = it },
                                 onHomeForwardActionChange = { homeForwardAction = it },
                                 onHomeNavigation = { desktopForwardStack.clear() },
-                                activeViewingProfile = viewingContext.activeProfile,
-                                onSwitchProfile = ::openProfilePicker,
-                                insightsEntryEnabled = viewingScope != null && viewingFeatureState.viewingInsightsEnabled &&
-                                    AppComponent.viewingFeaturesService.insightsEnabledFor(viewingScope),
+                                insightsEntryEnabled = viewingFeatureState.viewingInsightsEnabled,
                                 onOpenInsights = { showInsights = true },
                             )
-                        }
-                        }
-                        }
                         }
                         }
                     }
@@ -1050,9 +1031,7 @@ fun App(
                                 scaleOut(targetScale = 0.95f, animationSpec = tween(220, easing = FastOutLinearInEasing))
                         },
                     ) { backStackEntry ->
-                        protectedDestination {
                         val animeId = backStackEntry.arguments.str("animeId") ?: ""
-                        ProfileContentGate(animeId, onBack = { popWithHistory() }) {
                         AnimeInfoScreen(
                             animeId = animeId,
                             viewModel = infoVm,
@@ -1084,8 +1063,6 @@ fun App(
                             },
                             onExit = onAppExit
                         )
-                        }
-                        }
                     }
 
                     composable(
@@ -1131,7 +1108,6 @@ fun App(
                             },
                         )
                     ) { backStackEntry ->
-                        protectedDestination {
                         val animeId = backStackEntry.arguments.str("animeId") ?: ""
                         val episodeNumStr = backStackEntry.arguments.str("episodeNumber") ?: "1"
                         val episodeNum = episodeNumStr.toIntOrNull() ?: 1
@@ -1143,7 +1119,6 @@ fun App(
                         val resumeAtSeconds = resumeAtStr?.toDoubleOrNull()
                         val standaloneTitle = backStackEntry.arguments.str("standaloneTitle")
 
-                        ProfileContentGate(animeId, onBack = { popWithHistory() }) {
                         WatchScreen(
                             animeId = animeId,
                             episodeNumber = episodeNum,
@@ -1163,8 +1138,6 @@ fun App(
                             },
                             onExit = onAppExit
                         )
-                        }
-                        }
                     }
 
                     composable(
