@@ -38,7 +38,6 @@ class AutoTrackingSyncService(
         if (enabled) retryPending(expected)
     }
     suspend fun isEnabled(): Boolean {
-        val expected = ViewingProfileContext.snapshotExpectation()
         return valid(expected) && settingsStore.trackerAutoSyncFlow.first() && valid(expected)
     }
     suspend fun enqueueUpsert(
@@ -120,7 +119,6 @@ class AutoTrackingSyncService(
         return job
     }
     private suspend fun refreshStatus() {
-        val expected = ViewingProfileContext.snapshotExpectation()
         if (!valid(expected)) { _status.value = AutoSyncStatus(); return }
         val jobs = settingsStore.trackerSyncQueueFlow.first().filter { it.key.startsWith(prefix(expected!!)) }
         if (!valid(expected)) return

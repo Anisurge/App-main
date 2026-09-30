@@ -36,7 +36,6 @@ class SettingsService(
     private val json = Json { ignoreUnknownKeys = true }
 
     private suspend fun primarySession(expected: ViewingScope?): SessionInfo? {
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return null
         return sessionStore.get()?.takeIf { AnisurgeApi.isCurrentScope(expected, it, primaryOnly = true) }
     }
 
@@ -44,7 +43,6 @@ class SettingsService(
         return try {
             val stored = primarySession(expected) ?: return null
             val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/user") {
-                AnisurgeApi.requireCurrentScope(expected, stored, primaryOnly = true)
                 applyProjectRAuth(stored, expected)
             }
             if (!response.status.isSuccess()) return null
@@ -62,7 +60,6 @@ class SettingsService(
         return try {
             val stored = primarySession(expected) ?: return null
             val response = httpClient.patch("${AppComponent.PROJECT_R_BASE_URL}/user") {
-                AnisurgeApi.requireCurrentScope(expected, stored, primaryOnly = true)
                 applyProjectRAuth(stored, expected)
                 contentType(ContentType.Application.Json)
                 setBody(request)
@@ -80,7 +77,6 @@ class SettingsService(
         return try {
             val stored = primarySession(expected) ?: return null
             val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/user/settings") {
-                AnisurgeApi.requireCurrentScope(expected, stored, primaryOnly = true)
                 applyProjectRAuth(stored, expected)
             }
             if (!response.status.isSuccess()) return null
@@ -98,7 +94,6 @@ class SettingsService(
         return try {
             val stored = primarySession(expected) ?: return null
             val response = httpClient.patch("${AppComponent.PROJECT_R_BASE_URL}/user/settings") {
-                AnisurgeApi.requireCurrentScope(expected, stored, primaryOnly = true)
                 applyProjectRAuth(stored, expected)
                 contentType(ContentType.Application.Json)
                 setBody(settings)
@@ -120,12 +115,11 @@ class SettingsService(
             val stored = primarySession(expected)
                 ?: return PasswordChangeResponse(success = false, message = "Unlock the primary profile first")
             val response = httpClient.post("${AnisurgeApi.v1Base}/me/password") {
-                requireViewingScope(stored, expected, primaryOnly = true)
+                requireCurrentScopeRemoved(stored, expected, primaryOnly = true)
                 applyAnisurgeAuth(stored)
                 contentType(ContentType.Application.Json)
                 setBody(PasswordChangeRequest(currentPassword, newPassword))
             }
-            if (!AnisurgeApi.isCurrentScope(expected, stored, primaryOnly = true)) return null
             if (response.status.isSuccess()) {
                 response.body<PasswordChangeResponse>().takeIf { AnisurgeApi.isCurrentScope(expected, stored, primaryOnly = true) }
             } else {
@@ -145,7 +139,6 @@ class SettingsService(
         return try {
             val stored = primarySession(expected) ?: return null
             val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/notifications/count") {
-                AnisurgeApi.requireCurrentScope(expected, stored, primaryOnly = true)
                 applyProjectRAuth(stored, expected)
             }
             if (!response.status.isSuccess()) return null
@@ -165,7 +158,6 @@ class SettingsService(
         return try {
             val stored = primarySession(expected) ?: return null
             val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/notifications/$type") {
-                AnisurgeApi.requireCurrentScope(expected, stored, primaryOnly = true)
                 applyProjectRAuth(stored, expected)
                 parameter("page", page)
                 typeQuery?.let { parameter("type", it) }
@@ -188,7 +180,6 @@ class SettingsService(
                 if (type.isNotBlank()) put("type", type)
             }
             val response = httpClient.post("${AppComponent.PROJECT_R_BASE_URL}/notifications/mark-all-read") {
-                AnisurgeApi.requireCurrentScope(expected, stored, primaryOnly = true)
                 applyProjectRAuth(stored, expected)
                 contentType(ContentType.Application.Json)
                 setBody(body.toString())

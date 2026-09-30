@@ -30,7 +30,6 @@ class LibrarySyncService(
         direction: LibrarySyncDirection = LibrarySyncDirection.Merge,
         expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
     ): Boolean {
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return false
         val session = sessionStore.get() ?: return false
         if (!sessionStore.isValid(session) || !AnisurgeApi.isCurrentScope(expected, session, primaryOnly = true)) return false
 
@@ -39,14 +38,12 @@ class LibrarySyncService(
 
         return try {
             val response = httpClient.post("${AnisurgeApi.v1Base}/library/sync") {
-                requireViewingScope(session, expected, primaryOnly = true)
+                requireCurrentScopeRemoved(session, expected, primaryOnly = true)
                 applyAnisurgeAuth(session)
                 parameter("direction", direction.wireValue)
             }
-            if (!AnisurgeApi.isCurrentScope(expected, session, primaryOnly = true)) return false
             if (response.status.value in 200..299) {
                 response.body<BffLibrarySyncResponse>()
-                if (!AnisurgeApi.isCurrentScope(expected, session, primaryOnly = true)) return false
                 lastSync = checkNotNull(expected) to now
                 true
             } else {

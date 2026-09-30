@@ -221,10 +221,9 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             ?.let { raw -> runCatching { json.decodeFromString<PlayerUtilitySettings>(raw).sanitized() }.getOrNull() }
             ?: PlayerUtilitySettings.DEFAULT
     }.distinctUntilChanged()
-    private val ownedTrackerStateFlow: Flow<TrackerCredentialState?> =
-        combine(prefsData, ViewingProfileContext.state) { preferences, context ->
-            TrackerCredentialStorage.read(preferences, context.toScope(), ViewingProfileContext.snapshotExpectation())
-        }
+    private val ownedTrackerStateFlow: Flow<TrackerCredentialState?> = prefsData.map { preferences ->
+        TrackerCredentialStorage.read(preferences)
+    }
     val trackerAutoSyncFlow: Flow<Boolean> = ownedTrackerStateFlow
         .map { it?.let { state -> state.credentials.trackerAutoSync ?: true } ?: false }
         .distinctUntilChanged()
@@ -232,11 +231,9 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     internal val trackerSyncQueueFlow: Flow<List<TrackerSyncJob>> = prefsData.map { preferences ->
         decodeTrackerQueue(preferences) ?: emptyList()
     }.distinctUntilChanged()
-    val trackerSyncLastSuccessFlow: Flow<Long?> =
-        combine(prefsData, ViewingProfileContext.state) { preferences, context ->
-            TrackerCredentialStorage.namespace(context.toScope(), ViewingProfileContext.snapshotExpectation())
-                ?.let { preferences[longPreferencesKey("tracker_sync_last_success_v2:$it")] }
-        }.distinctUntilChanged()
+    val trackerSyncLastSuccessFlow: Flow<Long?> = prefsData.map { preferences ->
+        preferences[longPreferencesKey("tracker_sync_last_success_v2:${TrackerCredentialStorage.OWNER}")]
+    }.distinctUntilChanged()
     val discordRichPresenceFlow: Flow<Boolean> =
         prefsData.map { it[DISCORD_RICH_PRESENCE_KEY] ?: false }.distinctUntilChanged()
     val discordTokenFlow: Flow<String?> = ownedTrackerStateFlow
@@ -497,27 +494,26 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[SYNC_PERCENTAGE_KEY] = percentage }
     }
 
-    suspend fun setTrackerAutoSync(enabled: Boolean, expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()) {
-        updateTrackerCredentials(expected) { it.copy(trackerAutoSync = enabled) }
+    suspend fun setTrackerAutoSync(enabled: Boolean) {
+        updateTrackerCredentials { it.copy(trackerAutoSync = enabled) }
     }
 
     suspend fun setTrackerSyncQueue(jobs: List<com.r3ap3redit.anisurgex.data.models.TrackerSyncJob>) {
         dataStore.edit { it[TRACKER_SYNC_QUEUE_KEY] = json.encodeToString(jobs) }
     }
 
-    suspend fun setTrackerSyncLastSuccess(timestamp: Long, expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()) {
-        val owner = TrackerCredentialStorage.namespace(expected, ViewingProfileContext.snapshotExpectation()) ?: return
-        dataStore.edit { if (AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) it[longPreferencesKey("tracker_sync_last_success_v2:$owner")] = timestamp }
+    suspend fun setTrackerSyncLastSuccess(timestamp: Long) {
+        dataStore.edit { it[longPreferencesKey("tracker_sync_last_success_v2:${TrackerCredentialStorage.OWNER}")] = timestamp }
     }
 
     suspend fun setDiscordRichPresence(enabled: Boolean) {
         dataStore.edit { it[DISCORD_RICH_PRESENCE_KEY] = enabled }
     }
 
-    suspend fun getDiscordToken(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): String? = trackerCredentials(expected)?.discordToken
+    suspend fun getDiscordToken(): String? = trackerCredentials()?.discordToken
 
-    suspend fun setDiscordToken(token: String?, expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()) {
-        updateTrackerCredentials(expected) { it.copy(discordToken = token) }
+    suspend fun setDiscordToken(token: String?) {
+        updateTrackerCredentials { it.copy(discordToken = token) }
     }
 
     suspend fun setSubtitleSize(sizePercent: Int) {
@@ -701,20 +697,14 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         return kotlinx.coroutines.runBlocking { notificationsNewEpisodeFlow.first() }
     }
 
-    suspend fun trackerCredentials(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): BffIntegrationsPayload? {
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return null
+    suspend fun trackerCredentials(): BffIntegrationsPayload? {
         val prefs = prefsData.first()
-        return TrackerCredentialStorage.read(prefs, expected, ViewingProfileContext.snapshotExpectation())?.credentials
+        return TrackerCredentialStorage.read(prefs)?.credentials
     }
 
-    suspend fun updateTrackerCredentials(
-        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
-        transform: (BffIntegrationsPayload) -> BffIntegrationsPayload,
-    ) {
-        if (expected == null || !AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return
+    suspend fun updateTrackerCredentials(transform: (BffIntegrationsPayload) -> BffIntegrationsPayload) {
         dataStore.edit { prefs ->
-            val before = TrackerCredentialStorage.read(prefs, expected, ViewingProfileContext.snapshotExpectation()) ?: return@edit
-            TrackerCredentialStorage.write(prefs, expected, ViewingProfileContext.snapshotExpectation(), transform(before.credentials))
+            TrackerCredentialStorage.write(prefs, transform(TrackerCredentialStorage.read(prefs).credentials))
         }
     }
 
@@ -722,53 +712,53 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         ?.let { runCatching { json.decodeFromString<List<TrackerSyncJob>>(it) }.getOrNull() }
 
     // ── MAL Tokens ─────────────────────────────────────────────────────────────
-    suspend fun getMalAccessToken(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): String? = trackerCredentials(expected)?.malAccessToken
-    suspend fun getMalRefreshToken(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): String? = trackerCredentials(expected)?.malRefreshToken
-    suspend fun getMalExpiresAt(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): Long = trackerCredentials(expected)?.malExpiresAt ?: 0L
-    suspend fun getMalUsername(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): String? = trackerCredentials(expected)?.malUsername
+    suspend fun getMalAccessToken(): String? = trackerCredentials()?.malAccessToken
+    suspend fun getMalRefreshToken(): String? = trackerCredentials()?.malRefreshToken
+    suspend fun getMalExpiresAt(): Long = trackerCredentials()?.malExpiresAt ?: 0L
+    suspend fun getMalUsername(): String? = trackerCredentials()?.malUsername
     suspend fun getMalIsExpired(): Boolean = getMalExpiresAt().let { it > 0 && com.r3ap3redit.anisurgex.utils.currentTimeMillis() > it - 60_000 }
 
-    suspend fun saveMalTokens(accessToken: String, refreshToken: String, expiresIn: Long, expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()) {
+    suspend fun saveMalTokens(accessToken: String, refreshToken: String, expiresIn: Long, ) {
         saveMalTokensWithRefresh(accessToken, refreshToken, if (expiresIn > 0) com.r3ap3redit.anisurgex.utils.currentTimeMillis() + expiresIn * 1000 else 0, expected)
     }
-    suspend fun saveMalTokensWithRefresh(accessToken: String, refreshToken: String, expiresAt: Long, expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()) {
-        updateTrackerCredentials(expected) { it.copy(malAccessToken = accessToken, malRefreshToken = refreshToken, malExpiresAt = expiresAt) }
+    suspend fun saveMalTokensWithRefresh(accessToken: String, refreshToken: String, expiresAt: Long, ) {
+        updateTrackerCredentials { it.copy(malAccessToken = accessToken, malRefreshToken = refreshToken, malExpiresAt = expiresAt) }
     }
-    suspend fun saveMalUsername(username: String, expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()) {
-        updateTrackerCredentials(expected) { it.copy(malUsername = username) }
+    suspend fun saveMalUsername(username: String, ) {
+        updateTrackerCredentials { it.copy(malUsername = username) }
     }
-    suspend fun clearMalTokens(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()) {
-        updateTrackerCredentials(expected) { it.copy(malAccessToken = null, malRefreshToken = null, malExpiresAt = null, malUsername = null) }
+    suspend fun clearMalTokens() {
+        updateTrackerCredentials { it.copy(malAccessToken = null, malRefreshToken = null, malExpiresAt = null, malUsername = null) }
     }
 
-    suspend fun getAnilistAccessToken(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): String? = trackerCredentials(expected)?.anilistAccessToken
-    suspend fun getAnilistExpiresAt(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): Long = trackerCredentials(expected)?.anilistExpiresAt ?: 0L
-    suspend fun getAnilistUsername(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): String? = trackerCredentials(expected)?.anilistUsername
+    suspend fun getAnilistAccessToken(): String? = trackerCredentials()?.anilistAccessToken
+    suspend fun getAnilistExpiresAt(): Long = trackerCredentials()?.anilistExpiresAt ?: 0L
+    suspend fun getAnilistUsername(): String? = trackerCredentials()?.anilistUsername
     suspend fun getAnilistIsExpired(): Boolean = getAnilistExpiresAt().let { it > 0 && com.r3ap3redit.anisurgex.utils.currentTimeMillis() > it }
-    suspend fun saveAnilistTokens(accessToken: String, expiresIn: Long, expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()) {
-        updateTrackerCredentials(expected) { it.copy(anilistAccessToken = accessToken, anilistExpiresAt = if (expiresIn > 0) com.r3ap3redit.anisurgex.utils.currentTimeMillis() + expiresIn * 1000 else 0) }
+    suspend fun saveAnilistTokens(accessToken: String, expiresIn: Long, ) {
+        updateTrackerCredentials { it.copy(anilistAccessToken = accessToken, anilistExpiresAt = if (expiresIn > 0) com.r3ap3redit.anisurgex.utils.currentTimeMillis() + expiresIn * 1000 else 0) }
     }
-    suspend fun saveAnilistUsername(username: String, expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()) {
-        updateTrackerCredentials(expected) { it.copy(anilistUsername = username) }
+    suspend fun saveAnilistUsername(username: String, ) {
+        updateTrackerCredentials { it.copy(anilistUsername = username) }
     }
-    suspend fun clearAnilistTokens(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()) {
-        updateTrackerCredentials(expected) { it.copy(anilistAccessToken = null, anilistExpiresAt = null, anilistUsername = null) }
+    suspend fun clearAnilistTokens() {
+        updateTrackerCredentials { it.copy(anilistAccessToken = null, anilistExpiresAt = null, anilistUsername = null) }
     }
 
-    suspend fun getLunarAccessToken(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): String? = trackerCredentials(expected)?.lunarAccessToken
-    suspend fun getLunarRefreshToken(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): String? = trackerCredentials(expected)?.lunarRefreshToken
-    suspend fun getLunarExpiresAt(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): Long = trackerCredentials(expected)?.lunarExpiresAt ?: 0L
-    suspend fun getLunarUsername(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): String? = trackerCredentials(expected)?.lunarUsername
-    suspend fun getLunarUserId(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): String? = trackerCredentials(expected)?.lunarUserId
+    suspend fun getLunarAccessToken(): String? = trackerCredentials()?.lunarAccessToken
+    suspend fun getLunarRefreshToken(): String? = trackerCredentials()?.lunarRefreshToken
+    suspend fun getLunarExpiresAt(): Long = trackerCredentials()?.lunarExpiresAt ?: 0L
+    suspend fun getLunarUsername(): String? = trackerCredentials()?.lunarUsername
+    suspend fun getLunarUserId(): String? = trackerCredentials()?.lunarUserId
     suspend fun getLunarIsExpired(): Boolean = getLunarExpiresAt().let { it > 0 && com.r3ap3redit.anisurgex.utils.currentTimeMillis() > it - 60_000 }
-    suspend fun saveLunarTokens(accessToken: String, refreshToken: String, expiresIn: Long, expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()) {
-        updateTrackerCredentials(expected) { it.copy(lunarAccessToken = accessToken, lunarRefreshToken = refreshToken, lunarExpiresAt = if (expiresIn > 0) com.r3ap3redit.anisurgex.utils.currentTimeMillis() + expiresIn * 1000 else 0) }
+    suspend fun saveLunarTokens(accessToken: String, refreshToken: String, expiresIn: Long, ) {
+        updateTrackerCredentials { it.copy(lunarAccessToken = accessToken, lunarRefreshToken = refreshToken, lunarExpiresAt = if (expiresIn > 0) com.r3ap3redit.anisurgex.utils.currentTimeMillis() + expiresIn * 1000 else 0) }
     }
-    suspend fun saveLunarUsernameAndId(username: String, userId: String, expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()) {
-        updateTrackerCredentials(expected) { it.copy(lunarUsername = username, lunarUserId = userId) }
+    suspend fun saveLunarUsernameAndId(username: String, userId: String, ) {
+        updateTrackerCredentials { it.copy(lunarUsername = username, lunarUserId = userId) }
     }
-    suspend fun clearLunarTokens(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()) {
-        updateTrackerCredentials(expected) { it.copy(lunarAccessToken = null, lunarRefreshToken = null, lunarExpiresAt = null, lunarUsername = null, lunarUserId = null) }
+    suspend fun clearLunarTokens() {
+        updateTrackerCredentials { it.copy(lunarAccessToken = null, lunarRefreshToken = null, lunarExpiresAt = null, lunarUsername = null, lunarUserId = null) }
     }
 
     // ── AI Chat History ─────────────────────────────────────────────────────────

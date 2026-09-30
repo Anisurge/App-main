@@ -1,12 +1,8 @@
 package com.r3ap3redit.anisurgex.data.services
 
-/** OAuth returns without account state are accepted only by the primary profile that started them. */
+/** Records the tracker OAuth link attempts started on this device (account-level). */
 object TrackerLinkAttempt {
-    private val attempts = mutableMapOf<String, ViewingScope>()
-    fun begin(provider: String, expected: ViewingScope) = synchronized(attempts) {
-        if (AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) attempts[provider] = expected
-    }
-    fun consume(provider: String): ViewingScope? = synchronized(attempts) {
-        attempts.remove(provider)?.takeIf { AnisurgeApi.isCurrentScope(it, primaryOnly = true) }
-    }
+    private val attempts = mutableSetOf<String>()
+    fun begin(provider: String) = synchronized(attempts) { attempts.add(provider) }
+    fun consume(provider: String): Boolean = synchronized(attempts) { attempts.remove(provider) }
 }

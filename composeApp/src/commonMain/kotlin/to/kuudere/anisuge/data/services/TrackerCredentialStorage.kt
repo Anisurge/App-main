@@ -11,21 +11,18 @@ import kotlinx.serialization.json.Json
 @Serializable
 internal data class TrackerCredentialState(val credentials: BffIntegrationsPayload = BffIntegrationsPayload())
 
+/** Tracker credentials belong to the account; there is no per-profile namespace anymore. */
 internal object TrackerCredentialStorage {
+    private const val OWNER = "account"
     private val json = Json { ignoreUnknownKeys = true }
-    fun namespace(expected: ViewingScope?, current: ViewingScope?): String? =
-        expected?.takeIf { it == current && it.isPrimary && !it.isChild && !ViewingProfileContext.state.value.offlineMode }
-            ?.let(ViewingProfileContext::storageKey)
 
-    fun read(preferences: Preferences, expected: ViewingScope?, current: ViewingScope?): TrackerCredentialState? {
-        val owner = namespace(expected, current) ?: return null
-        return preferences[stringPreferencesKey("tracker_credentials_v2:$owner")]
+    fun read(preferences: Preferences): TrackerCredentialState {
+        return preferences[stringPreferencesKey("tracker_credentials_v2:$OWNER")]
             ?.let { runCatching { json.decodeFromString<TrackerCredentialState>(it) }.getOrNull() }
             ?: TrackerCredentialState()
     }
 
-    fun write(preferences: MutablePreferences, expected: ViewingScope, current: ViewingScope?, credentials: BffIntegrationsPayload) {
-        val owner = namespace(expected, current) ?: return
-        preferences[stringPreferencesKey("tracker_credentials_v2:$owner")] = json.encodeToString(TrackerCredentialState(credentials))
+    fun write(preferences: MutablePreferences, credentials: BffIntegrationsPayload) {
+        preferences[stringPreferencesKey("tracker_credentials_v2:$OWNER")] = json.encodeToString(TrackerCredentialState(credentials))
     }
 }

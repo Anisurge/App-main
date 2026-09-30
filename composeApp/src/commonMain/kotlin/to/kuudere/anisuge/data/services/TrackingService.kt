@@ -54,18 +54,15 @@ class TrackingService(
 
     /** Returns the login URL to open in CustomTabs. */
     suspend fun getMalLoginUrl(): String? {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return null
         return try {
             val session = sessionStore.get()
             val response = httpClient.get("https://www.anisurge.lol/api/mal/login") {
                 session?.anisurgeToken?.takeIf { it.isNotBlank() }?.let {
-                    AnisurgeApi.requireCurrentScope(expected, session, primaryOnly = true)
                     header("Authorization", "Bearer $it")
                 }
             }
             val body: Map<String, String> = response.body()
-            body["url"]?.also { if (expected != null) TrackerLinkAttempt.begin("mal", expected) }
+            body["url"]?.also { TrackerLinkAttempt.begin("mal") }
         } catch (e: Exception) {
             null
         }
@@ -73,18 +70,15 @@ class TrackingService(
 
     /** Returns the login URL to open in CustomTabs. */
     suspend fun getAnilistLoginUrl(): String? {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return null
         return try {
             val session = sessionStore.get()
             val response = httpClient.get("https://www.anisurge.lol/api/anilist/login") {
                 session?.anisurgeToken?.takeIf { it.isNotBlank() }?.let {
-                    AnisurgeApi.requireCurrentScope(expected, session, primaryOnly = true)
                     header("Authorization", "Bearer $it")
                 }
             }
             val body: Map<String, String> = response.body()
-            body["url"]?.also { if (expected != null) TrackerLinkAttempt.begin("anilist", expected) }
+            body["url"]?.also { TrackerLinkAttempt.begin("anilist") }
         } catch (e: Exception) {
             null
         }
@@ -92,12 +86,10 @@ class TrackingService(
 
     /** Returns the login URL to open in CustomTabs. */
     suspend fun getLunarLoginUrl(): String? {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return null
         return try {
             val response = httpClient.get("https://www.anisurge.lol/api/lunar/login")
             val body: Map<String, String> = response.body()
-            body["url"]?.also { if (expected != null) TrackerLinkAttempt.begin("lunar", expected) }
+            body["url"]?.also { TrackerLinkAttempt.begin("lunar") }
         } catch (e: Exception) {
             null
         }
@@ -106,15 +98,12 @@ class TrackingService(
     // ── MAL Token Refresh ───────────────────────────────────────────────────
 
     suspend fun refreshMalToken(): Boolean {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return false
-        val refreshToken = settingsStore.getMalRefreshToken(expected) ?: return false
+        val refreshToken = settingsStore.getMalRefreshToken() ?: return false
         return try {
             val session = sessionStore.get()
             val response = httpClient.post(MAL_REFRESH_ENDPOINT) {
                 contentType(ContentType.Application.Json)
                 session?.anisurgeToken?.takeIf { it.isNotBlank() }?.let {
-                    AnisurgeApi.requireCurrentScope(expected, session, primaryOnly = true)
                     header("Authorization", "Bearer $it")
                 }
                 setBody(mapOf("refresh_token" to refreshToken))
@@ -128,10 +117,9 @@ class TrackingService(
                 accessToken = body.access_token,
                 refreshToken = body.refresh_token ?: refreshToken,
                 expiresAt = com.r3ap3redit.anisurgex.utils.currentTimeMillis() + (body.expires_in * 1000),
-                expected = expected,
             )
-            if (!integrationsSyncService.restoreFromServer(expected)) {
-                integrationsSyncService.pushFromLocal(expected)
+            if (!integrationsSyncService.restoreFromServer()) {
+                integrationsSyncService.pushFromLocal()
             }
             true
         } catch (e: Exception) {
@@ -142,14 +130,12 @@ class TrackingService(
     // ── MAL Sync ────────────────────────────────────────────────────────────
 
     suspend fun syncMalProgress(malId: Int, episodeNumber: Int, totalEpisodes: Int?): Boolean {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return false
         if (malId <= 0 || episodeNumber <= 0) return false
         // Refresh token if expired
         if (settingsStore.getMalIsExpired()) {
             if (!refreshMalToken()) return false
         }
-        val token = settingsStore.getMalAccessToken(expected) ?: return false
+        val token = settingsStore.getMalAccessToken() ?: return false
         val completing = totalEpisodes != null && episodeNumber >= totalEpisodes
         val status = if (completing) "completed" else "watching"
         val now = currentYmd()
@@ -166,11 +152,9 @@ class TrackingService(
         startedAt: String?,
         completedAt: String?,
     ): Boolean {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return false
         if (malId <= 0) return false
         if (settingsStore.getMalIsExpired() && !refreshMalToken()) return false
-        val token = settingsStore.getMalAccessToken(expected) ?: return false
+        val token = settingsStore.getMalAccessToken() ?: return false
         val normalizedStatus = when (status?.uppercase()) {
             "WATCHING", "CURRENT" -> "watching"
             "PLANNING", "PLAN_TO_WATCH" -> "plan_to_watch"
@@ -191,7 +175,7 @@ class TrackingService(
         if (fields.isEmpty()) return true
         return try {
             httpClient.patch("$MAL_API_BASE/anime/$malId/my_list_status") {
-                AnisurgeApi.requireCurrentScope(expected, primaryOnly = true)
+                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
                 header("Content-Type", "application/x-www-form-urlencoded")
                 setBody(fields.joinToString("&"))
@@ -202,14 +186,12 @@ class TrackingService(
     }
 
     suspend fun deleteMalEntry(malId: Int): Boolean {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return false
         if (malId <= 0) return false
         if (settingsStore.getMalIsExpired() && !refreshMalToken()) return false
-        val token = settingsStore.getMalAccessToken(expected) ?: return false
+        val token = settingsStore.getMalAccessToken() ?: return false
         return try {
             httpClient.delete("$MAL_API_BASE/anime/$malId/my_list_status") {
-                AnisurgeApi.requireCurrentScope(expected, primaryOnly = true)
+                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
             }.status.isSuccess()
         } catch (_: Exception) {
@@ -245,10 +227,8 @@ class TrackingService(
     }
 
     suspend fun syncAnilistProgress(anilistId: Int, episodeNumber: Int, totalEpisodes: Int?): Boolean {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return false
         if (anilistId <= 0 || episodeNumber <= 0) return false
-        val token = settingsStore.getAnilistAccessToken(expected) ?: return false
+        val token = settingsStore.getAnilistAccessToken() ?: return false
         if (settingsStore.getAnilistIsExpired()) return false // No refresh, prompt relogin
         val completing = totalEpisodes != null && episodeNumber >= totalEpisodes
         val status = if (completing) "COMPLETED" else "CURRENT"
@@ -266,10 +246,8 @@ class TrackingService(
         startedAt: String?,
         completedAt: String?,
     ): Boolean {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return false
         if (anilistId <= 0) return false
-        val token = settingsStore.getAnilistAccessToken(expected) ?: return false
+        val token = settingsStore.getAnilistAccessToken() ?: return false
         if (settingsStore.getAnilistIsExpired()) return false
         val normalizedStatus = when (status?.uppercase()) {
             "WATCHING", "CURRENT" -> "CURRENT"
@@ -291,7 +269,7 @@ class TrackingService(
         """.trimIndent()
         return try {
             val response = httpClient.post(ANILIST_GRAPHQL) {
-                AnisurgeApi.requireCurrentScope(expected, primaryOnly = true)
+                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
                 contentType(ContentType.Application.Json)
                 setBody(buildJsonObject {
@@ -313,10 +291,8 @@ class TrackingService(
     }
 
     suspend fun deleteAnilistEntry(anilistId: Int): Boolean {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return false
         if (anilistId <= 0) return false
-        val token = settingsStore.getAnilistAccessToken(expected) ?: return false
+        val token = settingsStore.getAnilistAccessToken() ?: return false
         if (settingsStore.getAnilistIsExpired()) return false
         return try {
             val viewer = anilistRequest(token, "query { Viewer { id } }")
@@ -327,7 +303,7 @@ class TrackingService(
                   MediaList(userId: ${'$'}userId, mediaId: ${'$'}mediaId, type: ANIME) { id }
                 }
             """.trimIndent()
-            AnisurgeApi.requireCurrentScope(expected, primaryOnly = true)
+            AnisurgeApi.requireCurrentScope()
             val listId = anilistRequest(
                 token,
                 listQuery,
@@ -337,7 +313,7 @@ class TrackingService(
             val deleteQuery = """
                 mutation(${'$'}id: Int) { DeleteMediaListEntry(id: ${'$'}id) { deleted } }
             """.trimIndent()
-            AnisurgeApi.requireCurrentScope(expected, primaryOnly = true)
+            AnisurgeApi.requireCurrentScope()
             val result = anilistRequest(token, deleteQuery, buildJsonObject { put("id", listId) })
                 ?: return false
             result["errors"] == null
@@ -350,12 +326,9 @@ class TrackingService(
         token: String,
         query: String,
         variables: JsonObject = buildJsonObject {},
-        captured: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
-    ): JsonObject? {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return null
+            ): JsonObject? {
         val response = httpClient.post(ANILIST_GRAPHQL) {
-            AnisurgeApi.requireCurrentScope(expected, primaryOnly = true)
+            AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
             contentType(ContentType.Application.Json)
             setBody(buildJsonObject {
@@ -383,15 +356,13 @@ class TrackingService(
     // ── User Info ──────────────────────────────────────────────────────────
 
     suspend fun fetchMalUsername(): String? {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return null
         if (settingsStore.getMalIsExpired()) {
             if (!refreshMalToken()) return null
         }
-        val token = settingsStore.getMalAccessToken(expected) ?: return null
+        val token = settingsStore.getMalAccessToken() ?: return null
         return try {
             val response = httpClient.get("$MAL_API_BASE/users/@me") {
-                AnisurgeApi.requireCurrentScope(expected, primaryOnly = true)
+                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
             }
             val body = response.body<JsonObject>()
@@ -402,12 +373,10 @@ class TrackingService(
     }
 
     suspend fun fetchAnilistUsername(): String? {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return null
-        val token = settingsStore.getAnilistAccessToken(expected) ?: return null
+        val token = settingsStore.getAnilistAccessToken() ?: return null
         return try {
             val response = httpClient.post(ANILIST_GRAPHQL) {
-                AnisurgeApi.requireCurrentScope(expected, primaryOnly = true)
+                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
                 contentType(ContentType.Application.Json)
                 setBody("""{"query":"query { Viewer { name } }"}""")
@@ -462,12 +431,10 @@ class TrackingService(
      * Paginates until all entries are collected (MAL max page size = 1000).
      */
     suspend fun fetchMalList(): Result<List<ExternalListEntry>> {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return Result.failure(IllegalStateException("Primary profile required"))
         if (settingsStore.getMalIsExpired()) {
             if (!refreshMalToken()) return Result.failure(Exception("MAL session expired — reconnect MAL"))
         }
-        val token = settingsStore.getMalAccessToken(expected)
+        val token = settingsStore.getMalAccessToken()
             ?: return Result.failure(Exception("MAL not connected"))
 
         val entries = mutableListOf<ExternalListEntry>()
@@ -475,7 +442,7 @@ class TrackingService(
         return try {
             while (url != null) {
                 val response = httpClient.get(url) {
-                    AnisurgeApi.requireCurrentScope(expected, primaryOnly = true)
+                    AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
                 }
                 if (!response.status.isSuccess()) {
@@ -514,9 +481,7 @@ class TrackingService(
      * Returns entries keyed by AniList media ID.
      */
     suspend fun fetchAnilistList(): Result<List<ExternalListEntry>> {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return Result.failure(IllegalStateException("Primary profile required"))
-        val token = settingsStore.getAnilistAccessToken(expected)
+        val token = settingsStore.getAnilistAccessToken()
             ?: return Result.failure(Exception("AniList not connected"))
         if (settingsStore.getAnilistIsExpired()) {
             return Result.failure(Exception("AniList session expired — reconnect AniList"))
@@ -526,7 +491,7 @@ class TrackingService(
         val viewerQuery = """{"query":"query { Viewer { name } }"}"""
         val username = try {
             val r = httpClient.post(ANILIST_GRAPHQL) {
-                AnisurgeApi.requireCurrentScope(expected, primaryOnly = true)
+                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
                 contentType(ContentType.Application.Json)
                 setBody(viewerQuery)
@@ -554,7 +519,7 @@ class TrackingService(
 
         return try {
             val response = httpClient.post(ANILIST_GRAPHQL) {
-                AnisurgeApi.requireCurrentScope(expected, primaryOnly = true)
+                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
                 contentType(ContentType.Application.Json)
                 setBody(
@@ -610,25 +575,19 @@ class TrackingService(
     // ── Disconnect ──────────────────────────────────────────────────────────
 
     suspend fun disconnectMal() {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return
-        settingsStore.clearMalTokens(expected)
-        integrationsSyncService.clearMalOnServer(expected)
+        settingsStore.clearMalTokens()
+        integrationsSyncService.clearMalOnServer()
     }
 
     suspend fun disconnectAnilist() {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return
-        settingsStore.clearAnilistTokens(expected)
-        integrationsSyncService.clearAnilistOnServer(expected)
+        settingsStore.clearAnilistTokens()
+        integrationsSyncService.clearAnilistOnServer()
     }
 
     // ── Lunar ───────────────────────────────────────────────────────────────
 
     suspend fun refreshLunarToken(): Boolean {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return false
-        val refreshToken = settingsStore.getLunarRefreshToken(expected) ?: return false
+        val refreshToken = settingsStore.getLunarRefreshToken() ?: return false
         return try {
             val response = httpClient.post(LUNAR_REFRESH_ENDPOINT) {
                 contentType(ContentType.Application.Json)
@@ -643,9 +602,8 @@ class TrackingService(
                 accessToken = body.access_token,
                 refreshToken = body.refresh_token ?: refreshToken,
                 expiresIn = body.expires_in,
-                expected = expected,
             )
-            integrationsSyncService.pushFromLocal(expected)
+            integrationsSyncService.pushFromLocal()
             true
         } catch (e: Exception) {
             false
@@ -653,11 +611,9 @@ class TrackingService(
     }
 
     suspend fun fetchLunarProfile(token: String): LunarProfile? {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return null
         return try {
             val response = httpClient.get("https://api.lunaranime.ru/api/oauth2/me") {
-                AnisurgeApi.requireCurrentScope(expected, primaryOnly = true)
+                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
             }
             val body = response.body<LunarProfileResponse>()
@@ -668,15 +624,13 @@ class TrackingService(
     }
 
     suspend fun fetchLunarWatchlist(): List<LunarWatchlistItem> {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return emptyList()
         if (settingsStore.getLunarIsExpired()) {
             if (!refreshLunarToken()) return emptyList()
         }
-        val token = settingsStore.getLunarAccessToken(expected) ?: return emptyList()
+        val token = settingsStore.getLunarAccessToken() ?: return emptyList()
         return try {
             val response = httpClient.get("https://api.lunaranime.ru/api/oauth2/watchlist") {
-                AnisurgeApi.requireCurrentScope(expected, primaryOnly = true)
+                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
             }
             if (!response.status.isSuccess()) return emptyList()
@@ -688,15 +642,13 @@ class TrackingService(
     }
 
     suspend fun toggleLunarWatchlistAnime(slug: String): Boolean {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return false
         if (settingsStore.getLunarIsExpired()) {
             if (!refreshLunarToken()) return false
         }
-        val token = settingsStore.getLunarAccessToken(expected) ?: return false
+        val token = settingsStore.getLunarAccessToken() ?: return false
         return try {
             val response = httpClient.post("https://api.lunaranime.ru/api/oauth2/watchlist") {
-                AnisurgeApi.requireCurrentScope(expected, primaryOnly = true)
+                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
                 contentType(ContentType.Application.Json)
                 setBody(
@@ -714,10 +666,8 @@ class TrackingService(
     }
 
     suspend fun disconnectLunar() {
-        val expected = ViewingProfileContext.snapshotExpectation()
-        if (!AnisurgeApi.isCurrentScope(expected, primaryOnly = true)) return
-        settingsStore.clearLunarTokens(expected)
-        integrationsSyncService.clearLunarOnServer(expected)
+        settingsStore.clearLunarTokens()
+        integrationsSyncService.clearLunarOnServer()
     }
 }
 

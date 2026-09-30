@@ -22,7 +22,6 @@ class ScheduleService(
         year: Int? = null,
         month: Int? = null,
     ): ScheduleApiResponse {
-        val expected = ViewingProfileContext.snapshotExpectation() ?: return ScheduleApiResponse()
         return try {
             val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/schedule") {
                 parameter("tz", tz)

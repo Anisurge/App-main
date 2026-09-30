@@ -38,7 +38,6 @@ class SearchService(
         /** When true, catalog search includes adult/hentai titles (`include_adult=true`). */
         includeAdult: Boolean = false,
     ): SearchResponse? {
-        val expected = ViewingProfileContext.snapshotExpectation() ?: return SearchResponse()
         val stored = sessionStore.get()
         if (!ViewingProfileContext.isCurrent(expected)) throw CancellationException("Viewing profile changed")
         val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/search") {
