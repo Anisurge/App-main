@@ -49,8 +49,6 @@ import com.r3ap3redit.anisurgex.extensions.parseExtensionServerId
 import kotlinx.coroutines.flow.first
 import com.r3ap3redit.anisurgex.data.services.InfoService
 import com.r3ap3redit.anisurgex.data.services.LocalProgressStore
-import com.r3ap3redit.anisurgex.data.services.ViewingProfileContext
-import com.r3ap3redit.anisurgex.data.services.ViewingScope
 import com.r3ap3redit.anisurgex.data.services.HomeService
 import com.r3ap3redit.anisurgex.data.services.SyncManager
 import com.r3ap3redit.anisurgex.data.services.TrackingService
@@ -100,8 +98,7 @@ data class WatchUiState(
     val videoScaleMode: String = "Fit",
     val isBoostSpeedActive: Boolean = false,
     val savedWatchPosition: Double = 0.0,
-    /** Captured once at initialize; never adopt a later profile from a disposal callback. */
-    val viewingScope: ViewingScope? = null,
+    /** Bumps per playback session; observers compare generations instead of profile scopes. */
     val playbackGeneration: Int = 0,
     val authoritativeResumeSeconds: Double? = null,
     val streamingAnilistId: Int? = null,
@@ -220,18 +217,14 @@ class WatchViewModel(
 
     private var currentAnimeId: String = ""
     private var loadJob: kotlinx.coroutines.Job? = null
-    private var initializedScope: ViewingScope? = null
     private var scopeCaptured = false
     private var playbackGeneration = 0
     private var lastProgressSnapshot: WatchPlaybackSnapshot? = null
 
     fun playbackSnapshot(state: WatchUiState = _uiState.value): WatchPlaybackSnapshot? {
-        val scope = initializedScope ?: return null
-        if (!ViewingProfileContext.isCurrent(scope) || state.viewingScope != scope) return null
         val anime = state.episodeData?.anime
         return WatchPlaybackSnapshot(
-            scope = scope,
-            ownerKey = ViewingProfileContext.storageKey(scope),
+            ownerKey = LocalProgressStore.ACCOUNT_OWNER_KEY,
             playbackGeneration = state.playbackGeneration,
             routeAnimeId = state.animeId,
             animeId = anime?.animeId?.takeIf(String::isNotBlank) ?: state.animeId,
@@ -249,8 +242,8 @@ class WatchViewModel(
 
     fun isCurrentPlayback(snapshot: WatchPlaybackSnapshot): Boolean {
         val state = _uiState.value
-        return ViewingProfileContext.isCurrent(snapshot.scope) && snapshot.matchesPlayback(
-            initializedScope, state.playbackGeneration, state.animeId, state.currentEpisodeNumber,
+        return snapshot.matchesPlayback(
+            state.playbackGeneration, state.animeId, state.currentEpisodeNumber,
         )
     }
 
@@ -306,27 +299,7 @@ class WatchViewModel(
 
     init {
         viewModelScope.launch {
-            ViewingProfileContext.state.collect {
-                val expected = initializedScope
-                if (expected != null && !ViewingProfileContext.isCurrent(expected)) {
-                    loadJob?.cancel()
-                    progressSaveJob?.cancel()
-                    failoverJob?.cancel()
-                    serverProbeJob?.cancel()
-                    skipTimesJob?.cancel()
-                    nextStreamGeneration()
-                    lastProgressSnapshot = null
-                    _uiState.update { state ->
-                        state.copy(
-                            episodeData = null, episodeProgress = emptyMap(), streamingData = null,
-                            embedUrl = null, availableQualities = emptyList(), viewingScope = null,
-                            isLoading = false, isLoadingVideo = false,
-                            loadingMessage = "Select an unlocked viewing profile",
-                        )
-                    }
-                }
-            }
-        }
+}
         viewModelScope.launch { settingsStore.autoPlayFlow.collect { v -> _uiState.update { it.copy(autoPlay = v) } } }
         viewModelScope.launch { settingsStore.autoNextFlow.collect { v -> _uiState.update { it.copy(autoNext = v) } } }
         viewModelScope.launch { settingsStore.autoSkipIntroFlow.collect { v -> _uiState.update { it.copy(autoSkipIntro = v) } } }
@@ -395,18 +368,7 @@ class WatchViewModel(
         standaloneExtensionTitle: String? = null,
         authoritativeResume: Boolean = false,
     ) {
-        if (!scopeCaptured) {
-            initializedScope = ViewingProfileContext.snapshotExpectation()
-            scopeCaptured = true
-        }
-        val expected = initializedScope
-        if (expected == null || !ViewingProfileContext.isCurrent(expected) ||
-            (!expected.isPrimary && (offlinePath != null || !standaloneExtensionTitle.isNullOrBlank())) ||
-            (ViewingProfileContext.state.value.offlineMode && offlinePath == null)
-        ) {
-            _uiState.value = WatchUiState(isLoading = false, loadingMessage = "Select an unlocked viewing profile")
-            return
-        }
+        scopeCaptured = true
         flushLatestWatchProgress()
         progressSaveJob?.cancel()
         playbackGeneration += 1
@@ -466,7 +428,6 @@ class WatchViewModel(
                 subtitlesDisabled = false,
                 currentFontsDir = null,
                 savedWatchPosition = exactResume ?: resumeFromContinueSeconds?.takeIf { it.isFinite() && it >= 1.0 } ?: 0.0,
-                viewingScope = expected,
                 playbackGeneration = playbackGeneration,
                 authoritativeResumeSeconds = exactResume,
                 episodeProgress = emptyMap(),
@@ -1061,7 +1022,7 @@ class WatchViewModel(
 
         // Merge local (offline) progress — local takes priority when newer/higher
         val localProgress = com.r3ap3redit.anisurgex.data.services.LocalProgressStore
-            .getForAnime(requestedAnimeId, ownerKey = initializedScope?.let(ViewingProfileContext::storageKey))
+            .getForAnime(requestedAnimeId, ownerKey = LocalProgressStore.ACCOUNT_OWNER_KEY)
             .mapValues { (_, entry) -> WatchEpisodeProgress(entry.currentTime, entry.duration) }
 
         if (localProgress.isEmpty()) return serverProgress
@@ -3232,7 +3193,6 @@ class WatchViewModel(
                 duration = effectiveDuration,
                 server = server,
                 language = language,
-                expected = captured.scope,
             )
             if (!isCurrentPlayback(captured)) return@launch
             println("[WatchVM] saveProgress server done anime=$animeId ep=$episodeId time=${currentTime.toInt()} ok=${result != null}")

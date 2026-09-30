@@ -456,7 +456,7 @@ class AuthService(
 
     /** Identity = the persisted BFF user id + the exact Anisurge JWT (renewal swaps both atomically). */
     private fun sessionIdentity(session: SessionInfo): Pair<String?, String?> =
-        session.anisurgeUserId.takeIf { it.isNotBlank() } to session.anisurgeToken?.takeIf { it.isNotBlank() }
+        session.anisurgeUserId?.takeIf { it.isNotBlank() } to session.anisurgeToken?.takeIf { it.isNotBlank() }
 
     private suspend fun sameStoredSession(captured: SessionInfo): Boolean {
         val current = sessionStore.get() ?: return false

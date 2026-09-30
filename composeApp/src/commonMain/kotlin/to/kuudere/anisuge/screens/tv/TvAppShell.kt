@@ -50,7 +50,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.r3ap3redit.anisurgex.ui.ApplyBrowseRouteRequest
 import com.r3ap3redit.anisurgex.ui.rememberBrowseTabStateHolder
-import com.r3ap3redit.anisurgex.data.services.ViewingProfileContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -117,8 +116,7 @@ fun TvAppShell(
     val searchState by searchViewModel.uiState.collectAsState()
     val watchlistState by watchlistViewModel.uiState.collectAsState()
 
-    val profileContext by ViewingProfileContext.state.collectAsState()
-    val tabStateHolder = rememberBrowseTabStateHolder(profileContext.scopeKey)
+    val tabStateHolder = rememberBrowseTabStateHolder("tv-home")
     var currentTab by rememberSaveable { mutableStateOf(TvTab.Home) }
     var query by rememberSaveable { mutableStateOf(searchState.keyword) }
 
@@ -133,7 +131,7 @@ fun TvAppShell(
         // Start on rail; content takes over once data is ready (see TvHomeTab).
         runCatching { homeRailFocus.requestFocus() }
     }
-    ApplyBrowseRouteRequest(listOf(profileContext.scopeKey)) {
+    ApplyBrowseRouteRequest(listOf("tv-home")) {
         homeViewModel.refreshContinueWatching()
         scheduleViewModel.ensureLoaded()
     }

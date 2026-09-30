@@ -209,6 +209,7 @@ data class ViewingStrings(
     val recapCopied: String = "Recap copied",
     val handoffAction: String = "Continue on another device",
     val handoffTitle: String = "Send playback",
+    val handoffDeviceHint: String = "Pick a device signed in to this account to continue playback there.",
     val handoffSameProfileHint: String = "Open Mizuki on the other device with the same viewing profile.",
     val handoffNoDevices: String = "No available devices on this profile.",
     val handoffSend: String = "Send",

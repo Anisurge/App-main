@@ -55,17 +55,16 @@ class WatchlistViewModel(
     val uiState: StateFlow<WatchlistState> = _uiState.asStateFlow()
 
     private var searchJob: kotlinx.coroutines.Job? = null
-    private val expected = com.r3ap3redit.anisurgex.data.services.ViewingProfileContext.snapshotExpectation()
     private var requestJob: kotlinx.coroutines.Job? = null
-    private fun current() = expected != null && com.r3ap3redit.anisurgex.data.services.ViewingProfileContext.isCurrent(expected)
+    private fun current() = true
 
     init {
         viewModelScope.launch {
             watchlistService.statusChanges.collect { change ->
-                if (current() && change.scope == expected) applyStatusChange(change.animeId, change.folder)
+                applyStatusChange(change.animeId, change.folder)
             }
         }
-        if (current()) fetchWatchlist()
+        fetchWatchlist()
     }
 
     private fun applyStatusChange(animeId: String, folder: String) {
@@ -161,7 +160,6 @@ class WatchlistViewModel(
                     offset = offset,
                     folder = folderParam,
                     sort = state.sort,
-                    expected = expected,
                 )
                 if (!current()) return
                 if (response != null) {
@@ -174,7 +172,6 @@ class WatchlistViewModel(
                                 offset = nextOffset,
                                 folder = folderParam,
                                 sort = state.sort,
-                                expected = expected,
                             ) ?: break
                             if (!current()) return
                             if (nextPage.entries.isEmpty()) break
@@ -239,7 +236,6 @@ class WatchlistViewModel(
                 folder = newFolder,
                 anilistId = anime?.anilistId,
                 malId = anime?.malId,
-                expected = expected,
             )
             if (!current()) return@launch
             if (response != null && response.success != false) applyStatusChange(animeId, newFolder)

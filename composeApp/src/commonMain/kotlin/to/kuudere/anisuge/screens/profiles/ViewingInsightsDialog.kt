@@ -208,6 +208,7 @@ private fun ViewingInsightsSession(
     if (recapData != null) {
         WrappedStoryDialog(
             data = recapData,
+            profileName = "",
             onDismiss = onDismiss,
             onSaveCard = { bitmap ->
                 currentCoroutineContext().ensureActive()

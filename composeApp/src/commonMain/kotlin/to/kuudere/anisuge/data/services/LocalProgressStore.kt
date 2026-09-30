@@ -47,7 +47,8 @@ object LocalProgressStore {
     private var cache: OwnedProgressEntries? = null
     private var flushScheduled = false
 
-    fun currentOwnerKey(): String? = "account"
+    const val ACCOUNT_OWNER_KEY = "account"
+    fun currentOwnerKey(): String? = ACCOUNT_OWNER_KEY
 
     /** Save to the caller's captured owner, or the current known/unlocked profile. */
     fun save(

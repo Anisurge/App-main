@@ -8,7 +8,6 @@ import com.r3ap3redit.anisurgex.data.models.Announcement
 import com.r3ap3redit.anisurgex.screens.announcements.AnnouncementsUiState
 import androidx.compose.material.icons.outlined.Person
 import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
-import com.r3ap3redit.anisurgex.screens.profiles.ProfilePortrait
 import com.r3ap3redit.anisurgex.ui.rememberBrowseTabStateHolder
 import com.r3ap3redit.anisurgex.ui.ApplyBrowseRouteRequest
 import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
@@ -303,8 +302,6 @@ fun HomeScreen(
     onHomeBackActionChange: ((() -> Boolean)?) -> Unit = {},
     onHomeForwardActionChange: ((() -> Boolean)?) -> Unit = {},
     onHomeNavigation: () -> Unit = {},
-    activeViewingProfile: com.r3ap3redit.anisurgex.data.models.ViewingProfile? = null,
-    onSwitchProfile: () -> Unit = {},
     insightsEntryEnabled: Boolean = false,
     onOpenInsights: () -> Unit = {},
 ) {
@@ -312,14 +309,12 @@ fun HomeScreen(
     val homeState by homeViewModel.uiState.collectAsState()
     val settingsState by settingsViewModel.uiState.collectAsState()
     val liveChatState by liveChatViewModel.uiState.collectAsState()
-    val profileContext by com.r3ap3redit.anisurgex.data.services.ViewingProfileContext.state.collectAsState()
-    val primaryProfile = profileContext.isPrimary && !profileContext.locked
-    val tabStateHolder = rememberBrowseTabStateHolder(profileContext.scopeKey)
-    val chatUnreadCount = if (primaryProfile) liveChatState.unreadCount else 0
+    val tabStateHolder = rememberBrowseTabStateHolder("home")
+    val chatUnreadCount = liveChatState.unreadCount
 
     // Chat WS for unread badge — delay so first home paint is not competing with chat.
     LaunchedEffect(homeState.userProfile?.effectiveId) {
-        if (homeState.userProfile != null && primaryProfile) {
+        if (homeState.userProfile != null) {
             kotlinx.coroutines.delay(1_200)
             liveChatViewModel.ensureBackgroundConnection()
         }
@@ -339,13 +334,13 @@ fun HomeScreen(
         }
         mutableStateOf(initial)
     }
-    LaunchedEffect(primaryProfile) {
-        if (!primaryProfile && currentTab in setOf(AnisugTab.Settings, AnisugTab.Downloads)) currentTab = AnisugTab.Home
+    LaunchedEffect(Unit) {
+        if (currentTab in setOf(AnisugTab.Settings, AnisugTab.Downloads)) currentTab = AnisugTab.Home
     }
     val tabHistory = remember { NavigationHistory(AnisugTab.Home).apply { visit(currentTab) } }
     var tabHistoryVersion by remember { mutableIntStateOf(0) }
     fun selectTab(newTab: AnisugTab) {
-        if (!primaryProfile && newTab in setOf(AnisugTab.Settings, AnisugTab.Downloads)) return
+        if (newTab in setOf(AnisugTab.Settings, AnisugTab.Downloads) && false) return
         if (currentTab == newTab) return
         tabHistory.visit(newTab)
         currentTab = newTab
@@ -510,7 +505,7 @@ fun HomeScreen(
                                 bottom = 0.dp,
                             )
                     ) {
-                        if (showDesktopLiveChat && primaryProfile) {
+                        if (showDesktopLiveChat) {
                             LiveChatScreen(
                                 viewModel = liveChatViewModel,
                                 onBack = { showDesktopLiveChat = false },
@@ -567,8 +562,6 @@ fun HomeScreen(
                             avatarUrl = homeState.userProfile?.effectiveAvatar,
                             avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
                             avatarOuterFrameUrl = homeState.userProfile?.equippedOuterFrameUrl,
-                            activeViewingProfile = activeViewingProfile,
-                            onSwitchProfile = onSwitchProfile,
                             insightsEntryEnabled = insightsEntryEnabled,
                             onOpenInsights = onOpenInsights,
                             onDownloadClick = {
@@ -582,7 +575,7 @@ fun HomeScreen(
                                 settingsViewModel.onTabSelected(SettingsTab.Profile)
                                 switchTab(AnisugTab.Settings, SettingsTab.Profile)
                             },
-                            onLiveChatClick = { if (primaryProfile) showDesktopLiveChat = true },
+                            onLiveChatClick = { showDesktopLiveChat = true },
                             onAnnouncementsClick = onAnnouncementsClick,
                             onGamesClick = onGamesClick,
                             onAiChatClick = onAiChatClick,
@@ -715,8 +708,6 @@ fun HomeScreen(
                             avatarUrl = homeState.userProfile?.effectiveAvatar,
                             avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
                             avatarOuterFrameUrl = homeState.userProfile?.equippedOuterFrameUrl,
-                            activeViewingProfile = activeViewingProfile,
-                            onSwitchProfile = onSwitchProfile,
                             insightsEntryEnabled = insightsEntryEnabled,
                             onOpenInsights = onOpenInsights,
                             onDownloadClick = {
@@ -836,11 +827,6 @@ private fun TabContent(
     initialSettingsTab: SettingsTab?,
     onHomeScrollOffsetChange: (Int) -> Unit = {},
 ) {
-    val profileContext by com.r3ap3redit.anisurgex.data.services.ViewingProfileContext.state.collectAsState()
-    if (!profileContext.isPrimary && tab in setOf(AnisugTab.Settings, AnisugTab.Downloads)) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(LocalAppStrings.current.viewing.primaryOnly) }
-        return
-    }
     Box(Modifier.fillMaxSize()) {
         when (tab) {
             AnisugTab.Home -> {
@@ -3841,8 +3827,6 @@ internal fun MobileTopBar(
     avatarUrl: String?,
     avatarFrameUrl: String? = null,
     avatarOuterFrameUrl: String? = null,
-    activeViewingProfile: com.r3ap3redit.anisurgex.data.models.ViewingProfile? = null,
-    onSwitchProfile: () -> Unit = {},
     insightsEntryEnabled: Boolean = false,
     onOpenInsights: () -> Unit = {},
     onDownloadClick: () -> Unit,
@@ -4097,33 +4081,6 @@ internal fun MobileTopBar(
 
                 Spacer(Modifier.width(4.dp))
 
-                if (activeViewingProfile != null) {
-                    // Netflix-style viewing-profile switcher, integrated into the top bar.
-                    Row(
-                        modifier = Modifier
-                            .heightIn(min = 40.dp)
-                            .mizukiGlass(shape = MizukiUi.CornerPill)
-                            .clickable(onClick = onSwitchProfile)
-                            .padding(start = 5.dp, end = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        ProfilePortrait(activeViewingProfile, Modifier.size(30.dp))
-                        Text(
-                            activeViewingProfile.name,
-                            color = MizukiUi.LabelPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                        )
-                        Icon(
-                            Icons.Default.KeyboardArrowDown,
-                            contentDescription = "Switch profile",
-                            tint = MizukiUi.LabelSecondary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                } else {
                     // Profile Avatar
                     Box(
                         modifier = Modifier
@@ -4141,7 +4098,6 @@ internal fun MobileTopBar(
                             contentDescription = "Profile",
                         )
                     }
-                }
             }
         }
 
