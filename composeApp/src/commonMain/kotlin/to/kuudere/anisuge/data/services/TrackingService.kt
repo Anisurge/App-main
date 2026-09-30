@@ -175,7 +175,6 @@ class TrackingService(
         if (fields.isEmpty()) return true
         return try {
             httpClient.patch("$MAL_API_BASE/anime/$malId/my_list_status") {
-                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
                 header("Content-Type", "application/x-www-form-urlencoded")
                 setBody(fields.joinToString("&"))
@@ -191,7 +190,6 @@ class TrackingService(
         val token = settingsStore.getMalAccessToken() ?: return false
         return try {
             httpClient.delete("$MAL_API_BASE/anime/$malId/my_list_status") {
-                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
             }.status.isSuccess()
         } catch (_: Exception) {
@@ -269,7 +267,6 @@ class TrackingService(
         """.trimIndent()
         return try {
             val response = httpClient.post(ANILIST_GRAPHQL) {
-                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
                 contentType(ContentType.Application.Json)
                 setBody(buildJsonObject {
@@ -303,7 +300,6 @@ class TrackingService(
                   MediaList(userId: ${'$'}userId, mediaId: ${'$'}mediaId, type: ANIME) { id }
                 }
             """.trimIndent()
-            AnisurgeApi.requireCurrentScope()
             val listId = anilistRequest(
                 token,
                 listQuery,
@@ -313,7 +309,6 @@ class TrackingService(
             val deleteQuery = """
                 mutation(${'$'}id: Int) { DeleteMediaListEntry(id: ${'$'}id) { deleted } }
             """.trimIndent()
-            AnisurgeApi.requireCurrentScope()
             val result = anilistRequest(token, deleteQuery, buildJsonObject { put("id", listId) })
                 ?: return false
             result["errors"] == null
@@ -328,7 +323,6 @@ class TrackingService(
         variables: JsonObject = buildJsonObject {},
             ): JsonObject? {
         val response = httpClient.post(ANILIST_GRAPHQL) {
-            AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
             contentType(ContentType.Application.Json)
             setBody(buildJsonObject {
@@ -362,7 +356,6 @@ class TrackingService(
         val token = settingsStore.getMalAccessToken() ?: return null
         return try {
             val response = httpClient.get("$MAL_API_BASE/users/@me") {
-                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
             }
             val body = response.body<JsonObject>()
@@ -376,7 +369,6 @@ class TrackingService(
         val token = settingsStore.getAnilistAccessToken() ?: return null
         return try {
             val response = httpClient.post(ANILIST_GRAPHQL) {
-                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
                 contentType(ContentType.Application.Json)
                 setBody("""{"query":"query { Viewer { name } }"}""")
@@ -442,7 +434,6 @@ class TrackingService(
         return try {
             while (url != null) {
                 val response = httpClient.get(url) {
-                    AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
                 }
                 if (!response.status.isSuccess()) {
@@ -491,7 +482,6 @@ class TrackingService(
         val viewerQuery = """{"query":"query { Viewer { name } }"}"""
         val username = try {
             val r = httpClient.post(ANILIST_GRAPHQL) {
-                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
                 contentType(ContentType.Application.Json)
                 setBody(viewerQuery)
@@ -519,7 +509,6 @@ class TrackingService(
 
         return try {
             val response = httpClient.post(ANILIST_GRAPHQL) {
-                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
                 contentType(ContentType.Application.Json)
                 setBody(
@@ -613,7 +602,6 @@ class TrackingService(
     suspend fun fetchLunarProfile(token: String): LunarProfile? {
         return try {
             val response = httpClient.get("https://api.lunaranime.ru/api/oauth2/me") {
-                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
             }
             val body = response.body<LunarProfileResponse>()
@@ -630,7 +618,6 @@ class TrackingService(
         val token = settingsStore.getLunarAccessToken() ?: return emptyList()
         return try {
             val response = httpClient.get("https://api.lunaranime.ru/api/oauth2/watchlist") {
-                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
             }
             if (!response.status.isSuccess()) return emptyList()
@@ -648,7 +635,6 @@ class TrackingService(
         val token = settingsStore.getLunarAccessToken() ?: return false
         return try {
             val response = httpClient.post("https://api.lunaranime.ru/api/oauth2/watchlist") {
-                AnisurgeApi.requireCurrentScope()
                 header("Authorization", "Bearer $token")
                 contentType(ContentType.Application.Json)
                 setBody(

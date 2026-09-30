@@ -27,7 +27,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyProjectRAuth
-import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.requireViewingScope
 
 class SettingsService(
     private val sessionStore: SessionStore,
@@ -35,18 +34,14 @@ class SettingsService(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    private suspend fun primarySession(expected: ViewingScope?): SessionInfo? {
-        return sessionStore.get()?.takeIf { AnisurgeApi.isCurrentScope(expected, it, primaryOnly = true) }
-    }
-
-    suspend fun getUserProfile(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): CurrentUserResponse? {
+    suspend fun getUserProfile(): CurrentUserResponse? {
         return try {
-            val stored = primarySession(expected) ?: return null
+            val stored = sessionStore.get() ?: return null
             val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/user") {
-                applyProjectRAuth(stored, expected)
+                applyProjectRAuth(stored)
             }
             if (!response.status.isSuccess()) return null
-            response.body<CurrentUserResponse>().takeIf { AnisurgeApi.isCurrentScope(expected, stored, primaryOnly = true) }
+            response.body<CurrentUserResponse>()
         } catch (e: Exception) {
             println("[SettingsService] getUserProfile error: ${e.message}")
             null
@@ -55,17 +50,16 @@ class SettingsService(
 
     suspend fun updateProfile(
         request: ProfileUpdateRequest,
-        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
     ): ProfileUpdateResponse? {
         return try {
-            val stored = primarySession(expected) ?: return null
+            val stored = sessionStore.get() ?: return null
             val response = httpClient.patch("${AppComponent.PROJECT_R_BASE_URL}/user") {
-                applyProjectRAuth(stored, expected)
+                applyProjectRAuth(stored)
                 contentType(ContentType.Application.Json)
                 setBody(request)
             }
             if (!response.status.isSuccess()) return null
-            response.body<ProfileUpdateResponse>().takeIf { AnisurgeApi.isCurrentScope(expected, stored, primaryOnly = true) }
+            response.body<ProfileUpdateResponse>()
         } catch (e: Exception) {
             println("[SettingsService] updateProfile error: ${e.message}")
             null
@@ -73,14 +67,14 @@ class SettingsService(
     }
 
     /** Account settings are primary-only. Child playback preferences remain in SettingsStore. */
-    suspend fun getSettings(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): UserSettings? {
+    suspend fun getSettings(): UserSettings? {
         return try {
-            val stored = primarySession(expected) ?: return null
+            val stored = sessionStore.get() ?: return null
             val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/user/settings") {
-                applyProjectRAuth(stored, expected)
+                applyProjectRAuth(stored)
             }
             if (!response.status.isSuccess()) return null
-            response.body<UserSettings>().takeIf { AnisurgeApi.isCurrentScope(expected, stored, primaryOnly = true) }
+            response.body<UserSettings>()
         } catch (e: Exception) {
             println("[SettingsService] getSettings error: ${e.message}")
             null
@@ -89,17 +83,16 @@ class SettingsService(
 
     suspend fun updateSettings(
         settings: UserSettings,
-        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
     ): UserSettings? {
         return try {
-            val stored = primarySession(expected) ?: return null
+            val stored = sessionStore.get() ?: return null
             val response = httpClient.patch("${AppComponent.PROJECT_R_BASE_URL}/user/settings") {
-                applyProjectRAuth(stored, expected)
+                applyProjectRAuth(stored)
                 contentType(ContentType.Application.Json)
                 setBody(settings)
             }
             if (!response.status.isSuccess()) return null
-            response.body<UserSettings>().takeIf { AnisurgeApi.isCurrentScope(expected, stored, primaryOnly = true) }
+            response.body<UserSettings>()
         } catch (e: Exception) {
             println("[SettingsService] updateSettings error: ${e.message}")
             null
@@ -109,25 +102,23 @@ class SettingsService(
     suspend fun changePassword(
         currentPassword: String,
         newPassword: String,
-        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
     ): PasswordChangeResponse? {
         return try {
-            val stored = primarySession(expected)
+            val stored = sessionStore.get()
                 ?: return PasswordChangeResponse(success = false, message = "Unlock the primary profile first")
             val response = httpClient.post("${AnisurgeApi.v1Base}/me/password") {
-                requireCurrentScopeRemoved(stored, expected, primaryOnly = true)
                 applyAnisurgeAuth(stored)
                 contentType(ContentType.Application.Json)
                 setBody(PasswordChangeRequest(currentPassword, newPassword))
             }
             if (response.status.isSuccess()) {
-                response.body<PasswordChangeResponse>().takeIf { AnisurgeApi.isCurrentScope(expected, stored, primaryOnly = true) }
+                response.body<PasswordChangeResponse>()
             } else {
                 val message = runCatching {
                     json.decodeFromString<BffErrorResponse>(response.bodyAsText()).displayMessage()
                 }.getOrElse { "Failed to change password (${response.status.value})" }
                 PasswordChangeResponse(success = false, message = message)
-                    .takeIf { AnisurgeApi.isCurrentScope(expected, stored, primaryOnly = true) }
+                    
             }
         } catch (e: Exception) {
             println("[SettingsService] changePassword error: ${e.message}")
@@ -135,14 +126,14 @@ class SettingsService(
         }
     }
 
-    suspend fun getNotificationCount(expected: ViewingScope? = ViewingProfileContext.snapshotExpectation()): NotificationCountResponse? {
+    suspend fun getNotificationCount(): NotificationCountResponse? {
         return try {
-            val stored = primarySession(expected) ?: return null
+            val stored = sessionStore.get() ?: return null
             val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/notifications/count") {
-                applyProjectRAuth(stored, expected)
+                applyProjectRAuth(stored)
             }
             if (!response.status.isSuccess()) return null
-            response.body<NotificationCountResponse>().takeIf { AnisurgeApi.isCurrentScope(expected, stored, primaryOnly = true) }
+            response.body<NotificationCountResponse>()
         } catch (e: Exception) {
             println("[SettingsService] getNotificationCount error: ${e.message}")
             null
@@ -153,17 +144,16 @@ class SettingsService(
         type: String,
         page: Int = 1,
         typeQuery: String? = null,
-        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
     ): NotificationsResponse? {
         return try {
-            val stored = primarySession(expected) ?: return null
+            val stored = sessionStore.get() ?: return null
             val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/notifications/$type") {
-                applyProjectRAuth(stored, expected)
+                applyProjectRAuth(stored)
                 parameter("page", page)
                 typeQuery?.let { parameter("type", it) }
             }
             if (!response.status.isSuccess()) return null
-            response.body<NotificationsResponse>().takeIf { AnisurgeApi.isCurrentScope(expected, stored, primaryOnly = true) }
+            response.body<NotificationsResponse>()
         } catch (e: Exception) {
             println("[SettingsService] getNotifications error: ${e.message}")
             null
@@ -172,19 +162,18 @@ class SettingsService(
 
     suspend fun markAllNotificationsRead(
         type: String = "",
-        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
     ): Boolean {
         return try {
-            val stored = primarySession(expected) ?: return false
+            val stored = sessionStore.get() ?: return false
             val body = buildJsonObject {
                 if (type.isNotBlank()) put("type", type)
             }
             val response = httpClient.post("${AppComponent.PROJECT_R_BASE_URL}/notifications/mark-all-read") {
-                applyProjectRAuth(stored, expected)
+                applyProjectRAuth(stored)
                 contentType(ContentType.Application.Json)
                 setBody(body.toString())
             }
-            response.status.isSuccess() && AnisurgeApi.isCurrentScope(expected, stored, primaryOnly = true)
+            response.status.isSuccess()
         } catch (e: Exception) {
             println("[SettingsService] markAllNotificationsRead error: ${e.message}")
             false

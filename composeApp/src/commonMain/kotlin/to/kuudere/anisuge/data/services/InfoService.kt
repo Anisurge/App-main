@@ -18,7 +18,6 @@ import kotlinx.serialization.json.put
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyProjectRAuth
-import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.requireViewingScope
 import com.r3ap3redit.anisurgex.data.services.DebugCaptureManager
 import com.r3ap3redit.anisurgex.data.models.AnimeDetails
 import com.r3ap3redit.anisurgex.utils.HlsPngTsStrip
@@ -146,30 +145,19 @@ class InfoService(
     private var flixIpCache: Pair<String, Long>? = null
     private val flixIpCacheTtlMs = 10 * 60 * 1000L
 
-    private suspend fun contentAllowed(animeId: String, expected: ViewingScope?): Boolean {
-        if (expected?.isChild != true) return true
-        // The scoped service checks canonical metadata and caches checks for this generation.
-        val allowed = AppComponent.viewingFeaturesService.checkContent(animeId, expected).getOrNull()?.allowed == true
-        return allowed && AnisurgeApi.isCurrentScope(expected)
-    }
-
     suspend fun getAnimeDetails(
         slug: String,
         includeEpisodes: Boolean = true,
-        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
     ): AnimeDetails? {
         return try {
-            if (!contentAllowed(slug, expected)) return null
-            val stored = sessionStore.get()
-            if (!AnisurgeApi.isCurrentScope(expected) || stored == null ||
-                !ViewingProfileContext.matchesSession(checkNotNull(expected), stored)) return null
+            val stored = sessionStore.get() ?: return null
             val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/anime/$slug") {
                 parameter("include_episodes", includeEpisodes)
-                applyProjectRAuth(stored, expected)
+                applyProjectRAuth(stored)
             }
             if (response.status.value !in 200..299) return null
             val details = response.body<AnimeDetails>()
-            if (expected?.isPrimary == true) details else details.copy(watchlist = null, watchProgress = null)
+            details
         } catch (e: Exception) {
             System.err.println("[InfoService] getAnimeDetails error for slug=$slug: ${e.javaClass.simpleName}: ${e.message}")
             null
@@ -202,24 +190,17 @@ class InfoService(
         ep: String? = null,
         nid: String? = null,
         tz: String? = null,
-        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
     ): WatchInfoResponse? {
         return try {
-            if (!contentAllowed(slug, expected)) return null
             val stored = sessionStore.get() ?: return null
             val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/watch/$slug") {
-                applyProjectRAuth(stored, expected)
+                applyProjectRAuth(stored)
                 ep?.let { parameter("ep", it) }
                 nid?.let { parameter("nid", it) }
                 tz?.let { parameter("tz", it) }
             }
             if (response.status.value !in 200..299) return null
-            val info = response.body<WatchInfoResponse>()
-            if (expected?.isPrimary == true) info else info.copy(
-                anime = info.anime?.copy(folder = null),
-                folder = null,
-                progress = null,
-            )
+            response.body<WatchInfoResponse>()
         } catch (e: Exception) {
             println("[InfoService] getWatchInfo error: ${e.message}")
             null
@@ -461,7 +442,6 @@ class InfoService(
         duration: Double,
         server: String,
         language: String = "sub",
-        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
     ): BffWatchProgressResponse? {
         return try {
             val stored = sessionStore.get() ?: return null
@@ -476,13 +456,12 @@ class InfoService(
                 put("language", language)
             }
             val response = httpClient.post("${AnisurgeApi.v1Base}/watch/progress") {
-                requireCurrentScopeRemoved(stored, expected)
                 applyAnisurgeAuth(stored)
                 contentType(ContentType.Application.Json)
                 setBody(payload.toString())
             }
             if (response.status.value in 200..299) {
-                response.body<BffWatchProgressResponse>().takeIf { AnisurgeApi.isCurrentScope(expected, stored) }
+                response.body<BffWatchProgressResponse>()
             } else {
                 val errBody = runCatching { response.body<String>() }.getOrNull()
                 println(

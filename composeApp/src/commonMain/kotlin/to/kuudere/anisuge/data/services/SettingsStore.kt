@@ -719,7 +719,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     suspend fun getMalIsExpired(): Boolean = getMalExpiresAt().let { it > 0 && com.r3ap3redit.anisurgex.utils.currentTimeMillis() > it - 60_000 }
 
     suspend fun saveMalTokens(accessToken: String, refreshToken: String, expiresIn: Long, ) {
-        saveMalTokensWithRefresh(accessToken, refreshToken, if (expiresIn > 0) com.r3ap3redit.anisurgex.utils.currentTimeMillis() + expiresIn * 1000 else 0, expected)
+        saveMalTokensWithRefresh(accessToken, refreshToken, if (expiresIn > 0) com.r3ap3redit.anisurgex.utils.currentTimeMillis() + expiresIn * 1000 else 0)
     }
     suspend fun saveMalTokensWithRefresh(accessToken: String, refreshToken: String, expiresAt: Long, ) {
         updateTrackerCredentials { it.copy(malAccessToken = accessToken, malRefreshToken = refreshToken, malExpiresAt = expiresAt) }

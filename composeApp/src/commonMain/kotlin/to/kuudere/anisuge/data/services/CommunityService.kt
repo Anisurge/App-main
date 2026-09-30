@@ -45,10 +45,9 @@ class CommunityService(
     private val baseUrl = "${AppComponent.PROJECT_R_BASE_URL}/community"
 
     private suspend fun primaryToken(): String? {
-        val expected = ViewingProfileContext.snapshotExpectation()?.takeIf { it.isPrimary } ?: return null
         val session = sessionStore.get() ?: return null
         return session.token.takeIf {
-            ViewingProfileContext.isCurrent(expected) && ViewingProfileContext.matchesSession(expected, session)
+            true
         }
     }
 

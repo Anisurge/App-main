@@ -1150,8 +1150,7 @@ fun App(
                                 viewModel = latestVm,
                                 onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
                                 onBack = { popWithHistory() }
-                            )
-                        }
+                        )
                     }
 
                     composable(
@@ -1165,8 +1164,7 @@ fun App(
                                 viewModel = newOnAppVm,
                                 onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
                                 onBack = { popWithHistory() }
-                            )
-                        }
+                        )
                     }
 
                     composable(
@@ -1248,7 +1246,6 @@ fun App(
                                 openChatFromNotification(msgId, liveChatVm, navController)
                             },
                         )
-                    }
                     }
 
                     composable(

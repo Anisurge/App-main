@@ -13,7 +13,7 @@ internal data class TrackerCredentialState(val credentials: BffIntegrationsPaylo
 
 /** Tracker credentials belong to the account; there is no per-profile namespace anymore. */
 internal object TrackerCredentialStorage {
-    private const val OWNER = "account"
+    const val OWNER = "account"
     private val json = Json { ignoreUnknownKeys = true }
 
     fun read(preferences: Preferences): TrackerCredentialState {

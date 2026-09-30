@@ -15,11 +15,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
-import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.requireViewingScope
 import com.r3ap3redit.anisurgex.data.models.WatchlistResponse
 import com.r3ap3redit.anisurgex.data.models.WatchlistUpdateResponse
 
-data class WatchlistStatusChange(val scope: ViewingScope, val animeId: String, val folder: String)
+data class WatchlistStatusChange(val animeId: String, val folder: String)
 
 class WatchlistService(
     private val sessionStore: SessionStore,
@@ -42,11 +41,9 @@ class WatchlistService(
         genre: String? = null,
         tag: String? = null,
         minScore: Int? = null,
-        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
     ): WatchlistResponse? {
         val stored = sessionStore.get() ?: return null
         val response = httpClient.get("${AnisurgeApi.v1Base}/watchlist") {
-            requireCurrentScopeRemoved(stored, expected)
             applyAnisurgeAuth(stored)
             parameter("limit", limit)
             if (offset > 0) parameter("offset", offset)
@@ -64,7 +61,7 @@ class WatchlistService(
         if (!response.status.isSuccess()) {
             error("Watchlist request failed (${response.status.value})")
         }
-        return response.body<WatchlistResponse>().takeIf { AnisurgeApi.isCurrentScope(expected, stored) }
+        return response.body<WatchlistResponse>()
     }
 
     @Serializable
@@ -83,7 +80,6 @@ class WatchlistService(
         anilistId: Int? = null,
         malId: Int? = null,
         suppressTrackerSync: Boolean = false,
-        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
     ): WatchlistUpdateResponse? {
         return try {
             val stored = sessionStore.get() ?: return null
@@ -94,12 +90,10 @@ class WatchlistService(
                         anilistId,
                         malId,
                         suppressTrackerSync,
-                        expected,
                     )
                 ) WatchlistUpdateResponse(success = true) else null
             }
             val response = httpClient.post("${AnisurgeApi.v1Base}/watchlist") {
-                requireCurrentScopeRemoved(stored, expected)
                 applyAnisurgeAuth(stored)
                 contentType(ContentType.Application.Json)
                 setBody(
@@ -114,10 +108,10 @@ class WatchlistService(
             }
             if (response.status.value in 200..299) {
                 val result = response.body<WatchlistUpdateResponse>()
-                if (result.success != false && expected != null) {
-                    _statusChanges.emit(WatchlistStatusChange(expected, animeId, normalizedFolder))
+                if (result.success != false) {
+                    _statusChanges.emit(WatchlistStatusChange(animeId, normalizedFolder))
                 }
-                if (!suppressTrackerSync && AnisurgeApi.isCurrentScope(expected, stored, primaryOnly = true)) {
+                if (!suppressTrackerSync) {
                     autoTrackingSyncService?.enqueueUpsert(
                         animeId = animeId,
                         malId = malId,
@@ -125,10 +119,9 @@ class WatchlistService(
                         status = normalizedFolder,
                         startedAt = result.data?.startedAt,
                         completedAt = result.data?.completedAt,
-                        expected = expected,
                     )
                 }
-                result.takeIf { AnisurgeApi.isCurrentScope(expected, stored) }
+                result
             } else null
         } catch (e: Exception) {
             println("[WatchlistService] updateStatus error: ${e.message}")
@@ -141,20 +134,18 @@ class WatchlistService(
         anilistId: Int? = null,
         malId: Int? = null,
         suppressTrackerSync: Boolean = false,
-        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
     ): Boolean {
         return try {
             val stored = sessionStore.get() ?: return false
             val response = httpClient.delete("${AnisurgeApi.v1Base}/watchlist/${animeId.encodeURLPathPart()}") {
-                requireCurrentScopeRemoved(stored, expected)
                 applyAnisurgeAuth(stored)
             }
             val success = response.status.value in 200..299
-            if (success && expected != null) _statusChanges.emit(WatchlistStatusChange(expected, animeId, "REMOVE"))
-            if (success && !suppressTrackerSync && AnisurgeApi.isCurrentScope(expected, stored, primaryOnly = true)) {
-                autoTrackingSyncService?.enqueueDelete(animeId, malId, anilistId, expected)
+            if (success) _statusChanges.emit(WatchlistStatusChange(animeId, "REMOVE"))
+            if (success && !suppressTrackerSync) {
+                autoTrackingSyncService?.enqueueDelete(animeId, malId, anilistId)
             }
-            success && AnisurgeApi.isCurrentScope(expected, stored)
+            success
         } catch (e: Exception) {
             println("[WatchlistService] removeFromWatchlist error: ${e.message}")
             false

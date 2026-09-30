@@ -47,8 +47,7 @@ object LocalProgressStore {
     private var cache: OwnedProgressEntries? = null
     private var flushScheduled = false
 
-    fun currentOwnerKey(): String? = ViewingProfileContext.snapshotExpectation()
-        ?.let(ViewingProfileContext::storageKey)
+    fun currentOwnerKey(): String? = "account"
 
     /** Save to the caller's captured owner, or the current known/unlocked profile. */
     fun save(

@@ -7,7 +7,6 @@ import io.ktor.client.request.parameter
 import kotlinx.datetime.Clock
 import com.r3ap3redit.anisurgex.data.models.BffLibrarySyncResponse
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
-import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.requireViewingScope
 
 enum class LibrarySyncDirection(val wireValue: String) {
     Merge("merge"),
@@ -23,28 +22,26 @@ class LibrarySyncService(
     private val sessionStore: SessionStore,
     private val httpClient: HttpClient,
 ) {
-    private var lastSync: Pair<ViewingScope, Long>? = null
+    private var lastSync: Long? = null
 
     suspend fun syncWithReanime(
         force: Boolean = false,
         direction: LibrarySyncDirection = LibrarySyncDirection.Merge,
-        expected: ViewingScope? = ViewingProfileContext.snapshotExpectation(),
     ): Boolean {
         val session = sessionStore.get() ?: return false
-        if (!sessionStore.isValid(session) || !AnisurgeApi.isCurrentScope(expected, session, primaryOnly = true)) return false
+        if (!sessionStore.isValid(session)) return false
 
         val now = Clock.System.now().toEpochMilliseconds()
-        if (!force && lastSync?.let { it.first == expected && now - it.second < MIN_INTERVAL_MS } == true) return false
+        if (!force && lastSync?.let { now - it < MIN_INTERVAL_MS } == true) return false
 
         return try {
             val response = httpClient.post("${AnisurgeApi.v1Base}/library/sync") {
-                requireCurrentScopeRemoved(session, expected, primaryOnly = true)
                 applyAnisurgeAuth(session)
                 parameter("direction", direction.wireValue)
             }
             if (response.status.value in 200..299) {
                 response.body<BffLibrarySyncResponse>()
-                lastSync = checkNotNull(expected) to now
+                lastSync = now
                 true
             } else {
                 println("[LibrarySyncService] sync failed: HTTP ${response.status.value}")

@@ -39,7 +39,6 @@ class SearchService(
         includeAdult: Boolean = false,
     ): SearchResponse? {
         val stored = sessionStore.get()
-        if (!ViewingProfileContext.isCurrent(expected)) throw CancellationException("Viewing profile changed")
         val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/search") {
             q?.let { parameter("q", it) }
             parameter("limit", limit)
@@ -54,29 +53,12 @@ class SearchService(
             character?.let { parameter("character", it) }
             staff?.let { parameter("staff", it) }
             studio?.let { parameter("studio", it) }
-            if (expected.isPrimary) watchlist?.let { parameter("watchlist", it) }
+            watchlist?.let { parameter("watchlist", it) }
             facets?.let { parameter("facets", it) }
-            if (includeAdult && !expected.isChild) parameter("include_adult", true)
-            if (stored != null && ViewingProfileContext.matchesSession(expected, stored)) applyProjectRAuth(stored)
+            if (includeAdult) parameter("include_adult", true)
+            if (stored != null) applyProjectRAuth(stored)
         }
-        val result = response.body<SearchResponse>()
-        if (!ViewingProfileContext.isCurrent(expected)) throw CancellationException("Viewing profile changed")
-        if (!expected.isChild) return result
-        val semaphore = Semaphore(4)
-        val allowed = coroutineScope {
-            result.results.map { anime ->
-                async {
-                    semaphore.withPermit {
-                        if (anime.isAdult) null
-                        else anime.takeIf {
-                            AppComponent.viewingFeaturesService.checkContent(anime.activeSlug, expected).getOrNull()?.allowed == true
-                        }
-                    }
-                }
-            }.awaitAll().filterNotNull()
-        }
-        if (!ViewingProfileContext.isCurrent(expected)) throw CancellationException("Viewing profile changed")
-        return result.copy(results = allowed, rawResultCount = result.results.size)
+        response.body<SearchResponse>()
     }
 
     suspend fun searchFacets(
