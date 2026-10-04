@@ -281,12 +281,12 @@ fun DownloadEpisodeDialog(
                     details?.title?.english?.takeIf { it.isNotBlank() }?.let(::add)
                     details?.title?.romaji?.takeIf { it.isNotBlank() }?.let(::add)
                     details?.title?.native?.takeIf { it.isNotBlank() }?.let(::add)
-                    details?.synonyms?.filter { it.isNotBlank() }?.let(::addAll)
+                    details?.synonyms.orEmpty().filter { it.isNotBlank() }.let(::addAll)
                 }
                 val result = com.r3ap3redit.anisurgex.AppComponent.extensionManager.resolveStreamForEpisode(
                     animeId = animeId,
                     titles = titles.ifEmpty { listOf(animeId) },
-                    synonyms = details?.synonyms?.filter { it.isNotBlank() }.orEmpty(),
+                    synonyms = details?.synonyms.orEmpty().filter { it.isNotBlank() },
                     episodeNumber = episodeNumber,
                     serverId = server,
                 )

@@ -64,6 +64,9 @@ internal fun clampSkipToDuration(skip: SkipData?, durationSec: Double): SkipData
  *      last minutes, not just buffered them (stream fills ahead of playback on Anitaku).
  *   3. Duration must be credible (>= 45s).
  */
+internal fun effectivePlaybackDuration(durationSec: Double, peakDurationSec: Double): Double =
+    maxOf(durationSec, peakDurationSec)
+
 internal fun watchedEnoughForAutoNext(
     positionSec: Double,
     durationSec: Double,

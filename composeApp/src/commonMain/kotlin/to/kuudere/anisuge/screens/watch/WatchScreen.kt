@@ -4657,11 +4657,11 @@ fun WatchVideoPlayer(
             }
 
             LaunchedEffect(playerState.position, playerState.duration, playerState.isPlaying, playerState.isBuffering, playerState.lastUserSeekAtMs) {
-                if (playerState.duration <= 0) return@LaunchedEffect
-                // Prefer active playback. At true EOF HLS often buffers while isPlaying flips false —
-                // still allow advance when peak/position prove we reached the end.
+                // Prefer the largest credible duration. At true EOF Android can clear the
+                // current duration while the peak duration remains available.
                 val pos = playerState.position
-                val dur = maxOf(playerState.duration, playerState.peakPlaybackDuration)
+                val dur = effectivePlaybackDuration(playerState.duration, playerState.peakPlaybackDuration)
+                if (dur <= 0.0) return@LaunchedEffect
                 val atNaturalEnd = watchedEnoughForAutoNext(pos, dur, playerState.peakPlaybackPosition)
                 if (!atNaturalEnd) {
                     // Mid-episode: only advance while actively playing (not buffer-stalled near end).

@@ -2185,7 +2185,7 @@ class WatchViewModel(
         val state = _uiState.value
         val titles = extensionSearchTitles(state)
         val details = runCatching { infoService.getAnimeDetails(currentAnimeId) }.getOrNull()
-        val synonyms = details?.synonyms?.filter { it.isNotBlank() }.orEmpty()
+        val synonyms = details?.synonyms.orEmpty().filter { it.isNotBlank() }
         val anilistId = state.episodeData?.anilistId ?: details?.anilistId
         val malId = state.episodeData?.malId ?: state.episodeData?.anime?.malId ?: details?.malId
         try {

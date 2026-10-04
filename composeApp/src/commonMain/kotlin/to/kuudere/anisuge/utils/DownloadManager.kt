@@ -1895,10 +1895,10 @@ object DownloadManager {
             details?.title?.english?.takeIf { it.isNotBlank() }?.let(::add)
             details?.title?.romaji?.takeIf { it.isNotBlank() }?.let(::add)
             details?.title?.native?.takeIf { it.isNotBlank() }?.let(::add)
-            details?.synonyms?.filter { it.isNotBlank() }?.let(::addAll)
+            details?.synonyms.orEmpty().filter { it.isNotBlank() }.let(::addAll)
             if (isEmpty()) add(task.title)
         }
-        val synonyms = details?.synonyms?.filter { it.isNotBlank() }.orEmpty()
+        val synonyms = details?.synonyms.orEmpty().filter { it.isNotBlank() }
         val extensionResult = AppComponent.extensionManager.resolveStreamForEpisode(
             animeId = task.animeId,
             titles = titles.ifEmpty { listOf(task.animeId) },

@@ -150,10 +150,10 @@ class InfoService(
         includeEpisodes: Boolean = true,
     ): AnimeDetails? {
         return try {
-            val stored = sessionStore.get() ?: return null
+            val stored = sessionStore.get()
             val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/anime/$slug") {
                 parameter("include_episodes", includeEpisodes)
-                applyProjectRAuth(stored)
+                if (stored != null) applyProjectRAuth(stored)
             }
             if (response.status.value !in 200..299) return null
             val details = response.body<AnimeDetails>()

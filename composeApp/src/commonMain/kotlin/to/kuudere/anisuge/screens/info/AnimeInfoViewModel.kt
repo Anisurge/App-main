@@ -336,7 +336,7 @@ class AnimeInfoViewModel(
 
             val animeId = details.animeId.ifBlank { details.id }
             val titles = extensionSearchTitles(details)
-            val synonyms = details.synonyms.filter { it.isNotBlank() }
+            val synonyms = details.synonyms.orEmpty().filter { it.isNotBlank() }
 
             _uiState.update {
                 it.copy(

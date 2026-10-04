@@ -288,7 +288,7 @@ fun AnimeInfoScreen(
                             details.title.native,
                             details.title.userPreferred,
                         ),
-                        synonyms = details.synonyms,
+                        synonyms = details.synonyms.orEmpty(),
                         anilistId = anilistId,
                         episodes = batch,
                         preferredServer = chosenServer,
@@ -3181,7 +3181,7 @@ private fun MizukiInfoDetails(
                             "English" to anime.title.english,
                             "Romaji" to anime.title.romaji,
                             "Native" to anime.title.native,
-                            if (anime.synonyms.isNotEmpty()) "Synonyms" to anime.synonyms.joinToString() else null,
+                            if (!anime.synonyms.isNullOrEmpty()) "Synonyms" to anime.synonyms.orEmpty().joinToString() else null,
                         ).filter { it.second.isNotBlank() },
                     )
                     if (studioNames.isNotEmpty()) MizukiInfoKeyValueCard(hazeState, "Studios", listOf("Animation" to studioNames.joinToString()))
@@ -3238,7 +3238,7 @@ private fun MizukiInfoDetails(
                     "English" to anime.title.english,
                     "Romaji" to anime.title.romaji,
                     "Native" to anime.title.native,
-                    if (anime.synonyms.isNotEmpty()) "Synonyms" to anime.synonyms.joinToString() else null,
+                    if (!anime.synonyms.isNullOrEmpty()) "Synonyms" to anime.synonyms.orEmpty().joinToString() else null,
                 ).filter { it.second.isNotBlank() },
             )
             if (studioNames.isNotEmpty()) MizukiInfoKeyValueCard(hazeState, "Studios", listOf("Animation" to studioNames.joinToString()))

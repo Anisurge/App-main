@@ -32,7 +32,7 @@ data class AnimeDetails(
     val dubbed: Int = 0,
     @SerialName("start_date") val startDate: DateObject? = null,
     @SerialName("end_date") val endDate: DateObject? = null,
-    val synonyms: List<String> = emptyList(),
+    val synonyms: List<String>? = null,
     @SerialName("country_of_origin") val countryOfOrigin: String? = null,
     val source: String? = null,
     @SerialName("is_adult") val isAdult: Boolean = false,
