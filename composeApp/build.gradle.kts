@@ -280,7 +280,7 @@ buildConfig {
 
 android {
     namespace = "com.r3ap3redit.anisurgex"
-    base.archivesName.set("anisurgex")
+    base.archivesName.set("mizuki")
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     // Configure JVM target for Android
@@ -293,7 +293,7 @@ android {
     // but we'll stick to the androidTarget() registration above.
 
     defaultConfig {
-        applicationId = "com.r3ap3redit.anisurgex"
+        applicationId = "com.r3ap3redit.mizuki"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = appBuildNum
@@ -416,7 +416,7 @@ android {
     applicationVariants.all {
         outputs.all {
             val output = this as com.android.build.gradle.internal.api.ApkVariantOutputImpl
-            output.outputFileName = output.outputFileName.replace("composeApp-", "anisurgex-")
+            output.outputFileName = output.outputFileName.replace("composeApp-", "mizuki-")
         }
     }
 }
@@ -495,7 +495,9 @@ val googleServicesJsonCandidates = listOf(
     project.file("src/debug/google-services.json"),
     project.file("google-services.json")
 )
-val hasGoogleServicesJson = googleServicesJsonCandidates.any { it.isFile }
+val hasGoogleServicesJson = googleServicesJsonCandidates.any { candidate ->
+    candidate.isFile && candidate.readText().contains("com.r3ap3redit.mizuki")
+}
 
 // TV flavor does not use Firebase notifications. Phone builds use Firebase only when
 // a private google-services.json is available, so local/open-source builds still compile.
@@ -588,7 +590,7 @@ compose.desktop {
                 macOS {
                     iconFile.set(project.file("src/desktopMain/resources/logo.icns"))
                     packageVersion = macosVersion
-                    bundleID = "com.r3ap3redit.anisurgex"
+                    bundleID = "com.r3ap3redit.mizuki"
                 }
             }
         }
