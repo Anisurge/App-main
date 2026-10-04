@@ -21,7 +21,7 @@ data class AnimeDetails(
     @SerialName("season_year") val seasonYear: Int? = null,
     val season: String? = null,
     val genres: List<String> = emptyList(),
-    val tags: List<JsonObject> = emptyList(),
+    val tags: List<JsonObject>? = null,
     val studios: List<JsonObject> = emptyList(),
     @SerialName("average_score") val averageScore: Int? = null,
     @SerialName("mal_score") val malScore: Int? = null,
