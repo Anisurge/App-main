@@ -1,0 +1,27 @@
+package com.r3ap3redit.anisurgex.data.models
+
+import kotlinx.serialization.json.Json
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class AnimeDetailsDeserializationTest {
+    @Test
+    fun acceptsNullOptionalDetailsCollections() {
+        val details = Json { ignoreUnknownKeys = true }.decodeFromString<AnimeDetails>(
+            """
+            {
+              "anime_id": "overgeared-pxw2qn",
+              "title": { "english": "Overgeared" },
+              "tags": null,
+              "synonyms": null,
+              "genres": [],
+              "studios": []
+            }
+            """.trimIndent(),
+        )
+
+        assertEquals("overgeared-pxw2qn", details.animeId)
+        assertEquals(null, details.tags)
+        assertEquals(null, details.synonyms)
+    }
+}
