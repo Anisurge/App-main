@@ -3341,7 +3341,9 @@ private fun MobileSettingsDetail(
                         onPlayerEnhancementsChange = viewModel::setPlayerEnhancements,
                         onResetPlayerEnhancements = viewModel::resetPlayerEnhancements,
                         onPlayerUtilitiesChange = viewModel::setPlayerUtilities,
-                        onSave = viewModel::saveSettings
+                        onSave = viewModel::saveSettings,
+                        onShareNowPlayingChange = viewModel::setShareNowPlaying,
+                        onRotateNowPlayingKey = viewModel::rotateNowPlayingKey,
                     )
 
                     is SettingsTab.Appearance -> AppearanceTab(
@@ -3371,8 +3373,6 @@ private fun MobileSettingsDetail(
                         onSyncToMAL = viewModel::syncAllToMAL,
                         onSyncToAniList = viewModel::syncAllToAniList,
                         onAutoSyncChange = viewModel::setTrackerAutoSync,
-                        onShareNowPlayingChange = viewModel::setShareNowPlaying,
-                        onRotateNowPlayingKey = viewModel::rotateNowPlayingKey,
                         showPageHeader = false,
                     )
 
@@ -3645,7 +3645,9 @@ private fun SettingsContent(
                 onPlayerEnhancementsChange = viewModel::setPlayerEnhancements,
                 onResetPlayerEnhancements = viewModel::resetPlayerEnhancements,
                 onPlayerUtilitiesChange = viewModel::setPlayerUtilities,
-                onSave = viewModel::saveSettings
+                onSave = viewModel::saveSettings,
+                onShareNowPlayingChange = viewModel::setShareNowPlaying,
+                onRotateNowPlayingKey = viewModel::rotateNowPlayingKey,
             )
 
             is SettingsTab.Appearance -> AppearanceTab(
@@ -3674,8 +3676,6 @@ private fun SettingsContent(
                 onSyncToMAL = viewModel::syncAllToMAL,
                 onSyncToAniList = viewModel::syncAllToAniList,
                 onAutoSyncChange = viewModel::setTrackerAutoSync,
-                onShareNowPlayingChange = viewModel::setShareNowPlaying,
-                onRotateNowPlayingKey = viewModel::rotateNowPlayingKey,
             )
 
             is SettingsTab.Backup -> BackupTab(
@@ -4331,6 +4331,84 @@ private fun ThemeDropdown(
 
 
 @Composable
+private fun NowPlayingSettingsCard(
+    uiState: SettingsUiState,
+    onShareNowPlayingChange: (Boolean) -> Unit,
+    onRotateNowPlayingKey: () -> Unit,
+) {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var copied by remember { mutableStateOf<String?>(null) }
+    val username = uiState.userProfile?.username?.takeIf { it.isNotBlank() }
+    val publicUrl = username?.let {
+        "${com.r3ap3redit.anisurgex.data.services.AnisurgeApi.resolvedBaseUrl}/v1/users/$it/now-playing"
+    }
+    val privateUrl = uiState.nowPlayingKey?.let { key -> publicUrl?.let { "$it?key=$key" } }
+
+    fun copy(label: String, value: String) {
+        clipboard.setText(androidx.compose.ui.text.AnnotatedString(value))
+        copied = label
+    }
+
+    SettingCard(
+        title = "Now playing",
+        description = "Off by default. Turn it on to show what you are watching on a public link.",
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        SettingsToggleRow(
+            title = if (uiState.shareNowPlaying) "Sharing on" else "Sharing off",
+            checked = uiState.shareNowPlaying,
+            onCheckedChange = onShareNowPlayingChange,
+            enabled = uiState.isSignedIn && !uiState.nowPlayingBusy && !uiState.isOffline,
+            caption = "Updates about every 12 seconds while a video is open. Leaving the player clears it.",
+        )
+        publicUrl?.let { url ->
+            CopyLine("Public link", url, copied == "public") { copy("public", url) }
+        }
+        uiState.nowPlayingKey?.let { key ->
+            CopyLine("Private key", key, copied == "key") { copy("key", key) }
+            Text(
+                "The key is optional. A site can add ?key= to read your status while Sharing is off. It cannot change your account.",
+                color = MUTED,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        privateUrl?.let { url ->
+            CopyLine("Private link", url, copied == "private") { copy("private", url) }
+        }
+        if (uiState.isSignedIn) {
+            TextButton(onClick = onRotateNowPlayingKey, enabled = !uiState.nowPlayingBusy) {
+                Text("New key")
+            }
+        }
+    }
+}
+
+@Composable
+private fun CopyLine(
+    label: String,
+    value: String,
+    justCopied: Boolean,
+    onCopy: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onCopy)
+            .padding(vertical = 6.dp),
+    ) {
+        Text(
+            if (justCopied) "$label copied" else "$label · tap to copy",
+            color = if (justCopied) AppColors.accent else MUTED,
+            fontSize = 11.sp,
+        )
+        Text(value, color = TEXT, fontSize = 12.sp)
+    }
+}
+
+@Composable
 private fun SyncTab(
     uiState: SettingsUiState,
     onConnectMal: () -> Unit,
@@ -4342,8 +4420,6 @@ private fun SyncTab(
     onSyncToMAL: () -> Unit,
     onSyncToAniList: () -> Unit,
     onAutoSyncChange: (Boolean) -> Unit,
-    onShareNowPlayingChange: (Boolean) -> Unit,
-    onRotateNowPlayingKey: () -> Unit,
     showPageHeader: Boolean = true,
 ) {
     val strings = LocalAppStrings.current
@@ -4433,48 +4509,6 @@ private fun SyncTab(
                 }
                 uiState.trackerAnilistError?.let {
                     Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-                }
-            }
-        }
-
-        SettingCard(
-            title = "Now playing",
-            description = "Off by default. Turn it on to publish what you are watching for a website widget.",
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            SettingsToggleRow(
-                title = if (uiState.shareNowPlaying) "Sharing on" else "Sharing off",
-                checked = uiState.shareNowPlaying,
-                onCheckedChange = onShareNowPlayingChange,
-                enabled = uiState.isSignedIn && !uiState.nowPlayingBusy && !uiState.isOffline,
-                caption = "Updates about every 12 seconds while a video is open. Leaving the player clears it.",
-            )
-            val username = uiState.userProfile?.username?.takeIf { it.isNotBlank() }
-            if (uiState.shareNowPlaying && username != null) {
-                Text(
-                    "Public: ${com.r3ap3redit.anisurgex.data.services.AnisurgeApi.resolvedBaseUrl}/v1/users/$username/now-playing",
-                    color = MUTED,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 10.dp),
-                )
-            }
-            uiState.nowPlayingKey?.let { key ->
-                Text(
-                    "Widget key: $key",
-                    color = MUTED,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-                Text(
-                    "Add ?key= to the URL if sharing is off. The key reads only this status.",
-                    color = MUTED,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-            if (uiState.isSignedIn) {
-                TextButton(onClick = onRotateNowPlayingKey, enabled = !uiState.nowPlayingBusy) {
-                    Text("New key")
                 }
             }
         }
@@ -5294,6 +5328,8 @@ private fun PreferencesTab(
     onResetPlayerEnhancements: () -> Unit,
     onPlayerUtilitiesChange: (PlayerUtilitySettings) -> Unit,
     onSave: () -> Unit,
+    onShareNowPlayingChange: (Boolean) -> Unit,
+    onRotateNowPlayingKey: () -> Unit,
 ) {
     val strings = LocalAppStrings.current
     val launchDirectoryPicker = rememberDownloadDirectoryPicker { path ->
@@ -5304,6 +5340,7 @@ private fun PreferencesTab(
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
+        NowPlayingSettingsCard(uiState, onShareNowPlayingChange, onRotateNowPlayingKey)
         SettingCard(
             title = strings.defaultAudioLanguage,
             description = strings.defaultAudioLanguageDescription,
@@ -6844,6 +6881,8 @@ private fun MobilePreferencesContent(
     onResetPlayerEnhancements: () -> Unit,
     onPlayerUtilitiesChange: (PlayerUtilitySettings) -> Unit,
     onSave: () -> Unit,
+    onShareNowPlayingChange: (Boolean) -> Unit,
+    onRotateNowPlayingKey: () -> Unit,
 ) {
     val strings = LocalAppStrings.current
     val launchDirectoryPicker = rememberDownloadDirectoryPicker { path ->
@@ -6854,6 +6893,7 @@ private fun MobilePreferencesContent(
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
+        NowPlayingSettingsCard(uiState, onShareNowPlayingChange, onRotateNowPlayingKey)
         Text(
             strings.defaultAudioLanguage,
             color = TEXT,
