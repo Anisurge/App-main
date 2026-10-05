@@ -61,6 +61,7 @@ object AppComponent {
                 json(Json {
                     ignoreUnknownKeys = true
                     isLenient         = true
+                    coerceInputValues = true
                 })
             }
             // NONE in release — LogLevel.ALL logs every body (streams, progress, posters)

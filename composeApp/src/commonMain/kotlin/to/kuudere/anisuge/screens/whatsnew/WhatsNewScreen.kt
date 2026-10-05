@@ -213,6 +213,7 @@ fun WhatsNewScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
+                    .navigationBarsPadding()
                     .graphicsLayer {
                         scaleX = btnScale
                         scaleY = btnScale
