@@ -22,7 +22,7 @@ data class AnimeDetails(
     val season: String? = null,
     val genres: List<String> = emptyList(),
     val tags: List<JsonObject>? = null,
-    val studios: List<JsonObject> = emptyList(),
+    val studios: List<JsonObject>? = null,
     @SerialName("average_score") val averageScore: Int? = null,
     @SerialName("mal_score") val malScore: Int? = null,
     @SerialName("mean_score") val meanScore: Int? = null,

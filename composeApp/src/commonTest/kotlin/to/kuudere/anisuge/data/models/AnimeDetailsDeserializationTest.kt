@@ -15,7 +15,7 @@ class AnimeDetailsDeserializationTest {
               "tags": null,
               "synonyms": null,
               "genres": [],
-              "studios": []
+              "studios": null
             }
             """.trimIndent(),
         )

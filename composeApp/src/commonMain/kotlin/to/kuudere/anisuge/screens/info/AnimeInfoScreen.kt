@@ -3016,7 +3016,7 @@ private fun MizukiInfoDetails(
         anime.season?.lowercase()?.replaceFirstChar(Char::uppercase),
         anime.seasonYear?.toString(),
     ).joinToString(" ").ifBlank { "Unknown" }
-    val studioNames = anime.studios.mapNotNull { it.stringValue("name") }
+    val studioNames = anime.studios.orEmpty().mapNotNull { it.stringValue("name") }
     val fullDescription = stripHtmlTags(anime.description).ifBlank { "No synopsis is available yet." }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
