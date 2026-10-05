@@ -48,7 +48,9 @@ object AppComponent {
     /** Project-R catalog, social, notifications, settings writes. */
     const val PROJECT_R_BASE_URL = "https://api.reanime.to/api/v1"
     /** Anisurge BFF — auth, signup, profile mirror, watchlist, continue, progress. */
-    const val ANISURGE_API_URL = "https://db.anisurge.qzz.io"
+    const val ANISURGE_API_URL = "https://api.mizuki.to"
+    /** Login-screen backup when the primary host is down. */
+    const val ANISURGE_API_BACKUP_URL = "https://db.anisurge.qzz.io"
     /** Public catalog for batch_scrape source ids (Next site); not the Project-R API host. */
     const val STREAMING_SERVERS_CATALOG_URL = "https://mizuki.to/api/v1/streaming/servers"
     /** Anonymous install heartbeat for admin dashboard metrics (no account or PII). */
@@ -86,7 +88,7 @@ object AppComponent {
                         val url = response.call.request.url.toString()
                         val hasAuth = response.call.request.headers.contains(HttpHeaders.Authorization)
                         val bffBase = com.r3ap3redit.anisurgex.data.services.AnisurgeApi.resolvedBaseUrl.trimEnd('/')
-                        val isBffRoute = (url.startsWith(bffBase) || url.startsWith(ANISURGE_API_URL) || url.contains("db.anisurge")) &&
+                        val isBffRoute = (url.startsWith(bffBase) || url.startsWith(ANISURGE_API_URL) || url.startsWith(ANISURGE_API_BACKUP_URL) || url.contains("db.anisurge") || url.contains("api.mizuki.to")) &&
                             !url.contains("reanime.to")
                         val isAuthAttempt = url.contains("/v1/auth/login") ||
                             url.contains("/v1/auth/signup") ||

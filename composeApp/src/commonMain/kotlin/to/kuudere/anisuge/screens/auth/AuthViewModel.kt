@@ -86,7 +86,15 @@ class AuthViewModel(
 
     init {
         viewModelScope.launch {
-            val saved = settingsStore.getBffApiUrl()
+            val savedRaw = settingsStore.getBffApiUrl()?.trimEnd('/')
+            val saved = if (savedRaw == "https://db.anisurge.lol") {
+                com.r3ap3redit.anisurgex.AppComponent.ANISURGE_API_BACKUP_URL
+            } else {
+                savedRaw
+            }
+            if (saved == com.r3ap3redit.anisurgex.AppComponent.ANISURGE_API_BACKUP_URL && savedRaw != saved) {
+                settingsStore.setBffApiUrl(saved)
+            }
             if (!saved.isNullOrBlank() && saved != com.r3ap3redit.anisurgex.AppComponent.ANISURGE_API_URL) {
                 com.r3ap3redit.anisurgex.data.services.AnisurgeApi.setBaseUrl(saved)
                 _uiState.value = _uiState.value.copy(isCustomDomain = true, customDomainLabel = saved)
@@ -106,7 +114,7 @@ class AuthViewModel(
                 settingsStore.setBffApiUrl(null)
                 _uiState.value = _uiState.value.copy(isCustomDomain = false, customDomainLabel = "")
             } else {
-                val fallback = "https://db.anisurge.lol"
+                val fallback = com.r3ap3redit.anisurgex.AppComponent.ANISURGE_API_BACKUP_URL
                 com.r3ap3redit.anisurgex.data.services.AnisurgeApi.setBaseUrl(fallback)
                 settingsStore.setBffApiUrl(fallback)
                 _uiState.value = _uiState.value.copy(isCustomDomain = true, customDomainLabel = fallback)
