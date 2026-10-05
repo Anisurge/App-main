@@ -1757,7 +1757,7 @@ private fun AndroidWatchPageLayout(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Sanitized — no links, tokens, or account info. Review it, then copy or send.",
+                        "If the picture is black, wait about 5 seconds on the episode first, then copy. No links or account info.",
                         color = MizukiPlayerTokens.TextSecondary,
                         fontSize = 12.sp,
                     )

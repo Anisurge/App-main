@@ -87,6 +87,12 @@ class VideoPlayerState(config: VideoPlayerConfig) {
     var screenshotResult by mutableStateOf<String?>(null)
 
     /**
+     * Sanitized decoder snapshot for the playback report (video size, hwdec, surface).
+     * Empty until the platform player has opened a file.
+     */
+    var playbackDiagnostics by mutableStateOf("")
+
+    /**
      * True while Google Cast (or similar) owns playback.
      * Platform players should pause local decode and ignore seek/play commands;
      * the watch UI mirrors remote position into this state instead.

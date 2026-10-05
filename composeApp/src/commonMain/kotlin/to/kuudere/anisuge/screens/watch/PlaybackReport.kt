@@ -3,6 +3,7 @@ package com.r3ap3redit.anisurgex.screens.watch
 import com.r3ap3redit.anisurgex.platform.AppBuildNumber
 import com.r3ap3redit.anisurgex.platform.AppVersion
 import com.r3ap3redit.anisurgex.platform.PlatformName
+import com.r3ap3redit.anisurgex.platform.deviceSessionMeta
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.player.VideoPlayerState
 import kotlinx.datetime.Clock
@@ -60,13 +61,17 @@ internal object PlaybackReport {
         val engine = when {
             state.embedUrl != null -> "WebView (embed)"
             isDesktopPlatform -> "mpv"
-            else -> "Media3 / ExoPlayer"
+            PlatformName == "Android" -> "mpv"
+            else -> "unavailable"
         }
+        val device = deviceSessionMeta()
         val streamUrl = state.streamingData?.m3u8_url ?: state.streamingData?.download_url
 
         appendLine("── Anisurge playback report ──")
         appendLine("Time (UTC): ${Clock.System.now()}")
         appendLine("App: $AppVersion (build $AppBuildNumber) on $PlatformName")
+        appendLine("Device: ${device.deviceName} • ${device.os}")
+        appendLine("Report: video-diag-3")
         appendLine()
         appendLine("Anime: ${title.ifBlank { "(unknown)" }}")
         appendLine("Anime id: ${state.animeId.ifBlank { "-" }}  •  AniList id: ${anilistId ?: "-"}")
@@ -96,6 +101,13 @@ internal object PlaybackReport {
             appendLine("Speed: ${player.playbackSpeed}x  •  Scale: ${player.aspectRatio}")
             appendLine("Error: ${sanitizeText(player.error) ?: "none"}")
             appendLine("Audio tracks: ${player.audioTracks.joinToString { it.second }.ifBlank { "-" }}")
+            val diag = player.playbackDiagnostics.trim()
+            if (diag.isNotEmpty()) {
+                appendLine("Decoder:")
+                diag.lineSequence().forEach { appendLine("  $it") }
+            } else {
+                appendLine("Decoder: (not sampled yet — leave the episode open ~5s, then report again)")
+            }
         } else {
             appendLine("State: player not initialised")
         }

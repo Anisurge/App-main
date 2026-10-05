@@ -2,6 +2,7 @@ package com.r3ap3redit.anisurgex.player
 
 import android.graphics.PixelFormat
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Surface
@@ -222,6 +223,30 @@ private fun applyMpvRuntimeString(name: String, value: String) {
     runCatching { MPVLib.command(arrayOf("set", name, value)) }
 }
 
+/**
+ * Android 12 and older: an RGBA SurfaceView stays black after a successful
+ * decode (Infinix X695 / Android 11). Opaque format is a one-time surface
+ * flag, not extra decode work.
+ */
+private val opaqueSurfaceForSession = Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2
+
+/**
+ * `format=yuv420p` lets software-decoded anikoto TS paint. Leaving it on while
+ * MediaCodec is active drops frames on some GPUs (audio keeps going, surface stays black).
+ */
+private fun applyMpvVideoFilter(hwdecMode: String) {
+    if (opaqueSurfaceForSession) {
+        applyMpvRuntimeString("vf", "")
+        applyMpvRuntimeString("gpu-dumb-mode", "yes")
+        return
+    }
+    if (hwdecMode.equals("no", ignoreCase = true)) {
+        applyMpvRuntimeString("vf", "format=yuv420p")
+    } else {
+        applyMpvRuntimeString("vf", "")
+    }
+}
+
 /** Apply decode mode that survives the shared MPVLib lifecycle across screens. */
 private fun applyMpvHwdec(mode: String) {
     val m = mode.ifBlank { "auto" }
@@ -230,8 +255,10 @@ private fun applyMpvHwdec(mode: String) {
         // Splash inits the shared core with MediaCodec. Force software on this open
         // or anikoto-m3 stays on a dead hw decoder (black, no video-params).
         runCatching { MPVLib.command(arrayOf("set", "hwdec", "no")) }
-        runCatching { MPVLib.setPropertyString("hwdec-current", "no") }
+        runCatching { MPVLib.setPropertyString("hwdec-codecs", "") }
+        runCatching { MPVLib.command(arrayOf("change-list", "hwdec-codecs", "clr")) }
     }
+    applyMpvVideoFilter(m)
     Log.i(
         "AnisugePlayer",
         "hwdec set=$m current=${runCatching { MPVLib.getPropertyString("hwdec") }.getOrNull()} " +
@@ -278,7 +305,6 @@ private fun reloadMpvForVideoRecovery(url: String, resumeAt: Double, forceSoftwa
     }
     // Drop heavy GPU paths that black-out weak TV GLES stacks.
     runCatching { MPVLib.setPropertyString("glsl-shaders", "") }
-    applyMpvRuntimeString("vf", "format=yuv420p")
     applyMpvRuntimeString("vid", "auto")
     applyMpvRuntimeString("vo", "gpu")
     applyMpvRuntimeString("start", resumeAt.coerceAtLeast(0.0).toString())
@@ -344,6 +370,32 @@ private fun ensureMpvAudioTrackSelected(state: VideoPlayerState): Int? {
         Log.w("AnisugePlayer", "ensureAudio failed: ${e.message}")
         null
     }
+}
+
+/**
+ * Center crop of the SurfaceView. True when almost every sample is near-black.
+ * Returns false if the surface is not ready or PixelCopy fails, so a good device
+ * is never forced off MediaCodec by a failed sample.
+ */
+private fun snapshotMpvDiagnostics(state: VideoPlayerState) {
+    fun prop(name: String): String =
+        runCatching { MPVLib.getPropertyString(name) }.getOrNull()?.takeIf { it.isNotBlank() } ?: "-"
+    fun propInt(name: String): Int =
+        runCatching { MPVLib.getPropertyInt(name) }.getOrNull() ?: 0
+    val path = runCatching { MPVLib.getPropertyString("path") }.getOrNull().orEmpty()
+    val host = path.substringAfter("://", path).substringBefore('/').substringBefore('?').take(80)
+    state.playbackDiagnostics = buildString {
+        append("video: ${propInt("video-params/w")}x${propInt("video-params/h")}")
+        append(" codec=${prop("video-codec")} pix=${prop("video-params/pixelformat")} vid=${prop("vid")}")
+        appendLine()
+        appendLine("audio: codec=${prop("audio-codec")} aid=${prop("aid")}")
+        appendLine(
+            "hwdec: requested=${state.config.hwdec} set=${prop("hwdec")} current=${prop("hwdec-current")}",
+        )
+        appendLine("vo: ${prop("vo")} configured=${prop("vo-configured")} vf=${prop("vf").take(80)}")
+        appendLine("surface: ${if (opaqueSurfaceForSession) "opaque" else "rgba"}")
+        if (host.isNotBlank()) appendLine("proxyHost: $host")
+    }.trimEnd()
 }
 
 private suspend fun captureAndroidScreenshot(
@@ -487,8 +539,11 @@ actual fun VideoPlayerSurface(
         val inner = SurfaceView(context).apply {
             isFocusable = false
             isFocusableInTouchMode = false
-            // RGBA surface is required on some TV SoCs; default format can leave frames undrawn.
-            holder.setFormat(PixelFormat.RGBA_8888)
+            // RGBA is required on some TV SoCs. Phones whose GLES draws black into
+            // that format flip to opaque for the rest of the process.
+            holder.setFormat(
+                if (opaqueSurfaceForSession) PixelFormat.OPAQUE else PixelFormat.RGBA_8888,
+            )
             holder.addCallback(object : SurfaceHolder.Callback {
                 override fun surfaceCreated(holder: SurfaceHolder) {
                     // Cancel any pending delayed detach (from surfaceDestroyed or onDispose)
@@ -512,7 +567,6 @@ actual fun VideoPlayerSurface(
                     // Apply hwdec at attach time (runtime property) so Anikoto's software
                     // decode actually wins after splash already inited the shared core.
                     applyMpvHwdec(state.config.hwdec)
-                    applyMpvRuntimeString("vf", "format=yuv420p")
                     applyMpvRuntimeString("vid", "auto")
 
                     coroutineScope.launch(Dispatchers.IO) {
@@ -661,8 +715,6 @@ actual fun VideoPlayerSurface(
         // apply via property/command so Anikoto's hwdec=no and TV recovery actually stick.
         MPVLib.setOptionString("profile", "fast")
         applyMpvHwdec(state.config.hwdec)
-        // Same as 0.19.2: keep yuv420p so software-decoded anikoto-m3 TS actually paints.
-        applyMpvRuntimeString("vf", "format=yuv420p")
         applyMpvRuntimeString("vd-lavc-film-grain", "cpu")
 
         // Fallback to software if hardware fails (crucial for problematic devices)
@@ -949,6 +1001,7 @@ actual fun VideoPlayerSurface(
                                 // Re-assert intended decode mode after FILE_LOADED (shared core).
                                 if (eid == MPVLib.MPV_EVENT_FILE_LOADED) {
                                     applyMpvHwdec(state.config.hwdec)
+                                    snapshotMpvDiagnostics(state)
                                 }
                                 // Late track discovery only — 2 light retries, never cycle tracks.
                                 if (eid == MPVLib.MPV_EVENT_FILE_LOADED) {
@@ -1001,8 +1054,6 @@ actual fun VideoPlayerSurface(
                                         val probeDelayMs = if (isAndroidTvPlatform) 2200L else 3200L
                                         delay(probeDelayMs)
                                         if (!isActive || retriedWithSoftwareDecode.value) return@launch
-                                        val currentPath = runCatching { MPVLib.getPropertyString("path") }.getOrNull()
-                                        if (currentPath != resolvedUrl) return@launch
                                         ensureMpvVideoTrackSelected()
                                         val before = runCatching { MPVLib.getPropertyDouble("time-pos") }.getOrNull() ?: 0.0
                                         delay(if (isAndroidTvPlatform) 1000L else 1200L)
@@ -1039,6 +1090,7 @@ actual fun VideoPlayerSurface(
                                         // required advancing audio, so recovery never ran.
                                         val anikotoLike = state.config.hwdec.equals("no", ignoreCase = true)
                                         val deadOpen = noVideoParams && !playbackAdvanced
+                                        snapshotMpvDiagnostics(state)
                                         if ((playbackAdvanced && hasAudio &&
                                                 (noVideoOutput || stickyHwdecMismatch)) ||
                                             (anikotoLike && (noVideoOutput || stickyHwdecMismatch || deadOpen))
