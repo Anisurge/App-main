@@ -1813,7 +1813,7 @@ private fun Sidebar(
                 icon = Icons.Rounded.Favorite,
                 label = "Donate",
                 color = Color(0xFFE91E63),
-                onClick = { uriHandler.openUri("https://anisurge.lol/donate") },
+                onClick = { uriHandler.openUri("https://mizuki.to/donate") },
             )
             SettingsSidebarAction(
                 icon = Icons.AutoMirrored.Rounded.ExitToApp,
@@ -2336,7 +2336,7 @@ private fun MobileSettingsList(
             icon = Icons.Rounded.Favorite,
             label = "Donate",
             tint = Color(0xFFE91E63),
-            onClick = { uriHandler.openUri("https://anisurge.lol/donate") },
+            onClick = { uriHandler.openUri("https://mizuki.to/donate") },
         )
 
         HorizontalDivider(thickness = 0.5.dp, color = BORDER)
@@ -10073,7 +10073,7 @@ private fun DesktopBentoDashboard(
                     .clip(donateShape)
                     .background(DockFrostCardBrush)
                     .border(BorderStroke(1.dp, DockFrostBorderBrush), donateShape)
-                    .clickable { uriHandler.openUri("https://anisurge.lol/donate") }
+                    .clickable { uriHandler.openUri("https://mizuki.to/donate") }
                     .padding(16.dp),
             ) {
                 Column(

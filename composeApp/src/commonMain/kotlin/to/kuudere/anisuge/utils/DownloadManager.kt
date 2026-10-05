@@ -455,7 +455,7 @@ object DownloadManager {
             collectDownloadedSubtitles(
                 epDir = epDir,
                 apiSubtitleTracks = tracks,
-                masterPlaylistUrl = playlistUrl.ifBlank { "https://anisurge.lol/" },
+                masterPlaylistUrl = playlistUrl.ifBlank { "https://mizuki.to/" },
                 masterPlaylist = playlistText,
                 headers = requestHeaders,
                 out = collected,

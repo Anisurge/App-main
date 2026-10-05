@@ -1907,7 +1907,7 @@ private fun AndroidWatchPageLayout(
                         onMoreClick = { viewModel.toggleSettingsOverlay() },
                         onShareClick = {
                             com.r3ap3redit.anisurgex.platform.shareText(
-                                text = "$shareAnimeTitle · Episode ${uiState.currentEpisodeNumber}\nhttps://anisurge.lol",
+                                text = "$shareAnimeTitle · Episode ${uiState.currentEpisodeNumber}\nhttps://mizuki.to",
                                 title = "Share episode",
                             )
                         },
@@ -4649,7 +4649,7 @@ fun WatchVideoPlayer(
                         buttons = listOf(
                             DiscordPresenceButton(
                                 label = "View Info",
-                                url = "https://anisurge.lol/anime/$animeSlug",
+                                url = "https://mizuki.to/anime/$animeSlug",
                             ),
                         ),
                     )

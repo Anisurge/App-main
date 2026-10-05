@@ -488,7 +488,7 @@ private fun buildAnimeShareText(
 ): String {
     val id = anime.animeId.ifBlank { routeAnimeId }
     val title = anime.title.displayTitle(preferRomajiAnimeTitles).ifBlank { "this anime" }
-    return "$title\nWatch this on Anisurge:\nhttps://www.anisurge.lol/anime/$id"
+    return "$title\nWatch this on Mizuki:\nhttps://mizuki.to/anime/$id"
 }
 
 private fun AnimeDetails.bestCoverImage(): String =

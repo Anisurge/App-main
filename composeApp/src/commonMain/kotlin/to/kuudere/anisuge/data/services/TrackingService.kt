@@ -37,9 +37,9 @@ class TrackingService(
 ) {
     companion object {
         private const val MAL_API_BASE = "https://api.myanimelist.net/v2"
-        private const val MAL_REFRESH_ENDPOINT = "https://www.anisurge.lol/api/mal/refresh"
+        private const val MAL_REFRESH_ENDPOINT = "https://mizuki.to/api/mal/refresh"
         private const val ANILIST_GRAPHQL = "https://graphql.anilist.co"
-        private const val LUNAR_REFRESH_ENDPOINT = "https://www.anisurge.lol/api/lunar/refresh"
+        private const val LUNAR_REFRESH_ENDPOINT = "https://mizuki.to/api/lunar/refresh"
         private val anilistJson = Json { ignoreUnknownKeys = true }
     }
 
@@ -52,42 +52,22 @@ class TrackingService(
 
     // ── Login URLs ──────────────────────────────────────────────────────────
 
-    /** Returns the login URL to open in CustomTabs. */
-    suspend fun getMalLoginUrl(): String? {
-        return try {
-            val session = sessionStore.get()
-            val response = httpClient.get("https://www.anisurge.lol/api/mal/login") {
-                session?.anisurgeToken?.takeIf { it.isNotBlank() }?.let {
-                    header("Authorization", "Bearer $it")
-                }
-            }
-            val body: Map<String, String> = response.body()
-            body["url"]?.also { TrackerLinkAttempt.begin("mal") }
-        } catch (e: Exception) {
-            null
-        }
+    /** Opens the site so the user signs in there, then connects MAL. */
+    suspend fun getMalLoginUrl(): String {
+        TrackerLinkAttempt.begin("mal")
+        return "https://mizuki.to/login?connect=mal"
     }
 
-    /** Returns the login URL to open in CustomTabs. */
-    suspend fun getAnilistLoginUrl(): String? {
-        return try {
-            val session = sessionStore.get()
-            val response = httpClient.get("https://www.anisurge.lol/api/anilist/login") {
-                session?.anisurgeToken?.takeIf { it.isNotBlank() }?.let {
-                    header("Authorization", "Bearer $it")
-                }
-            }
-            val body: Map<String, String> = response.body()
-            body["url"]?.also { TrackerLinkAttempt.begin("anilist") }
-        } catch (e: Exception) {
-            null
-        }
+    /** Opens the site so the user signs in there, then connects AniList. */
+    suspend fun getAnilistLoginUrl(): String {
+        TrackerLinkAttempt.begin("anilist")
+        return "https://mizuki.to/login?connect=anilist"
     }
 
     /** Returns the login URL to open in CustomTabs. */
     suspend fun getLunarLoginUrl(): String? {
         return try {
-            val response = httpClient.get("https://www.anisurge.lol/api/lunar/login")
+            val response = httpClient.get("https://mizuki.to/api/lunar/login")
             val body: Map<String, String> = response.body()
             body["url"]?.also { TrackerLinkAttempt.begin("lunar") }
         } catch (e: Exception) {

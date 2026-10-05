@@ -12,7 +12,7 @@ object NotificationIntentParser {
     private const val TAG = "NotifIntentParser"
     private val APP_SCHEMES = setOf("anisurgex", "anisurge")
     private val OAUTH_HOSTS = setOf("mal", "anilist", "lunar", "tv-login", "mal-linked", "anilist-linked")
-    private val WEB_HOSTS = setOf("www.anisurge.lol", "anisurge.lol")
+    private val WEB_HOSTS = setOf("mizuki.to", "www.mizuki.to", "www.anisurge.lol", "anisurge.lol")
     private val CHAT_TYPES = setOf("CHAT", "CHAT_REPLY", "CHAT_MENTION", "CHAT_PINNED", "CHAT_ANNOUNCEMENT", "LIVE_CHAT", "COMMUNITY_CHAT")
     private val NAV_HOSTS = setOf(
         "donate", "maintenance", "announcement", "announcements",
@@ -79,7 +79,7 @@ object NotificationIntentParser {
     private fun parseUri(data: Uri, intent: Intent): NotificationLaunch? {
         val scheme = data.scheme?.lowercase() ?: return null
 
-        // Public share links: https://www.anisurge.lol/anime/{id}
+        // Public share links: https://mizuki.to/anime/{id}
         if (scheme == "https" || scheme == "http") {
             val webAnimeId = parseWebAnimeId(data) ?: return null
             val webEpisode = parseWebEpisode(data)
@@ -399,7 +399,7 @@ object NotificationIntentParser {
         )
     }
 
-    /** https://www.anisurge.lol/anime/{id}[/episode/{n}] */
+    /** https://mizuki.to/anime/{id}[/episode/{n}] */
     private fun parseWebAnimeId(data: Uri): String? {
         val host = data.host?.lowercase() ?: return null
         if (host !in WEB_HOSTS) return null

@@ -372,7 +372,7 @@ private fun parseAppOrWebUrl(raw: String): ParsedDeepLinkUrl? {
     val pathPart = pathAndQuery.substringBefore('?')
     val realQuery = Uri.parseQueryParams(url)
 
-    val webHosts = setOf("www.anisurge.lol", "anisurge.lol")
+    val webHosts = setOf("mizuki.to", "www.mizuki.to", "www.anisurge.lol", "anisurge.lol")
     if (scheme == "https" || scheme == "http") {
         val slash = pathPart.indexOf('/')
         val host = if (slash >= 0) pathPart.substring(0, slash).lowercase() else pathPart.lowercase()

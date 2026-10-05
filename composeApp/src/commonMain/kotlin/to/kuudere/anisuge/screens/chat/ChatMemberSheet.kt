@@ -774,7 +774,7 @@ private fun BotSupportSection() {
                     .weight(1f)
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color(0xFFE91E63))
-                    .clickable { runCatching { uriHandler.openUri("https://anisurge.lol/donate") } }
+                    .clickable { runCatching { uriHandler.openUri("https://mizuki.to/donate") } }
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -787,7 +787,7 @@ private fun BotSupportSection() {
                     .weight(1f)
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color(0xFFFFD54F))
-                    .clickable { runCatching { uriHandler.openUri("https://anisurge.lol") } }
+                    .clickable { runCatching { uriHandler.openUri("https://mizuki.to") } }
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {

@@ -16,7 +16,7 @@ class UpdateService(
     private val httpClient: HttpClient
 ) {
     companion object {
-        private const val BASE_URL = "https://www.anisurge.lol/api/app/updates"
+        private const val BASE_URL = "https://mizuki.to/api/app/updates"
         private const val CHANNEL = "stable"
     }
 

@@ -50,9 +50,9 @@ object AppComponent {
     /** Anisurge BFF — auth, signup, profile mirror, watchlist, continue, progress. */
     const val ANISURGE_API_URL = "https://db.anisurge.qzz.io"
     /** Public catalog for batch_scrape source ids (Next site); not the Project-R API host. */
-    const val STREAMING_SERVERS_CATALOG_URL = "https://anisurge.lol/api/v1/streaming/servers"
+    const val STREAMING_SERVERS_CATALOG_URL = "https://mizuki.to/api/v1/streaming/servers"
     /** Anonymous install heartbeat for admin dashboard metrics (no account or PII). */
-    const val ANALYTICS_PING_URL = "https://www.anisurge.lol/api/v1/app/ping"
+    const val ANALYTICS_PING_URL = "https://mizuki.to/api/v1/app/ping"
     const val STREAMING_URL = "https://fec.anisurge.lol/api"
 
     val httpClient: HttpClient by lazy {
