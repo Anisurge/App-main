@@ -2745,9 +2745,7 @@ class SettingsViewModel(
             _uiState.update { it.copy(isConnectingMal = true) }
             val url = trackingService.getMalLoginUrl()
             _uiState.update { it.copy(isConnectingMal = false) }
-            if (url != null) {
-                onOpenUrl(url)
-            }
+            onOpenUrl(url)
         }
     }
 
@@ -2783,9 +2781,7 @@ class SettingsViewModel(
             _uiState.update { it.copy(isConnectingAnilist = true) }
             val url = trackingService.getAnilistLoginUrl()
             _uiState.update { it.copy(isConnectingAnilist = false) }
-            if (url != null) {
-                onOpenUrl(url)
-            }
+            onOpenUrl(url)
         }
     }
 
