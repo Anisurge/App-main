@@ -3371,6 +3371,8 @@ private fun MobileSettingsDetail(
                         onSyncToMAL = viewModel::syncAllToMAL,
                         onSyncToAniList = viewModel::syncAllToAniList,
                         onAutoSyncChange = viewModel::setTrackerAutoSync,
+                        onShareNowPlayingChange = viewModel::setShareNowPlaying,
+                        onRotateNowPlayingKey = viewModel::rotateNowPlayingKey,
                         showPageHeader = false,
                     )
 
@@ -3672,6 +3674,8 @@ private fun SettingsContent(
                 onSyncToMAL = viewModel::syncAllToMAL,
                 onSyncToAniList = viewModel::syncAllToAniList,
                 onAutoSyncChange = viewModel::setTrackerAutoSync,
+                onShareNowPlayingChange = viewModel::setShareNowPlaying,
+                onRotateNowPlayingKey = viewModel::rotateNowPlayingKey,
             )
 
             is SettingsTab.Backup -> BackupTab(
@@ -4338,6 +4342,8 @@ private fun SyncTab(
     onSyncToMAL: () -> Unit,
     onSyncToAniList: () -> Unit,
     onAutoSyncChange: (Boolean) -> Unit,
+    onShareNowPlayingChange: (Boolean) -> Unit,
+    onRotateNowPlayingKey: () -> Unit,
     showPageHeader: Boolean = true,
 ) {
     val strings = LocalAppStrings.current
@@ -4427,6 +4433,48 @@ private fun SyncTab(
                 }
                 uiState.trackerAnilistError?.let {
                     Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
+
+        SettingCard(
+            title = "Now playing",
+            description = "Off by default. Turn it on to publish what you are watching for a website widget.",
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            SettingsToggleRow(
+                title = if (uiState.shareNowPlaying) "Sharing on" else "Sharing off",
+                checked = uiState.shareNowPlaying,
+                onCheckedChange = onShareNowPlayingChange,
+                enabled = uiState.isSignedIn && !uiState.nowPlayingBusy && !uiState.isOffline,
+                caption = "Updates about every 12 seconds while a video is open. Leaving the player clears it.",
+            )
+            val username = uiState.userProfile?.username?.takeIf { it.isNotBlank() }
+            if (uiState.shareNowPlaying && username != null) {
+                Text(
+                    "Public: ${com.r3ap3redit.anisurgex.data.services.AnisurgeApi.resolvedBaseUrl}/v1/users/$username/now-playing",
+                    color = MUTED,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+            uiState.nowPlayingKey?.let { key ->
+                Text(
+                    "Widget key: $key",
+                    color = MUTED,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                Text(
+                    "Add ?key= to the URL if sharing is off. The key reads only this status.",
+                    color = MUTED,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            if (uiState.isSignedIn) {
+                TextButton(onClick = onRotateNowPlayingKey, enabled = !uiState.nowPlayingBusy) {
+                    Text("New key")
                 }
             }
         }

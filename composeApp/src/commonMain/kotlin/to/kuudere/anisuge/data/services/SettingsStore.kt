@@ -86,6 +86,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val TRACKER_SYNC_QUEUE_KEY = stringPreferencesKey("tracker_sync_queue_v1")
         val TRACKER_SYNC_LAST_SUCCESS_KEY = longPreferencesKey("tracker_sync_last_success")
         val DISCORD_RICH_PRESENCE_KEY = booleanPreferencesKey("discord_rich_presence")
+        val SHARE_NOW_PLAYING_KEY = booleanPreferencesKey("share_now_playing")
         val DISCORD_TOKEN_KEY = stringPreferencesKey("discord_token")
         val BFF_API_URL_KEY = stringPreferencesKey("bff_api_url")
         val APP_LOCK_ENABLED_KEY = booleanPreferencesKey("app_lock_enabled")
@@ -236,6 +237,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     }.distinctUntilChanged()
     val discordRichPresenceFlow: Flow<Boolean> =
         prefsData.map { it[DISCORD_RICH_PRESENCE_KEY] ?: false }.distinctUntilChanged()
+    val shareNowPlayingFlow: Flow<Boolean> =
+        prefsData.map { it[SHARE_NOW_PLAYING_KEY] ?: false }.distinctUntilChanged()
     val discordTokenFlow: Flow<String?> = ownedTrackerStateFlow
         .map { it?.credentials?.discordToken?.takeIf(String::isNotBlank) }.distinctUntilChanged()
     val themeIdFlow: Flow<String> = prefsData.map { it[THEME_ID_KEY] ?: "default" }
@@ -508,6 +511,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setDiscordRichPresence(enabled: Boolean) {
         dataStore.edit { it[DISCORD_RICH_PRESENCE_KEY] = enabled }
+    }
+
+    suspend fun setShareNowPlaying(enabled: Boolean) {
+        dataStore.edit { it[SHARE_NOW_PLAYING_KEY] = enabled }
     }
 
     suspend fun getDiscordToken(): String? = trackerCredentials()?.discordToken

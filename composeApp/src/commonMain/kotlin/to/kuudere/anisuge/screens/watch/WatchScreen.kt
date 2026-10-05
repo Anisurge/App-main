@@ -291,6 +291,7 @@ fun WatchScreen(
             WatchBackAction.ExitFullscreen -> setFullscreenMode(false)
             WatchBackAction.LeaveWatch -> {
                 viewModel.flushLatestWatchProgress()
+                viewModel.stopNowPlaying()
                 onBack()
             }
         }
@@ -3569,6 +3570,7 @@ fun WatchVideoPlayer(
                     if (bucket != lastEmbedProgressSaveBucket) {
                         lastEmbedProgressSaveBucket = bucket
                         viewModel.saveProgress(effectivePosition, duration, uiState.targetLang ?: "sub", snapshot = playbackSnapshot)
+                        viewModel.pulseNowPlaying(effectivePosition, duration, paused = !embedPlayerState.isPlaying)
                         val watchedPercent = if (duration > 0.0) {
                             (embedPlayerState.peakPlaybackPosition.coerceAtLeast(effectivePosition) / duration) * 100.0
                         } else {
@@ -4505,6 +4507,13 @@ fun WatchVideoPlayer(
                 playerState.subtitleSize = uiState.subtitleSize
             }
 
+            LaunchedEffect(playerState.isPaused) {
+                if (playerState.hasLoadedMedia && playerState.isPaused) {
+                    val duration = playerState.duration.takeIf { it > 0 } ?: (playerState.position + 120.0)
+                    viewModel.pulseNowPlaying(playerState.position, duration, paused = true)
+                }
+            }
+
             LaunchedEffect(playerState.isPlaying, playerState.isPaused) {
                 while (playerState.isPlaying && !playerState.isPaused) {
                     kotlinx.coroutines.delay(5000)
@@ -4522,6 +4531,7 @@ fun WatchVideoPlayer(
                         }
                         if (safePosition >= 5.0) {
                             viewModel.saveProgress(safePosition, duration, language = trackLang, snapshot = playbackSnapshot)
+                            viewModel.pulseNowPlaying(safePosition, duration, paused = playerState.isPaused)
                         }
                         val watchedPercent = if (duration > 0.0) {
                             (playerState.peakPlaybackPosition.coerceAtLeast(safePosition) / duration) * 100.0
@@ -4598,7 +4608,10 @@ fun WatchVideoPlayer(
             }
 
             DisposableEffect(Unit) {
-                onDispose { DiscordRichPresenceManager.clear() }
+                onDispose {
+                    DiscordRichPresenceManager.clear()
+                    viewModel.stopNowPlaying()
+                }
             }
 
             val discordPresenceEnabled by AppComponent.settingsStore.discordRichPresenceFlow

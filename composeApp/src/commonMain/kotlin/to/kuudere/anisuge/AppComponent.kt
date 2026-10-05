@@ -281,6 +281,10 @@ object AppComponent {
         com.r3ap3redit.anisurgex.data.services.AnalyticsPingService(httpClient, settingsStore, ANALYTICS_PING_URL)
     }
 
+    val nowPlayingService: com.r3ap3redit.anisurgex.data.services.NowPlayingService by lazy {
+        com.r3ap3redit.anisurgex.data.services.NowPlayingService(sessionStore, httpClient)
+    }
+
     val trackingService: com.r3ap3redit.anisurgex.data.services.TrackingService by lazy {
         com.r3ap3redit.anisurgex.data.services.TrackingService(httpClient, sessionStore, settingsStore, integrationsSyncService)
     }

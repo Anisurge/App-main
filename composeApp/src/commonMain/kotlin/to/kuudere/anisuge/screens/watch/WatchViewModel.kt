@@ -220,6 +220,10 @@ class WatchViewModel(
     private var scopeCaptured = false
     private var playbackGeneration = 0
     private var lastProgressSnapshot: WatchPlaybackSnapshot? = null
+    private var shareNowPlaying = false
+    private var nowPlayingLive = false
+    private var lastNowPlayingSentAt = 0L
+    private var lastNowPlayingPaused: Boolean? = null
 
     fun playbackSnapshot(state: WatchUiState = _uiState.value): WatchPlaybackSnapshot? {
         val anime = state.episodeData?.anime
@@ -300,6 +304,12 @@ class WatchViewModel(
     init {
         viewModelScope.launch {
 }
+        viewModelScope.launch {
+            settingsStore.shareNowPlayingFlow.collect { enabled ->
+                shareNowPlaying = enabled
+                if (!enabled && nowPlayingLive) stopNowPlaying()
+            }
+        }
         viewModelScope.launch { settingsStore.autoPlayFlow.collect { v -> _uiState.update { it.copy(autoPlay = v) } } }
         viewModelScope.launch { settingsStore.autoNextFlow.collect { v -> _uiState.update { it.copy(autoNext = v) } } }
         viewModelScope.launch { settingsStore.autoSkipIntroFlow.collect { v -> _uiState.update { it.copy(autoSkipIntro = v) } } }
@@ -3270,6 +3280,63 @@ class WatchViewModel(
         if (snapshot == null || !isCurrentPlayback(snapshot)) return
         lastSavedProgressKey = null
         saveProgress(position, duration, language, snapshot)
+    }
+
+    /**
+     * Public now-playing heartbeat. No-ops while the settings switch is off.
+     * Sends at most once every 12 seconds unless pause or episode changes.
+     */
+    fun pulseNowPlaying(currentTime: Double, duration: Double, paused: Boolean) {
+        if (!shareNowPlaying) {
+            if (nowPlayingLive) stopNowPlaying()
+            return
+        }
+        val state = _uiState.value
+        if (state.offlinePath != null || state.animeId.isBlank() || state.currentEpisodeNumber <= 0) return
+        val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        val pauseChanged = lastNowPlayingPaused != null && lastNowPlayingPaused != paused
+        if (!pauseChanged && now - lastNowPlayingSentAt < 12_000) return
+        lastNowPlayingSentAt = now
+        lastNowPlayingPaused = paused
+        nowPlayingLive = true
+        val title = state.episodeData?.anime?.title?.displayTitle?.takeIf { it.isNotBlank() }
+        val anilistId = state.streamingAnilistId
+            ?: state.episodeData?.anilistId
+            ?: state.episodeData?.anime?.anilistId
+        val cover = state.episodeData?.anime?.imageUrl?.takeIf { it.isNotBlank() }
+        val safeDuration = duration.takeIf { it.isFinite() && it > 0 }
+        val safeTime = currentTime.takeIf { it.isFinite() && it >= 0 }
+        viewModelScope.launch {
+            com.r3ap3redit.anisurgex.AppComponent.nowPlayingService.heartbeat(
+                watching = true,
+                paused = paused,
+                animeTitle = title,
+                anilistId = anilistId,
+                episode = state.currentEpisodeNumber,
+                currentTime = safeTime,
+                duration = safeDuration,
+                coverImage = cover,
+            )
+        }
+    }
+
+    fun stopNowPlaying() {
+        if (!nowPlayingLive && !shareNowPlaying) return
+        nowPlayingLive = false
+        lastNowPlayingPaused = null
+        lastNowPlayingSentAt = 0L
+        viewModelScope.launch {
+            com.r3ap3redit.anisurgex.AppComponent.nowPlayingService.heartbeat(
+                watching = false,
+                paused = false,
+                animeTitle = null,
+                anilistId = null,
+                episode = null,
+                currentTime = null,
+                duration = null,
+                coverImage = null,
+            )
+        }
     }
 
     fun flushLatestWatchProgress() {

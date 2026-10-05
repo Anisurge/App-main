@@ -142,6 +142,9 @@ data class SettingsUiState(
     val anilistConnected: Boolean = false,
     val anilistUsername: String? = null,
     val trackerAutoSync: Boolean = false,
+    val shareNowPlaying: Boolean = false,
+    val nowPlayingKey: String? = null,
+    val nowPlayingBusy: Boolean = false,
     val trackerAutoSyncBusy: Boolean = false,
     val trackerPendingCount: Int = 0,
     val trackerLastSuccessAt: Long? = null,
@@ -515,6 +518,14 @@ class SettingsViewModel(
             }
         }
         viewModelScope.launch {
+            settingsStore.shareNowPlayingFlow.collect { enabled ->
+                _uiState.update { it.copy(shareNowPlaying = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            refreshNowPlayingSettings()
+        }
+        viewModelScope.launch {
             autoTrackingSyncService.status.collect { value ->
                 _uiState.update {
                     it.copy(
@@ -725,6 +736,46 @@ class SettingsViewModel(
 
     fun clearMessages() {
         _uiState.update { it.copy(errorMessage = null, successMessage = null) }
+    }
+
+    fun setShareNowPlaying(enabled: Boolean) {
+        if (_uiState.value.nowPlayingBusy) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(nowPlayingBusy = true, shareNowPlaying = enabled) }
+            val saved = com.r3ap3redit.anisurgex.AppComponent.nowPlayingService.updateSettings(enabled)
+            if (saved == null) {
+                _uiState.update { it.copy(nowPlayingBusy = false, shareNowPlaying = !enabled) }
+            } else {
+                settingsStore.setShareNowPlaying(saved.enabled)
+                _uiState.update {
+                    it.copy(
+                        nowPlayingBusy = false,
+                        shareNowPlaying = saved.enabled,
+                        nowPlayingKey = saved.key,
+                    )
+                }
+            }
+        }
+    }
+
+    fun rotateNowPlayingKey() {
+        if (_uiState.value.nowPlayingBusy) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(nowPlayingBusy = true) }
+            val saved = com.r3ap3redit.anisurgex.AppComponent.nowPlayingService.updateSettings(
+                enabled = _uiState.value.shareNowPlaying,
+                rotateKey = true,
+            )
+            _uiState.update {
+                it.copy(nowPlayingBusy = false, nowPlayingKey = saved?.key ?: it.nowPlayingKey)
+            }
+        }
+    }
+
+    private suspend fun refreshNowPlayingSettings() {
+        val remote = com.r3ap3redit.anisurgex.AppComponent.nowPlayingService.fetchSettings() ?: return
+        settingsStore.setShareNowPlaying(remote.enabled)
+        _uiState.update { it.copy(shareNowPlaying = remote.enabled, nowPlayingKey = remote.key) }
     }
 
     fun setTrackerAutoSync(enabled: Boolean) {
