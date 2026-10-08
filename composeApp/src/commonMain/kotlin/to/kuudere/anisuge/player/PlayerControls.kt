@@ -69,6 +69,11 @@ import com.r3ap3redit.anisurgex.platform.CastManager
 import com.r3ap3redit.anisurgex.platform.CastSessionState
 import com.r3ap3redit.anisurgex.platform.PipManager
 
+internal fun manualSkipPosition(position: Double, duration: Double): Double {
+    val target = position.coerceAtLeast(0.0) + 85.0
+    return if (duration > 1.0) target.coerceAtMost((duration - 1.0).coerceAtLeast(position)) else target
+}
+
 /**
  * Shared cross-platform player controls overlay.
  * Renders on top of VideoPlayerSurface in the Compose layer.
@@ -168,6 +173,7 @@ fun PlayerControls(
     val frSeekBack = remember { FocusRequester() }
     val frPlay = remember { FocusRequester() }
     val frSeekFwd = remember { FocusRequester() }
+    val frSkip85 = remember { FocusRequester() }
     val frScrub = remember { FocusRequester() }
     val frEpisodes = remember { FocusRequester() }
     val frPrev = remember { FocusRequester() }
@@ -1081,7 +1087,7 @@ fun PlayerControls(
                                                     left = frPlay
                                                     up = frSettings
                                                     down = if (simple) frEpisodes else frScrub
-                                                    right = FocusRequester.Cancel
+                                                    right = frSkip85
                                                 },
                                                 onClick = {
                                                     val nPos = (playerState.position + 10)
@@ -1104,6 +1110,41 @@ fun PlayerControls(
                                                     else -> 30.dp
                                                 }
                                             ),
+                                        )
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .size(if (simple) 56.dp else 48.dp)
+                                            .mizukiGlass(
+                                                shape = CircleShape,
+                                                fill = MizukiChrome.GlassElevated,
+                                                topBorderAlpha = 0.35f,
+                                                bottomBorderAlpha = 0.08f,
+                                            )
+                                            .chromeActivate(
+                                                tv = simple,
+                                                focusRequester = frSkip85,
+                                                focusProps = {
+                                                    left = frSeekFwd
+                                                    up = frSettings
+                                                    down = if (simple) frEpisodes else frScrub
+                                                    right = FocusRequester.Cancel
+                                                },
+                                                onClick = {
+                                                    val nPos = manualSkipPosition(playerState.position, duration)
+                                                    playerState.seekTarget = nPos
+                                                    expectedPosition = nPos
+                                                    recordInteraction(forceShow = false)
+                                                },
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            "+85s",
+                                            color = Color.White,
+                                            fontSize = if (simple) 13.sp else 12.sp,
+                                            fontWeight = FontWeight.Bold,
                                         )
                                     }
                                 }

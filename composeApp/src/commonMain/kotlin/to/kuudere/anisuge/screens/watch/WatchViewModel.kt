@@ -1982,43 +1982,42 @@ class WatchViewModel(
 
         val available = mutableSetOf<String>()
         val noStream = mutableSetOf<String>()
-        val semaphore = kotlinx.coroutines.sync.Semaphore(8)
-        kotlinx.coroutines.coroutineScope {
-            bases.map { base ->
-                async(kotlinx.coroutines.Dispatchers.IO) {
-                    semaphore.withPermit {
-                        if (!isActive || !isCurrentStream(generation)) return@withPermit
-                        try {
-                            val resp = infoService.getVideoStream(anilistId, episodeNum, base)
-                            val hasSub = resp?.sub?.streams?.isNotEmpty() == true
-                            val hasDub = resp?.dub?.streams?.isNotEmpty() == true
-                            if (!hasSub && !hasDub) {
-                                synchronized(noStream) {
-                                    noStream.add(base)
-                                    noStream.add("$base-dub")
-                                }
-                                return@withPermit
-                            }
-                            synchronized(available) {
-                                if (hasSub) available.add(base)
-                                if (hasDub) available.add("$base-dub")
-                                // sub_dub sources often list both under sub or dub keys inconsistently
-                                if (hasSub || hasDub) {
-                                    available.add(base)
-                                    if (hasDub) available.add("$base-dub")
-                                }
-                            }
-                        } catch (_: kotlinx.coroutines.CancellationException) {
-                        } catch (e: Exception) {
-                            println("[WatchVM] Auto probe error base=$base: ${e.message}")
-                            synchronized(noStream) {
-                                noStream.add(base)
-                                noStream.add("$base-dub")
-                            }
+        firstAvailableServerBase(bases) { base ->
+            if (!isCurrentStream(generation)) return@firstAvailableServerBase false
+            try {
+                val resp = infoService.getVideoStream(anilistId, episodeNum, base)
+                val hasSub = resp?.sub?.streams?.isNotEmpty() == true
+                val hasDub = resp?.dub?.streams?.isNotEmpty() == true
+                if (!hasSub && !hasDub) {
+                    synchronized(noStream) {
+                        noStream.add(base)
+                        noStream.add("$base-dub")
+                    }
+                    false
+                } else {
+                    synchronized(available) {
+                        if (hasSub) available.add(base)
+                        if (hasDub) available.add("$base-dub")
+                    }
+                    synchronized(available) {
+                        priority.any { id ->
+                            id !in failedAutoServersThisEpisode &&
+                                id.removeSuffix("-dub").removeSuffix(":dub") == base &&
+                                supportsServerLang(id, lang) &&
+                                isProbedAvailableForLang(id, lang, available)
                         }
                     }
                 }
-            }.awaitAll()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                println("[WatchVM] Auto probe error base=$base: ${e.message}")
+                synchronized(noStream) {
+                    noStream.add(base)
+                    noStream.add("$base-dub")
+                }
+                false
+            }
         }
 
         if (!isCurrentStream(generation)) return
@@ -2036,11 +2035,12 @@ class WatchViewModel(
         )
 
         val pick = priority.firstOrNull { id ->
-            id !in failedAutoServersThisEpisode &&
+            available.isNotEmpty() && id !in failedAutoServersThisEpisode &&
                 supportsServerLang(id, lang) &&
                 isProbedAvailableForLang(id, lang, available)
         } ?: priority.firstOrNull {
-            supportsServerLang(it, lang) && isProbedAvailableForLang(it, lang, available)
+            available.isNotEmpty() && supportsServerLang(it, lang) &&
+                isProbedAvailableForLang(it, lang, available)
         }
 
         if (pick == null) {
