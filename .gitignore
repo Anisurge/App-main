@@ -21,8 +21,11 @@
 .claude/
 #api.md
 AniSurge/
-# Local service clones (own git repos — never commit into App)
+# Local service clones and workspace repositories (never commit into App)
 /services/
+/.v2c/
+/.zcode/
+/app/
 # Legacy sibling path (pre-move)
 /anisurge-extensions/
 anisurge-extensions/
