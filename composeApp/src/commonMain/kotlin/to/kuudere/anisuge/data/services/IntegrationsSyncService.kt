@@ -1,6 +1,6 @@
 package com.r3ap3redit.anisurgex.data.services
 
-import com.r3ap3redit.anisurgex.data.models.BffIntegrationsPayload
+import com.r3ap3redit.anisurgex.data.models.BffIntegrationsResponse
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -40,7 +40,7 @@ class IntegrationsSyncService(
         val payload = runCatching {
             httpClient.get("${AnisurgeApi.v1Base}/me/integrations") {
                 applyAnisurgeAuth(session)
-            }.body<BffIntegrationsPayload>()
+            }.body<BffIntegrationsResponse>().integrations
         }.getOrNull() ?: return false
         settingsStore.updateTrackerCredentials { payload }
         return true
