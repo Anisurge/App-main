@@ -27,7 +27,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
 import com.r3ap3redit.anisurgex.data.models.ViewingFeatureState
+import com.r3ap3redit.anisurgex.data.models.ViewingInsightAnime
+import com.r3ap3redit.anisurgex.data.models.ViewingInsightGenre
+import com.r3ap3redit.anisurgex.data.models.ViewingInsightMonth
 import com.r3ap3redit.anisurgex.data.models.ViewingInsights
 import com.r3ap3redit.anisurgex.data.services.ViewingFeaturesService
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
@@ -137,6 +141,18 @@ private fun ViewingInsightsSession(
     }
     var year by remember { mutableStateOf(currentYear) }
     var refresh by remember { mutableStateOf(0) }
+    var profileName by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        runCatching {
+            val user = AppComponent.bffMeService.fetchMe().getOrNull()
+            val name = user?.username?.trim().orEmpty()
+            if (name.isNotBlank()) {
+                profileName = name
+            }
+        }
+    }
+
     val request = remember(feature.generation, year, refresh) {
         InsightRequest(feature.generation, year, refresh)
     }
@@ -173,13 +189,36 @@ private fun ViewingInsightsSession(
     // Keep this effect mounted in BOTH views. Opening/closing the story must not restart the request.
     LaunchedEffect(request) {
         if (!requestIsCurrent()) return@LaunchedEffect
-        val result = service.getInsights(request.year)
+        val serverResult = service.getInsights(request.year)
         currentCoroutineContext().ensureActive()
         if (!requestIsCurrent()) {
             resultState.value = InsightLoadState(request, loading = false)
             return@LaunchedEffect
         }
-        resultState.value = result.fold(
+
+        val serverStats = serverResult.getOrNull()
+        if (serverStats != null && serverStats.year == request.year && serverStats.watchSeconds > 0.0) {
+            resultState.value = InsightLoadState(request, stats = serverStats, loading = false)
+            return@LaunchedEffect
+        }
+
+        // When server stats return 0 watchSeconds or error, fallback to calculate from continue watching entries in DB
+        val continueItems = runCatching { AppComponent.homeService.fetchAllContinueWatching() }.getOrNull().orEmpty()
+        currentCoroutineContext().ensureActive()
+        if (!requestIsCurrent()) return@LaunchedEffect
+
+        if (continueItems.isNotEmpty()) {
+            val completedCount = runCatching {
+                AppComponent.watchlistService.getWatchlist(folder = "COMPLETED", limit = 1)?.total ?: 0
+            }.getOrDefault(0)
+            val computed = computeInsightsFromContinueWatching(request.year, continueItems, completedCount)
+            if (computed.watchSeconds > 0.0) {
+                resultState.value = InsightLoadState(request, stats = computed, loading = false)
+                return@LaunchedEffect
+            }
+        }
+
+        resultState.value = serverResult.fold(
             onSuccess = { data ->
                 if (data.year == request.year && data.watchSeconds.isFinite() && data.watchSeconds >= 0.0) {
                     InsightLoadState(request, stats = data, loading = false)
@@ -208,7 +247,7 @@ private fun ViewingInsightsSession(
     if (recapData != null) {
         WrappedStoryDialog(
             data = recapData,
-            profileName = "",
+            profileName = profileName,
             onDismiss = onDismiss,
             onSaveCard = { bitmap ->
                 currentCoroutineContext().ensureActive()
@@ -424,3 +463,108 @@ internal fun viewingDuration(seconds: Double): String {
     val totalMinutes = if (seconds.isFinite()) (seconds.coerceAtLeast(0.0) / 60.0).toLong() else 0L
     return "${totalMinutes / 60}:${(totalMinutes % 60).toString().padStart(2, '0')}"
 }
+
+internal fun computeInsightsFromContinueWatching(
+    year: Int,
+    items: List<ContinueWatchingItem>,
+    completedCount: Int = 0,
+): ViewingInsights {
+    fun itemWatchSeconds(item: ContinueWatchingItem): Double {
+        val current = if (item.progress.isFinite()) maxOf(0.0, item.progress) else 0.0
+        if (current <= 0.0) return 0.0
+        val duration = if (item.duration.isFinite() && item.duration > 0.0) item.duration else 0.0
+        return if (duration > 0.0) minOf(current, duration * 1.05) else minOf(current, 7200.0)
+    }
+
+    val validItems = items.filter { itemWatchSeconds(it) > 0.0 }
+    if (validItems.isEmpty()) {
+        return ViewingInsights(
+            year = year,
+            watchSeconds = 0.0,
+            episodes = 0,
+            anime = 0,
+            coverageStartedAt = null,
+            months = (1..12).map { ViewingInsightMonth(it, 0.0) },
+            genres = emptyList(),
+            topAnime = emptyList(),
+            completedSeries = completedCount,
+        )
+    }
+
+    // Try items that fall in the requested year first; if none match the year, adapt all valid items to the year
+    val itemsInYear = validItems.filter { item ->
+        val parsed = item.updatedAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        parsed == null || parsed.toLocalDateTime(TimeZone.UTC).year == year
+    }
+    val rows = if (itemsInYear.isNotEmpty()) itemsInYear else validItems
+
+    var earliestInstant: Instant? = null
+    val distinctEpisodes = mutableSetOf<String>()
+    val animeMap = mutableMapOf<String, ViewingInsightAnime>()
+    val monthMap = (1..12).associateWith { 0.0 }.toMutableMap()
+    val genreMap = mutableMapOf<String, Double>()
+    var totalWatchSeconds = 0.0
+
+    for (item in rows) {
+        val sec = itemWatchSeconds(item)
+        if (sec <= 0.0) continue
+
+        val parsedInstant = item.updatedAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        if (parsedInstant != null) {
+            earliestInstant = if (earliestInstant == null || parsedInstant < earliestInstant) parsedInstant else earliestInstant
+        }
+        val month = parsedInstant?.toLocalDateTime(TimeZone.UTC)?.monthNumber ?: 1
+
+        val animeId = item.effectiveAnimeId.ifBlank { "unknown" }
+        val epId = item.episodeId.ifBlank { item.displayEpisode.toString() }
+        val title = item.displayTitle.ifBlank { item.anime.title.displayTitle }.ifBlank { animeId }
+
+        distinctEpisodes.add("$animeId\u0000$epId")
+        totalWatchSeconds += sec
+
+        val currentAnime = animeMap[animeId]
+        if (currentAnime == null) {
+            animeMap[animeId] = ViewingInsightAnime(animeId, title, sec)
+        } else {
+            animeMap[animeId] = currentAnime.copy(watchSeconds = currentAnime.watchSeconds + sec)
+        }
+
+        monthMap[month] = (monthMap[month] ?: 0.0) + sec
+
+        val genres = item.anime.genres.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (genres.isNotEmpty()) {
+            val share = sec / genres.size.toDouble()
+            for (g in genres) {
+                genreMap[g] = (genreMap[g] ?: 0.0) + share
+            }
+        }
+    }
+
+    fun round3(v: Double): Double = kotlin.math.round(v * 1000.0) / 1000.0
+
+    val sortedGenres = genreMap.entries
+        .map { ViewingInsightGenre(it.key, round3(it.value)) }
+        .sortedWith(compareByDescending<ViewingInsightGenre> { it.watchSeconds }.thenBy { it.name })
+
+    val sortedTopAnime = animeMap.values
+        .map { it.copy(watchSeconds = round3(it.watchSeconds)) }
+        .sortedWith(compareByDescending<ViewingInsightAnime> { it.watchSeconds }.thenBy { it.animeId })
+        .take(20)
+
+    val monthsList = (1..12).map { m ->
+        ViewingInsightMonth(m, round3(monthMap[m] ?: 0.0))
+    }
+
+    return ViewingInsights(
+        year = year,
+        watchSeconds = round3(totalWatchSeconds),
+        episodes = distinctEpisodes.size,
+        anime = animeMap.size,
+        coverageStartedAt = earliestInstant?.toString(),
+        months = monthsList,
+        genres = sortedGenres,
+        topAnime = sortedTopAnime,
+        completedSeries = completedCount,
+    )
+}
+
