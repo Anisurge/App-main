@@ -127,4 +127,65 @@ class WrappedStoryModelTest {
         assertEquals(2600.0, insights.months[4].watchSeconds)
         assertEquals(1500.0, insights.months[5].watchSeconds)
     }
+
+    @Test fun computeInsightsInfersPriorEpisodesAndCompletedWatchlistAndMergesServerStats() {
+        val continueItems = listOf(
+            com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem(
+                anime = com.r3ap3redit.anisurgex.data.models.AnimeItem(
+                    animeId = "aot",
+                    title = com.r3ap3redit.anisurgex.data.models.AnimeTitle(english = "Attack on Titan", romaji = "Shingeki no Kyojin"),
+                    genres = listOf("Action", "Drama"),
+                ),
+                animeIdStr = "aot",
+                episodeId = "ep-12",
+                progress = 1440.0,
+                duration = 1440.0,
+                updatedAt = "2025-11-10T12:00:00Z",
+            ),
+        )
+
+        val completedEntries = listOf(
+            com.r3ap3redit.anisurgex.data.models.WatchlistEntry(
+                anime = com.r3ap3redit.anisurgex.data.models.AnimeItem(
+                    animeId = "death-note",
+                    title = com.r3ap3redit.anisurgex.data.models.AnimeTitle(english = "Death Note", romaji = "Death Note"),
+                    genres = listOf("Mystery", "Psychological"),
+                    episodes = 12,
+                ),
+                animeIdStr = "death-note",
+                folder = "COMPLETED",
+            ),
+        )
+
+        val serverStats = ViewingInsights(
+            year = 2026,
+            watchSeconds = 120.0,
+            episodes = 1,
+            anime = 1,
+            coverageStartedAt = "2026-10-09T10:00:00Z",
+            months = (1..12).map { ViewingInsightMonth(it, if (it == 10) 120.0 else 0.0) },
+            genres = listOf(ViewingInsightGenre("Supernatural", 120.0)),
+            topAnime = listOf(ViewingInsightAnime("jjk", "Jujutsu Kaisen", 120.0)),
+            completedSeries = 0,
+        )
+
+        val insights = computeInsightsFromContinueWatching(
+            year = 2026,
+            items = continueItems,
+            completedEntries = completedEntries,
+            completedTotal = 1,
+            serverStats = serverStats,
+        )
+
+        assertEquals(34680.0, insights.watchSeconds)
+        assertEquals(25, insights.episodes)
+        assertEquals(3, insights.anime)
+        assertEquals(1, insights.completedSeries)
+
+        val titles = insights.topAnime.map { it.animeId }
+        assertTrue(titles.contains("aot"))
+        assertTrue(titles.contains("death-note"))
+        assertTrue(titles.contains("jjk"))
+    }
 }
+

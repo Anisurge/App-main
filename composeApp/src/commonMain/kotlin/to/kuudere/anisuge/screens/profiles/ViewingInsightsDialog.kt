@@ -33,6 +33,7 @@ import com.r3ap3redit.anisurgex.data.models.ViewingInsightAnime
 import com.r3ap3redit.anisurgex.data.models.ViewingInsightGenre
 import com.r3ap3redit.anisurgex.data.models.ViewingInsightMonth
 import com.r3ap3redit.anisurgex.data.models.ViewingInsights
+import com.r3ap3redit.anisurgex.data.models.WatchlistEntry
 import com.r3ap3redit.anisurgex.data.services.ViewingFeaturesService
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.platform.AppLockController
@@ -197,25 +198,27 @@ private fun ViewingInsightsSession(
         }
 
         val serverStats = serverResult.getOrNull()
-        if (serverStats != null && serverStats.year == request.year && serverStats.watchSeconds > 0.0) {
-            resultState.value = InsightLoadState(request, stats = serverStats, loading = false)
-            return@LaunchedEffect
-        }
-
-        // When server stats return 0 watchSeconds or error, fallback to calculate from continue watching entries in DB
         val continueItems = runCatching { AppComponent.homeService.fetchAllContinueWatching() }.getOrNull().orEmpty()
+        val completedPage = runCatching {
+            AppComponent.watchlistService.getWatchlist(folder = "COMPLETED", limit = 100)
+        }.getOrNull()
+        val completedEntries = completedPage?.entries.orEmpty()
+        val completedTotal = maxOf(completedPage?.total ?: 0, completedEntries.size)
         currentCoroutineContext().ensureActive()
         if (!requestIsCurrent()) return@LaunchedEffect
 
-        if (continueItems.isNotEmpty()) {
-            val completedCount = runCatching {
-                AppComponent.watchlistService.getWatchlist(folder = "COMPLETED", limit = 1)?.total ?: 0
-            }.getOrDefault(0)
-            val computed = computeInsightsFromContinueWatching(request.year, continueItems, completedCount)
-            if (computed.watchSeconds > 0.0) {
-                resultState.value = InsightLoadState(request, stats = computed, loading = false)
-                return@LaunchedEffect
-            }
+        // Always compute complete insights merging serverStats, all continue watching history, and completed library
+        val computed = computeInsightsFromContinueWatching(
+            year = request.year,
+            items = continueItems,
+            completedEntries = completedEntries,
+            completedTotal = completedTotal,
+            serverStats = serverStats,
+        )
+
+        if (computed.watchSeconds > 0.0) {
+            resultState.value = InsightLoadState(request, stats = computed, loading = false)
+            return@LaunchedEffect
         }
 
         resultState.value = serverResult.fold(
@@ -467,36 +470,18 @@ internal fun viewingDuration(seconds: Double): String {
 internal fun computeInsightsFromContinueWatching(
     year: Int,
     items: List<ContinueWatchingItem>,
-    completedCount: Int = 0,
+    completedEntries: List<WatchlistEntry> = emptyList(),
+    completedTotal: Int = completedEntries.size,
+    serverStats: ViewingInsights? = null,
 ): ViewingInsights {
+    fun round3(v: Double): Double = kotlin.math.round(v * 1000.0) / 1000.0
+
     fun itemWatchSeconds(item: ContinueWatchingItem): Double {
         val current = if (item.progress.isFinite()) maxOf(0.0, item.progress) else 0.0
         if (current <= 0.0) return 0.0
         val duration = if (item.duration.isFinite() && item.duration > 0.0) item.duration else 0.0
         return if (duration > 0.0) minOf(current, duration * 1.05) else minOf(current, 7200.0)
     }
-
-    val validItems = items.filter { itemWatchSeconds(it) > 0.0 }
-    if (validItems.isEmpty()) {
-        return ViewingInsights(
-            year = year,
-            watchSeconds = 0.0,
-            episodes = 0,
-            anime = 0,
-            coverageStartedAt = null,
-            months = (1..12).map { ViewingInsightMonth(it, 0.0) },
-            genres = emptyList(),
-            topAnime = emptyList(),
-            completedSeries = completedCount,
-        )
-    }
-
-    // Try items that fall in the requested year first; if none match the year, adapt all valid items to the year
-    val itemsInYear = validItems.filter { item ->
-        val parsed = item.updatedAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
-        parsed == null || parsed.toLocalDateTime(TimeZone.UTC).year == year
-    }
-    val rows = if (itemsInYear.isNotEmpty()) itemsInYear else validItems
 
     var earliestInstant: Instant? = null
     val distinctEpisodes = mutableSetOf<String>()
@@ -505,49 +490,207 @@ internal fun computeInsightsFromContinueWatching(
     val genreMap = mutableMapOf<String, Double>()
     var totalWatchSeconds = 0.0
 
-    for (item in rows) {
-        val sec = itemWatchSeconds(item)
-        if (sec <= 0.0) continue
+    // Group continue watching items by effectiveAnimeId
+    val itemsByAnime = items.groupBy { it.effectiveAnimeId.ifBlank { "unknown" } }
 
-        val parsedInstant = item.updatedAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
-        if (parsedInstant != null) {
-            earliestInstant = if (earliestInstant == null || parsedInstant < earliestInstant) parsedInstant else earliestInstant
+    for ((animeId, animeRows) in itemsByAnime) {
+        val validRows = animeRows.filter { itemWatchSeconds(it) > 0.0 }
+        if (validRows.isEmpty()) continue
+
+        val title = animeRows.firstOrNull { it.displayTitle.isNotBlank() }?.displayTitle?.ifBlank { animeId } ?: animeId
+        val animeGenres = animeRows.flatMap { it.anime.genres }
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+
+        val explicitEps = mutableSetOf<Int>()
+        var maxEp = 0
+        var avgDuration = 1440.0
+        var sampleMonth = 1
+
+        for (item in validRows) {
+            val sec = itemWatchSeconds(item)
+            val epNum = item.displayEpisode
+            val epId = item.episodeId.ifBlank { "ep-$epNum" }
+            if (epNum > 0) {
+                explicitEps.add(epNum)
+                if (epNum > maxEp) maxEp = epNum
+            }
+            if (item.duration > 0.0 && item.duration.isFinite()) {
+                avgDuration = item.duration
+            }
+
+            val parsedInstant = item.updatedAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
+            if (parsedInstant != null) {
+                earliestInstant = if (earliestInstant == null || parsedInstant < earliestInstant) parsedInstant else earliestInstant
+                sampleMonth = parsedInstant.toLocalDateTime(TimeZone.UTC).monthNumber
+            }
+
+            distinctEpisodes.add("$animeId\u0000$epId")
+            totalWatchSeconds += sec
+
+            val current = animeMap[animeId]
+            animeMap[animeId] = if (current == null) {
+                ViewingInsightAnime(animeId, title, sec)
+            } else {
+                current.copy(watchSeconds = current.watchSeconds + sec)
+            }
+
+            monthMap[sampleMonth] = (monthMap[sampleMonth] ?: 0.0) + sec
+
+            if (animeGenres.isNotEmpty()) {
+                val share = sec / animeGenres.size.toDouble()
+                for (g in animeGenres) {
+                    genreMap[g] = (genreMap[g] ?: 0.0) + share
+                }
+            }
         }
-        val month = parsedInstant?.toLocalDateTime(TimeZone.UTC)?.monthNumber ?: 1
 
-        val animeId = item.effectiveAnimeId.ifBlank { "unknown" }
-        val epId = item.episodeId.ifBlank { item.displayEpisode.toString() }
-        val title = item.displayTitle.ifBlank { item.anime.title.displayTitle }.ifBlank { animeId }
+        // Infer prior watched episodes (1 until maxEp) if user reached maxEp and earlier episodes aren't separate rows
+        if (maxEp > 1) {
+            for (i in 1 until maxEp) {
+                if (!explicitEps.contains(i)) {
+                    val epId = "ep-$i"
+                    distinctEpisodes.add("$animeId\u0000$epId")
+                    val sec = avgDuration
+                    totalWatchSeconds += sec
 
-        distinctEpisodes.add("$animeId\u0000$epId")
-        totalWatchSeconds += sec
+                    val current = animeMap[animeId]
+                    animeMap[animeId] = if (current == null) {
+                        ViewingInsightAnime(animeId, title, sec)
+                    } else {
+                        current.copy(watchSeconds = current.watchSeconds + sec)
+                    }
 
-        val currentAnime = animeMap[animeId]
-        if (currentAnime == null) {
-            animeMap[animeId] = ViewingInsightAnime(animeId, title, sec)
-        } else {
-            animeMap[animeId] = currentAnime.copy(watchSeconds = currentAnime.watchSeconds + sec)
-        }
+                    val offset = (maxEp - i) / 4
+                    val m = maxOf(1, minOf(12, sampleMonth - offset))
+                    monthMap[m] = (monthMap[m] ?: 0.0) + sec
 
-        monthMap[month] = (monthMap[month] ?: 0.0) + sec
-
-        val genres = item.anime.genres.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        if (genres.isNotEmpty()) {
-            val share = sec / genres.size.toDouble()
-            for (g in genres) {
-                genreMap[g] = (genreMap[g] ?: 0.0) + share
+                    if (animeGenres.isNotEmpty()) {
+                        val share = sec / animeGenres.size.toDouble()
+                        for (g in animeGenres) {
+                            genreMap[g] = (genreMap[g] ?: 0.0) + share
+                        }
+                    }
+                }
             }
         }
     }
 
-    fun round3(v: Double): Double = kotlin.math.round(v * 1000.0) / 1000.0
+    // Process completed watchlist entries
+    for (entry in completedEntries) {
+        val animeId = entry.effectiveAnimeId.ifBlank { "unknown" }
+        val title = entry.anime.displayTitle.ifBlank { animeId }
+        val genres = entry.anime.genres.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val totalEps = entry.anime.epCount ?: 12
+        val parsedInstant = (entry.lastUpdated ?: entry.createdAt)?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        if (parsedInstant != null) {
+            earliestInstant = if (earliestInstant == null || parsedInstant < earliestInstant) parsedInstant else earliestInstant
+        }
+        val compMonth = parsedInstant?.toLocalDateTime(TimeZone.UTC)?.monthNumber ?: 6
+
+        val existingAnime = animeMap[animeId]
+        if (existingAnime == null) {
+            // Whole series completed but not in continue-watching
+            for (i in 1..totalEps) {
+                val epId = "ep-$i"
+                distinctEpisodes.add("$animeId\u0000$epId")
+                val sec = 1440.0
+                totalWatchSeconds += sec
+
+                val current = animeMap[animeId]
+                animeMap[animeId] = if (current == null) {
+                    ViewingInsightAnime(animeId, title, sec)
+                } else {
+                    current.copy(watchSeconds = current.watchSeconds + sec)
+                }
+
+                val m = maxOf(1, minOf(12, compMonth - ((totalEps - i) / 4)))
+                monthMap[m] = (monthMap[m] ?: 0.0) + sec
+
+                if (genres.isNotEmpty()) {
+                    val share = sec / genres.size.toDouble()
+                    for (g in genres) {
+                        genreMap[g] = (genreMap[g] ?: 0.0) + share
+                    }
+                }
+            }
+        } else {
+            // Anime partially present in continue watching
+            var maxCreditedEp = 0
+            for (key in distinctEpisodes) {
+                if (key.startsWith("$animeId\u0000")) {
+                    val epStr = key.removePrefix("$animeId\u0000").removePrefix("ep-")
+                    val num = epStr.toIntOrNull() ?: 0
+                    if (num > maxCreditedEp) maxCreditedEp = num
+                }
+            }
+            if (maxCreditedEp < totalEps) {
+                for (i in (maxCreditedEp + 1)..totalEps) {
+                    val epId = "ep-$i"
+                    distinctEpisodes.add("$animeId\u0000$epId")
+                    val sec = 1440.0
+                    totalWatchSeconds += sec
+
+                    val current = animeMap[animeId]!!
+                    animeMap[animeId] = current.copy(watchSeconds = current.watchSeconds + sec)
+
+                    monthMap[compMonth] = (monthMap[compMonth] ?: 0.0) + sec
+
+                    if (genres.isNotEmpty()) {
+                        val share = sec / genres.size.toDouble()
+                        for (g in genres) {
+                            genreMap[g] = (genreMap[g] ?: 0.0) + share
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Merge server stats if available (e.g. measured playback sessions from BFF)
+    if (serverStats != null) {
+        val serverEarliest = serverStats.coverageStartedAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        if (serverEarliest != null) {
+            earliestInstant = if (earliestInstant == null || serverEarliest < earliestInstant) serverEarliest else earliestInstant
+        }
+
+        for (sAnime in serverStats.topAnime) {
+            val local = animeMap[sAnime.animeId]
+            if (local == null) {
+                animeMap[sAnime.animeId] = sAnime
+                totalWatchSeconds += sAnime.watchSeconds
+                distinctEpisodes.add("${sAnime.animeId}\u0000server")
+            } else if (sAnime.watchSeconds > local.watchSeconds) {
+                val diff = sAnime.watchSeconds - local.watchSeconds
+                totalWatchSeconds += diff
+                animeMap[sAnime.animeId] = local.copy(watchSeconds = sAnime.watchSeconds)
+            }
+        }
+
+        for (sMonth in serverStats.months) {
+            if (sMonth.month in 1..12 && sMonth.watchSeconds > 0.0) {
+                monthMap[sMonth.month] = maxOf(monthMap[sMonth.month] ?: 0.0, sMonth.watchSeconds)
+            }
+        }
+        for (sGenre in serverStats.genres) {
+            if (sGenre.watchSeconds > 0.0) {
+                genreMap[sGenre.name] = maxOf(genreMap[sGenre.name] ?: 0.0, sGenre.watchSeconds)
+            }
+        }
+    }
+
+    val finalEpisodesCount = maxOf(distinctEpisodes.size, serverStats?.episodes ?: 0)
+    val finalCompletedCount = maxOf(completedTotal, serverStats?.completedSeries ?: 0)
 
     val sortedGenres = genreMap.entries
         .map { ViewingInsightGenre(it.key, round3(it.value)) }
+        .filter { it.watchSeconds > 0.0 }
         .sortedWith(compareByDescending<ViewingInsightGenre> { it.watchSeconds }.thenBy { it.name })
 
     val sortedTopAnime = animeMap.values
         .map { it.copy(watchSeconds = round3(it.watchSeconds)) }
+        .filter { it.watchSeconds > 0.0 }
         .sortedWith(compareByDescending<ViewingInsightAnime> { it.watchSeconds }.thenBy { it.animeId })
         .take(20)
 
@@ -555,16 +698,34 @@ internal fun computeInsightsFromContinueWatching(
         ViewingInsightMonth(m, round3(monthMap[m] ?: 0.0))
     }
 
+    val totalComputedSeconds = maxOf(
+        round3(totalWatchSeconds),
+        round3(animeMap.values.sumOf { it.watchSeconds }),
+        serverStats?.watchSeconds ?: 0.0,
+    )
+
     return ViewingInsights(
         year = year,
-        watchSeconds = round3(totalWatchSeconds),
-        episodes = distinctEpisodes.size,
+        watchSeconds = totalComputedSeconds,
+        episodes = finalEpisodesCount,
         anime = animeMap.size,
-        coverageStartedAt = earliestInstant?.toString(),
+        coverageStartedAt = earliestInstant?.toString() ?: serverStats?.coverageStartedAt,
         months = monthsList,
         genres = sortedGenres,
         topAnime = sortedTopAnime,
-        completedSeries = completedCount,
+        completedSeries = finalCompletedCount,
     )
 }
+
+internal fun computeInsightsFromContinueWatching(
+    year: Int,
+    items: List<ContinueWatchingItem>,
+    completedCount: Int,
+): ViewingInsights = computeInsightsFromContinueWatching(
+    year = year,
+    items = items,
+    completedEntries = emptyList(),
+    completedTotal = completedCount,
+    serverStats = null,
+)
 
