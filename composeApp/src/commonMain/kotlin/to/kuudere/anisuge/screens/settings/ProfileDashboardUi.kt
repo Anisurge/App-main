@@ -35,8 +35,8 @@ import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 import org.jetbrains.compose.resources.painterResource
 
 // ── Theme-aware Accent Colors ───────────────────────────────────────────────
-private val ProfileOnlineGreen = Color(0xFF22C55E)
-private val ProfileGoldAccent = Color(0xFFF59E0B)
+internal val ProfileOnlineGreen = Color(0xFF22C55E)
+internal val ProfileGoldAccent = Color(0xFFF59E0B)
 
 /**
  * Modern Anime Profile Cover Banner with theme-aware bottom gradient fade.
@@ -273,6 +273,58 @@ internal fun ProfileActionButton(
 }
 
 /**
+ * Mobile-friendly quick action shortcut pill button.
+ */
+@Composable
+internal fun ProfileQuickPill(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    badge: String? = null,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        AppColors.text.copy(alpha = 0.08f),
+                        AppColors.text.copy(alpha = 0.03f),
+                    )
+                )
+            )
+            .border(
+                BorderStroke(0.75.dp, AppColors.text.copy(alpha = 0.14f)),
+                RoundedCornerShape(12.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = AppColors.accent,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                text = if (badge != null) "$label ($badge)" else label,
+                color = AppColors.text,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
  * Theme-aware Stat Counter Tile using DockFrost glass styling.
  */
 @Composable
@@ -286,8 +338,18 @@ internal fun ProfileStatCounterTile(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(DockFrostCardBrush)
-            .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(14.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        AppColors.text.copy(alpha = 0.07f),
+                        AppColors.text.copy(alpha = 0.03f),
+                    )
+                )
+            )
+            .border(
+                BorderStroke(0.75.dp, AppColors.text.copy(alpha = 0.12f)),
+                RoundedCornerShape(14.dp)
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Row(
@@ -339,8 +401,18 @@ internal fun ProfileLevelProgressBar(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(DockFrostCardBrush)
-            .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(14.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        AppColors.text.copy(alpha = 0.07f),
+                        AppColors.text.copy(alpha = 0.03f),
+                    )
+                )
+            )
+            .border(
+                BorderStroke(0.75.dp, AppColors.text.copy(alpha = 0.12f)),
+                RoundedCornerShape(14.dp)
+            )
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -619,10 +691,11 @@ internal fun ModernDesktopProfileDashboard(
                             )
                         }
 
-                        // Real Badges Showcase
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        // Real Badges Showcase with FlowRow
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             badges.forEach { badge ->
                                 ProfileBadgePill(badge.label, badge.color, icon = badge.icon)
@@ -895,184 +968,206 @@ internal fun ModernMobileProfileDashboard(
             modifier = Modifier
                 .fillMaxWidth()
                 .shadow(
-                    elevation = 12.dp,
-                    shape = RoundedCornerShape(20.dp),
+                    elevation = 14.dp,
+                    shape = RoundedCornerShape(22.dp),
                     ambientColor = Color.Black.copy(alpha = if (AppColors.isDark) 0.45f else 0.12f),
                     spotColor = Color.Black.copy(alpha = if (AppColors.isDark) 0.65f else 0.20f),
                 )
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(22.dp))
                 .background(DockFrostCardBrush)
-                .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(20.dp)),
+                .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(22.dp)),
         ) {
             Column(Modifier.fillMaxWidth()) {
-                ProfileCoverBanner(coverUrl = user?.chatWallpaperUrl, height = 140)
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                // Banner area with Seated Avatar & Edit Profile Button
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    // Avatar & Username Row
+                    ProfileCoverBanner(coverUrl = user?.chatWallpaperUrl, height = 130)
+
+                    // Seated Row anchored over the banner seam
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .padding(top = 82.dp),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
+                        // Avatar with glowing ambient halo and background separation ring
                         Box(
                             modifier = Modifier
-                                .offset(y = (-30).dp)
-                                .shadow(12.dp, CircleShape),
+                                .shadow(14.dp, CircleShape, ambientColor = AppColors.accent.copy(alpha = 0.45f))
+                                .border(2.5.dp, AppColors.background, CircleShape),
                         ) {
                             ProfileAvatar(
                                 url = user?.effectiveAvatar,
-                                avatarSize = 76.dp,
+                                avatarSize = 78.dp,
                                 frameUrl = user?.equippedFrameUrl,
                                 frameCacheKey = user?.equippedFrameItemId,
                                 contentDescription = displayName,
                             )
                         }
-                        Column(
-                            modifier = Modifier.weight(1f).offset(y = (-14).dp),
+
+                        // Tactile Edit Profile Button seated gracefully beside avatar on banner seam
+                        Box(
+                            modifier = Modifier
+                                .padding(bottom = 6.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            AppColors.text.copy(alpha = 0.16f),
+                                            AppColors.text.copy(alpha = 0.08f),
+                                        )
+                                    )
+                                )
+                                .border(
+                                    BorderStroke(
+                                        1.dp,
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                AppColors.text.copy(alpha = 0.35f),
+                                                AppColors.text.copy(alpha = 0.12f),
+                                            )
+                                        )
+                                    ),
+                                    RoundedCornerShape(12.dp)
+                                )
+                                .clickable(onClick = onOpenAccount)
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Text(
-                                    text = displayName,
-                                    color = AppColors.text,
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.Black,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                Icon(
+                                    Icons.Rounded.Edit,
+                                    contentDescription = null,
+                                    tint = AppColors.text,
+                                    modifier = Modifier.size(13.dp),
                                 )
-                                if (user?.isPremium == true) {
-                                    Surface(
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = ProfileGoldAccent,
-                                    ) {
-                                        Text(
-                                            "PRO",
-                                            color = Color.Black,
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Black,
-                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-                                        )
-                                    }
+                                Text(
+                                    "Edit Profile",
+                                    color = AppColors.text,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Profile Details Body
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 10.dp, bottom = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(13.dp),
+                ) {
+                    // Display Name + PRO Badge + Handle + Online Status
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        ) {
+                            Text(
+                                text = displayName,
+                                color = AppColors.text,
+                                fontSize = 21.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = (-0.4).sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (user?.isPremium == true) {
+                                Surface(
+                                    shape = RoundedCornerShape(5.dp),
+                                    color = ProfileGoldAccent,
+                                ) {
+                                    Text(
+                                        "PRO",
+                                        color = Color.Black,
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
                                 }
                             }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (!user?.username.isNullOrBlank() && user?.username != displayName) {
+                                Text(
+                                    text = "@${user?.username}",
+                                    color = AppColors.textMuted,
+                                    fontSize = 12.5.sp,
+                                )
+                                Box(Modifier.size(3.dp).clip(CircleShape).background(AppColors.textMuted.copy(alpha = 0.5f)))
+                            }
+
                             Row(
-                                modifier = Modifier.padding(top = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.5.dp),
                             ) {
-                                Box(Modifier.size(6.dp).clip(CircleShape).background(statusColor))
-                                Text(statusText, color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Box(
+                                    Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(statusColor)
+                                        .shadow(4.dp, CircleShape, ambientColor = statusColor)
+                                )
+                                Text(
+                                    statusText,
+                                    color = statusColor,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
                             }
                         }
                     }
 
-                    // Action buttons in a horizontal scrollable row
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(DockFrostCardBrush)
-                                .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(10.dp))
-                                .clickable(onClick = onOpenAccount)
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Icon(Icons.Rounded.Edit, null, tint = AppColors.text, modifier = Modifier.size(13.dp))
-                                Text("Edit Profile", color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(DockFrostCardBrush)
-                                .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(10.dp))
-                                .clickable { onTabSelect(SettingsTab.Appearance) }
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Icon(Icons.Rounded.Palette, null, tint = AppColors.text, modifier = Modifier.size(13.dp))
-                                Text("Appearance", color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(DockFrostCardBrush)
-                                .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(10.dp))
-                                .clickable { onTabSelect(SettingsTab.Shop) }
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Icon(Icons.Rounded.ShoppingBag, null, tint = AppColors.text, modifier = Modifier.size(13.dp))
-                                Text("Store", color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(DockFrostCardBrush)
-                                .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(10.dp))
-                                .clickable { onTabSelect(SettingsTab.Berries) }
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Icon(Icons.Rounded.MonetizationOn, null, tint = ProfileGoldAccent, modifier = Modifier.size(13.dp))
-                                Text("Berries (฿$coins)", color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(DockFrostCardBrush)
-                                .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(10.dp))
-                                .clickable { onTabSelect(SettingsTab.Community) }
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Icon(Icons.Rounded.Forum, null, tint = AppColors.text, modifier = Modifier.size(13.dp))
-                                Text("Community", color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
-
-                    // Real Badges Showcase
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    // Badges Shelf using FlowRow (Never cuts off or truncates!)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         badges.forEach { badge ->
                             ProfileBadgePill(badge.label, badge.color, icon = badge.icon)
                         }
                     }
 
-                    // Real Stats Grid (2x2 on Mobile)
+                    // Symmetrical Quick Action Pills (Appearance, Store, Berries)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ProfileQuickPill(
+                            label = "Appearance",
+                            icon = Icons.Rounded.Palette,
+                            onClick = { onTabSelect(SettingsTab.Appearance) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        ProfileQuickPill(
+                            label = "Store",
+                            icon = Icons.Rounded.ShoppingBag,
+                            onClick = { onTabSelect(SettingsTab.Shop) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        ProfileQuickPill(
+                            label = "Berries",
+                            icon = Icons.Rounded.MonetizationOn,
+                            badge = "฿$coins",
+                            onClick = { onTabSelect(SettingsTab.Berries) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    // Genuine 2x2 Stats Grid
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1113,14 +1208,14 @@ internal fun ModernMobileProfileDashboard(
                         )
                     }
 
-                    // Real Level Progress Bar
+                    // Level Progress Bar
                     ProfileLevelProgressBar(
                         level = level,
                         xp = xp,
                         xpToNext = xpToNext,
                     )
 
-                    // Real About Me Card
+                    // Genuine About Me Card
                     ProfileAboutMeCard(
                         bio = user?.bio,
                         website = user?.website,
