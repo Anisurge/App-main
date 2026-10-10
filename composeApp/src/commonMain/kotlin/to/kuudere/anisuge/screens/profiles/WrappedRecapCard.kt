@@ -81,19 +81,65 @@ internal data class RecapCardLayout(
     val genreCards: List<Rect>,
 )
 
+internal enum class RecapCardTheme(
+    val id: String,
+    val displayName: String,
+    val primaryAura: Color,
+    val secondaryAura: Color,
+    val panelGradient: List<Color>,
+    val accentBorder: Color,
+    val barPeakGradient: List<Color>,
+    val barNormalGradient: List<Color>,
+) {
+    Sunset(
+        id = "sunset",
+        displayName = "Solar Sunset",
+        primaryAura = CardAmber,
+        secondaryAura = Color(0xFFEC4899),
+        panelGradient = listOf(Color(0xFFFFDF7D), CardAmber, Color(0xFFF97316)),
+        accentBorder = Color(0xFFFFF7DB),
+        barPeakGradient = listOf(Color(0xFFFFF0B8), Color(0xFFF59E0B), Color(0xFFD97706)),
+        barNormalGradient = listOf(Color(0xFFA78BFA), Color(0xFF6366F1), Color(0xFF4338CA)),
+    ),
+    Cyberpunk(
+        id = "cyberpunk",
+        displayName = "Cyber Violet",
+        primaryAura = Color(0xFF8B5CF6),
+        secondaryAura = Color(0xFF06B6D4),
+        panelGradient = listOf(Color(0xFFA78BFA), Color(0xFF7C3AED), Color(0xFF06B6D4)),
+        accentBorder = Color(0xFFE0E7FF),
+        barPeakGradient = listOf(Color(0xFFA5F3FC), Color(0xFF06B6D4), Color(0xFF0891B2)),
+        barNormalGradient = listOf(Color(0xFFC4B5FD), Color(0xFF8B5CF6), Color(0xFF6D28D9)),
+    ),
+    Sakura(
+        id = "sakura",
+        displayName = "Sakura Bloom",
+        primaryAura = Color(0xFFEC4899),
+        secondaryAura = Color(0xFFF43F5E),
+        panelGradient = listOf(Color(0xFFFBCFE8), Color(0xFFEC4899), Color(0xFFBE185D)),
+        accentBorder = Color(0xFFFFF1F2),
+        barPeakGradient = listOf(Color(0xFFFFE4E6), Color(0xFFFB7185), Color(0xFFE11D48)),
+        barNormalGradient = listOf(Color(0xFFF472B6), Color(0xFFDB2777), Color(0xFF9D174D)),
+    ),
+}
+
 /**
  * One final-size bitmap (about 6.7 MiB), shared by preview and export. Device density, font scale,
  * and the surrounding light/dark theme cannot change the exported layout or resource metrics.
  */
 @Composable
-internal fun rememberRecapCardBitmap(data: ViewingInsights, profileName: String): ImageBitmap {
+internal fun rememberRecapCardBitmap(
+    data: ViewingInsights,
+    profileName: String,
+    theme: RecapCardTheme = RecapCardTheme.Sunset,
+): ImageBitmap {
     val strings = LocalAppStrings.current.viewing
     val direction = LocalLayoutDirection.current
     val textMeasurer = rememberTextMeasurer(cacheSize = 0)
     val logoPainter = painterResource(Res.drawable.logo_txt)
     val fontFamily = PlusJakartaSansFamily()
-    return remember(data, profileName, textMeasurer, logoPainter, strings, fontFamily, direction) {
-        drawRecapCardBitmap(textMeasurer, data, profileName, logoPainter, strings, fontFamily, direction)
+    return remember(data, profileName, theme, textMeasurer, logoPainter, strings, fontFamily, direction) {
+        drawRecapCardBitmap(textMeasurer, data, profileName, logoPainter, strings, fontFamily, direction, theme = theme)
     }
 }
 
@@ -106,6 +152,7 @@ internal fun drawRecapCardBitmap(
     strings: ViewingStrings,
     fontFamily: FontFamily,
     layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+    theme: RecapCardTheme = RecapCardTheme.Sunset,
     onLayout: ((RecapCardLayout) -> Unit)? = null,
 ): ImageBitmap {
     val layout = measureRecapCardLayout(textMeasurer, data, profileName, logoPainter, strings, fontFamily, layoutDirection)
@@ -115,8 +162,8 @@ internal fun drawRecapCardBitmap(
         CardDensity, layoutDirection, Canvas(bitmap),
         Size(RecapCardWidth.toFloat(), RecapCardHeight.toFloat()),
     ) {
-        drawRecapBackground()
-        drawRecapPanels(layout)
+        drawRecapBackground(theme)
+        drawRecapPanels(layout, theme)
         translate(layout.logoBounds.left, layout.logoBounds.top) {
             // Keep the bundled wordmark's original colors and aspect ratio. Never replace it with text.
             with(logoPainter) { draw(layout.logoBounds.size) }
@@ -317,11 +364,35 @@ private class RecapTextLayout(
     )
 }
 
-private fun DrawScope.drawRecapBackground() {
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF101016), Color(0xFF0A0912))))
-    drawRect(Brush.radialGradient(listOf(CardAmber.copy(alpha = 0.17f), Color.Transparent), Offset(990f, 120f), 670f))
-    drawRect(Brush.radialGradient(listOf(CardIndigo.copy(alpha = 0.20f), Color.Transparent), Offset(0f, 1120f), 750f))
-    // A compact orbital motif, drawn directly on the final canvas rather than a blurred bitmap layer.
+private fun DrawScope.drawRecapBackground(theme: RecapCardTheme = RecapCardTheme.Sunset) {
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF090712), Color(0xFF040308))))
+    // Cinematic atmospheric color blooms
+    drawRect(Brush.radialGradient(listOf(theme.primaryAura.copy(alpha = 0.24f), Color.Transparent), Offset(980f, 130f), 720f))
+    drawRect(Brush.radialGradient(listOf(theme.secondaryAura.copy(alpha = 0.16f), Color.Transparent), Offset(860f, 300f), 540f))
+    drawRect(Brush.radialGradient(listOf(CardIndigo.copy(alpha = 0.26f), Color.Transparent), Offset(50f, 1120f), 800f))
+    drawRect(Brush.radialGradient(listOf(Color(0xFF06B6D4).copy(alpha = 0.14f), Color.Transparent), Offset(940f, 1380f), 620f))
+
+    // Anamorphic horizontal flare streak across the canvas
+    drawLine(
+        Brush.horizontalGradient(listOf(Color.Transparent, theme.primaryAura.copy(alpha = 0.14f), Color.Transparent), 0f, size.width),
+        Offset(0f, 493f), Offset(size.width, 493f), strokeWidth = 2f,
+    )
+
+    // Authentic anime studio keyframe layout registration marks
+    val crosshairColor = Color.White.copy(alpha = 0.16f)
+    val crosshairSize = 12f
+    val margin = 36f
+    listOf(
+        Offset(margin, margin),
+        Offset(size.width - margin, margin),
+        Offset(margin, size.height - margin),
+        Offset(size.width - margin, size.height - margin),
+    ).forEach { center ->
+        drawLine(crosshairColor, Offset(center.x - crosshairSize, center.y), Offset(center.x + crosshairSize, center.y), 1.5f)
+        drawLine(crosshairColor, Offset(center.x, center.y - crosshairSize), Offset(center.x, center.y + crosshairSize), 1.5f)
+    }
+
+    // A compact celestial orbital motif, drawn directly on the final canvas
     val pivot = Offset(873f, 226f)
     rotate(-32f, pivot) {
         drawOval(Brush.linearGradient(listOf(CardIndigo, Color(0xFFA5A7FF))), Offset(775f, 177f), Size(196f, 98f), style = Stroke(19f))
@@ -331,37 +402,70 @@ private fun DrawScope.drawRecapBackground() {
     drawCircle(CardAmber, 4f, Offset(773f, 287f))
 }
 
-private fun DrawScope.drawRecapPanels(layout: RecapCardLayout) {
+private fun DrawScope.drawRecapPanels(layout: RecapCardLayout, theme: RecapCardTheme = RecapCardTheme.Sunset) {
+    // Liquid Electric TimePanel with subtle glowing border
     drawRoundRect(
-        Brush.linearGradient(listOf(Color(0xFFFBD17F), CardAmber), TimePanel.topLeft, TimePanel.bottomRight),
+        Brush.linearGradient(theme.panelGradient, TimePanel.topLeft, TimePanel.bottomRight),
         TimePanel.topLeft, TimePanel.size, CornerRadius(30f),
     )
+    drawRoundRect(
+        theme.accentBorder.copy(alpha = 0.45f),
+        TimePanel.topLeft, TimePanel.size, CornerRadius(30f),
+        style = Stroke(1.5f),
+    )
+
     val columnWidth = (CardContent.width - 48f) / 3f
     repeat(2) { index ->
         val x = CardContent.left + (index + 1) * (columnWidth + 24f) - 12f
-        drawLine(CardText.copy(alpha = 0.13f), Offset(x, 624f), Offset(x, 731f), 1f)
+        drawLine(
+            Brush.verticalGradient(listOf(Color.Transparent, CardText.copy(alpha = 0.20f), Color.Transparent), 624f, 731f),
+            Offset(x, 624f), Offset(x, 731f), 1f,
+        )
     }
     listOf(760f, 1037f, 1489f).forEach { y ->
-        drawLine(CardText.copy(alpha = 0.13f), Offset(64f, y), Offset(1016f, y), 1f)
+        drawLine(
+            Brush.horizontalGradient(listOf(Color.Transparent, CardText.copy(alpha = 0.16f), CardText.copy(alpha = 0.16f), Color.Transparent), 64f, 1016f),
+            Offset(64f, y), Offset(1016f, y), 1f,
+        )
     }
     listOf(MonthPlot.top, MonthPlot.center.y, MonthPlot.bottom).forEach { y ->
-        drawLine(CardText.copy(alpha = if (y == MonthPlot.bottom) 0.25f else 0.08f), Offset(MonthPlot.left, y), Offset(MonthPlot.right, y), 1f)
+        drawLine(CardText.copy(alpha = if (y == MonthPlot.bottom) 0.30f else 0.08f), Offset(MonthPlot.left, y), Offset(MonthPlot.right, y), 1f)
     }
     layout.months.forEach { month ->
         // In particular: no minimum bar height and no filled tracks masquerading as zero values.
         if (month.watchSeconds > 0.0 && month.bounds.height > 0f) {
+            val barBrush = if (month.isPeak) {
+                Brush.verticalGradient(theme.barPeakGradient)
+            } else {
+                Brush.verticalGradient(theme.barNormalGradient)
+            }
             drawRoundRect(
-                Brush.verticalGradient(if (month.isPeak) listOf(Color(0xFFFBD17F), CardAmber) else listOf(Color(0xFFA6A8FF), CardIndigo)),
+                barBrush,
                 month.bounds.topLeft, month.bounds.size,
                 CornerRadius(min(8f, month.bounds.height / 2f)),
             )
+            if (month.isPeak) {
+                drawCircle(theme.barPeakGradient.first(), 3.5f, Offset(month.bounds.center.x, month.bounds.top - 6f))
+            }
         }
     }
     layout.animeRows.forEachIndexed { index, row ->
-        drawRoundRect(if (index == 0) CardIndigo.copy(alpha = 0.13f) else CardText.copy(alpha = 0.025f), row.topLeft, row.size, CornerRadius(13f))
+        if (index == 0) {
+            drawRoundRect(
+                Brush.horizontalGradient(listOf(Color(0xFF8B5CF6).copy(alpha = 0.22f), Color(0xFFF59E0B).copy(alpha = 0.10f))),
+                row.topLeft, row.size, CornerRadius(14f),
+            )
+            drawRoundRect(Color(0xFFA78BFA).copy(alpha = 0.42f), row.topLeft, row.size, CornerRadius(14f), style = Stroke(1.5f))
+        } else {
+            drawRoundRect(CardText.copy(alpha = 0.04f), row.topLeft, row.size, CornerRadius(13f))
+            drawRoundRect(CardText.copy(alpha = 0.09f), row.topLeft, row.size, CornerRadius(13f), style = Stroke(1f))
+        }
     }
     layout.genreCards.forEach { card ->
-        drawRoundRect(CardText.copy(alpha = 0.045f), card.topLeft, card.size, CornerRadius(16f))
-        drawRoundRect(CardText.copy(alpha = 0.10f), card.topLeft, card.size, CornerRadius(16f), style = Stroke(1f))
+        drawRoundRect(
+            Brush.verticalGradient(listOf(CardText.copy(alpha = 0.06f), Color(0xFF8B5CF6).copy(alpha = 0.03f))),
+            card.topLeft, card.size, CornerRadius(16f),
+        )
+        drawRoundRect(Color(0xFFA78BFA).copy(alpha = 0.22f), card.topLeft, card.size, CornerRadius(16f), style = Stroke(1.2f))
     }
 }

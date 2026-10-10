@@ -550,6 +550,8 @@ fun HomeScreen(
                                         onOpenLayoutEditor = onOpenLayoutEditor,
                                         initialSettingsTab = initialSettingsTab,
                                         onHomeScrollOffsetChange = { homeScrollPx = it },
+                                        insightsEntryEnabled = insightsEntryEnabled,
+                                        onOpenInsights = onOpenInsights,
                                     )
                                 }
                             }
@@ -697,6 +699,8 @@ fun HomeScreen(
                                     onOpenLayoutEditor = onOpenLayoutEditor,
                                     initialSettingsTab = initialSettingsTab,
                                     onHomeScrollOffsetChange = { homeScrollPx = it },
+                                    insightsEntryEnabled = insightsEntryEnabled,
+                                    onOpenInsights = onOpenInsights,
                                 )
                             }
                         }
@@ -826,6 +830,8 @@ private fun TabContent(
     onOpenLayoutEditor: () -> Unit,
     initialSettingsTab: SettingsTab?,
     onHomeScrollOffsetChange: (Int) -> Unit = {},
+    insightsEntryEnabled: Boolean = false,
+    onOpenInsights: () -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize()) {
         when (tab) {
@@ -883,6 +889,8 @@ private fun TabContent(
                                 onOpenLayoutEditor = onOpenLayoutEditor,
                                 onRemoveContinueItem = { homeViewModel.removeContinueItem(it) },
                                 onScrollOffsetChange = onHomeScrollOffsetChange,
+                                insightsEntryEnabled = insightsEntryEnabled,
+                                onOpenInsights = onOpenInsights,
                             )
                         }
                     }
@@ -919,6 +927,127 @@ private fun TabContent(
     }
 }
 
+@Composable
+internal fun WrappedHomeSpotlightBanner(
+    onOpenWrapped: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xFF140F20))
+            .border(
+                1.dp,
+                Brush.horizontalGradient(listOf(Color(0xFF8B5CF6).copy(alpha = 0.5f), Color(0xFFF59E0B).copy(alpha = 0.5f))),
+                RoundedCornerShape(20.dp),
+            )
+            .clickable(onClick = onOpenWrapped),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color(0xFF7C3AED).copy(alpha = 0.28f),
+                            Color(0xFFEC4899).copy(alpha = 0.18f),
+                            Color(0xFFF59E0B).copy(alpha = 0.24f),
+                        )
+                    )
+                )
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.sweepGradient(
+                                listOf(Color(0xFF8B5CF6), Color(0xFFEC4899), Color(0xFFF59E0B), Color(0xFF8B5CF6))
+                            )
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF0F0B18)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Insights,
+                            contentDescription = null,
+                            tint = Color(0xFFFFF4D0),
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFF59E0B)))
+                        Text(
+                            text = "2026 MIZUKI WRAPPED",
+                            color = Color(0xFFFFF4D0),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.2.sp,
+                        )
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Your year in anime is ready",
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "Relive your screen time, top anime & completed series",
+                        color = Color(0xFFC4C3D0),
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Box(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(Color(0xFFF59E0B)),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "Explore",
+                            color = Color(0xFF19131C),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.sp,
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = Color(0xFF19131C),
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeContent(
@@ -937,6 +1066,8 @@ private fun HomeContent(
     onOpenLayoutEditor: () -> Unit = {},
     onRemoveContinueItem: (ContinueWatchingItem) -> Unit = {},
     onScrollOffsetChange: (Int) -> Unit = {},
+    insightsEntryEnabled: Boolean = false,
+    onOpenInsights: () -> Unit = {},
 ) {
     val scrollState = rememberScrollState()
     val strings = LocalAppStrings.current
@@ -1005,6 +1136,12 @@ private fun HomeContent(
                     } else if (state.isLoading) {
                         HeroSkeleton(height = viewportHeight)
                     }
+                }
+
+                if (insightsEntryEnabled) {
+                    WrappedHomeSpotlightBanner(
+                        onOpenWrapped = onOpenInsights,
+                    )
                 }
 
                 val orderedRows = state.layout.rows.filter { it.visible }.map { it.id }
