@@ -34,16 +34,12 @@ import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 import org.jetbrains.compose.resources.painterResource
 
-// ── Color Constants matching the Discord/Custom Anime Profile theme ────────
-private val ProfileCanvasBg = Color(0xFF0B0A11)
-private val ProfileCardBg = Color(0xFF13121C)
-private val ProfileCardBorder = Color(0xFF262436)
+// ── Theme-aware Accent Colors ───────────────────────────────────────────────
 private val ProfileOnlineGreen = Color(0xFF22C55E)
-private val ProfileAccentCyan = Color(0xFF38BDF8)
 private val ProfileGoldAccent = Color(0xFFF59E0B)
 
 /**
- * Modern Anime Profile Cover Banner with subtle bottom fade.
+ * Modern Anime Profile Cover Banner with theme-aware bottom gradient fade.
  */
 @Composable
 internal fun ProfileCoverBanner(
@@ -73,16 +69,16 @@ internal fun ProfileCoverBanner(
             )
         }
 
-        // Cinematic gradient wash
+        // Cinematic gradient wash that fades directly into the current active theme's surface
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = 0.20f),
-                            Color.Black.copy(alpha = 0.40f),
-                            ProfileCanvasBg.copy(alpha = 0.95f),
+                            Color.Black.copy(alpha = if (AppColors.isDark) 0.20f else 0.10f),
+                            Color.Black.copy(alpha = if (AppColors.isDark) 0.45f else 0.25f),
+                            AppColors.background.copy(alpha = 0.95f),
                         ),
                     ),
                 ),
@@ -100,7 +96,7 @@ internal data class ProfileBadge(
 )
 
 internal fun resolveUserBadges(user: UserProfile?): List<ProfileBadge> {
-    if (user == null) return listOf(ProfileBadge("GUEST", Color(0xFF94A3B8), Icons.Rounded.Person))
+    if (user == null) return listOf(ProfileBadge("GUEST", AppColors.textMuted, Icons.Rounded.Person))
     return buildList {
         if (user.isDev) {
             add(ProfileBadge("DEVELOPER", Color(0xFFA855F7), Icons.Rounded.Code))
@@ -113,7 +109,7 @@ internal fun resolveUserBadges(user: UserProfile?): List<ProfileBadge> {
             add(ProfileBadge(planLabel, ProfileGoldAccent, Icons.Rounded.WorkspacePremium))
         }
         if (!user.rankTitle.isNullOrBlank()) {
-            add(ProfileBadge(user.rankTitle, ProfileAccentCyan, Icons.Rounded.MilitaryTech))
+            add(ProfileBadge(user.rankTitle, AppColors.accent, Icons.Rounded.MilitaryTech))
         }
         if (!user.rankTier.isNullOrBlank()) {
             val tierColor = when (user.rankTier.lowercase()) {
@@ -135,13 +131,13 @@ internal fun resolveUserBadges(user: UserProfile?): List<ProfileBadge> {
             add(ProfileBadge("VERIFIED", Color(0xFF22C55E), Icons.Rounded.Verified))
         }
         if (isEmpty()) {
-            add(ProfileBadge("MEMBER", Color(0xFF94A3B8), Icons.Rounded.Person))
+            add(ProfileBadge("MEMBER", AppColors.textMuted, Icons.Rounded.Person))
         }
     }
 }
 
 /**
- * Colorful Glowing Badge Pill.
+ * Glowing Badge Pill (Theme-adaptive).
  */
 @Composable
 internal fun ProfileBadgePill(
@@ -152,8 +148,8 @@ internal fun ProfileBadgePill(
 ) {
     Surface(
         shape = RoundedCornerShape(8.dp),
-        color = accentColor.copy(alpha = 0.14f),
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.65f)),
+        color = accentColor.copy(alpha = if (AppColors.isDark) 0.16f else 0.12f),
+        border = BorderStroke(1.dp, accentColor.copy(alpha = if (AppColors.isDark) 0.65f else 0.50f)),
         modifier = modifier,
     ) {
         Row(
@@ -176,7 +172,7 @@ internal fun ProfileBadgePill(
 }
 
 /**
- * Left-side action pill buttons stack for real Anisurge actions.
+ * Left-side action pill buttons stack using the active theme's DockFrost glass tokens.
  */
 @Composable
 internal fun ProfileActionButtonsColumn(
@@ -186,7 +182,7 @@ internal fun ProfileActionButtonsColumn(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.width(170.dp),
+        modifier = modifier.width(175.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         ProfileActionButton(
@@ -220,7 +216,7 @@ internal fun ProfileActionButtonsColumn(
 }
 
 /**
- * Sleek Dark Action Button Pill.
+ * Theme-aware Liquid Glass Action Button Pill.
  */
 @Composable
 internal fun ProfileActionButton(
@@ -231,22 +227,29 @@ internal fun ProfileActionButton(
     badgeColor: Color = Color(0xFFEC4899),
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF161522),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
-        modifier = modifier.fillMaxWidth(),
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(DockFrostCardBrush)
+            .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
-            Icon(icon, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(15.dp))
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = AppColors.text.copy(alpha = 0.85f),
+                modifier = Modifier.size(15.dp),
+            )
             Text(
                 text = label,
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
@@ -270,7 +273,7 @@ internal fun ProfileActionButton(
 }
 
 /**
- * Real Stat Counter Tile.
+ * Theme-aware Stat Counter Tile using DockFrost glass styling.
  */
 @Composable
 internal fun ProfileStatCounterTile(
@@ -280,14 +283,14 @@ internal fun ProfileStatCounterTile(
     label: String,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF13121E),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
-        modifier = modifier,
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(DockFrostCardBrush)
+            .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -303,13 +306,13 @@ internal fun ProfileStatCounterTile(
             Column {
                 Text(
                     text = value,
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
                     text = label,
-                    color = Color.White.copy(alpha = 0.55f),
+                    color = AppColors.textMuted,
                     fontSize = 10.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -320,7 +323,7 @@ internal fun ProfileStatCounterTile(
 }
 
 /**
- * Level & XP Progress Bar using genuine user level and experience points.
+ * Level & XP Progress Bar using genuine user data and theme-adaptive styling.
  */
 @Composable
 internal fun ProfileLevelProgressBar(
@@ -336,8 +339,8 @@ internal fun ProfileLevelProgressBar(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF141320))
-            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)), RoundedCornerShape(14.dp))
+            .background(DockFrostCardBrush)
+            .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(14.dp))
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -351,22 +354,22 @@ internal fun ProfileLevelProgressBar(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(Icons.Rounded.ElectricBolt, contentDescription = null, tint = ProfileGoldAccent, modifier = Modifier.size(16.dp))
-                Text("Level $level", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Level $level", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             Text(
                 if (xpToNext > 0) "$xpToNext XP to Level ${level + 1}" else "$xp Total XP",
-                color = Color.White.copy(alpha = 0.60f),
+                color = AppColors.textMuted,
                 fontSize = 11.5.sp,
             )
         }
 
-        // Glowing progress track
+        // Glowing progress track with amber gradient fill
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(7.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.10f)),
+                .background(AppColors.text.copy(alpha = 0.10f)),
         ) {
             Box(
                 modifier = Modifier
@@ -393,32 +396,34 @@ internal fun ProfileAboutMeCard(
     location: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = ProfileCardBg,
-        border = BorderStroke(1.dp, ProfileCardBorder),
-        modifier = modifier.fillMaxWidth(),
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(DockFrostCardBrush)
+            .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(18.dp))
+            .padding(18.dp),
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
+        Column {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(Icons.Rounded.Person, contentDescription = null, tint = ProfileAccentCyan, modifier = Modifier.size(18.dp))
-                Text("About Me", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.Rounded.Person, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(18.dp))
+                Text("About Me", color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(10.dp))
             if (!bio.isNullOrBlank()) {
                 Text(
                     text = bio,
-                    color = Color.White.copy(alpha = 0.85f),
+                    color = AppColors.text.copy(alpha = 0.88f),
                     fontSize = 13.sp,
                     lineHeight = 19.sp,
                 )
             } else {
                 Text(
                     text = "No bio added yet. Tap Edit Profile to set your bio.",
-                    color = Color.White.copy(alpha = 0.45f),
+                    color = AppColors.textMuted,
                     fontSize = 13.sp,
                     lineHeight = 19.sp,
                 )
@@ -435,10 +440,10 @@ internal fun ProfileAboutMeCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Icon(Icons.Rounded.Link, contentDescription = null, tint = ProfileAccentCyan, modifier = Modifier.size(14.dp))
+                            Icon(Icons.Rounded.Link, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(14.dp))
                             Text(
                                 text = website.removePrefix("https://").removePrefix("http://"),
-                                color = ProfileAccentCyan,
+                                color = AppColors.accent,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -452,7 +457,7 @@ internal fun ProfileAboutMeCard(
                             Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = Color(0xFFF472B6), modifier = Modifier.size(14.dp))
                             Text(
                                 text = location,
-                                color = Color.White.copy(alpha = 0.70f),
+                                color = AppColors.textMuted,
                                 fontSize = 12.sp,
                             )
                         }
@@ -464,7 +469,9 @@ internal fun ProfileAboutMeCard(
 }
 
 /**
- * Full Desktop Anime Profile Dashboard (purely real data, styled to user's layout design).
+ * Full Desktop Anime Profile Dashboard.
+ * Includes the complete Anime Profile Card + ALL 4 Bento Sections across all 16 settings categories.
+ * Fully follows the active app theme.
  */
 @Composable
 internal fun ModernDesktopProfileDashboard(
@@ -490,35 +497,42 @@ internal fun ModernDesktopProfileDashboard(
         uiState.isSignedIn -> "Online"
         else -> "Guest"
     }
-    val statusColor = if (isOnline) ProfileOnlineGreen else Color(0xFF94A3B8)
+    val statusColor = if (isOnline) ProfileOnlineGreen else AppColors.textMuted
     val badges = resolveUserBadges(user)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        // Master Profile Card with Cover Banner & Layout
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = ProfileCardBg,
-            border = BorderStroke(1.dp, ProfileCardBorder),
-            modifier = Modifier.fillMaxWidth(),
+        // Master Profile Card with Cover Banner & Theme-adaptive Liquid Glass Styling
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(
+                    elevation = 18.dp,
+                    shape = RoundedCornerShape(24.dp),
+                    ambientColor = Color.Black.copy(alpha = if (AppColors.isDark) 0.50f else 0.15f),
+                    spotColor = Color.Black.copy(alpha = if (AppColors.isDark) 0.70f else 0.25f),
+                )
+                .clip(RoundedCornerShape(24.dp))
+                .background(DockFrostCardBrush)
+                .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(24.dp)),
         ) {
             Column(Modifier.fillMaxWidth()) {
-                // Cover Art Header
-                ProfileCoverBanner(coverUrl = user?.chatWallpaperUrl, height = 190)
+                // Cover Art Header with Gradient Scrim
+                ProfileCoverBanner(coverUrl = user?.chatWallpaperUrl, height = 200)
 
-                // Main Profile Body
+                // Main Profile Body (Two-Column Layout)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 22.dp, vertical = 18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(22.dp),
+                        .padding(horizontal = 24.dp, vertical = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    // LEFT COLUMN: Avatar + Real Action Buttons
+                    // LEFT COLUMN: Avatar + Real Action Stack
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -526,20 +540,20 @@ internal fun ModernDesktopProfileDashboard(
                         // Offset Avatar with Glow
                         Box(
                             modifier = Modifier
-                                .offset(y = (-40).dp)
-                                .shadow(16.dp, CircleShape, ambientColor = Color(0xFF8B5CF6).copy(alpha = 0.4f)),
+                                .offset(y = (-44).dp)
+                                .shadow(18.dp, CircleShape, ambientColor = AppColors.accent.copy(alpha = 0.4f)),
                         ) {
                             ProfileAvatar(
                                 url = user?.effectiveAvatar,
-                                avatarSize = 96.dp,
+                                avatarSize = 100.dp,
                                 frameUrl = user?.equippedFrameUrl,
                                 frameCacheKey = user?.equippedFrameItemId,
                                 contentDescription = displayName,
                             )
                         }
 
-                        // Action Buttons Pill Stack
-                        Box(Modifier.offset(y = (-30).dp)) {
+                        // Real Action Buttons Pill Stack
+                        Box(Modifier.offset(y = (-32).dp)) {
                             ProfileActionButtonsColumn(
                                 onEditProfile = onOpenAccount,
                                 onTabSelect = onTabSelect,
@@ -553,14 +567,14 @@ internal fun ModernDesktopProfileDashboard(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        // Username + Real Status Badge
+                        // Username + Real Status Badge + PRO Badge
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Text(
                                 text = displayName,
-                                color = ProfileAccentCyan,
+                                color = AppColors.text,
                                 fontSize = 26.sp,
                                 fontWeight = FontWeight.Black,
                                 letterSpacing = (-0.5).sp,
@@ -599,7 +613,7 @@ internal fun ModernDesktopProfileDashboard(
                         if (!user?.username.isNullOrBlank() && user?.username != displayName) {
                             Text(
                                 text = "@${user?.username}",
-                                color = Color.White.copy(alpha = 0.50f),
+                                color = AppColors.textMuted,
                                 fontSize = 13.sp,
                                 modifier = Modifier.offset(y = (-8).dp),
                             )
@@ -644,7 +658,7 @@ internal fun ModernDesktopProfileDashboard(
                             val joinedDate = user?.joinDate?.split("T")?.firstOrNull() ?: user?.ago
                             ProfileStatCounterTile(
                                 icon = if ((user?.karmaPoints ?: 0) > 0) Icons.Rounded.Favorite else Icons.Rounded.CalendarMonth,
-                                iconColor = ProfileAccentCyan,
+                                iconColor = AppColors.accent,
                                 value = if ((user?.karmaPoints ?: 0) > 0) "${user?.karmaPoints} Karma" else joinedDate ?: "Active",
                                 label = if ((user?.karmaPoints ?: 0) > 0) "Reputation" else "Joined",
                                 modifier = Modifier.weight(1f),
@@ -669,17 +683,10 @@ internal fun ModernDesktopProfileDashboard(
             }
         }
 
-        // Section Header for App Settings
-        Text(
-            text = "APPLICATION SETTINGS & PREFERENCES",
-            color = Color.White.copy(alpha = 0.5f),
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.6.sp,
-            modifier = Modifier.padding(top = 8.dp, start = 4.dp),
-        )
-
-        // 4-Column Bento Nav Cards for App Settings
+        // ══════════════════════════════════════════════════════════════════════════
+        // SECTION 1: Economy & Social
+        // ══════════════════════════════════════════════════════════════════════════
+        BentoSectionHeader("Economy & Social")
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -701,13 +708,31 @@ internal fun ModernDesktopProfileDashboard(
                 modifier = Modifier.weight(1f),
             )
             BentoNavCard(
-                title = "Preferences",
-                subtitle = "Playback & Audio",
-                icon = Icons.Rounded.Settings,
-                iconColor = Color(0xFFA855F7),
-                onClick = { onTabSelect(SettingsTab.Preferences) },
+                title = "Level",
+                subtitle = "Rank & Leaderboard",
+                icon = Icons.Rounded.EmojiEvents,
+                iconColor = Color(0xFFEAB308),
+                onClick = { onTabSelect(SettingsTab.Level) },
                 modifier = Modifier.weight(1f),
             )
+            BentoNavCard(
+                title = "Sessions",
+                subtitle = "Active Devices",
+                icon = Icons.Rounded.Devices,
+                iconColor = Color(0xFF8B5CF6),
+                onClick = { onTabSelect(SettingsTab.Sessions) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        // ══════════════════════════════════════════════════════════════════════════
+        // SECTION 2: Streaming & Interface
+        // ══════════════════════════════════════════════════════════════════════════
+        BentoSectionHeader("Streaming & Interface")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             BentoNavCard(
                 title = "Servers",
                 subtitle = "Source Priority",
@@ -716,12 +741,22 @@ internal fun ModernDesktopProfileDashboard(
                 onClick = { onTabSelect(SettingsTab.Servers) },
                 modifier = Modifier.weight(1f),
             )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+            BentoNavCard(
+                title = "Extensions",
+                subtitle = "ASX Engines & Repos",
+                icon = Icons.Rounded.Extension,
+                iconColor = Color(0xFF06B6D4),
+                onClick = { onTabSelect(SettingsTab.Extensions) },
+                modifier = Modifier.weight(1f),
+            )
+            BentoNavCard(
+                title = "Preferences",
+                subtitle = "Playback & Audio",
+                icon = Icons.Rounded.Settings,
+                iconColor = Color(0xFFA855F7),
+                onClick = { onTabSelect(SettingsTab.Preferences) },
+                modifier = Modifier.weight(1f),
+            )
             BentoNavCard(
                 title = "Appearance",
                 subtitle = "Theme & Layout",
@@ -730,14 +765,16 @@ internal fun ModernDesktopProfileDashboard(
                 onClick = { onTabSelect(SettingsTab.Appearance) },
                 modifier = Modifier.weight(1f),
             )
-            BentoNavCard(
-                title = "Extensions",
-                subtitle = "ASX Repos & Scrapers",
-                icon = Icons.Rounded.Extension,
-                iconColor = Color(0xFF06B6D4),
-                onClick = { onTabSelect(SettingsTab.Extensions) },
-                modifier = Modifier.weight(1f),
-            )
+        }
+
+        // ══════════════════════════════════════════════════════════════════════════
+        // SECTION 3: Data & Integrations
+        // ══════════════════════════════════════════════════════════════════════════
+        BentoSectionHeader("Data & Integrations")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             BentoNavCard(
                 title = "Sync",
                 subtitle = "MAL & AniList",
@@ -747,11 +784,69 @@ internal fun ModernDesktopProfileDashboard(
                 modifier = Modifier.weight(1f),
             )
             BentoNavCard(
+                title = "Backup",
+                subtitle = "Restore & Export",
+                icon = Icons.Rounded.Storage,
+                iconColor = Color(0xFF0EA5E9),
+                onClick = { onTabSelect(SettingsTab.Backup) },
+                modifier = Modifier.weight(1f),
+            )
+            BentoNavCard(
+                title = "Discord",
+                subtitle = "Rich Presence",
+                icon = Icons.Rounded.Link,
+                iconColor = Color(0xFF5865F2),
+                onClick = { onTabSelect(SettingsTab.Discord) },
+                modifier = Modifier.weight(1f),
+            )
+            BentoNavCard(
+                title = "Storage",
+                subtitle = "Cache & Downloads",
+                icon = Icons.Rounded.Storage,
+                iconColor = Color(0xFF64748B),
+                onClick = { onTabSelect(SettingsTab.Storage) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        // ══════════════════════════════════════════════════════════════════════════
+        // SECTION 4: System & Diagnostics
+        // ══════════════════════════════════════════════════════════════════════════
+        BentoSectionHeader("System & Diagnostics")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            BentoNavCard(
                 title = "Security",
-                subtitle = "App Lock & Sessions",
+                subtitle = "App Lock & Password",
                 icon = Icons.Rounded.Security,
                 iconColor = Color(0xFFEF4444),
                 onClick = { onTabSelect(SettingsTab.Security) },
+                modifier = Modifier.weight(1f),
+            )
+            BentoNavCard(
+                title = "Notifications",
+                subtitle = "Episode Alerts",
+                icon = Icons.Rounded.Notifications,
+                iconColor = Color(0xFFF43F5E),
+                onClick = { onTabSelect(SettingsTab.Notifications) },
+                modifier = Modifier.weight(1f),
+            )
+            BentoNavCard(
+                title = "Status",
+                subtitle = "Service Health",
+                icon = Icons.Rounded.Info,
+                iconColor = Color(0xFF10B981),
+                onClick = { onTabSelect(SettingsTab.Status) },
+                modifier = Modifier.weight(1f),
+            )
+            BentoNavCard(
+                title = "Developer",
+                subtitle = "Debug Tools & Logs",
+                icon = Icons.Rounded.BugReport,
+                iconColor = Color(0xFFE11D48),
+                onClick = { onTabSelect(SettingsTab.Developer) },
                 modifier = Modifier.weight(1f),
             )
         }
@@ -759,7 +854,8 @@ internal fun ModernDesktopProfileDashboard(
 }
 
 /**
- * Mobile-Optimized Anime Profile Dashboard (purely real data, responsive).
+ * Mobile-Optimized Anime Profile Dashboard.
+ * Fluidly responsive and theme-adaptive.
  */
 @Composable
 internal fun ModernMobileProfileDashboard(
@@ -785,21 +881,28 @@ internal fun ModernMobileProfileDashboard(
         uiState.isSignedIn -> "Online"
         else -> "Guest"
     }
-    val statusColor = if (isOnline) ProfileOnlineGreen else Color(0xFF94A3B8)
+    val statusColor = if (isOnline) ProfileOnlineGreen else AppColors.textMuted
     val badges = resolveUserBadges(user)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(bottom = 32.dp),
+            .padding(bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Mobile Profile Hero Card with Banner
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = ProfileCardBg,
-            border = BorderStroke(1.dp, ProfileCardBorder),
-            modifier = Modifier.fillMaxWidth(),
+        // Mobile Profile Hero Card with Banner & Liquid Glass Border
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(
+                    elevation = 12.dp,
+                    shape = RoundedCornerShape(20.dp),
+                    ambientColor = Color.Black.copy(alpha = if (AppColors.isDark) 0.45f else 0.12f),
+                    spotColor = Color.Black.copy(alpha = if (AppColors.isDark) 0.65f else 0.20f),
+                )
+                .clip(RoundedCornerShape(20.dp))
+                .background(DockFrostCardBrush)
+                .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(20.dp)),
         ) {
             Column(Modifier.fillMaxWidth()) {
                 ProfileCoverBanner(coverUrl = user?.chatWallpaperUrl, height = 140)
@@ -838,7 +941,7 @@ internal fun ModernMobileProfileDashboard(
                             ) {
                                 Text(
                                     text = displayName,
-                                    color = ProfileAccentCyan,
+                                    color = AppColors.text,
                                     fontSize = 20.sp,
                                     fontWeight = FontWeight.Black,
                                     maxLines = 1,
@@ -870,86 +973,91 @@ internal fun ModernMobileProfileDashboard(
                         }
                     }
 
-                    // Real Action buttons in a horizontal scrollable row
+                    // Action buttons in a horizontal scrollable row
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Surface(
-                            onClick = onOpenAccount,
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF1E1D2E),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(DockFrostCardBrush)
+                                .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(10.dp))
+                                .clickable(onClick = onOpenAccount)
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
-                                Icon(Icons.Rounded.Edit, null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                Text("Edit Profile", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Icon(Icons.Rounded.Edit, null, tint = AppColors.text, modifier = Modifier.size(13.dp))
+                                Text("Edit Profile", color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
-                        Surface(
-                            onClick = { onTabSelect(SettingsTab.Appearance) },
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF1E1D2E),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(DockFrostCardBrush)
+                                .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(10.dp))
+                                .clickable { onTabSelect(SettingsTab.Appearance) }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
-                                Icon(Icons.Rounded.Palette, null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                Text("Appearance", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Icon(Icons.Rounded.Palette, null, tint = AppColors.text, modifier = Modifier.size(13.dp))
+                                Text("Appearance", color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
-                        Surface(
-                            onClick = { onTabSelect(SettingsTab.Shop) },
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF1E1D2E),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(DockFrostCardBrush)
+                                .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(10.dp))
+                                .clickable { onTabSelect(SettingsTab.Shop) }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
-                                Icon(Icons.Rounded.ShoppingBag, null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                Text("Store", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Icon(Icons.Rounded.ShoppingBag, null, tint = AppColors.text, modifier = Modifier.size(13.dp))
+                                Text("Store", color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
-                        Surface(
-                            onClick = { onTabSelect(SettingsTab.Berries) },
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF1E1D2E),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(DockFrostCardBrush)
+                                .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(10.dp))
+                                .clickable { onTabSelect(SettingsTab.Berries) }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 Icon(Icons.Rounded.MonetizationOn, null, tint = ProfileGoldAccent, modifier = Modifier.size(13.dp))
-                                Text("Berries (฿$coins)", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Berries (฿$coins)", color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
-                        Surface(
-                            onClick = { onTabSelect(SettingsTab.Community) },
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF1E1D2E),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(DockFrostCardBrush)
+                                .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(10.dp))
+                                .clickable { onTabSelect(SettingsTab.Community) }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
-                                Icon(Icons.Rounded.Forum, null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                Text("Community", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Icon(Icons.Rounded.Forum, null, tint = AppColors.text, modifier = Modifier.size(13.dp))
+                                Text("Community", color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -964,7 +1072,7 @@ internal fun ModernMobileProfileDashboard(
                         }
                     }
 
-                    // Stats Grid (2x2 on Mobile, pure real stats)
+                    // Real Stats Grid (2x2 on Mobile)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -998,7 +1106,7 @@ internal fun ModernMobileProfileDashboard(
                         val joinedDate = user?.joinDate?.split("T")?.firstOrNull() ?: user?.ago
                         ProfileStatCounterTile(
                             icon = if ((user?.karmaPoints ?: 0) > 0) Icons.Rounded.Favorite else Icons.Rounded.CalendarMonth,
-                            iconColor = ProfileAccentCyan,
+                            iconColor = AppColors.accent,
                             value = if ((user?.karmaPoints ?: 0) > 0) "${user?.karmaPoints} Karma" else joinedDate ?: "Active",
                             label = if ((user?.karmaPoints ?: 0) > 0) "Reputation" else "Joined",
                             modifier = Modifier.weight(1f),
@@ -1012,7 +1120,7 @@ internal fun ModernMobileProfileDashboard(
                         xpToNext = xpToNext,
                     )
 
-                    // Real About Me
+                    // Real About Me Card
                     ProfileAboutMeCard(
                         bio = user?.bio,
                         website = user?.website,

@@ -9325,7 +9325,7 @@ private fun SettingsDockSlot(
 
 // ── Bento Nav Card Component (Dock Frost Liquid Glass UI/UX) ────────────────
 @Composable
-private fun BentoSectionHeader(title: String, modifier: Modifier = Modifier) {
+internal fun BentoSectionHeader(title: String, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
