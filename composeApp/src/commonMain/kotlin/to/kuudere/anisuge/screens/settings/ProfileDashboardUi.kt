@@ -993,15 +993,22 @@ internal fun ModernMobileProfileDashboard(
                         verticalAlignment = Alignment.Bottom,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        // Avatar with glowing ambient halo and background separation ring
+                        // Avatar with glowing ambient halo
+                        val hasFrame = !user?.equippedFrameUrl.isNullOrBlank()
                         Box(
                             modifier = Modifier
-                                .shadow(14.dp, CircleShape, ambientColor = AppColors.accent.copy(alpha = 0.45f))
-                                .border(2.5.dp, AppColors.background, CircleShape),
+                                .shadow(12.dp, CircleShape, ambientColor = AppColors.accent.copy(alpha = if (hasFrame) 0.25f else 0.45f))
+                                .then(
+                                    if (!hasFrame) {
+                                        Modifier.border(2.5.dp, AppColors.background, CircleShape)
+                                    } else {
+                                        Modifier
+                                    }
+                                ),
                         ) {
                             ProfileAvatar(
                                 url = user?.effectiveAvatar,
-                                avatarSize = 78.dp,
+                                avatarSize = 74.dp,
                                 frameUrl = user?.equippedFrameUrl,
                                 frameCacheKey = user?.equippedFrameItemId,
                                 contentDescription = displayName,
@@ -1215,12 +1222,14 @@ internal fun ModernMobileProfileDashboard(
                         xpToNext = xpToNext,
                     )
 
-                    // Genuine About Me Card
-                    ProfileAboutMeCard(
-                        bio = user?.bio,
-                        website = user?.website,
-                        location = user?.location,
-                    )
+                    // Genuine About Me Card (only if profile info is present)
+                    if (!user?.bio.isNullOrBlank() || !user?.website.isNullOrBlank() || !user?.location.isNullOrBlank()) {
+                        ProfileAboutMeCard(
+                            bio = user?.bio,
+                            website = user?.website,
+                            location = user?.location,
+                        )
+                    }
                 }
             }
         }

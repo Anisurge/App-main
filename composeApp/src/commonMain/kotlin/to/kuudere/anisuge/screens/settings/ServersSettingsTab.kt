@@ -107,21 +107,31 @@ fun ServersSettingsTab(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(modifier = Modifier.weight(1f, fill = false)) {
+            if (!isMobile) {
+                Column(modifier = Modifier.weight(1f, fill = false)) {
+                    Text(
+                        text = "Stream Sources",
+                        color = AppColors.text,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp,
+                    )
+                    Text(
+                        text = "Drag to arrange playback priority. Sources at the top are queried first.",
+                        color = AppColors.textMuted,
+                        fontSize = 12.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            } else {
                 Text(
-                    text = "Stream Sources",
-                    color = AppColors.text,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.3).sp,
-                )
-                Text(
-                    text = "Drag to arrange playback priority. Sources at the top are queried first.",
+                    text = "Playback Priority",
                     color = AppColors.textMuted,
-                    fontSize = 12.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.1).sp,
                 )
             }
 

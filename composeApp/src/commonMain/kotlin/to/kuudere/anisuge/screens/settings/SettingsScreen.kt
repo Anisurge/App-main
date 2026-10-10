@@ -3286,7 +3286,7 @@ private fun MobileSettingsDetail(
                     if (!isShopTab && !isExtensionsTab) Modifier.verticalScroll(detailScrollState) else Modifier,
                 )
                 .padding(horizontal = if (isExtensionsTab) 0.dp else 20.dp)
-                .padding(top = 8.dp, bottom = 32.dp),
+                .padding(top = 8.dp, bottom = 120.dp),
         ) {
                 when (tab) {
                     is SettingsTab.Profile -> MobileProfileContent(
@@ -3327,7 +3327,7 @@ private fun MobileSettingsDetail(
                         showPageHeader = false,
                     )
 
-                    is SettingsTab.Preferences -> MobilePreferencesContent(
+                    is SettingsTab.Preferences -> PreferencesTab(
                         uiState = uiState,
                         onAutoPlayChange = viewModel::setAutoPlay,
                         onAutoNextChange = viewModel::setAutoNext,
@@ -3429,7 +3429,7 @@ private fun MobileSettingsDetail(
                         Box(Modifier.fillMaxSize())
                     }
 
-                    is SettingsTab.Storage -> MobileStorageContent(
+                    is SettingsTab.Storage -> StorageTab(
                         uiState = uiState,
                         onRefresh = viewModel::loadStorageInfo,
                         onClearFontCache = { viewModel.setShowClearCacheConfirm(true) },
@@ -3949,13 +3949,15 @@ private fun StatusTab(
         Row(
             Modifier
                 .fillMaxWidth()
-                .mizukiGlass(shape = RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(18.dp))
+                .background(DockFrostCardBrush)
+                .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(18.dp))
                 .clickable(onClick = onOpenStatus)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(Icons.Rounded.Info, contentDescription = null, tint = MizukiPlayerTokens.Amber, modifier = Modifier.size(20.dp))
+            Icon(Icons.Rounded.Info, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(20.dp))
             Column(Modifier.weight(1f)) {
                 Text("Open status page", color = TEXT, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text("Live status from Better Stack", color = MUTED, fontSize = 12.sp)
@@ -4628,7 +4630,7 @@ private fun BackupTab(
                     modifier = modifier
                         .clip(RoundedCornerShape(20.dp))
                         .background(DockFrostCardBrush)
-                        .border(1.dp, if (primary) MizukiPlayerTokens.Amber.copy(alpha = 0.55f) else AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(20.dp))
+                        .border(1.dp, if (primary) AppColors.accent.copy(alpha = 0.55f) else AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(20.dp))
                         .clickable(enabled = !uiState.isBackupBusy, onClick = onClick)
                         .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -4637,9 +4639,9 @@ private fun BackupTab(
                         Modifier
                             .size(40.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(MizukiPlayerTokens.Amber.copy(alpha = if (primary) 0.22f else 0.12f)),
+                            .background(AppColors.accent.copy(alpha = if (primary) 0.22f else 0.12f)),
                         contentAlignment = Alignment.Center,
-                    ) { Icon(icon, null, tint = MizukiPlayerTokens.Amber, modifier = Modifier.size(20.dp)) }
+                    ) { Icon(icon, null, tint = AppColors.accent, modifier = Modifier.size(20.dp)) }
                     Text(title, color = TEXT, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text(sub, color = MUTED, fontSize = 12.sp, lineHeight = 16.sp)
                 }
@@ -5850,12 +5852,12 @@ private fun SettingCard(
                     .width(3.5.dp)
                     .height(if (description.isNotBlank()) 30.dp else 16.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(Brush.verticalGradient(listOf(MizukiPlayerTokens.AmberSoft, MizukiPlayerTokens.Amber)))
+                    .background(Brush.verticalGradient(listOf(AppColors.accent, AppColors.accent.copy(alpha = 0.65f))))
             )
             Column {
                 Text(
                     text = title,
-                    color = TEXT,
+                    color = AppColors.text,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.2).sp,
@@ -5863,7 +5865,7 @@ private fun SettingCard(
                 if (description.isNotBlank()) {
                     Text(
                         text = description,
-                        color = MUTED,
+                        color = AppColors.textMuted,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
                         maxLines = 2,
@@ -5877,7 +5879,9 @@ private fun SettingCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .mizukiGlass(shape = cardShape)
+                .clip(cardShape)
+                .background(DockFrostCardBrush)
+                .border(BorderStroke(1.dp, DockFrostBorderBrush), cardShape)
                 .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
@@ -8481,16 +8485,16 @@ private fun ProfilePfpAndFramesSection(
 
 @Composable
 private fun profileFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = TEXT,
-    unfocusedTextColor = TEXT,
-    focusedBorderColor = MizukiPlayerTokens.Amber,
-    unfocusedBorderColor = MizukiPlayerTokens.Border,
-    cursorColor = MizukiPlayerTokens.Amber,
-    focusedContainerColor = AppColors.text.copy(alpha = 0.05f),
+    focusedTextColor = AppColors.text,
+    unfocusedTextColor = AppColors.text,
+    focusedBorderColor = AppColors.accent,
+    unfocusedBorderColor = AppColors.text.copy(alpha = 0.15f),
+    cursorColor = AppColors.accent,
+    focusedContainerColor = AppColors.text.copy(alpha = 0.08f),
     unfocusedContainerColor = AppColors.text.copy(alpha = 0.03f),
 )
 
-/** Mizuki glass section: icon chip + title/description header, then content. */
+/** Theme-aware liquid glass section: icon chip + title/description header, then content. */
 @Composable
 private fun ProfileSectionCard(
     icon: ImageVector,
@@ -8502,7 +8506,9 @@ private fun ProfileSectionCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .mizukiGlass(shape = RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .background(DockFrostCardBrush)
+            .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(20.dp))
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -8511,16 +8517,16 @@ private fun ProfileSectionCard(
                 Modifier
                     .size(38.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(MizukiPlayerTokens.Amber.copy(alpha = 0.16f))
-                    .border(0.5.dp, MizukiPlayerTokens.Amber.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
+                    .background(AppColors.accent.copy(alpha = 0.16f))
+                    .border(0.75.dp, AppColors.accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, null, tint = MizukiPlayerTokens.AmberSoft, modifier = Modifier.size(20.dp))
+                Icon(icon, null, tint = AppColors.accent, modifier = Modifier.size(20.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(title, color = TEXT, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(title, color = AppColors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 if (description.isNotBlank()) {
-                    Text(description, color = MUTED, fontSize = 12.sp, lineHeight = 16.sp)
+                    Text(description, color = AppColors.textMuted, fontSize = 12.sp, lineHeight = 16.sp)
                 }
             }
         }
@@ -8533,13 +8539,20 @@ private fun ProfileStatTile(label: String, value: String, valueColor: Color, mod
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(AppColors.text.copy(alpha = 0.05f))
-            .border(0.5.dp, MizukiPlayerTokens.Border, RoundedCornerShape(16.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        AppColors.text.copy(alpha = 0.07f),
+                        AppColors.text.copy(alpha = 0.03f),
+                    )
+                )
+            )
+            .border(BorderStroke(0.75.dp, AppColors.text.copy(alpha = 0.12f)), RoundedCornerShape(16.dp))
             .padding(vertical = 12.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(value, color = valueColor, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-        Text(label, color = MUTED, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
+        Text(label, color = AppColors.textMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
@@ -8560,128 +8573,156 @@ private fun ProfileHeroCard(
             .border(BorderStroke(1.dp, DockFrostBorderBrush), shape),
     ) {
         Column(Modifier.fillMaxWidth()) {
-            ProfileCoverBanner(coverUrl = user.chatWallpaperUrl, height = 140)
+            Box(Modifier.fillMaxWidth()) {
+                ProfileCoverBanner(coverUrl = user.chatWallpaperUrl, height = 130)
+
+                // Seated avatar on banner seam without negative offset collision
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(top = 70.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .size(108.dp)
+                            .shadow(16.dp, CircleShape, ambientColor = AppColors.accent.copy(alpha = 0.45f))
+                            .border(2.5.dp, AppColors.background, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        com.r3ap3redit.anisurgex.ui.ProfileAvatar(
+                            url = user.effectiveAvatar,
+                            avatarSize = 92.dp,
+                            frameUrl = user.equippedFrameUrl,
+                            frameCacheKey = user.equippedFrameItemId,
+                            contentDescription = user.displayName,
+                        )
+                        if (uiState.isUploadingPfp) {
+                            Box(
+                                Modifier.size(92.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.65f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator(color = AppColors.text, modifier = Modifier.size(26.dp), strokeWidth = 2.5.dp)
+                            }
+                        }
+                    }
+                }
+            }
+
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.offset(y = (-36).dp)) {
-                    Box(
-                        Modifier
-                            .size(116.dp)
-                            .background(
-                                Brush.radialGradient(listOf(AppColors.accent.copy(alpha = 0.35f), Color.Transparent)),
-                                CircleShape,
-                            )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        user.displayName ?: user.username ?: "Anonymous",
+                        color = AppColors.text,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = (-0.4).sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    com.r3ap3redit.anisurgex.ui.ProfileAvatar(
-                        url = user.effectiveAvatar,
-                        avatarSize = 96.dp,
-                        frameUrl = user.equippedFrameUrl,
-                        frameCacheKey = user.equippedFrameItemId,
-                        contentDescription = user.displayName,
-                    )
-                    if (uiState.isUploadingPfp) {
-                        Box(
-                            Modifier.size(96.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.65f)),
-                            contentAlignment = Alignment.Center,
+                    if (user.isPremium) {
+                        Surface(
+                            shape = RoundedCornerShape(5.dp),
+                            color = ProfileGoldAccent,
                         ) {
-                            CircularProgressIndicator(color = AppColors.text, modifier = Modifier.size(26.dp), strokeWidth = 2.5.dp)
-                        }
-                    }
-                }
-
-                Box(Modifier.offset(y = (-20).dp)) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                user.displayName ?: user.username ?: "Anonymous",
-                                color = AppColors.text,
-                                fontSize = 22.sp,
+                                "PRO",
+                                color = Color.Black,
+                                fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Black,
-                                letterSpacing = (-0.4).sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (user.isPremium) {
-                                Box(
-                                    Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(MizukiPlayerTokens.Amber)
-                                        .padding(horizontal = 7.dp, vertical = 2.dp),
-                                ) { Text("PRO", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold) }
-                            }
-                        }
-                        user.username?.takeIf { it.isNotBlank() }?.let {
-                            Text("@$it", color = MUTED, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
-                        }
-
-                        // Badges Row
-                        Spacer(Modifier.height(8.dp))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            badges.take(4).forEach { badge ->
-                                ProfileBadgePill(badge.label, badge.color, icon = badge.icon)
-                            }
-                        }
-
-                        Spacer(Modifier.height(14.dp))
-
-                        Row(
-                            Modifier
-                                .mizukiGlass(shape = RoundedCornerShape(999.dp))
-                                .clickable(enabled = !uiState.isUploadingPfp, onClick = onPickCustomPfp)
-                                .padding(horizontal = 16.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                androidx.compose.material.icons.Icons.Rounded.Edit,
-                                null,
-                                tint = MizukiPlayerTokens.Amber,
-                                modifier = Modifier.size(15.dp),
-                            )
-                            Text(
-                                if (uiState.isUploadingPfp) "Uploading…" else "Change photo",
-                                color = TEXT,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }
-                        Text(
-                            "PNG, JPG, GIF · max 2.5 MB",
-                            color = MUTED.copy(alpha = 0.8f),
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(top = 6.dp),
+                    }
+                }
+                user.username?.takeIf { it.isNotBlank() }?.let {
+                    Text("@$it", color = AppColors.textMuted, fontSize = 13.sp)
+                }
+
+                // Badges Shelf using FlowRow
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    badges.forEach { badge ->
+                        ProfileBadgePill(badge.label, badge.color, icon = badge.icon)
+                    }
+                }
+
+                // Change Photo Tactile Button
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    AppColors.text.copy(alpha = 0.14f),
+                                    AppColors.text.copy(alpha = 0.06f),
+                                )
+                            )
                         )
-
-                        Spacer(Modifier.height(18.dp))
-
-                        ProfileLevelProgressBar(
-                            level = user.level,
-                            xp = user.xp,
-                            xpToNext = user.xpToNext,
+                        .border(
+                            BorderStroke(
+                                0.75.dp,
+                                Brush.verticalGradient(
+                                    listOf(
+                                        AppColors.text.copy(alpha = 0.28f),
+                                        AppColors.text.copy(alpha = 0.08f),
+                                    )
+                                )
+                            ),
+                            RoundedCornerShape(12.dp),
                         )
-
-                        Spacer(Modifier.height(14.dp))
-
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            ProfileStatTile("Berries", "฿ ${user.coins}", MizukiPlayerTokens.AmberSoft, Modifier.weight(1f))
-                            ProfileStatTile("Level", "${user.level}", Color(0xFF38BDF8), Modifier.weight(1f))
-                            ProfileStatTile("Total XP", "${user.xp}", TEXT, Modifier.weight(1f))
-                        }
+                        .clickable(enabled = !uiState.isUploadingPfp, onClick = onPickCustomPfp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Icon(
+                            androidx.compose.material.icons.Icons.Rounded.Edit,
+                            null,
+                            tint = AppColors.accent,
+                            modifier = Modifier.size(14.dp),
+                        )
                         Text(
-                            "Account ID · ${user.email?.substringBefore("@") ?: "guest"}",
-                            color = MUTED.copy(alpha = 0.8f),
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(top = 10.dp),
+                            if (uiState.isUploadingPfp) "Uploading…" else "Change photo",
+                            color = AppColors.text,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
                         )
                     }
                 }
+                Text(
+                    "PNG, JPG, GIF · max 2.5 MB",
+                    color = AppColors.textMuted.copy(alpha = 0.8f),
+                    fontSize = 11.sp,
+                )
+
+                ProfileLevelProgressBar(
+                    level = user.level,
+                    xp = user.xp,
+                    xpToNext = user.xpToNext,
+                )
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ProfileStatTile("Berries", "฿ ${user.coins}", ProfileGoldAccent, Modifier.weight(1f))
+                    ProfileStatTile("Level", "${user.level}", Color(0xFF38BDF8), Modifier.weight(1f))
+                    ProfileStatTile("Total XP", "${user.xp}", AppColors.text, Modifier.weight(1f))
+                }
+                Text(
+                    "Account ID · ${user.email?.substringBefore("@") ?: "guest"}",
+                    color = AppColors.textMuted.copy(alpha = 0.8f),
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
             }
         }
     }
@@ -8756,16 +8797,16 @@ private fun ProfileAccountSection(
                     onClick = onSaveUsername,
                     enabled = usernameChanged && !uiState.isSavingUsername,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MizukiPlayerTokens.Amber,
-                        contentColor = Color.Black,
+                        containerColor = AppColors.accent,
+                        contentColor = AppColors.onAccent,
                         disabledContainerColor = AppColors.text.copy(alpha = 0.08f),
-                        disabledContentColor = MUTED,
+                        disabledContentColor = AppColors.textMuted,
                     ),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.height(56.dp),
                 ) {
                     if (uiState.isSavingUsername) {
-                        CircularProgressIndicator(color = Color.Black, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(color = AppColors.onAccent, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                     } else {
                         Text("Save", fontWeight = FontWeight.Bold)
                     }
@@ -8781,7 +8822,7 @@ private fun ProfileAccountSection(
             description = "Bio and link shown when people tap your avatar in Community Chat.",
         ) {
             Column {
-                Text("Bio", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Bio", color = AppColors.textMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     value = uiState.bioDraft,
@@ -8789,27 +8830,27 @@ private fun ProfileAccountSection(
                     minLines = 3,
                     maxLines = 5,
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("What you watch, favorite genres…", color = MUTED) },
+                    placeholder = { Text("What you watch, favorite genres…", color = AppColors.textMuted) },
                     shape = RoundedCornerShape(14.dp),
                     colors = fieldColors,
                 )
                 Text(
                     "${uiState.bioDraft.length}/280",
-                    color = if (uiState.bioDraft.length > 280) Color(0xFFEF4444) else MUTED,
+                    color = if (uiState.bioDraft.length > 280) Color(0xFFEF4444) else AppColors.textMuted,
                     fontSize = 11.sp,
                     modifier = Modifier.align(Alignment.End).padding(top = 4.dp),
                 )
             }
             Column {
-                Text("Website / social link", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Website / social link", color = AppColors.textMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     value = uiState.websiteDraft,
                     onValueChange = onWebsiteChange,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    leadingIcon = { Icon(Icons.Rounded.Link, null, tint = MUTED, modifier = Modifier.size(18.dp)) },
-                    placeholder = { Text("https://your-site.com", color = MUTED) },
+                    leadingIcon = { Icon(Icons.Rounded.Link, null, tint = AppColors.textMuted, modifier = Modifier.size(18.dp)) },
+                    placeholder = { Text("https://your-site.com", color = AppColors.textMuted) },
                     shape = RoundedCornerShape(14.dp),
                     colors = fieldColors,
                 )
@@ -8818,12 +8859,12 @@ private fun ProfileAccountSection(
                 Button(
                     onClick = onSaveProfileDetails,
                     enabled = !uiState.isSavingProfileDetails,
-                    colors = ButtonDefaults.buttonColors(containerColor = MizukiPlayerTokens.Amber, contentColor = Color.Black),
+                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = AppColors.onAccent),
                     modifier = Modifier.fillMaxWidth().height(46.dp),
                     shape = RoundedCornerShape(14.dp),
                 ) {
                     if (uiState.isSavingProfileDetails) {
-                        CircularProgressIndicator(color = Color.Black, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(color = AppColors.onAccent, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     } else {
                         Text("Save changes", fontWeight = FontWeight.Bold)
                     }
@@ -8925,10 +8966,10 @@ private fun ChangePasswordSection(
             onClick = onChangePassword,
             enabled = canSubmit,
             colors = ButtonDefaults.buttonColors(
-                containerColor = MizukiPlayerTokens.Amber,
-                contentColor = Color.Black,
+                containerColor = AppColors.accent,
+                contentColor = AppColors.onAccent,
                 disabledContainerColor = AppColors.text.copy(alpha = 0.08f),
-                disabledContentColor = MUTED,
+                disabledContentColor = AppColors.textMuted,
             ),
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth().height(44.dp),
@@ -9029,7 +9070,7 @@ private fun MobileProfileAccountDetail(
                 .fillMaxWidth()
                 .verticalScroll(accountScrollState)
                 .padding(horizontal = 20.dp, vertical = 16.dp)
-                .padding(bottom = 32.dp),
+                .padding(bottom = 120.dp),
         ) {
             if (uiState.userProfile != null) {
                 ProfileAccountSection(
