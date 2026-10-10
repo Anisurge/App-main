@@ -57,6 +57,7 @@ import com.r3ap3redit.anisurgex.screens.settings.LevelUpTrigger
 import okio.Path.Companion.toPath
 import com.r3ap3redit.anisurgex.platform.KmpFileSystem
 import com.r3ap3redit.anisurgex.utils.DownloadManager
+import com.r3ap3redit.anisurgex.player.ExternalPlayerSettings
 import com.r3ap3redit.anisurgex.player.VideoPlayerConfig
 import com.r3ap3redit.anisurgex.player.VideoPlayerState
 import com.r3ap3redit.anisurgex.player.PlayerEnhancementSettings
@@ -100,6 +101,9 @@ data class WatchUiState(
     val savedWatchPosition: Double = 0.0,
     /** Bumps per playback session; observers compare generations instead of profile scopes. */
     val playbackGeneration: Int = 0,
+    val externalPlayerSettings: ExternalPlayerSettings? = null,
+    val externalPlayerLaunchAttempted: Boolean = false,
+    val externalPlayerActive: Boolean = false,
     val authoritativeResumeSeconds: Double? = null,
     val streamingAnilistId: Int? = null,
     val showSettingsOverlay: Boolean = false,
@@ -310,6 +314,11 @@ class WatchViewModel(
                 if (!enabled && nowPlayingLive) stopNowPlaying()
             }
         }
+        viewModelScope.launch {
+            settingsStore.externalPlayerSettingsFlow.collect { settings ->
+                _uiState.update { it.copy(externalPlayerSettings = settings) }
+            }
+        }
         viewModelScope.launch { settingsStore.autoPlayFlow.collect { v -> _uiState.update { it.copy(autoPlay = v) } } }
         viewModelScope.launch { settingsStore.autoNextFlow.collect { v -> _uiState.update { it.copy(autoNext = v) } } }
         viewModelScope.launch { settingsStore.autoSkipIntroFlow.collect { v -> _uiState.update { it.copy(autoSkipIntro = v) } } }
@@ -439,6 +448,8 @@ class WatchViewModel(
                 currentFontsDir = null,
                 savedWatchPosition = exactResume ?: resumeFromContinueSeconds?.takeIf { it.isFinite() && it >= 1.0 } ?: 0.0,
                 playbackGeneration = playbackGeneration,
+                externalPlayerLaunchAttempted = false,
+                externalPlayerActive = false,
                 authoritativeResumeSeconds = exactResume,
                 episodeProgress = emptyMap(),
                 streamingAnilistId = null,
@@ -780,12 +791,37 @@ class WatchViewModel(
         }
     }
 
-    fun playInExternalPlayer(preferredAppId: String? = null) {
+    fun tryDefaultExternalPlayer() {
         val state = _uiState.value
-        val currentUrl = state.availableQualities.find { it.first == state.currentQuality }?.second
-            ?: state.availableQualities.firstOrNull()?.second
-            ?: state.offlinePath
-            ?: return
+        if (!state.shouldOpenDefaultExternalPlayer()) return
+        _uiState.update { it.copy(externalPlayerLaunchAttempted = true) }
+        val appId = state.externalPlayerSettings?.appId.orEmpty()
+        val installed = runCatching {
+            com.r3ap3redit.anisurgex.player.ExternalPlayer.supportedApps()
+                .any { it.id == appId && it.installed }
+        }.getOrDefault(false)
+        if (!installed) {
+            _uiState.update { it.copy(berriesToast = "Selected external player unavailable. Using built-in player.") }
+            return
+        }
+        playInExternalPlayer(appId, allowFallback = false)
+    }
+
+    fun resumeBuiltInPlayer() {
+        _uiState.update { it.copy(externalPlayerActive = false, externalPlayerLaunchAttempted = true) }
+    }
+
+    fun playInExternalPlayer(
+        preferredAppId: String? = null,
+        allowFallback: Boolean = true,
+        currentPositionSec: Double? = null,
+    ): Boolean {
+        val state = _uiState.value
+        val currentUrl = state.externalPlayerUrl()
+        if (state.isLoadingVideo || state.embedUrl != null || currentUrl == null) {
+            _uiState.update { it.copy(berriesToast = "Wait for a playable stream before opening externally") }
+            return false
+        }
         val headers = state.streamingData?.sources?.find { it.url == currentUrl }?.headers
             ?: state.streamingData?.sources?.firstOrNull()?.headers
             ?: state.streamingData?.headers
@@ -823,13 +859,21 @@ class WatchViewModel(
                 },
                 headers = headers,
                 subtitlePaths = subs,
-                startPositionMs = (lastPlaybackPositionSec.coerceAtLeast(state.savedWatchPosition) * 1000.0).toLong(),
+                startPositionMs = externalPlayerPositionMs(currentPositionSec, state.savedWatchPosition),
                 preferredAppId = preferredAppId,
+                allowFallback = allowFallback,
             ),
         )
-        if (!opened) {
-            _uiState.update { it.copy(berriesToast = "No external player found") }
+        if (opened) {
+            _uiState.update {
+                it.copy(externalPlayerActive = true, externalPlayerLaunchAttempted = true)
+            }
+        } else {
+            _uiState.update {
+                it.copy(berriesToast = "Could not open external player. Using built-in player.")
+            }
         }
+        return opened
     }
 
     private fun shouldProxyForExternal(
@@ -1984,6 +2028,10 @@ class WatchViewModel(
         val noStream = mutableSetOf<String>()
         firstAvailableServerBase(bases) { base ->
             if (!isCurrentStream(generation)) return@firstAvailableServerBase false
+            val checkingLabel = serverRepository.getServerById(base)?.baseDisplayName
+                ?: serverRepository.getServerById(base)?.label
+                ?: base
+            _uiState.update { it.copy(loadingMessage = "Checking $checkingLabel") }
             try {
                 val resp = infoService.getVideoStream(anilistId, episodeNum, base)
                 val hasSub = resp?.sub?.streams?.isNotEmpty() == true
@@ -2758,7 +2806,7 @@ class WatchViewModel(
      */
     fun tryNextServerAfterPlaybackFailure(position: Double, forceFailover: Boolean = false) {
         val state = _uiState.value
-        if (state.offlinePath != null) return
+        if (state.offlinePath != null || state.pauseForExternalPlayer()) return
 
         // Manual server: never thrash — user chose this mirror.
         if (!state.autoServerMode && !forceFailover) {
@@ -3072,7 +3120,7 @@ class WatchViewModel(
         lastUserSeekAtMs: Long = 0L,
         fromPlayerEof: Boolean = false,
     ): Boolean {
-        if (!_uiState.value.autoNext) return false
+        if (!_uiState.value.autoNext || _uiState.value.pauseForExternalPlayer()) return false
         if (_uiState.value.offlinePath != null) return false
         val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
         if (now - lastAutoEpisodeAdvanceMs < 8_000) return false
@@ -3123,6 +3171,8 @@ class WatchViewModel(
             it.copy(
                 currentEpisodeNumber = episodeNumber,
                 playbackGeneration = playbackGeneration,
+                externalPlayerLaunchAttempted = it.externalPlayerAttemptedForEpisode(episodeNumber),
+                externalPlayerActive = false,
                 authoritativeResumeSeconds = null,
                 activeSidePanel = it.activeSidePanel,
                 didMarkWatched = false,

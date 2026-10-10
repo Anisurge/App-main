@@ -8,8 +8,10 @@ data class ExternalPlayRequest(
     val headers: Map<String, String>?,
     val subtitlePaths: List<Pair<String, String>>,
     val startPositionMs: Long,
-    /** Package name (Android) or command id (desktop) to open directly. Null = system picker. */
+    /** Package name (Android) or command id (desktop) to open directly. */
     val preferredAppId: String? = null,
+    /** False requires a preferred app and forbids alternate apps or a system picker. */
+    val allowFallback: Boolean = true,
 )
 
 data class ExternalPlayerApp(
@@ -19,6 +21,7 @@ data class ExternalPlayerApp(
 )
 
 expect object ExternalPlayer {
+    /** Reports launch dispatch only; external media playback cannot be confirmed. */
     fun open(request: ExternalPlayRequest): Boolean
     fun supportedApps(): List<ExternalPlayerApp>
 }

@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.player
 
+import android.content.ClipData
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -37,8 +38,16 @@ actual object ExternalPlayer {
     }
 
     actual fun open(request: ExternalPlayRequest): Boolean {
+        val preferred = request.preferredAppId?.trim().orEmpty()
+        if (!request.allowFallback && preferred.isBlank()) return false
         val context = androidAppContext
         val uri = uriFor(request) ?: return false
+        val subtitles = request.subtitlePaths.mapNotNull { (path, label) ->
+            uriFromPath(path)?.let { it to label }
+        }
+        val contentUris = (listOf(uri) + subtitles.map { it.first })
+            .filter { it.scheme == "content" }
+            .distinct()
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, request.mimeType.ifBlank { "video/*" })
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -47,8 +56,14 @@ actual object ExternalPlayer {
             putExtra("position", request.startPositionMs.toInt())
             putExtra("return_result", true)
             putExtra("secure_uri", true)
-            val subUris = request.subtitlePaths.mapNotNull { (path, _) -> uriFromPath(path) }.toTypedArray()
-            val subNames = request.subtitlePaths.map { it.second }.toTypedArray()
+            if (contentUris.isNotEmpty()) {
+                // URI grant propagation does not inspect player-specific subtitle extras.
+                clipData = ClipData.newRawUri(request.title, contentUris.first()).apply {
+                    contentUris.drop(1).forEach { addItem(ClipData.Item(it)) }
+                }
+            }
+            val subUris = subtitles.map { it.first }.toTypedArray()
+            val subNames = subtitles.map { it.second }.toTypedArray()
             if (subUris.isNotEmpty()) {
                 putExtra("subs", subUris)
                 putExtra("subs.name", subNames)
@@ -61,12 +76,13 @@ actual object ExternalPlayer {
                 putExtra("http-header-fields", headers.entries.joinToString("\r\n") { "${it.key}: ${it.value}" })
             }
         }
-        val preferred = request.preferredAppId?.trim().orEmpty()
         return try {
             if (preferred.isNotBlank()) {
                 applyPreferredPackage(intent, preferred)
-                runCatching {
-                    context.grantUriPermission(preferred, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                contentUris.forEach { contentUri ->
+                    runCatching {
+                        context.grantUriPermission(preferred, contentUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
                 }
                 context.startActivity(intent)
             } else {
@@ -75,7 +91,7 @@ actual object ExternalPlayer {
             true
         } catch (e: Exception) {
             println("[ExternalPlayer] start failed pkg=${preferred.ifBlank { "chooser" }}: ${e.message}")
-            if (preferred.isNotBlank()) {
+            if (request.allowFallback && preferred.isNotBlank()) {
                 return try {
                     intent.component = null
                     intent.setPackage(null)

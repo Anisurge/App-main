@@ -25,6 +25,7 @@ import com.r3ap3redit.anisurgex.data.models.LayoutConfig
 import com.r3ap3redit.anisurgex.data.models.TrackerSyncJob
 import com.r3ap3redit.anisurgex.data.models.AiChatUiMessage
 import com.r3ap3redit.anisurgex.platform.randomInstallUuid
+import com.r3ap3redit.anisurgex.player.ExternalPlayerSettings
 import com.r3ap3redit.anisurgex.player.PlayerEnhancementSettings
 import com.r3ap3redit.anisurgex.player.PlayerUtilitySettings
 
@@ -109,6 +110,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val CHAT_BLOCKED_USER_IDS_KEY = stringPreferencesKey("chat_blocked_user_ids_v1")
         val SKIP_EXTERNAL_PLAYER_HINT_KEY = booleanPreferencesKey("skip_external_player_hint")
         val LAST_EXTERNAL_PLAYER_ID_KEY = stringPreferencesKey("last_external_player_id")
+        val EXTERNAL_PLAYER_USE_BY_DEFAULT_KEY = booleanPreferencesKey("external_player_use_by_default")
 
         // MAL tokens
         val MAL_ACCESS_TOKEN_KEY = stringPreferencesKey("mal_access_token")
@@ -144,6 +146,12 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         prefsData.map { it[SKIP_EXTERNAL_PLAYER_HINT_KEY] ?: false }
     val lastExternalPlayerIdFlow: Flow<String> =
         prefsData.map { it[LAST_EXTERNAL_PLAYER_ID_KEY].orEmpty() }
+    val externalPlayerSettingsFlow: Flow<ExternalPlayerSettings> = prefsData.map { preferences ->
+        ExternalPlayerSettings(
+            appId = preferences[LAST_EXTERNAL_PLAYER_ID_KEY].orEmpty(),
+            useByDefault = preferences[EXTERNAL_PLAYER_USE_BY_DEFAULT_KEY] ?: false,
+        ).sanitized()
+    }.distinctUntilChanged()
     val chatLastSeenMessageIdFlow: Flow<String> = prefsData.map {
         it[CHAT_LAST_SEEN_MESSAGE_ID_KEY].orEmpty()
     }
@@ -534,7 +542,24 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     suspend fun setLastExternalPlayerId(appId: String?) {
         dataStore.edit {
             val id = appId?.trim().orEmpty()
-            if (id.isBlank()) it.remove(LAST_EXTERNAL_PLAYER_ID_KEY) else it[LAST_EXTERNAL_PLAYER_ID_KEY] = id
+            if (id.isBlank()) {
+                it.remove(LAST_EXTERNAL_PLAYER_ID_KEY)
+                it[EXTERNAL_PLAYER_USE_BY_DEFAULT_KEY] = false
+            } else {
+                it[LAST_EXTERNAL_PLAYER_ID_KEY] = id
+            }
+        }
+    }
+
+    suspend fun setExternalPlayerSettings(settings: ExternalPlayerSettings) {
+        val sanitized = settings.sanitized()
+        dataStore.edit {
+            if (sanitized.appId.isEmpty()) {
+                it.remove(LAST_EXTERNAL_PLAYER_ID_KEY)
+            } else {
+                it[LAST_EXTERNAL_PLAYER_ID_KEY] = sanitized.appId
+            }
+            it[EXTERNAL_PLAYER_USE_BY_DEFAULT_KEY] = sanitized.useByDefault
         }
     }
 

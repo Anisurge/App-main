@@ -46,7 +46,10 @@ import com.r3ap3redit.anisurgex.theme.AppColors
 import kotlinx.coroutines.launch
 
 @Composable
-fun rememberExternalPlayerLauncher(viewModel: WatchViewModel): () -> Unit {
+fun rememberExternalPlayerLauncher(
+    viewModel: WatchViewModel,
+    currentPosition: () -> Double? = { null },
+): () -> Unit {
     var showHint by remember { mutableStateOf(false) }
     val skipHint by AppComponent.settingsStore.skipExternalPlayerHintFlow.collectAsState(initial = false)
     val lastAppId by AppComponent.settingsStore.lastExternalPlayerIdFlow.collectAsState(initial = "")
@@ -55,11 +58,9 @@ fun rememberExternalPlayerLauncher(viewModel: WatchViewModel): () -> Unit {
         if (dontShowAgain) {
             scope.launch { AppComponent.settingsStore.setSkipExternalPlayerHint(true) }
         }
-        if (!appId.isNullOrBlank()) {
-            scope.launch { AppComponent.settingsStore.setLastExternalPlayerId(appId) }
-        }
+        scope.launch { AppComponent.settingsStore.setLastExternalPlayerId(appId) }
         showHint = false
-        viewModel.playInExternalPlayer(appId)
+        viewModel.playInExternalPlayer(appId, currentPositionSec = currentPosition())
     }
     if (showHint) {
         ExternalPlayerHintDialog(
@@ -69,7 +70,10 @@ fun rememberExternalPlayerLauncher(viewModel: WatchViewModel): () -> Unit {
         )
     }
     return {
-        if (skipHint) viewModel.playInExternalPlayer(lastAppId.takeIf { it.isNotBlank() })
+        if (skipHint) viewModel.playInExternalPlayer(
+            lastAppId.takeIf { it.isNotBlank() },
+            currentPositionSec = currentPosition(),
+        )
         else showHint = true
     }
 }
@@ -81,7 +85,10 @@ private fun ExternalPlayerHintDialog(
     onPlay: (appId: String?, dontShowAgain: Boolean) -> Unit,
 ) {
     var dontShowAgain by remember { mutableStateOf(false) }
-    val apps = remember { ExternalPlayer.supportedApps() }
+    val apps = remember {
+        listOf(com.r3ap3redit.anisurgex.player.ExternalPlayerApp("System chooser", "", true)) +
+            ExternalPlayer.supportedApps()
+    }
     val installed = remember(apps) { apps.filter { it.installed } }
     val anyInstalled = installed.isNotEmpty()
     val platform = PlatformName
@@ -179,6 +186,7 @@ private fun ExternalPlayerHintDialog(
                                 when {
                                     !app.installed -> "Not installed"
                                     selected -> "Selected"
+                                    app.id.isBlank() -> "Choose app"
                                     else -> "Installed · tap"
                                 },
                                 color = if (app.installed) AppColors.accent else AppColors.text.copy(alpha = 0.45f),

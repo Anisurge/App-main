@@ -507,12 +507,14 @@ private fun WatchLoadingChrome(
         !serverLabel.isNullOrBlank() -> serverLabel
         else -> null
     }
+    val checkingLine = message.startsWith("Checking ")
     val pillMessage = if (pillTo.isNullOrBlank()) {
         humanizeStreamLoadMessage(message)
     } else {
         null
     }
     val subtitle = when {
+        checkingLine -> ""
         switching -> "Finding a better mirror"
         detail.isNotBlank() && !detail.contains("testing", ignoreCase = true) -> detail
         else -> "This can take a few seconds on some mirrors"
@@ -525,13 +527,25 @@ private fun WatchLoadingChrome(
                 .padding(horizontal = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            com.r3ap3redit.anisurgex.ui.PlaybackStatusPill(
-                kind = kind,
-                fromLabel = if (switching) failoverFrom else null,
-                toLabel = pillTo,
-                message = pillMessage,
-                animated = false,
-            )
+            if (checkingLine) {
+                Text(
+                    text = message,
+                    color = Color(0xFF86EFAC),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else {
+                com.r3ap3redit.anisurgex.ui.PlaybackStatusPill(
+                    kind = kind,
+                    fromLabel = if (switching) failoverFrom else null,
+                    toLabel = pillTo,
+                    message = pillMessage,
+                    animated = false,
+                )
+            }
             if (!episodeTitle.isNullOrBlank()) {
                 Spacer(Modifier.height(18.dp))
                 Text(
@@ -1735,8 +1749,10 @@ private fun AndroidWatchPageLayout(
     var commentsSheetOpen by remember { mutableStateOf(false) }
     var downloadSheetOpen by remember { mutableStateOf(false) }
     var showMegaplayReportDialog by remember { mutableStateOf(false) }
-    var activePlayerState by remember { mutableStateOf<VideoPlayerState?>(null) }
-    val launchExternalPlayer = rememberExternalPlayerLauncher(viewModel)
+    var activePlayerState by remember(uiState.playbackGeneration) { mutableStateOf<VideoPlayerState?>(null) }
+    val launchExternalPlayer = rememberExternalPlayerLauncher(viewModel) {
+        activePlayerState?.takeIf { it.hasLoadedMedia }?.let { it.seekTarget ?: it.position }
+    }
     val playerKey = "$animeId-${uiState.currentEpisodeNumber}-${offlinePath ?: "online"}"
 
     val activeWatchLang = uiState.targetLang ?: if (uiState.defaultLang) "dub" else "sub"
@@ -3430,8 +3446,11 @@ fun WatchVideoPlayer(
     val launchSubtitlePicker = com.r3ap3redit.anisurgex.platform.rememberSubtitleFilePicker { path, name ->
         viewModel.addExternalSubtitle(path, name)
     }
+    var externalHandoffPlayerState by remember(uiState.playbackGeneration) { mutableStateOf<VideoPlayerState?>(null) }
+    val launchExternalPlayer = rememberExternalPlayerLauncher(viewModel) {
+        externalHandoffPlayerState?.takeIf { it.hasLoadedMedia }?.let { it.seekTarget ?: it.position }
+    }
     // TV has no reliable file picker; keep Captions menu usable without it.
-    val launchExternalPlayer = rememberExternalPlayerLauncher(viewModel)
     val onAddExternalSubtitle: (() -> Unit)? =
         if (isAndroidTvPlatform) null else {
             {
@@ -3818,13 +3837,17 @@ fun WatchVideoPlayer(
                 !uiState.loadingMessage.isNullOrBlank() ||
                 (uiState.serverFailoverStatus?.isAutoSwitching == true)
             val failoverMsg = uiState.serverFailoverStatus?.message?.takeIf { it.isNotBlank() }
+            val checkingLine = uiState.loadingMessage
+                ?.takeIf { it.startsWith("Checking ") }
             val chromeMessage = when {
+                checkingLine != null -> checkingLine
                 stillLoading -> failoverMsg
                     ?: uiState.loadingMessage?.takeIf { it.isNotBlank() }
                     ?: "Loading stream…"
                 else -> "Stream failed to load for $serverLabel"
             }
             val chromeDetail = when {
+                checkingLine != null -> ""
                 stillLoading -> "Please wait — connecting to $serverLabel"
                 else -> "Tap settings gear or close button to switch servers"
             }
@@ -3929,7 +3952,7 @@ fun WatchVideoPlayer(
                 fontsDir = uiState.currentFontsDir,
                 embeddedFonts = useEmbeddedFonts,
                 showControls = useOsc,
-                autoPlay = uiState.autoPlay,
+                autoPlay = uiState.autoPlay && !uiState.pauseForExternalPlayer(),
                 speed = if (uiState.isBoostSpeedActive) {
                     if (uiState.playbackSpeed >= 2.0) (uiState.playbackSpeed + 1.0).coerceAtMost(4.0) else 2.0
                 } else uiState.playbackSpeed,
@@ -3950,9 +3973,10 @@ fun WatchVideoPlayer(
                 HandoffSenderDialog(playerState, playbackSnapshot, onDismiss = { showHandoff = false })
             }
 
-            DisposableEffect(playerState) {
+            DisposableEffect(playerState, uiState.playbackGeneration) {
+                externalHandoffPlayerState = playerState
                 onPlayerStateReady?.invoke(playerState)
-                onDispose { }
+                onDispose { externalHandoffPlayerState = null }
             }
 
             LaunchedEffect(uiState.playerEnhancements) {
@@ -3995,6 +4019,7 @@ fun WatchVideoPlayer(
                 playerState.screenshotResult = null
             }
 
+            val externalPlayerActive by rememberUpdatedState(uiState.externalPlayerActive)
             DisposableEffect(playbackUrl, uiState.currentEpisodeNumber) {
                 onDispose {
                     if (playerState.position >= 5.0) {
@@ -4013,7 +4038,7 @@ fun WatchVideoPlayer(
                             snapshot = playbackSnapshot,
                         )
                     }
-                    if (shouldUseLocalStreamProxy(currentUrl, uiState.currentServer, streamHeaders)) {
+                    if (!externalPlayerActive && shouldUseLocalStreamProxy(currentUrl, uiState.currentServer, streamHeaders)) {
                         StreamProxy.release(currentUrl)
                     }
                 }
@@ -4492,8 +4517,18 @@ fun WatchVideoPlayer(
                 playerState.aspectRatio = uiState.videoScaleMode
             }
 
-            LaunchedEffect(uiState.autoPlay) {
-                playerState.pauseRequested = !uiState.autoPlay
+            LaunchedEffect(uiState.autoPlay, uiState.externalPlayerSettings != null, uiState.externalPlayerLaunchAttempted) {
+                playerState.pauseRequested = !uiState.autoPlay || uiState.pauseForExternalPlayer()
+            }
+
+            LaunchedEffect(uiState.externalPlayerActive) {
+                if (uiState.externalPlayerActive) playerState.pauseRequested = true
+            }
+
+            LaunchedEffect(playerState.pauseRequested) {
+                if (!playerState.pauseRequested && uiState.externalPlayerActive) {
+                    viewModel.resumeBuiltInPlayer()
+                }
             }
 
             LaunchedEffect(playerState.duration, uiState.currentEpisodeNumber) {
@@ -4740,6 +4775,11 @@ fun WatchVideoPlayer(
             val pipManager = rememberPipManager()
             val castManager = rememberCastManager()
             val castSession = castManager.state()
+
+            LaunchedEffect(uiState.playbackGeneration, uiState.externalPlayerSettings, currentUrl, castSession.isCasting) {
+                if (castSession.isCasting) viewModel.resumeBuiltInPlayer()
+                else viewModel.tryDefaultExternalPlayer()
+            }
 
             // Mirror Cast remote state into playerState so existing controls work unchanged.
             var wasCasting by remember { mutableStateOf(false) }
@@ -5554,16 +5594,6 @@ fun WatchVideoPlayer(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text("Change Server", color = Color.Black, fontWeight = FontWeight.SemiBold)
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = { viewModel.openPlaybackReport() },
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)),
-                        shape = RoundedCornerShape(8.dp),
-                    ) {
-                        Icon(Icons.Default.BugReport, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Report this problem", color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }
 
