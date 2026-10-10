@@ -2221,10 +2221,11 @@ private fun MobileSettingsList(
                 }
             }
         } else if (uiState.userProfile != null) {
-            ProfileSummaryCard(
-                user = uiState.userProfile,
-                onClick = onProfileClick,
-                showChevron = true,
+            ModernMobileProfileDashboard(
+                uiState = uiState,
+                onTabSelect = onItemClick,
+                onOpenAccount = onProfileClick,
+                onBuyPremium = onBuyPremium,
             )
         } else if (uiState.isLoadingProfile) {
             Box(
@@ -8549,27 +8550,29 @@ private fun ProfileHeroCard(
     onPickCustomPfp: () -> Unit,
 ) {
     val shape = RoundedCornerShape(24.dp)
+    val badges = resolveUserBadges(user)
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Color(0xFF13121C))
-            .border(BorderStroke(1.dp, Color(0xFF262436)), shape),
+            .background(DockFrostCardBrush)
+            .border(BorderStroke(1.dp, DockFrostBorderBrush), shape),
     ) {
         Column(Modifier.fillMaxWidth()) {
-            ProfileCoverBanner(coverUrl = user.chatWallpaperUrl, height = 120)
+            ProfileCoverBanner(coverUrl = user.chatWallpaperUrl, height = 140)
             Column(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.offset(y = (-30).dp)) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.offset(y = (-36).dp)) {
                     Box(
                         Modifier
-                            .size(120.dp)
+                            .size(116.dp)
                             .background(
-                                Brush.radialGradient(listOf(Color(0xFF8B5CF6).copy(alpha = 0.35f), Color.Transparent)),
+                                Brush.radialGradient(listOf(AppColors.accent.copy(alpha = 0.35f), Color.Transparent)),
                                 CircleShape,
                             )
                     )
@@ -8590,19 +8593,18 @@ private fun ProfileHeroCard(
                     }
                 }
 
-                Box(Modifier.offset(y = (-16).dp)) {
+                Box(Modifier.offset(y = (-20).dp)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 user.displayName ?: user.username ?: "Anonymous",
-                                color = Color(0xFF38BDF8),
+                                color = AppColors.text,
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.Black,
                                 letterSpacing = (-0.4).sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Text("🌙", fontSize = 18.sp)
                             if (user.isPremium) {
                                 Box(
                                     Modifier
@@ -8614,6 +8616,17 @@ private fun ProfileHeroCard(
                         }
                         user.username?.takeIf { it.isNotBlank() }?.let {
                             Text("@$it", color = MUTED, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+                        }
+
+                        // Badges Row
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            badges.take(4).forEach { badge ->
+                                ProfileBadgePill(badge.label, badge.color, icon = badge.icon)
+                            }
                         }
 
                         Spacer(Modifier.height(14.dp))
@@ -10376,34 +10389,6 @@ private fun ProfileTab(
                         showChrome = false,
                         onSelectFrame = onEquipFrame,
                     )
-                }
-
-                if (!user.bio.isNullOrBlank() || !user.website.isNullOrBlank()) {
-                    Spacer(Modifier.height(24.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(BG_CARD)
-                            .padding(24.dp),
-                    ) {
-                        Column {
-                            Text("About", color = TEXT, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.height(8.dp))
-                            if (!user.bio.isNullOrBlank()) {
-                                Text(user.bio, color = MUTED, fontSize = 14.sp, lineHeight = 20.sp)
-                            }
-                            user.website?.takeIf { it.isNotBlank() }?.let {
-                                Spacer(Modifier.height(10.dp))
-                                Text(
-                                    it.removePrefix("https://").removePrefix("http://"),
-                                    color = Color(0xFFBF80FF),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
-                        }
-                    }
                 }
             }
             // ════════ XP moved to Level tab ════════
