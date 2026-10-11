@@ -1087,7 +1087,7 @@ fun PlayerControls(
                                                     left = frPlay
                                                     up = frSettings
                                                     down = if (simple) frEpisodes else frScrub
-                                                    right = frSkip85
+                                                    right = if (isFullscreen) frSkip85 else FocusRequester.Cancel
                                                 },
                                                 onClick = {
                                                     val nPos = (playerState.position + 10)
@@ -1113,39 +1113,41 @@ fun PlayerControls(
                                         )
                                     }
 
-                                    Box(
-                                        modifier = Modifier
-                                            .size(if (simple) 56.dp else 48.dp)
-                                            .mizukiGlass(
-                                                shape = CircleShape,
-                                                fill = MizukiChrome.GlassElevated,
-                                                topBorderAlpha = 0.35f,
-                                                bottomBorderAlpha = 0.08f,
+                                    if (isFullscreen) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(if (simple) 56.dp else 48.dp)
+                                                .mizukiGlass(
+                                                    shape = CircleShape,
+                                                    fill = MizukiChrome.GlassElevated,
+                                                    topBorderAlpha = 0.35f,
+                                                    bottomBorderAlpha = 0.08f,
+                                                )
+                                                .chromeActivate(
+                                                    tv = simple,
+                                                    focusRequester = frSkip85,
+                                                    focusProps = {
+                                                        left = frSeekFwd
+                                                        up = frSettings
+                                                        down = if (simple) frEpisodes else frScrub
+                                                        right = FocusRequester.Cancel
+                                                    },
+                                                    onClick = {
+                                                        val nPos = manualSkipPosition(playerState.position, duration)
+                                                        playerState.seekTarget = nPos
+                                                        expectedPosition = nPos
+                                                        recordInteraction(forceShow = false)
+                                                    },
+                                                ),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                "+85s",
+                                                color = Color.White,
+                                                fontSize = if (simple) 13.sp else 12.sp,
+                                                fontWeight = FontWeight.Bold,
                                             )
-                                            .chromeActivate(
-                                                tv = simple,
-                                                focusRequester = frSkip85,
-                                                focusProps = {
-                                                    left = frSeekFwd
-                                                    up = frSettings
-                                                    down = if (simple) frEpisodes else frScrub
-                                                    right = FocusRequester.Cancel
-                                                },
-                                                onClick = {
-                                                    val nPos = manualSkipPosition(playerState.position, duration)
-                                                    playerState.seekTarget = nPos
-                                                    expectedPosition = nPos
-                                                    recordInteraction(forceShow = false)
-                                                },
-                                            ),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            "+85s",
-                                            color = Color.White,
-                                            fontSize = if (simple) 13.sp else 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                        )
+                                        }
                                     }
                                 }
                             } else {
