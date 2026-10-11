@@ -35,7 +35,6 @@ val SETTINGS_SEARCH_ENTRIES = listOf(
     SettingsSearchEntry("discord-rpc", "Discord Rich Presence", "Discord", listOf("connect", "activity", "watching", "episode", "RPC"), SettingsTab.Discord),
     SettingsSearchEntry("discord-channel", "Discord channel", "Discord", listOf("community", "server", "roles", "account"), SettingsTab.Discord),
     SettingsSearchEntry("servers", "Streaming server priority", "Servers", listOf("source", "provider", "fallback"), SettingsTab.Servers),
-    SettingsSearchEntry("extensions", "Extensions", "Extensions", listOf("Aniyomi", "CloudStream", "Mangayomi", "Sora", "repository", "plugin"), SettingsTab.Extensions),
     SettingsSearchEntry("storage", "Storage manager", "Storage", listOf("downloads", "cache", "delete"), SettingsTab.Storage),
     SettingsSearchEntry("playback-buffer", "Playback buffer", "Preferences", listOf("cache", "buffer size", "streaming", "stutter"), SettingsTab.Preferences),
     SettingsSearchEntry("notifications", "Notifications", "Notifications", listOf("episode", "announcement", "airing", "reminder", "release alert"), SettingsTab.Notifications),

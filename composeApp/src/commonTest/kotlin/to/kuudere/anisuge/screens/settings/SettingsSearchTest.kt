@@ -20,6 +20,12 @@ class SettingsSearchTest {
     }
 
     @Test
+    fun hiddenExtensionsAreNotDiscoverableInSettingsSearch() {
+        assertTrue(searchSettings("extensions").none { it.tab == SettingsTab.Extensions })
+        assertTrue(searchSettings("repository plugin").none { it.tab == SettingsTab.Extensions })
+    }
+
+    @Test
     fun blankSearchDoesNotReturnEverything() {
         assertTrue(searchSettings("   ").isEmpty())
     }

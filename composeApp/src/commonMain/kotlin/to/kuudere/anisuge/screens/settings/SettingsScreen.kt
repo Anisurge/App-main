@@ -113,7 +113,6 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -827,7 +826,6 @@ fun SettingsScreen(
         add(item(SettingsTab.Berries, "Berries", Icons.Rounded.Star, useBeli = true))
         add(item(SettingsTab.Level, "Level", Icons.Rounded.EmojiEvents))
         add(item(SettingsTab.Servers, strings.servers, Icons.Rounded.Dns))
-        add(item(SettingsTab.Extensions, "Extensions", Icons.Rounded.Extension))
         add(item(SettingsTab.Preferences, strings.preferences, Icons.Rounded.Settings))
         add(item(SettingsTab.Appearance, strings.appearance, Icons.Rounded.Visibility))
         add(item(SettingsTab.Sync, strings.sync, Icons.Rounded.Sync))
@@ -1761,7 +1759,7 @@ private fun Sidebar(
         SettingsTab.Profile, SettingsTab.Shop, SettingsTab.Berries, SettingsTab.Level,
     )
     val appTabs = setOf(
-        SettingsTab.Servers, SettingsTab.Extensions, SettingsTab.Preferences, SettingsTab.Appearance,
+        SettingsTab.Servers, SettingsTab.Preferences, SettingsTab.Appearance,
     )
     val dataTabs = setOf(
         SettingsTab.Sync, SettingsTab.Backup, SettingsTab.Discord, SettingsTab.Storage, SettingsTab.Status,
@@ -2265,7 +2263,7 @@ private fun MobileSettingsList(
             it.tab in listOf(SettingsTab.Shop, SettingsTab.Berries, SettingsTab.Level, SettingsTab.Sessions)
         }
         val playbackGroup = navItems.filter {
-            it.tab in listOf(SettingsTab.Preferences, SettingsTab.Servers, SettingsTab.Extensions, SettingsTab.Sync)
+            it.tab in listOf(SettingsTab.Preferences, SettingsTab.Servers, SettingsTab.Sync)
         }
         val appGroup = navItems.filter {
             it.tab in listOf(SettingsTab.Appearance, SettingsTab.Storage, SettingsTab.Backup, SettingsTab.Discord)
@@ -9147,13 +9145,6 @@ private fun SettingsTopDock(
                 onClick = { onTabSelect(SettingsTab.Servers) },
             ),
             SettingsTopDockItem(
-                key = "extensions",
-                label = "Extensions",
-                icon = Icons.Rounded.Extension,
-                isSelected = !showProfileAccount && selectedTab is SettingsTab.Extensions,
-                onClick = { onTabSelect(SettingsTab.Extensions) },
-            ),
-            SettingsTopDockItem(
                 key = "store",
                 label = "Store",
                 icon = Icons.Rounded.ShoppingBag,
@@ -9790,14 +9781,6 @@ private fun DesktopBentoDashboard(
                 icon = Icons.Rounded.Dns,
                 iconColor = Color(0xFF3B82F6),
                 onClick = { onTabSelect(SettingsTab.Servers) },
-                modifier = Modifier.weight(1f),
-            )
-            BentoNavCard(
-                title = "Extensions",
-                subtitle = "ASX Engines & Repos",
-                icon = Icons.Rounded.Extension,
-                iconColor = Color(0xFF06B6D4),
-                onClick = { onTabSelect(SettingsTab.Extensions) },
                 modifier = Modifier.weight(1f),
             )
             BentoNavCard(

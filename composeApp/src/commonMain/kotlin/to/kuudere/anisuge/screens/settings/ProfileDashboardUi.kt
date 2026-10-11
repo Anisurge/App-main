@@ -815,14 +815,6 @@ internal fun ModernDesktopProfileDashboard(
                 modifier = Modifier.weight(1f),
             )
             BentoNavCard(
-                title = "Extensions",
-                subtitle = "ASX Engines & Repos",
-                icon = Icons.Rounded.Extension,
-                iconColor = Color(0xFF06B6D4),
-                onClick = { onTabSelect(SettingsTab.Extensions) },
-                modifier = Modifier.weight(1f),
-            )
-            BentoNavCard(
                 title = "Preferences",
                 subtitle = "Playback & Audio",
                 icon = Icons.Rounded.Settings,
