@@ -71,6 +71,7 @@ import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.data.models.AiChatAnimeCard
 import com.r3ap3redit.anisurgex.data.models.AiChatUiMessage
+import com.r3ap3redit.anisurgex.data.services.selectReplyAnimeCard
 
 // ── Palette ───────────────────────────────────────────────────────────────────
 
@@ -357,12 +358,12 @@ private fun MessageBubble(
             }
         }
 
-        // Anime card below the bubble
-        if (!isUser && msg.anime != null) {
+        val anime = msg.anime?.let { selectReplyAnimeCard(msg.content, listOf(it)) }
+        if (!isUser && anime != null) {
             Spacer(Modifier.height(6.dp))
             AiChatAnimeCardView(
-                anime = msg.anime,
-                onClick = { onAnimeClick(msg.anime.animeId) },
+                anime = anime,
+                onClick = { onAnimeClick(anime.animeId) },
             )
         }
     }

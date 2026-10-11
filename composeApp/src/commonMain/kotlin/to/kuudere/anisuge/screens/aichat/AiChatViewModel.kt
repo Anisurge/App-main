@@ -8,7 +8,6 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import com.r3ap3redit.anisurgex.AppComponent
-import com.r3ap3redit.anisurgex.data.models.AiChatAnimeCard
 import com.r3ap3redit.anisurgex.data.models.AiChatMessageRequest
 import com.r3ap3redit.anisurgex.data.models.AiChatUiMessage
 import com.r3ap3redit.anisurgex.data.services.AiChatService
@@ -79,7 +78,6 @@ class AiChatViewModel(
         }
 
         streamJob?.cancel()
-        var latestAnimeCard: AiChatAnimeCard? = null
 
         streamJob = viewModelScope.launch {
             try {
@@ -91,16 +89,13 @@ class AiChatViewModel(
                         is AiChatToken.Chunk -> {
                             state = state.copy(streamingText = state.streamingText + token.text)
                         }
-                        is AiChatToken.AnimeCard -> {
-                            latestAnimeCard = token.card
-                        }
                         is AiChatToken.Done -> {
                             val fullText = token.fullText.ifBlank { state.streamingText }
                             val assistantMsg = AiChatUiMessage(
                                 id = assistantMsgId,
                                 role = "assistant",
                                 content = fullText,
-                                anime = token.anime ?: latestAnimeCard,
+                                anime = token.anime,
                             )
                             state = state.copy(
                                 messages = state.messages + assistantMsg,

@@ -56,7 +56,7 @@ class AiChatService(
         }
         val messages = baseMessages.toMutableList()
         var finalText = ""
-        var latestAnime: AiChatAnimeCard? = null
+        val searchedAnime = mutableListOf<AiChatAnimeCard>()
 
         for (step in 0 until MAX_AGENT_STEPS) {
             val result = runCompletion(
@@ -75,10 +75,7 @@ class AiChatService(
             )
             result.toolCalls.forEach { call ->
                 val toolResult = executeTool(call)
-                toolResult.anime?.let {
-                    latestAnime = it
-                    emit(AiChatToken.AnimeCard(it))
-                }
+                searchedAnime += toolResult.animeCards
                 messages += AiChatProxyMessage(
                     role = "tool",
                     content = toolResult.text,
@@ -90,8 +87,12 @@ class AiChatService(
             }
         }
 
+        val recommendedAnime = selectReplyAnimeCard(finalText, searchedAnime)
+            ?: explicitRecommendationTitle(finalText)?.let { title ->
+                selectReplyAnimeCard(finalText, searchAnime(listOf(title)).cards)
+            }
         if (finalText.isNotBlank()) emit(AiChatToken.Chunk(finalText))
-        emit(AiChatToken.Done(finalText, latestAnime))
+        emit(AiChatToken.Done(finalText, recommendedAnime))
     }
 
     private suspend fun buildUserContext(): String {
@@ -118,7 +119,7 @@ class AiChatService(
         You are Surge, a warm and friendly personal anime assistant inside the Anisurge app.
         Be helpful, concise, and natural. The creator and owner of Anisurge is R3AP3R editz; speak of them with respect.
         Write GitHub-flavored Markdown under 800 characters. Never include image URLs.
-        Use anisurge:// links for useful navigation. When recommending one specific anime, call search_anime_catalog first.
+        Use anisurge:// links for useful navigation. When recommending one specific anime, call search_anime_catalog for that title first, then start the answer with "Next up: <exact catalog title>". Do not reuse a prior anime's card or info link for a different recommendation.
         Use search_web for current, latest, or recent information and cite the result URLs you rely on.
 
         User context:
@@ -176,7 +177,7 @@ class AiChatService(
         "search_anime_catalog" -> {
             val titles = parseTitles(call.arguments)
             val result = searchAnime(titles)
-            ToolResult(result.textSummary, result.primaryCard)
+            ToolResult(result.textSummary, result.cards)
         }
         "search_web" -> ToolResult(searchWeb(parseWebQuery(call.arguments)))
         else -> ToolResult("Unknown tool: ${call.functionName}")
@@ -215,7 +216,7 @@ class AiChatService(
                 anime.description.takeIf { it.isNotBlank() }?.let { append("Synopsis: ${it.take(700)}\n") }
             }
         }.ifBlank { "No results found in the Anisurge catalog." }
-        return SearchResult(summary, cards.firstOrNull()?.item?.toCard())
+        return SearchResult(summary, cards.map { it.item.toCard() })
     }
 
     private fun parseTitles(arguments: String): List<String> = runCatching {
@@ -240,8 +241,8 @@ class AiChatService(
         if (duration > 0) ((progress / duration) * 100).toInt().coerceIn(0, 100) else 0
 
     private data class ProviderResult(val text: String, val toolCalls: List<ToolCall>)
-    private data class SearchResult(val textSummary: String, val primaryCard: AiChatAnimeCard?)
-    private data class ToolResult(val text: String, val anime: AiChatAnimeCard? = null)
+    private data class SearchResult(val textSummary: String, val cards: List<AiChatAnimeCard>)
+    private data class ToolResult(val text: String, val animeCards: List<AiChatAnimeCard> = emptyList())
     private data class AnimeCandidate(val item: com.r3ap3redit.anisurgex.data.models.AnimeItem, val score: Int)
 
     private class ToolCallAccumulator {
@@ -345,6 +346,5 @@ internal fun parseWebSearchResults(html: String, limit: Int = 8): String {
 
 sealed class AiChatToken {
     data class Chunk(val text: String) : AiChatToken()
-    data class AnimeCard(val card: AiChatAnimeCard) : AiChatToken()
     data class Done(val fullText: String, val anime: AiChatAnimeCard? = null) : AiChatToken()
 }
