@@ -71,6 +71,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1311,6 +1312,7 @@ fun SettingsScreen(
             }
         } else {
                 // Mobile: List menu with navigation to detail screens
+                val mobileListScrollState = rememberScrollState()
                 val showProfileAccount = uiState.showProfileAccount
                 val showDetail = uiState.mobileSettingsDetailTab
                 val mobileTarget = when {
@@ -1346,6 +1348,7 @@ fun SettingsScreen(
                         MobileSettingsTarget.List -> MobileSettingsList(
                             navItems = navItems.filter { it.tab != SettingsTab.Profile },
                             uiState = uiState,
+                            scrollState = mobileListScrollState,
                             onLogout = onLogout,
                             isLoggingOut = isLoggingOut,
                             onBuyPremium = { viewModel.startPremiumCheckout(uriHandler::openUri) },
@@ -2090,6 +2093,7 @@ private fun AppStatsSection(
 private fun MobileSettingsList(
     navItems: List<SettingsNavItem>,
     uiState: SettingsUiState,
+    scrollState: ScrollState,
     onLogout: () -> Unit,
     onItemClick: (SettingsTab) -> Unit,
     onProfileClick: () -> Unit = {},
@@ -2105,7 +2109,7 @@ private fun MobileSettingsList(
             .fillMaxSize()
             .background(BG)
             .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(horizontal = 20.dp)
             .padding(top = 12.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -3284,7 +3288,7 @@ private fun MobileSettingsDetail(
                     if (!isShopTab && !isExtensionsTab) Modifier.verticalScroll(detailScrollState) else Modifier,
                 )
                 .padding(horizontal = if (isExtensionsTab) 0.dp else 20.dp)
-                .padding(top = 8.dp, bottom = 120.dp),
+                .padding(top = 8.dp, bottom = if (isShopTab || isExtensionsTab) 0.dp else 120.dp),
         ) {
                 when (tab) {
                     is SettingsTab.Profile -> MobileProfileContent(
