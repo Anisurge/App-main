@@ -206,8 +206,28 @@ fun ServerInfo.expandToSelectable(): List<ServerInfo> = when (type) {
 fun List<ServerInfo>.expandForSelection(): List<ServerInfo> = flatMap { it.expandToSelectable() }
 
 /**
+ * Aggregate streaming server health item returned by GET /v1/status/servers.
+ */
+@Serializable
+data class StreamingServerStatusItem(
+    val serverId: String,
+    val status: String = "unknown",
+    val responseTimeMs: Long? = null,
+    val failStreak: Int = 0,
+    val uptime24h: Double? = null,
+) {
+    val isUp: Boolean get() = status.equals("up", ignoreCase = true)
+}
+
+@Serializable
+data class StreamingStatusResponse(
+    val servers: List<StreamingServerStatusItem> = emptyList(),
+)
+
+/**
  * Stable ordering of selectable server ids for settings + playback fallback.
  * [savedPriority] may contain legacy base ids only; dub variants are inserted after sub when missing.
+ * When [savedPriority] is empty, [defaultBaseOrder] takes precedence over raw catalog ordering.
  */
 fun orderSelectableServerIds(
     catalog: List<ServerInfo>,
@@ -218,9 +238,17 @@ fun orderSelectableServerIds(
     val expandedIdsList = expanded.map { it.id }
     if (expandedIdsList.isEmpty()) return emptyList()
     val expandedSet = expandedIdsList.toSet()
+    val baseOrderMap = defaultBaseOrder.withIndex().associate { it.value.lowercase() to it.index }
+
     if (savedPriority.isEmpty()) {
         val priority = mutableListOf<String>()
-        for (s in catalog) {
+        val sortedCatalog = catalog.sortedWith(
+            compareBy(
+                { baseOrderMap[it.id.lowercase()] ?: (Int.MAX_VALUE - 1000) },
+                { it.label },
+            ),
+        )
+        for (s in sortedCatalog) {
             when (s.type) {
                 "sub_dub" -> {
                     priority.add(s.id)
@@ -248,7 +276,7 @@ fun orderSelectableServerIds(
                 if (dubId in expandedSet && dubId !in seen && savedPriority.none {
                         it.equals(
                             dubId,
-                            ignoreCase = true
+                            ignoreCase = true,
                         )
                     }) {
                     result.add(dubId)
@@ -257,51 +285,77 @@ fun orderSelectableServerIds(
             }
         }
     }
-    for (id in expandedIdsList) {
-        if (id !in seen) {
-            result.add(id)
-            seen.add(id)
-        }
-    }
+    // Remaining servers not explicitly ordered in savedPriority: sort by defaultBaseOrder
+    val remaining = expandedIdsList.filter { it !in seen }.sortedWith(
+        compareBy(
+            { id ->
+                val base = id.removeSuffix("-dub").removeSuffix(":dub").lowercase()
+                baseOrderMap[base] ?: Int.MAX_VALUE
+            },
+            { it },
+        ),
+    )
+    result.addAll(remaining)
     return result
 }
 
 /** Offline fallback catalog — mirrors live GET /api/v1/streaming/servers only.
- *  Do not list dead alias/local-only sources (bonk, anibd, senshi, kaa, …); they
- *  were never on the site catalog and only cluttered the picker when merge kept local-only rows.
- *  one `source` id per provider; batch_scrape returns both `sub` and `dub`. */
+ *  Fast, high-uptime servers are ordered first so users experience instant playback. */
 /**
  * Built-in default **native** stream source.
- * - `flix` → batch_scrape m3u8 → MPV/Exo (never iframe)
- * - `flix-if` → separate WebView server that returns an embed URL
+ * - `hd1` → ultra-fast batch_scrape native mirror
  */
-val BUILTIN_DEFAULT_STREAM_SOURCE_ID = "flix"
+val BUILTIN_DEFAULT_STREAM_SOURCE_ID = "hd1"
 
 val FALLBACK_SERVERS = listOf(
-    ServerInfo(id = "animekai", label = "animekai", type = "sub_dub", active = true, playerType = PlayerType.MPV),
-    ServerInfo(id = "anikoto-m3", label = "anikoto-m3", type = "sub_dub", active = true),
-    ServerInfo(id = "aniko-sc", label = "Aniko-stream", type = "sub_dub", active = true),
-    ServerInfo(id = "miruro", label = "miruro", type = "sub_dub", active = true),
-    ServerInfo(id = "anikage", label = "Anikage", type = "sub_dub", active = true),
-    ServerInfo(id = "anitaku", label = "Anitaku", type = "sub", active = true),
-    ServerInfo(id = "anitaku-1", label = "Anitaku 1", type = "sub", active = true),
-    ServerInfo(id = "anitaku-2", label = "anitaku-2 HD", type = "sub_dub", active = true),
-    ServerInfo(id = "anidb", label = "AniDB", type = "sub_dub", active = true),
-    ServerInfo(id = "allmanga", label = "All anime", type = "sub_dub", active = true),
-    ServerInfo(id = "suzu", label = "Suzu", type = "sub_dub", active = true),
-    // Iframe-only Flix player (embed URL) — not the same as native `flix`.
+    // Fast, high-uptime native streaming servers
+    ServerInfo(id = "hd1", label = "HD-1", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "anikoto-m3", label = "anikoto-m3", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "moviebox-anime", label = "moviebox", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "hd2", label = "HD-2", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "xanime", label = "xanime", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "animahd", label = "animahd", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "animeya", label = "animeya", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "animeheaven", label = "animeheaven", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "twodhive", label = "2dive", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "2dhive", label = "2d dive", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "luna-fast", label = "luna-fast", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "luna", label = "luna-auto", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    // Hindi & Regional
+    ServerInfo(id = "piratexplay-hindi", label = "hindi-3", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "moviebox-hindi", label = "hindi-1", type = "sub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "animedekho-hindi", label = "hindi-1", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "animedekho-if", label = "hindi1-embed", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
+    ServerInfo(id = "hindianimezone", label = "hindi2", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    // Donghua sources (auto-prioritized for Chinese anime)
+    ServerInfo(id = "donghuasite", label = "donghuasite-CN", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "donghuaworld", label = "dw-CN", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "hdonghua", label = "hdonghua-CN", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "donghuastream", label = "donghua-1", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    // Embed / Webview fallbacks
     ServerInfo(id = "flix-if", label = "Flix-IF", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
     ServerInfo(id = "megaplay", label = "Megaplay", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
     ServerInfo(id = "anikoto", label = "Aniko", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
-    ServerInfo(id = "2dhive", label = "2d dive", type = "sub_dub", active = true, playerType = PlayerType.MPV),
-    ServerInfo(id = "animeya", label = "animeya", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "allmanga", label = "All anime", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    // Legacy servers
+    ServerInfo(id = "anitaku", label = "Anitaku", type = "sub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "anitaku-1", label = "Anitaku 1", type = "sub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "anitaku-2", label = "anitaku-2 HD", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "anidb", label = "AniDB", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "suzu", label = "Suzu", type = "sub_dub", active = true, playerType = PlayerType.MPV),
     ServerInfo(id = "anineko", label = "anineko", type = "sub_dub", active = true, playerType = PlayerType.MPV),
-    ServerInfo(id = "twodhive", label = "2dive", type = "sub_dub", active = true, playerType = PlayerType.MPV),
-    ServerInfo(id = "animeheaven", label = "animeheaven", type = "sub_dub", active = true, playerType = PlayerType.MPV),
     ServerInfo(id = "mkissa", label = "mkissa", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "animekai", label = "animekai", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "aniko-sc", label = "Aniko-stream", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "miruro", label = "miruro", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "anikage", label = "Anikage", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "animevilla", label = "animevilla", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "animevilla-if", label = "animevilla embed", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
+    ServerInfo(id = "vidhawk", label = "vidhawk", type = "sub_dub", active = true, playerType = PlayerType.MPV),
     ServerInfo(id = "flix", label = "flix", type = "sub_dub", active = true, playerType = PlayerType.MPV),
     // NSFW — only shown when Preferences → Include Hentai is on and the title is adult.
     ServerInfo(id = "oppai", label = "oppai-hentai", type = "sub_dub", active = true, playerType = PlayerType.MPV),
     ServerInfo(id = "hanime", label = "hanime-hentai", type = "sub", active = true, playerType = PlayerType.MPV),
     ServerInfo(id = "hentaicity", label = "cit-hentai", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "hstream", label = "hstream-hentai", type = "sub_dub", active = true, playerType = PlayerType.MPV),
 )

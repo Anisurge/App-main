@@ -222,6 +222,7 @@ fun ServersSettingsTab(
                                 priority = index + 1,
                                 visible = uiState.hiddenServerIds.isServerVisibleInSettings(server),
                                 serverLabelOverrides = uiState.serverLabelOverrides,
+                                health = uiState.serverHealth[server.id.lowercase()],
                                 isDragging = isDragging,
                                 offsetY = visualOffset,
                                 showDivider = index < localServerList.size - 1,
@@ -285,6 +286,7 @@ private fun ServerListRow(
     priority: Int,
     visible: Boolean,
     serverLabelOverrides: Map<String, String>,
+    health: com.r3ap3redit.anisurgex.data.models.StreamingServerStatusItem? = null,
     isDragging: Boolean,
     offsetY: androidx.compose.ui.unit.Dp,
     showDivider: Boolean,
@@ -427,6 +429,58 @@ private fun ServerListRow(
                                 .border(0.5.dp, Color(0xFFF59E0B).copy(alpha = 0.30f), RoundedCornerShape(4.dp))
                                 .padding(horizontal = 4.dp, vertical = 1.dp),
                         )
+                    }
+
+                    // Live Health & Latency Status
+                    if (health != null && !server.isExtensionServer) {
+                        if (health.isUp) {
+                            val latency = health.responseTimeMs ?: 0L
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Color(0xFF10B981).copy(alpha = 0.12f))
+                                    .border(0.5.dp, Color(0xFF10B981).copy(alpha = 0.30f), RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(5.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF10B981)),
+                                )
+                                Text(
+                                    text = "${latency}ms",
+                                    color = Color(0xFF10B981),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        } else if (health.failStreak > 0) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Color(0xFFEF4444).copy(alpha = 0.12f))
+                                    .border(0.5.dp, Color(0xFFEF4444).copy(alpha = 0.30f), RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(5.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFEF4444)),
+                                )
+                                Text(
+                                    text = "Offline",
+                                    color = Color(0xFFEF4444),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
                     }
                 }
 

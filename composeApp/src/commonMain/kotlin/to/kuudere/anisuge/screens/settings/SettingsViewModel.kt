@@ -96,6 +96,7 @@ data class SettingsUiState(
     val availableServers: List<com.r3ap3redit.anisurgex.data.models.ServerInfo> = emptyList(),
     val hiddenServerIds: Set<String> = emptySet(),
     val serverLabelOverrides: Map<String, String> = emptyMap(),
+    val serverHealth: Map<String, com.r3ap3redit.anisurgex.data.models.StreamingServerStatusItem> = emptyMap(),
 
     val deleteAnimeId: String? = null,
     val deleteAnimeTitle: String? = null,
@@ -570,6 +571,11 @@ class SettingsViewModel(
         viewModelScope.launch {
             serverRepository.labelOverrides.collect { overrides ->
                 _uiState.update { it.copy(serverLabelOverrides = overrides) }
+            }
+        }
+        viewModelScope.launch {
+            serverRepository.serverHealth.collect { health ->
+                _uiState.update { it.copy(serverHealth = health) }
             }
         }
 

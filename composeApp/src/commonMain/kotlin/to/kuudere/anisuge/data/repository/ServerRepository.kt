@@ -25,6 +25,8 @@ import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.FALLBACK_SERVERS
 import com.r3ap3redit.anisurgex.data.models.PlayerType
 import com.r3ap3redit.anisurgex.data.models.ServerInfo
+import com.r3ap3redit.anisurgex.data.models.StreamingServerStatusItem
+import com.r3ap3redit.anisurgex.data.models.StreamingStatusResponse
 import com.r3ap3redit.anisurgex.data.models.collapseToBaseServerPriority
 import com.r3ap3redit.anisurgex.data.models.expandForSelection
 import com.r3ap3redit.anisurgex.data.models.excludingHidden
@@ -48,17 +50,54 @@ class ServerRepository(
         private const val CACHE_VALIDITY_MS = 60 * 60 * 1000L
 
         /** Default stream `source` order when the user has not saved a custom priority.
-         *  Mirrors live GET /api/v1/streaming/servers (no dead local-only aliases). */
+         *  Fast, high-uptime native servers are placed first for immediate playback. */
         val DEFAULT_STREAM_SOURCE_ORDER = listOf(
-            "animekai", "anikoto-m3", "aniko-sc", "miruro", "anikage",
-            "anitaku", "anitaku-1", "anitaku-2", "anidb", "allmanga", "suzu",
-            "flix-if", "megaplay", "anikoto", "2dhive", "animeya",
-            "anineko", "twodhive", "animeheaven", "mkissa", "flix",
+            "hd1",
+            "anikoto-m3",
+            "moviebox-anime",
+            "hd2",
+            "xanime",
+            "animahd",
+            "animeya",
+            "animeheaven",
+            "twodhive",
+            "2dhive",
+            "luna-fast",
+            "luna",
+            "piratexplay-hindi",
+            "moviebox-hindi",
+            "animedekho-hindi",
+            "animedekho-if",
+            "hindianimezone",
+            "donghuasite",
+            "donghuaworld",
+            "hdonghua",
+            "donghuastream",
+            "allmanga",
+            "flix-if",
+            "megaplay",
+            "anikoto",
+            "anitaku",
+            "anitaku-1",
+            "anitaku-2",
+            "anidb",
+            "suzu",
+            "anineko",
+            "mkissa",
+            "animekai",
+            "aniko-sc",
+            "miruro",
+            "anikage",
+            "animevilla",
+            "animevilla-if",
+            "vidhawk",
+            "flix",
         )
 
         /**
          * Order for the Settings servers list — one row per provider (Sub/Dub chosen at playback).
          * Saved priority may contain legacy `-dub` ids; they collapse to the base id for display.
+         * Remaining or unsorted servers follow [DEFAULT_STREAM_SOURCE_ORDER].
          */
         fun sortServersForSettingsDisplay(
             servers: List<ServerInfo>,
@@ -67,13 +106,14 @@ class ServerRepository(
             if (servers.isEmpty()) return emptyList()
             val collapsedPriority = savedPriority.collapseToBaseServerPriority()
             val serverIds = servers.map { it.id }.toSet()
+            val defaultOrderMap = DEFAULT_STREAM_SOURCE_ORDER.withIndex().associate { it.value.lowercase() to it.index }
             val order = if (collapsedPriority.isEmpty()) {
-                servers.map { it.id }
+                servers.map { it.id }.sortedBy { defaultOrderMap[it.lowercase()] ?: Int.MAX_VALUE }
             } else {
                 val result = collapsedPriority.filter { it in serverIds }.toMutableList()
-                for (id in servers.map { it.id }) {
-                    if (id !in result) result.add(id)
-                }
+                val remaining = servers.map { it.id }.filter { it !in result }
+                    .sortedBy { defaultOrderMap[it.lowercase()] ?: Int.MAX_VALUE }
+                result.addAll(remaining)
                 result
             }
             val orderIndex = order.withIndex().associate { it.value to it.index }
@@ -88,6 +128,9 @@ class ServerRepository(
 
     private val _servers = MutableStateFlow<List<ServerInfo>>(emptyList())
     val servers: StateFlow<List<ServerInfo>> = _servers.asStateFlow()
+
+    private val _serverHealth = MutableStateFlow<Map<String, StreamingServerStatusItem>>(emptyMap())
+    val serverHealth: StateFlow<Map<String, StreamingServerStatusItem>> = _serverHealth.asStateFlow()
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -121,6 +164,7 @@ class ServerRepository(
         scope.launch {
             loadCachedServers()
             fetchServers()
+            fetchServerHealth()
         }
         scope.launch {
             extensionManager.installed.collect { publishServers() }
@@ -197,7 +241,26 @@ class ServerRepository(
         } else {
             orderSelectableServerIds(catalog, _userPriority.value, DEFAULT_STREAM_SOURCE_ORDER)
         }
-        return ordered.filterNot { hidden.hidesServer(it) }
+        val visible = ordered.filterNot { hidden.hidesServer(it) }
+        val health = _serverHealth.value
+        if (health.isEmpty()) return visible
+
+        // Dynamic server health prioritization:
+        // Rank 0: Up and verified working
+        // Rank 1: Unknown or recovering
+        // Rank 2: Confirmed dead with high fail streak (> 3 sweeps)
+        return visible.sortedWith(
+            compareBy { id ->
+                val base = id.removeSuffix("-dub").removeSuffix(":dub").lowercase()
+                val item = health[base]
+                when {
+                    item == null -> 1
+                    item.isUp -> 0
+                    item.failStreak > 3 -> 2
+                    else -> 1
+                }
+            },
+        )
     }
 
     suspend fun setUserPriority(priority: List<String>) {
@@ -223,7 +286,26 @@ class ServerRepository(
     fun getSelectableServerInfo(id: String): ServerInfo? =
         _servers.value.expandForSelection().find { it.id.equals(id, ignoreCase = true) }
 
-    suspend fun refreshServers(): Boolean = fetchServers()
+    suspend fun refreshServers(): Boolean {
+        val ok = fetchServers()
+        fetchServerHealth()
+        return ok
+    }
+
+    suspend fun fetchServerHealth(): Boolean {
+        return try {
+            val response = httpClient.get("${AppComponent.ANISURGE_API_URL}/v1/status/servers")
+            if (response.status.isSuccess()) {
+                val data = response.body<StreamingStatusResponse>()
+                if (data.servers.isNotEmpty()) {
+                    _serverHealth.value = data.servers.associateBy { it.serverId.lowercase() }
+                    true
+                } else false
+            } else false
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     private suspend fun fetchServers(): Boolean {
         if (_isLoading.value) return false
@@ -293,6 +375,7 @@ class ServerRepository(
             while (isActive) {
                 delay(REFRESH_INTERVAL_MS)
                 fetchServers()
+                fetchServerHealth()
             }
         }
     }

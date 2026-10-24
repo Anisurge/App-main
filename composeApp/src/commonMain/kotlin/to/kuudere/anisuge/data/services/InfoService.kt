@@ -288,7 +288,7 @@ class InfoService(
         }
 
         return try {
-            kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+            kotlinx.coroutines.withTimeoutOrNull(5_500L) {
                 val response = httpClient.get(AppComponent.STREAMING_URL) {
                     parameter("action", "batch_scrape")
                     parameter("anilistId", anilistId)

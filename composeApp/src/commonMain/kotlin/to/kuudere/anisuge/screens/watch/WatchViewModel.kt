@@ -23,6 +23,7 @@ import com.r3ap3redit.anisurgex.data.models.EpisodeItem
 import com.r3ap3redit.anisurgex.data.models.resolvedTitleOrNull
 import com.r3ap3redit.anisurgex.data.models.AUTO_SERVER_ID
 import com.r3ap3redit.anisurgex.data.models.AUTO_SERVER_INFO
+import com.r3ap3redit.anisurgex.data.models.BUILTIN_DEFAULT_STREAM_SOURCE_ID
 import com.r3ap3redit.anisurgex.data.models.ServerInfo
 import com.r3ap3redit.anisurgex.data.models.isAutoServer
 import com.r3ap3redit.anisurgex.data.models.StreamingData
@@ -1232,7 +1233,7 @@ class WatchViewModel(
                 }
             }
             return priority.firstOrNull { !it.isAutoServer() }
-                ?: if (state.includeHentai && state.isAdultContent) "hanime" else "flix"
+                ?: if (state.includeHentai && state.isAdultContent) "hanime" else BUILTIN_DEFAULT_STREAM_SOURCE_ID
         }
 
         if (reqServer != null) {
@@ -2151,7 +2152,7 @@ class WatchViewModel(
                                 // client timeout — cap each probe at 10 s. A timeout never
                                 // hides the server (only an empty scrape response does).
                                 var probeTimedOut = false
-                                val resp = withTimeoutOrNull(10_000L) {
+                                val resp = withTimeoutOrNull(4_500L) {
                                     infoService.getVideoStream(anilistId, episodeNumber, server)
                                 } ?: run {
                                     probeTimedOut = true

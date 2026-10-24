@@ -14,7 +14,7 @@ internal suspend fun firstAvailableServerBase(
 ): String? = coroutineScope {
     if (bases.isEmpty()) return@coroutineScope null
     val results = Channel<Pair<String, Boolean>>(Channel.UNLIMITED)
-    val semaphore = Semaphore(8)
+    val semaphore = Semaphore(12)
     val jobs = bases.map { base ->
         launch(Dispatchers.IO) {
             val available = semaphore.withPermit {
