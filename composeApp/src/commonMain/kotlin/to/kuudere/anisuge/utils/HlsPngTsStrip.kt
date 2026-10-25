@@ -338,19 +338,11 @@ object HlsPngTsStrip {
     }
 
     /**
-     * Parse a master HLS playlist (the top-level .m3u8 that lists variant playlists)
-     * and extract quality labels + URLs. E.g. lines like:
-     *   #EXT-X-STREAM-INF:RESOLUTION=1920x1080,NAME="1080p"
-     *   index-f1.m3u8
-     * become: ("1080p" → "https://host/path/index-f1.m3u8")
-     * If no NAME= is present, fall back to "RESOLUTION=Heightp".
-     * Returns no entries when a variant depends on external audio in the master.
+     * Parse a master HLS playlist and extract quality labels + URLs. External-audio
+     * variants select from the original master so their audio rendition stays attached.
      */
     fun parseHlsVariantQualities(masterPlaylistBody: String, playlistBaseUrl: String): List<Pair<String, String>> {
         val lines = masterPlaylistBody.lineSequence().toList()
-        // A variant URL alone loses the master's EXT-X-MEDIA audio renditions (Flix's
-        // video.m3u8 is video-only). Keep callers on the master until quality entries
-        // can carry a filtered master with its associated audio group.
         val externalAudioGroups = lines.mapNotNull { rawLine ->
             val line = rawLine.trim()
             if (!line.startsWith("#EXT-X-MEDIA:", ignoreCase = true) ||
@@ -360,51 +352,78 @@ object HlsPngTsStrip {
             Regex("""(?:[:,])\s*GROUP-ID\s*=\s*"([^"]+)"""", RegexOption.IGNORE_CASE)
                 .find(line)?.groupValues?.get(1)
         }.toSet()
-        if (externalAudioGroups.isNotEmpty() && lines.any { rawLine ->
-                val line = rawLine.trim()
-                line.startsWith("#EXT-X-STREAM-INF:", ignoreCase = true) &&
-                    Regex("""(?:[:,])\s*AUDIO\s*=\s*"([^"]+)"""", RegexOption.IGNORE_CASE)
-                        .find(line)?.groupValues?.get(1) in externalAudioGroups
-            }
-        ) return emptyList()
+        val hasExternalAudioVariants = externalAudioGroups.isNotEmpty() && lines.any { rawLine ->
+            val line = rawLine.trim()
+            line.startsWith("#EXT-X-STREAM-INF:", ignoreCase = true) &&
+                Regex("""(?:[:,])\s*AUDIO\s*=\s*"([^"]+)"""", RegexOption.IGNORE_CASE)
+                    .find(line)?.groupValues?.get(1) in externalAudioGroups
+        }
         val result = mutableListOf<Pair<String, String>>()
-        var i = 0
-        while (i < lines.size) {
-            val line = lines[i].trim()
+        var lineIndex = 0
+        while (lineIndex < lines.size) {
+            val line = lines[lineIndex].trim()
             if (line.startsWith("#EXT-X-STREAM-INF", ignoreCase = true)) {
-                // Extract NAME="…" if present, else derive from RESOLUTION
-                val nameMatch = """NAME\s*=\s*"([^"]+)"""".toRegex(RegexOption.IGNORE_CASE).find(line)
-                // No trailing quote — RESOLUTION=1920x1080 is bare in HLS.
-                val resolutionMatch =
-                    """RESOLUTION\s*=\s*(\d+)x(\d+)""".toRegex(RegexOption.IGNORE_CASE).find(line)
-                val qualityLabel = nameMatch?.groupValues?.getOrNull(1)?.trim()
+                val nameMatch = Regex("""NAME\s*=\s*"([^"]+)"""", RegexOption.IGNORE_CASE).find(line)
+                val resolutionMatch = Regex("""RESOLUTION\s*=\s*(\d+)x(\d+)""", RegexOption.IGNORE_CASE).find(line)
+                val bandwidthMatch = Regex("""(?:AVERAGE-)?BANDWIDTH\s*=\s*(\d+)""", RegexOption.IGNORE_CASE).find(line)
+                val baseLabel = nameMatch?.groupValues?.getOrNull(1)?.trim()
                     ?: resolutionMatch?.let { "${it.groupValues[2]}p" }
-                    ?: "?"
-                // The URL is the next non-empty, non-comment line
-                if (i + 1 < lines.size) {
-                    val nextLine = lines[i + 1].trim()
-                    if (nextLine.isNotBlank() && !nextLine.startsWith("#")) {
-                        val resolved = resolvePlaylistUrl(playlistBaseUrl, nextLine)
-                        // Signed masters (…/master.m3u8?token=…) must keep their signature on
-                        // relative variant playlists; the resolver only rebuilds the path.
-                        val masterQuery = playlistBaseUrl.substringAfter('?', "")
-                        val variantUrl =
-                            if (masterQuery.isNotEmpty() && !resolved.contains('?')) {
-                                "$resolved?$masterQuery"
-                            } else {
-                                resolved
-                            }
-                        result.add(qualityLabel to variantUrl)
-                        i++ // skip the URL line too
-                    }
+                    ?: bandwidthMatch?.groupValues?.getOrNull(1)?.toLongOrNull()?.let { "${it / 1000} kbps" }
+                    ?: "Variant ${result.size + 1}"
+                val label = if (result.any { it.first.equals(baseLabel, ignoreCase = true) }) {
+                    "$baseLabel (${result.size + 1})"
+                } else baseLabel
+                var uriIndex = lineIndex + 1
+                while (uriIndex < lines.size &&
+                    (lines[uriIndex].isBlank() || lines[uriIndex].trimStart().startsWith('#'))
+                ) uriIndex++
+                if (uriIndex < lines.size) {
+                    val resolved = resolvePlaylistUrl(playlistBaseUrl, lines[uriIndex].trim())
+                    val masterQuery = playlistBaseUrl.substringAfter('?', "")
+                    val variantUrl = if (masterQuery.isNotEmpty() && !resolved.contains('?')) {
+                        "$resolved?$masterQuery"
+                    } else resolved
+                    val selectableUrl = if (hasExternalAudioVariants) {
+                        "${playlistBaseUrl.substringBefore('#')}#anisurge-hls-variant=${result.size}"
+                    } else variantUrl
+                    result += label to selectableUrl
+                    lineIndex = uriIndex
                 }
             }
-            i++
+            lineIndex++
         }
-        // Highest resolution first (1080p → 720p → …) for default quality pick.
         return result.sortedByDescending { (label, _) ->
             Regex("""(\d{3,4})""").find(label)?.groupValues?.get(1)?.toIntOrNull() ?: 0
         }
+    }
+
+    /** Filters a master to one variant while retaining its EXT-X-MEDIA audio declarations. */
+    fun selectHlsMasterVariant(body: String, playlistUrl: String): Pair<String, String>? {
+        val marker = "#anisurge-hls-variant="
+        val fragment = playlistUrl.substringAfter('#', "")
+        if (!fragment.startsWith(marker)) return null
+        val selectedIndex = fragment.removePrefix(marker).toIntOrNull() ?: return null
+        val lines = body.lineSequence().toList()
+        val entries = mutableListOf<Triple<Int, Int, Int>>()
+        var lineIndex = 0
+        while (lineIndex < lines.size) {
+            if (lines[lineIndex].trim().startsWith("#EXT-X-STREAM-INF:", ignoreCase = true)) {
+                var uriIndex = lineIndex + 1
+                while (uriIndex < lines.size &&
+                    (lines[uriIndex].isBlank() || lines[uriIndex].trimStart().startsWith('#'))
+                ) uriIndex++
+                if (uriIndex < lines.size) entries += Triple(entries.size, lineIndex, uriIndex)
+            }
+            lineIndex++
+        }
+        val selected = entries.firstOrNull { it.first == selectedIndex } ?: return null
+        val firstVariantLine = entries.firstOrNull()?.second ?: return null
+        val filtered = buildList {
+            addAll(lines.take(firstVariantLine))
+            add(lines[selected.second])
+            add(lines[selected.third])
+        }.joinToString("\n")
+        return filtered to playlistUrl.substringBefore('#')
     }
 
     private fun readUInt32Be(data: ByteArray, offset: Int): Int {

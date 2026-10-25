@@ -392,7 +392,7 @@ internal class LocalStreamProxy {
                 }
                 val rewritten = rewritePlaylist(
                     plain,
-                    resolvedUrl.ifBlank { targetUrl },
+                    if (targetUrl.substringAfter('#', "").startsWith("anisurge-hls-variant=")) targetUrl else resolvedUrl.ifBlank { targetUrl },
                     sessionId,
                     rewriteHost,
                     rewritePort,
@@ -797,22 +797,26 @@ internal class LocalStreamProxy {
         rewriteHost: String,
         rewritePort: Int,
     ): String {
+        val selection = HlsPngTsStrip.selectHlsMasterVariant(body, baseUrl)
+        val playlistBody = selection?.first ?: body
+        val playlistBaseUrl = selection?.second ?: baseUrl.substringBefore('#')
+
         // Zen/flix encrypted playlists (fetch9.flixcloud.cc): segments must stay on their image
         // extension so the CDN returns the AES ciphertext the declared EXT-X-KEY expects; its
         // .ts twin is plain MPEG-TS and decrypting it yields garbage.
-        val declaresEncryption = body.lineSequence().any {
+        val declaresEncryption = playlistBody.lineSequence().any {
             it.trimStart().startsWith("#EXT-X-KEY", ignoreCase = true)
         }
-        val rewritten = body.lineSequence().joinToString("\n") { line ->
+        val rewritten = playlistBody.lineSequence().joinToString("\n") { line ->
             val trimmed = line.trim()
             when {
                 trimmed.isEmpty() -> line
                 trimmed.startsWith("#") && trimmed.contains("URI=\"") ->
-                    rewriteUriAttribute(line, baseUrl, sessionId, rewriteHost, rewritePort, declaresEncryption)
+                    rewriteUriAttribute(line, playlistBaseUrl, sessionId, rewriteHost, rewritePort, declaresEncryption)
                 trimmed.startsWith("#") -> line
                 else -> {
                     val resolved = try {
-                        URI(baseUrl).resolve(trimmed).toString()
+                        URI(playlistBaseUrl).resolve(trimmed).toString()
                     } catch (_: Exception) {
                         trimmed
                     }
@@ -829,7 +833,7 @@ internal class LocalStreamProxy {
         }
         // Completed Mewstream episodes can omit EXT-X-ENDLIST. Without it, mpv treats
         // the playlist as live and reloads the final segment indefinitely.
-        return if (HlsPngTsStrip.isMewstreamHlsHost(baseUrl) &&
+        return if (HlsPngTsStrip.isMewstreamHlsHost(playlistBaseUrl) &&
             !rewritten.lines().any { it.trim().equals("#EXT-X-ENDLIST", ignoreCase = true) }
         ) rewritten.trimEnd() + "\n#EXT-X-ENDLIST\n" else rewritten
     }
@@ -926,7 +930,7 @@ internal class LocalStreamProxy {
     }
 
     private fun isPlaylist(url: String, contentType: String): Boolean {
-        val lowerUrl = url.substringBefore('?').lowercase()
+        val lowerUrl = url.substringBefore('#').substringBefore('?').lowercase()
         val lowerType = contentType.lowercase()
         return lowerUrl.endsWith(".m3u8") ||
             lowerType.contains("mpegurl") ||
@@ -951,7 +955,7 @@ internal class LocalStreamProxy {
     }
 
     private fun proxiedContentType(url: String, contentType: String): String {
-        val lowerUrl = url.substringBefore('?').lowercase()
+        val lowerUrl = url.substringBefore('#').substringBefore('?').lowercase()
         return when {
             HlsPngTsStrip.isLikelyObfuscatedTsSegmentUrl(url) ||
                 HlsPngTsStrip.isLookaroundSegmentHost(url) ||

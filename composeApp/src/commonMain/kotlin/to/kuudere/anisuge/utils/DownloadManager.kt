@@ -1030,7 +1030,10 @@ object DownloadManager {
                 val fetchedMaster = httpClient.get(m3u8Url) {
                     currentHeaders.forEach { (k, v) -> header(k, v) }
                 }.bodyAsText()
-                val masterPlaylist = HlsPngTsStrip.flixMaskedPlaylistToPlain(fetchedMaster) ?: fetchedMaster
+                val decodedMaster = HlsPngTsStrip.flixMaskedPlaylistToPlain(fetchedMaster) ?: fetchedMaster
+                val selectedMaster = HlsPngTsStrip.selectHlsMasterVariant(decodedMaster, m3u8Url)
+                val masterPlaylistUrl = selectedMaster?.second ?: m3u8Url.substringBefore('#')
+                val masterPlaylist = selectedMaster?.first ?: decodedMaster
 
                 val subsToDownload = mutableListOf<Pair<String, String>>()
                 updateTask(taskId) { it.copy(status = "Downloading subtitles...") }
@@ -1052,7 +1055,7 @@ object DownloadManager {
                 collectDownloadedSubtitles(
                     epDir = epDir,
                     apiSubtitleTracks = filteredSubtitleTracks,
-                    masterPlaylistUrl = m3u8Url,
+                    masterPlaylistUrl = masterPlaylistUrl,
                     masterPlaylist = masterPlaylist,
                     headers = currentHeaders,
                     out = subsToDownload,
@@ -1062,10 +1065,10 @@ object DownloadManager {
                 // 3. Download Video & Audio
 
                 val audioPlaylistUrl = parseAudioPlaylistUrl(
-                    m3u8Url, masterPlaylist,
+                    masterPlaylistUrl, masterPlaylist,
                     audioLang ?: if (preferBatchDub || legacyForRemuxGuess) "eng" else "jpn",
                 )
-                val videoPlaylistUrl = getFinalPlaylistUrl(m3u8Url, masterPlaylist)
+                val videoPlaylistUrl = getFinalPlaylistUrl(masterPlaylistUrl, masterPlaylist)
 
                 val videoPlaylistText = httpClient.get(videoPlaylistUrl) {
                     currentHeaders.forEach { (k, v) -> header(k, v) }

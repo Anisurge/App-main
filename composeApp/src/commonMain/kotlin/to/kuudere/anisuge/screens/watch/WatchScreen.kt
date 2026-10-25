@@ -5682,6 +5682,8 @@ internal fun shouldUseLocalStreamProxy(
     // Downloaded episodes are file:// or content:// — never send those through the HTTP
     // proxy (java.net.URL cannot open content://, and mpv already reads the URI directly).
     if (isLocalPlaybackUrl(url) || apiServer.equals("offline", ignoreCase = true)) return false
+    // Quality URLs backed by a filtered HLS master are virtual selectors consumed by this proxy.
+    if (url.substringAfter('#', "").startsWith("anisurge-hls-variant=")) return true
     val lower = url.substringBefore('#').lowercase()
     val path = lower.substringBefore('?')
     val host = lower.substringAfter("://", "").substringBefore('/')
