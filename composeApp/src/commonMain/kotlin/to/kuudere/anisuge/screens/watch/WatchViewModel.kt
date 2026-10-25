@@ -1690,15 +1690,16 @@ class WatchViewModel(
                     if (url != null) quality to url else null
                 }
 
-                // If the API only returned "auto" and the URL is a master .m3u8, fetch the
-                // variant playlist to expose per-resolution choices (360p/720p/1080p etc.).
-                // This covers aniko-sc/anikoto-m3 (mewstream backend) and any other aggregator
-                // that passes through a multi-rendition HLS without per-quality stream entries.
+                // A lone HLS master may still hide a per-resolution ladder. Providers label it
+                // differently ("auto", the provider name) and sign the URL with a ?token=… query,
+                // so match on the playlist path and let fetchHlsVariantQualities decide whether it
+                // is a real master (it returns nothing for a single-rendition media playlist).
                 var qualities = rawQualities
-                if (qualities.size == 1 && qualities.first().first.equals("auto", ignoreCase = true) &&
-                    qualities.first().second.endsWith(".m3u8", ignoreCase = true)
+                val soleUrl = qualities.singleOrNull()?.second
+                if (soleUrl != null && soleUrl.substringBefore('?').substringBefore('#')
+                        .endsWith(".m3u8", ignoreCase = true)
                 ) {
-                    val masterUrl = qualities.first().second
+                    val masterUrl = soleUrl
                     val masterHeaders = streamSection.streams.first().headers?.asHttpHeaderMap()
                     val variants = infoService.fetchHlsVariantQualities(masterUrl, masterHeaders)
                     if (variants.isNotEmpty()) {

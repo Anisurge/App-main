@@ -334,8 +334,17 @@ fun HomeScreen(
         }
         mutableStateOf(initial)
     }
+    // Settings/Downloads are nested tabs, so saved state may restore them after a
+    // process restart. Only bounce them away when no deep link actually asked for
+    // them — otherwise "open my downloads" links (used to get at offline media)
+    // landed on Home.
+    val requestedTab = if (startOnDownloads) AnisugTab.Downloads else {
+        AnisugTab.entries.firstOrNull { it.name.equals(startTab, ignoreCase = true) }
+    }
     LaunchedEffect(Unit) {
-        if (currentTab in setOf(AnisugTab.Settings, AnisugTab.Downloads)) currentTab = AnisugTab.Home
+        if (currentTab in setOf(AnisugTab.Settings, AnisugTab.Downloads) && currentTab != requestedTab) {
+            currentTab = AnisugTab.Home
+        }
     }
     val tabHistory = remember { NavigationHistory(AnisugTab.Home).apply { visit(currentTab) } }
     var tabHistoryVersion by remember { mutableIntStateOf(0) }

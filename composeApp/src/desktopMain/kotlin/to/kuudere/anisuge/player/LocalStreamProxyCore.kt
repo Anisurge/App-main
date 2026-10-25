@@ -525,17 +525,25 @@ internal class LocalStreamProxy {
     }
 
     private fun rewritePlaylist(body: String, baseUrl: String, sessionId: String): String {
+        // Zen/flix encrypted playlists (fetch9.flixcloud.cc): segments must stay on their image
+        // extension so the CDN returns the AES ciphertext the declared EXT-X-KEY expects; its
+        // .ts twin is plain MPEG-TS and decrypting it yields garbage.
+        val declaresEncryption = body.lineSequence().any {
+            it.trimStart().startsWith("#EXT-X-KEY", ignoreCase = true)
+        }
         val rewritten = body.lineSequence().joinToString("\n") { line ->
             val trimmed = line.trim()
             when {
                 trimmed.isEmpty() -> line
-                trimmed.startsWith("#") && trimmed.contains("URI=\"") -> rewriteUriAttribute(line, baseUrl, sessionId)
+                trimmed.startsWith("#") && trimmed.contains("URI=\"") ->
+                    rewriteUriAttribute(line, baseUrl, sessionId, declaresEncryption)
                 trimmed.startsWith("#") -> line
                 // Playlist media lines are always segments (or nested playlists).
                 else -> proxiedUrl(
                     sessionId,
                     URI(baseUrl).resolve(trimmed).toString(),
                     fromPlaylistLine = true,
+                    applyZenSegmentToTs = !declaresEncryption,
                 )
             }
         }
@@ -546,7 +554,12 @@ internal class LocalStreamProxy {
         ) rewritten.trimEnd() + "\n#EXT-X-ENDLIST\n" else rewritten
     }
 
-    private fun rewriteUriAttribute(line: String, baseUrl: String, sessionId: String): String {
+    private fun rewriteUriAttribute(
+        line: String,
+        baseUrl: String,
+        sessionId: String,
+        applyZenSegmentToTs: Boolean = true,
+    ): String {
         val marker = "URI=\""
         val start = line.indexOf(marker)
         if (start < 0) return line
@@ -558,6 +571,7 @@ internal class LocalStreamProxy {
             sessionId,
             URI(baseUrl).resolve(original).toString(),
             fromPlaylistLine = true,
+            applyZenSegmentToTs = applyZenSegmentToTs,
         )
         return line.substring(0, uriStart) + rewritten + line.substring(uriEnd)
     }
@@ -566,9 +580,11 @@ internal class LocalStreamProxy {
         sessionId: String,
         targetUrl: String,
         fromPlaylistLine: Boolean = false,
+        applyZenSegmentToTs: Boolean = true,
     ): String {
         val targetId = UUID.randomUUID().toString()
-        val upstream = HlsPngTsStrip.zenDisguisedSegmentToTs(targetUrl)
+        val upstream =
+            if (applyZenSegmentToTs) HlsPngTsStrip.zenDisguisedSegmentToTs(targetUrl) else targetUrl
         if (upstream != targetUrl) {
             println("[LocalStreamProxy] zen segment un-disguised → ${upstream.substringAfterLast('/').substringBefore('?')}")
         }

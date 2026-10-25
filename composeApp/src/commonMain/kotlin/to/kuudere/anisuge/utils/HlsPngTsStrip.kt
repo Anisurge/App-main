@@ -172,6 +172,11 @@ object HlsPngTsStrip {
      * segment as `.ts` returns the untouched MPEG-TS, so undo the disguise before fetching.
      *
      * Only `seg-*` files under `/_v7/` are touched; playlists and every other CDN are left alone.
+     *
+     * EXCEPTION — playlists that declare `#EXT-X-KEY:METHOD=AES-128` (fetch9.flixcloud.cc): there
+     * the image-typed response IS the AES ciphertext the declared key expects, while `.ts` serves
+     * plain MPEG-TS. Rewriting to `.ts` would make the player decrypt already-plain data and the
+     * stream dies at the first segment. Callers must skip this rewrite for encrypted playlists.
      */
     fun zenDisguisedSegmentToTs(url: String): String {
         val path = url.substringBefore('?').substringBefore('#')
@@ -301,7 +306,16 @@ object HlsPngTsStrip {
                 if (i + 1 < lines.size) {
                     val nextLine = lines[i + 1].trim()
                     if (nextLine.isNotBlank() && !nextLine.startsWith("#")) {
-                        val variantUrl = resolvePlaylistUrl(playlistBaseUrl, nextLine)
+                        val resolved = resolvePlaylistUrl(playlistBaseUrl, nextLine)
+                        // Signed masters (…/master.m3u8?token=…) must keep their signature on
+                        // relative variant playlists; the resolver only rebuilds the path.
+                        val masterQuery = playlistBaseUrl.substringAfter('?', "")
+                        val variantUrl =
+                            if (masterQuery.isNotEmpty() && !resolved.contains('?')) {
+                                "$resolved?$masterQuery"
+                            } else {
+                                resolved
+                            }
                         result.add(qualityLabel to variantUrl)
                         i++ // skip the URL line too
                     }

@@ -790,12 +790,18 @@ internal class LocalStreamProxy {
         rewriteHost: String,
         rewritePort: Int,
     ): String {
+        // Zen/flix encrypted playlists (fetch9.flixcloud.cc): segments must stay on their image
+        // extension so the CDN returns the AES ciphertext the declared EXT-X-KEY expects; its
+        // .ts twin is plain MPEG-TS and decrypting it yields garbage.
+        val declaresEncryption = body.lineSequence().any {
+            it.trimStart().startsWith("#EXT-X-KEY", ignoreCase = true)
+        }
         val rewritten = body.lineSequence().joinToString("\n") { line ->
             val trimmed = line.trim()
             when {
                 trimmed.isEmpty() -> line
                 trimmed.startsWith("#") && trimmed.contains("URI=\"") ->
-                    rewriteUriAttribute(line, baseUrl, sessionId, rewriteHost, rewritePort)
+                    rewriteUriAttribute(line, baseUrl, sessionId, rewriteHost, rewritePort, declaresEncryption)
                 trimmed.startsWith("#") -> line
                 else -> {
                     val resolved = try {
@@ -803,7 +809,14 @@ internal class LocalStreamProxy {
                     } catch (_: Exception) {
                         trimmed
                     }
-                    proxiedUrl(sessionId, resolved, rewriteHost, rewritePort, fromPlaylistLine = true)
+                    proxiedUrl(
+                        sessionId,
+                        resolved,
+                        rewriteHost,
+                        rewritePort,
+                        fromPlaylistLine = true,
+                        applyZenSegmentToTs = !declaresEncryption,
+                    )
                 }
             }
         }
@@ -820,6 +833,7 @@ internal class LocalStreamProxy {
         sessionId: String,
         rewriteHost: String,
         rewritePort: Int,
+        applyZenSegmentToTs: Boolean = true,
     ): String {
         val marker = "URI=\""
         val start = line.indexOf(marker)
@@ -835,9 +849,17 @@ internal class LocalStreamProxy {
                 rewriteHost,
                 rewritePort,
                 fromPlaylistLine = true,
+                applyZenSegmentToTs = applyZenSegmentToTs,
             )
         } catch (_: Exception) {
-            proxiedUrl(sessionId, original, rewriteHost, rewritePort, fromPlaylistLine = true)
+            proxiedUrl(
+                sessionId,
+                original,
+                rewriteHost,
+                rewritePort,
+                fromPlaylistLine = true,
+                applyZenSegmentToTs = applyZenSegmentToTs,
+            )
         }
         return line.substring(0, uriStart) + rewritten + line.substring(uriEnd)
     }
@@ -848,9 +870,11 @@ internal class LocalStreamProxy {
         host: String = "127.0.0.1",
         port: Int = serverPort,
         fromPlaylistLine: Boolean = false,
+        applyZenSegmentToTs: Boolean = true,
     ): String {
         val targetId = UUID.randomUUID().toString()
-        val upstream = HlsPngTsStrip.zenDisguisedSegmentToTs(targetUrl)
+        val upstream =
+            if (applyZenSegmentToTs) HlsPngTsStrip.zenDisguisedSegmentToTs(targetUrl) else targetUrl
         targets["$sessionId:$targetId"] = upstream
         return "http://$host:$port/proxy/$sessionId/$targetId" +
             proxyPathSuffix(upstream, fromPlaylistLine = fromPlaylistLine)

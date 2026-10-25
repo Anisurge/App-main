@@ -12,6 +12,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.isSuccess
 import io.ktor.http.contentType
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
@@ -43,25 +44,36 @@ class WatchlistService(
         minScore: Int? = null,
     ): WatchlistResponse? {
         val stored = sessionStore.get() ?: return null
-        val response = httpClient.get("${AnisurgeApi.v1Base}/watchlist") {
-            applyAnisurgeAuth(stored)
-            parameter("limit", limit)
-            if (offset > 0) parameter("offset", offset)
-            folder?.let { parameter("folder", it.toProjectRFolder()) }
-            q?.takeIf { it.isNotBlank() }?.let { parameter("q", it) }
-            sort?.let { parameter("sort", it) }
-            format?.let { parameter("format", it) }
-            status?.let { parameter("status", it) }
-            season?.let { parameter("season", it) }
-            year?.let { parameter("year", it) }
-            genre?.let { parameter("genre", it) }
-            tag?.let { parameter("tag", it) }
-            minScore?.let { parameter("min_score", it) }
+        return try {
+            val response = httpClient.get("${AnisurgeApi.v1Base}/watchlist") {
+                applyAnisurgeAuth(stored)
+                parameter("limit", limit)
+                if (offset > 0) parameter("offset", offset)
+                folder?.let { parameter("folder", it.toProjectRFolder()) }
+                q?.takeIf { it.isNotBlank() }?.let { parameter("q", it) }
+                sort?.let { parameter("sort", it) }
+                format?.let { parameter("format", it) }
+                status?.let { parameter("status", it) }
+                season?.let { parameter("season", it) }
+                year?.let { parameter("year", it) }
+                genre?.let { parameter("genre", it) }
+                tag?.let { parameter("tag", it) }
+                minScore?.let { parameter("min_score", it) }
+            }
+            // Callers treat null as "could not load" and show their error state.
+            // Throwing here crashed the app whenever the API answered with an error
+            // status or a non-JSON body (Cloudflare error page, 502/503/524).
+            if (!response.status.isSuccess()) {
+                println("[WatchlistService] getWatchlist failed: ${response.status.value}")
+                return null
+            }
+            response.body<WatchlistResponse>()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("[WatchlistService] getWatchlist error: ${e.message}")
+            null
         }
-        if (!response.status.isSuccess()) {
-            error("Watchlist request failed (${response.status.value})")
-        }
-        return response.body<WatchlistResponse>()
     }
 
     @Serializable
