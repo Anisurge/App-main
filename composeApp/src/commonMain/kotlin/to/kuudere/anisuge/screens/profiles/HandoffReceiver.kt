@@ -79,10 +79,19 @@ fun HandoffReceiver(
 
     LaunchedEffect(enabled) {
         if (!enabled) return@LaunchedEffect
+        var lastHeartbeatAt = 0L
         while (isActive) {
+            // Accepting a handoff requires a device heartbeat inside the server's
+            // 2-minute TTL; renew ours well before it lapses so this device stays
+            // a valid target, and poll gently — handoffs live for 5 minutes.
+            val nowMs = Clock.System.now().toEpochMilliseconds()
+            if (nowMs - lastHeartbeatAt >= 90_000) {
+                service.heartbeat()
+                lastHeartbeatAt = nowMs
+            }
             val result = service.getHandoffInbox()
             if (result.isSuccess) inbox = result.getOrDefault(emptyList())
-            delay(5_000)
+            delay(15_000)
         }
     }
 
