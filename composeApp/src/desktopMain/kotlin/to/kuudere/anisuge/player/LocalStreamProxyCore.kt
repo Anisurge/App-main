@@ -23,6 +23,11 @@ import com.r3ap3redit.anisurgex.utils.ProgressiveStreamAccel
 
 internal class LocalStreamProxy {
     private companion object {
+        init {
+            // Also cover direct IDE/test launches before the first URL connection.
+            // Packaged launches set this at JVM startup in compose.desktop.jvmArgs.
+            System.setProperty("sun.net.http.allowRestrictedHeaders", "true")
+        }
         const val DEFAULT_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     }
@@ -206,9 +211,16 @@ internal class LocalStreamProxy {
             // Sniff #EXTM3U so we rewrite segment URIs through this proxy (Referer/Origin on every hop).
             if (isPlaylist(targetUrl, contentType) || isLikelyHlsMasterUrl(targetUrl, resolvedUrl)) {
                 val body = source.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
-                if (body.trimStart().startsWith("#EXTM3U")) {
+                // flixcloud masks some playlists (audio sub-playlists always) as base64 XOR;
+                // decode to plain m3u8 before the format check and rewriting.
+                val decodedFlix = HlsPngTsStrip.flixMaskedPlaylistToPlain(body)
+                if (decodedFlix != null) {
+                    println("[LocalStreamProxy] flix masked playlist decoded bytes=${body.length} path=${targetUrl.substringBefore('?').takeLast(50)}")
+                }
+                val plain = decodedFlix ?: body
+                if (plain.trimStart().startsWith("#EXTM3U")) {
                     val baseForRewrite = resolvedUrl.ifBlank { targetUrl }
-                    val rewritten = rewritePlaylist(body, baseForRewrite, sessionId)
+                    val rewritten = rewritePlaylist(plain, baseForRewrite, sessionId)
                     val bytes = rewritten.toByteArray(StandardCharsets.UTF_8)
                     println(
                         "[LocalStreamProxy] HLS playlist rewrite ok bytes=${bytes.size} " +
@@ -221,10 +233,10 @@ internal class LocalStreamProxy {
                 }
                 println(
                     "[LocalStreamProxy] expected playlist but body not #EXTM3U " +
-                        "ct=$contentType head=${body.take(80).replace("\n", " ")}",
+                        "ct=$contentType head=${plain.take(80).replace("\n", " ")}",
                 )
                 // Not actually a playlist — fall through with raw body bytes
-                val bytes = body.toByteArray(StandardCharsets.UTF_8)
+                val bytes = plain.toByteArray(StandardCharsets.UTF_8)
                 writeHeaders(
                     output,
                     status,

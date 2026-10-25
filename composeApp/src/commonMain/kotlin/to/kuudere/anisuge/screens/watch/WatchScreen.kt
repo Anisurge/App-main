@@ -2030,7 +2030,10 @@ private fun AndroidWatchPageLayout(
                 onAudioTrackSelected = { ps?.selectedAudioTrack = it },
                 subtitleTracks = ps?.subtitleTracks ?: emptyList(),
                 selectedSubtitleTrack = ps?.selectedSubtitleTrack,
-                onSubtitleTrackSelected = { ps?.selectedSubtitleTrack = it },
+                onSubtitleTrackSelected = { id ->
+                    ps?.selectedSubtitleTrack = id
+                    viewModel.rememberSubtitleLanguage(ps?.subtitleTracks?.firstOrNull { it.first == id }?.second)
+                },
                 onSubtitleSizeSelected = { viewModel.setSubtitleSize(it) },
                 onAddExternalSubtitle = { launchSubtitlePicker() },
                 onWatchlistStatusSelected = { folder -> viewModel.updateWatchlistStatus(folder) },
@@ -5552,9 +5555,17 @@ fun WatchVideoPlayer(
                             audioTracks = playerState.audioTracks,
                             selectedAudioTrack = playerState.selectedAudioTrack,
                             onAudioTrackSelected = { playerState.selectedAudioTrack = it },
+                            currentLang = uiState.targetLang ?: if (uiState.defaultLang) "dub" else "sub",
+                            showAudioLangSelector = !isOffline && uiState.visibleServers.any {
+                                com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id)
+                            },
+                            onAudioLangSelected = { viewModel.switchAudioLang(it) },
                             subtitleTracks = playerState.subtitleTracks,
                             selectedSubtitleTrack = playerState.selectedSubtitleTrack,
-                            onSubtitleTrackSelected = { playerState.selectedSubtitleTrack = it },
+                            onSubtitleTrackSelected = { id ->
+                                playerState.selectedSubtitleTrack = id
+                                viewModel.rememberSubtitleLanguage(playerState.subtitleTracks.firstOrNull { it.first == id }?.second)
+                            },
                             onSubtitleSizeSelected = { viewModel.setSubtitleSize(it) },
                             onAddExternalSubtitle = onAddExternalSubtitle,
                             onWatchlistStatusSelected = { folder -> viewModel.updateWatchlistStatus(folder) },

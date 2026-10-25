@@ -8,14 +8,38 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
+internal val HOME_SERVER_BASES = listOf("flix", "anikoto-m3")
+
+/** Keep language variants together; preserve the remaining saved/health order. */
+internal fun homeFirstServerPriority(ids: List<String>): List<String> {
+    fun base(id: String) = id.lowercase().removeSuffix("-dub").removeSuffix(":dub")
+    return HOME_SERVER_BASES.flatMap { preferred -> ids.filter { base(it) == preferred } } +
+        ids.filter { base(it) !in HOME_SERVER_BASES }
+}
+
 internal suspend fun firstAvailableServerBase(
     bases: List<String>,
+    preferredBases: List<String> = emptyList(),
     probe: suspend (String) -> Boolean,
 ): String? = coroutineScope {
     if (bases.isEmpty()) return@coroutineScope null
+    // A race would allow a lower-priority server to beat Home before it finishes.
+    val preferred = preferredBases.filter { it in bases }.distinct()
+    for (base in preferred) {
+        val available = try {
+            probe(base)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+        if (available) return@coroutineScope base
+    }
+    val remaining = bases.filter { it !in preferred }
+    if (remaining.isEmpty()) return@coroutineScope null
     val results = Channel<Pair<String, Boolean>>(Channel.UNLIMITED)
     val semaphore = Semaphore(12)
-    val jobs = bases.map { base ->
+    val jobs = remaining.map { base ->
         launch(Dispatchers.IO) {
             val available = semaphore.withPermit {
                 try {
@@ -30,7 +54,7 @@ internal suspend fun firstAvailableServerBase(
         }
     }
     var selected: String? = null
-    for (index in bases.indices) {
+    for (index in remaining.indices) {
         val (base, available) = results.receive()
         if (available) {
             selected = base

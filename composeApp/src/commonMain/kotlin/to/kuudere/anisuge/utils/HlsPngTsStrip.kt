@@ -197,6 +197,64 @@ object HlsPngTsStrip {
         "woff", "woff2", "ttf", "otf", "eot",
     )
 
+    /**
+     * flixcloud serves some playlists (audio sub-playlists always; everything when the master
+     * token came from the /e/ embed flow) as base64 of a repeating-key-XOR mask. Their patched
+     * hls.js derives the 32-byte key from the WASM payload on the embed page — `WebAssembly`
+     * export `_c()` returns a pointer to it, and `_s()` does NOT influence it, so the key is
+     * constant. Reverse-engineered from `artplayer-new/hls.js` playlist loader + `/e/` page.
+     */
+    private val FLIX_PLAYLIST_XOR_KEY = intArrayOf(
+        0xf5, 0x3c, 0x89, 0x9a, 0x9f, 0x60, 0x20, 0x2f, 0xc4, 0x7f, 0x07, 0xbf, 0x45, 0xe1, 0xfe, 0x01,
+        0x8a, 0x66, 0x14, 0x46, 0xf8, 0xc1, 0xf3, 0x1e, 0x11, 0x41, 0xf6, 0x84, 0x19, 0x75, 0x76, 0x38,
+    )
+
+    /**
+     * If [body] is a flixcloud XOR-masked playlist (base64 that does not start with #EXTM3U),
+     * decode it to the plain playlist text; null when it is not a masked playlist or the key
+     * no longer matches (decode result is not an m3u8).
+     */
+    fun flixMaskedPlaylistToPlain(body: String): String? {
+        val trimmed = body.trim()
+        if (trimmed.startsWith("#EXTM3U", ignoreCase = true) || trimmed.length < 24) return null
+        val masked = decodeBase64(trimmed)
+        if (masked.isEmpty()) return null
+        val key = FLIX_PLAYLIST_XOR_KEY
+        for (i in masked.indices) {
+            masked[i] = (masked[i].toInt() xor key[i % key.size]).toByte()
+        }
+        val plain = masked.decodeToString()
+        return if (plain.trimStart().startsWith("#EXTM3U", ignoreCase = true)) plain else null
+    }
+
+    /** Minimal standard-alphabet base64 decoder (empty result on any invalid input). */
+    private fun decodeBase64(s: String): ByteArray {
+        val out = ByteArray(s.length / 4 * 3 + 3)
+        var buf = 0
+        var bits = 0
+        var o = 0
+        for (c in s) {
+            if (c == '=' || c == '\n' || c == '\r') continue
+            val v = when (c) {
+                in 'A'..'Z' -> c - 'A'
+                in 'a'..'z' -> c - 'a' + 26
+                in '0'..'9' -> c - '0' + 52
+                '+' -> 62
+                '/' -> 63
+                '-' -> 62
+                '_' -> 63
+                else -> return ByteArray(0)
+            }
+            buf = (buf shl 6) or v
+            bits += 6
+            if (bits >= 8) {
+                bits -= 8
+                out[o++] = ((buf shr bits) and 0xff).toByte()
+            }
+        }
+        return if (o == out.size) out else out.copyOf(o)
+    }
+
     private fun urlHost(url: String): String =
         url.substringAfter("://", "").substringBefore('/').lowercase()
 
@@ -286,9 +344,29 @@ object HlsPngTsStrip {
      *   index-f1.m3u8
      * become: ("1080p" → "https://host/path/index-f1.m3u8")
      * If no NAME= is present, fall back to "RESOLUTION=Heightp".
+     * Returns no entries when a variant depends on external audio in the master.
      */
     fun parseHlsVariantQualities(masterPlaylistBody: String, playlistBaseUrl: String): List<Pair<String, String>> {
         val lines = masterPlaylistBody.lineSequence().toList()
+        // A variant URL alone loses the master's EXT-X-MEDIA audio renditions (Flix's
+        // video.m3u8 is video-only). Keep callers on the master until quality entries
+        // can carry a filtered master with its associated audio group.
+        val externalAudioGroups = lines.mapNotNull { rawLine ->
+            val line = rawLine.trim()
+            if (!line.startsWith("#EXT-X-MEDIA:", ignoreCase = true) ||
+                !Regex("""(?:[:,])\s*TYPE\s*=\s*AUDIO\s*(?:,|$)""", RegexOption.IGNORE_CASE).containsMatchIn(line) ||
+                !Regex("""(?:[:,])\s*URI\s*=\s*"[^"]+"""", RegexOption.IGNORE_CASE).containsMatchIn(line)
+            ) return@mapNotNull null
+            Regex("""(?:[:,])\s*GROUP-ID\s*=\s*"([^"]+)"""", RegexOption.IGNORE_CASE)
+                .find(line)?.groupValues?.get(1)
+        }.toSet()
+        if (externalAudioGroups.isNotEmpty() && lines.any { rawLine ->
+                val line = rawLine.trim()
+                line.startsWith("#EXT-X-STREAM-INF:", ignoreCase = true) &&
+                    Regex("""(?:[:,])\s*AUDIO\s*=\s*"([^"]+)"""", RegexOption.IGNORE_CASE)
+                        .find(line)?.groupValues?.get(1) in externalAudioGroups
+            }
+        ) return emptyList()
         val result = mutableListOf<Pair<String, String>>()
         var i = 0
         while (i < lines.size) {

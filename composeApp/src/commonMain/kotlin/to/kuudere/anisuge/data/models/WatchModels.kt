@@ -72,6 +72,8 @@ object FlexibleSubtitleUrlSerializer : KSerializer<String> {
 data class StreamSubtitle(
     val url: String = "",
     val label: String = "",
+    val lang: String? = null,
+    @SerialName("default") val isDefault: Boolean = false,
 )
 
 @Serializable

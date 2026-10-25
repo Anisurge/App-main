@@ -211,6 +211,7 @@ actual suspend fun muxToMkv(
     remoteHlsDurationSeconds: Double?,
     onRemoteHlsProgress: ((progressTimeMs: Long, durationSeconds: Double?) -> Unit)?,
 ): Boolean = withContext(Dispatchers.IO) {
+    val proxyInputs = mutableListOf<String>()
     try {
         val ffmpegPath = findBundledFfmpeg() ?: try {
             ws.schild.jave.process.ffmpeg.DefaultFFMPEGLocator().executablePath
@@ -247,12 +248,25 @@ actual suspend fun muxToMkv(
         if (localTsVideo) {
             args.add("-f"); args.add("mpegts")
         }
-        args.add("-i"); args.add(videoPath)
+        fun exportInput(path: String): String {
+            if (!path.startsWith("http", ignoreCase = true) ||
+                !path.substringBefore('?').endsWith(".m3u8", ignoreCase = true)
+            ) return path
+            args.addAll(listOf("-allowed_extensions", "ALL"))
+            // Decode Flix's masked playlists and forward headers for every key/segment,
+            // including the separate audio input (FFmpeg input options are not global).
+            return com.r3ap3redit.anisurgex.player.StreamProxy.proxyUrl(path, inputHeaders).also {
+                proxyInputs.add(path)
+            }
+        }
+        val videoInput = exportInput(videoPath)
+        args.add("-i"); args.add(videoInput)
         if (audioPath != null) {
             if (localTsAudio) {
                 args.add("-f"); args.add("mpegts")
             }
-            args.add("-i"); args.add(audioPath)
+            val audioInput = exportInput(audioPath)
+            args.add("-i"); args.add(audioInput)
         }
         subtitles.forEach { (path, _) ->
             args.add("-i"); args.add(path)
@@ -326,6 +340,8 @@ actual suspend fun muxToMkv(
     } catch (e: Exception) {
         println("[FFmpeg] Process failed: ${e.message}")
         return@withContext false
+    } finally {
+        proxyInputs.forEach { com.r3ap3redit.anisurgex.player.StreamProxy.release(it) }
     }
 }
 

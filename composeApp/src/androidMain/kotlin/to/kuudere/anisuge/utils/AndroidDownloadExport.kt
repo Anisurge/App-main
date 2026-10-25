@@ -179,7 +179,7 @@ internal fun remuxToMkvWithRxFfmpeg(
 
     // ALWAYS mux into app cache dir — native FFmpeg has no scoped storage bypass
     val ext = if (outputPath.endsWith(".mkv", ignoreCase = true)) "mkv" else "mp4"
-    val tempFile = File(context.cacheDir, "mux_temp_${System.currentTimeMillis()}.$ext")
+    val tempFile = File(context.cacheDir, "local_mux_temp_${System.currentTimeMillis()}.$ext")
     tempFile.parentFile?.mkdirs()
     if (tempFile.exists()) tempFile.delete()
 
@@ -229,7 +229,7 @@ internal fun remuxToMkvWithRxFfmpeg(
 
     return try {
         val rc = RxFFmpegInvoke.getInstance().runCommand(cmd.toTypedArray(), null)
-        val muxOk = tempFile.exists() && tempFile.length() > 1024L
+        val muxOk = rc == 0 && tempFile.exists() && tempFile.length() > 1024L
         if (!muxOk) {
             println("[RxFFmpeg] remux failed rc=$rc inputBytes=${inputFile.length()} subs=${validSubs.size} tempBytes=${tempFile.length()}")
             tempFile.delete()
@@ -255,6 +255,7 @@ internal fun remuxToMkvWithRxFfmpeg(
 internal fun remuxRemoteHlsToMkvWithRxFfmpeg(
     playlistUrl: String,
     headers: Map<String, String>?,
+    audioPlaylistUrl: String? = null,
     subtitles: List<Pair<String, String>>,
     outputPath: String,
     durationSeconds: Double?,
@@ -275,23 +276,22 @@ internal fun remuxRemoteHlsToMkvWithRxFfmpeg(
         .orEmpty()
 
     val cmd = mutableListOf("ffmpeg", "-y")
-    if (headerText.isNotBlank()) {
-        cmd.addAll(listOf("-headers", headerText))
-    }
-    cmd.addAll(
-        listOf(
-            "-allowed_extensions",
-            "ALL",
-            "-allowed_segment_extensions",
-            "ALL",
-            "-extension_picky",
-            "0",
-            "-protocol_whitelist",
-            "file,http,https,tcp,tls,crypto",
-            "-i",
-            playlistUrl,
+    fun addHlsInput(url: String) {
+        if (headerText.isNotBlank()) {
+            cmd.addAll(listOf("-headers", headerText))
+        }
+        cmd.addAll(
+            listOf(
+                "-allowed_extensions", "ALL",
+                "-allowed_segment_extensions", "ALL",
+                "-extension_picky", "0",
+                "-protocol_whitelist", "file,http,https,tcp,tls,crypto",
+                "-i", url,
+            )
         )
-    )
+    }
+    addHlsInput(playlistUrl)
+    audioPlaylistUrl?.let(::addHlsInput)
 
     val validSubs = subtitles.mapNotNull { (path, label) ->
         val realPath = resolveContentUriToFilePath(path)
@@ -307,9 +307,9 @@ internal fun remuxRemoteHlsToMkvWithRxFfmpeg(
         cmd.addAll(listOf("-i", file.absolutePath))
     }
 
-    cmd.addAll(listOf("-map", "0:v:0", "-map", "0:a?"))
+    cmd.addAll(listOf("-map", "0:v:0", "-map", if (audioPlaylistUrl != null) "1:a:0" else "0:a?"))
     validSubs.forEachIndexed { index, _ ->
-        cmd.addAll(listOf("-map", "${index + 1}:s:0"))
+        cmd.addAll(listOf("-map", "${index + if (audioPlaylistUrl != null) 2 else 1}:s:0"))
     }
     cmd.addAll(listOf("-c", "copy", "-bsf:a", "aac_adtstoasc"))
     validSubs.forEachIndexed { index, (_, label) ->
@@ -332,7 +332,7 @@ internal fun remuxRemoteHlsToMkvWithRxFfmpeg(
             }
         } else null
         val rc = RxFFmpegInvoke.getInstance().runCommand(cmd.toTypedArray(), listener)
-        val muxOk = tempFile.exists() && tempFile.length() > 1024L
+        val muxOk = rc == 0 && tempFile.exists() && tempFile.length() > 1024L
         if (!muxOk) {
             println("[RxFFmpeg] remote HLS remux failed rc=$rc url=${playlistUrl.substringAfter("://").substringBefore('/')} tempBytes=${tempFile.length()}")
             tempFile.delete()
@@ -399,6 +399,13 @@ internal fun finalizeLocalDownload(
 
     val outFile = File(outputPath)
     outFile.parentFile?.mkdirs()
+
+    // Copying video_raw.ts alone silently loses a separately downloaded audio track.
+    if (audioPath != null) {
+        val audioFile = File(audioPath)
+        if (!audioFile.exists() || audioFile.length() == 0L) return false
+        return remuxToMkvWithRxFfmpeg(videoPath, audioPath, emptyList(), outputPath)
+    }
 
     return try {
         videoFile.copyTo(outFile, overwrite = true)

@@ -51,8 +51,35 @@ object BatchSubtitleExtract {
         return fromStreamSection(section)
     }
 
-    fun defaultUrl(subtitles: List<SubtitleData>): String? {
-        if (subtitles.isEmpty()) return null
+    fun languageCode(sub: SubtitleData): String? {
+        return sequenceOf(sub.language, sub.lang, sub.languageName, sub.title)
+            .mapNotNull { normalizeLanguage(it) }.firstOrNull()
+            ?: Regex("""[_./-]([a-z]{3})_\d+\.(?:ass|srt|vtt)""", RegexOption.IGNORE_CASE)
+                .find(sub.url.orEmpty())?.groupValues?.get(1)?.let(::normalizeLanguage)
+    }
+
+    fun normalizeLanguage(value: String?): String? {
+        val text = value?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+        val code = Regex("""\(([a-z]{2,3})\)""").find(text)?.groupValues?.get(1)
+            ?: text.substringBefore('-').substringBefore('_').substringBefore(' ').substringBefore('·')
+        val named = SubtitleTrackLabels.guessLangCode(text)
+        if (named != "und") return named
+        val known = SubtitleTrackLabels.guessLangCode(code)
+        if (known != "und") return known
+        return when (code) {
+            "pt" -> "por"; "ar" -> "ara"; "ru" -> "rus"; "it" -> "ita"
+            "pl" -> "pol"; "tr" -> "tur"; "id" -> "ind"; "vi" -> "vie"; "th" -> "tha"
+            else -> code.takeIf { it.matches(Regex("[a-z]{3}")) && it !in setOf("und", "off") }
+        }
+    }
+
+    fun defaultUrl(subtitles: List<SubtitleData>, preferredLanguage: String = "eng"): String? {
+        val usable = subtitles.filter { !it.url.isNullOrBlank() }
+        if (usable.isEmpty()) return null
+        val preferred = normalizeLanguage(preferredLanguage) ?: "eng"
+        val candidates = usable.filter { languageCode(it) == preferred }.ifEmpty {
+            usable.filter { languageCode(it) == "eng" }
+        }.ifEmpty { usable }
         fun nameOf(sub: SubtitleData) = (sub.title ?: sub.resolvedLang ?: "").trim()
         // Flix ships Signs/Songs first — that track is pure typesetting and shows as boxes
         // on mobile. Prefer full dialogue tracks (and plain SRT) over signs-only.
@@ -60,17 +87,15 @@ object BatchSubtitleExtract {
             val n = nameOf(sub).lowercase()
             val url = sub.url.orEmpty().lowercase()
             var s = 0
-            if (sub.is_default == true) s += 50
+            if (sub.is_default == true) s += 10
             if (n.contains("full")) s += 100
-            if (n.contains("english") || n == "en" || n.startsWith("en ") || n.startsWith("en-") || n.startsWith("en_")) s += 40
             if (n.contains("dialogue") || (n.contains("subtitle") && !n.contains("sign"))) s += 30
             if (url.endsWith(".srt") || url.contains(".srt?")) s += 20
             if (n.contains("sign") || n.contains("song") || n.contains("songs")) s -= 80
             if (n.contains("forced")) s -= 20
             return s
         }
-        return subtitles.maxByOrNull { score(it) }?.url
-            ?: subtitles.firstOrNull()?.url
+        return candidates.maxByOrNull { score(it) }?.url
     }
 
     fun trackUrls(
@@ -184,11 +209,12 @@ object BatchSubtitleExtract {
             else -> "ass"
         }
         return SubtitleData(
+            lang = lang,
             languageName = name,
             title = name,
             url = normalized,
             format = format,
-            is_default = name.equals("english", ignoreCase = true),
+            is_default = isDefault,
         )
     }
 

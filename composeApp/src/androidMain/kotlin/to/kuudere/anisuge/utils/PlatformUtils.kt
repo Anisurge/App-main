@@ -608,7 +608,7 @@ actual suspend fun muxToMkv(
         val tempOutputPath = tempFile.absolutePath
 
         fun urlForHlsExport(original: String): String {
-            if (!original.startsWith("http") || inputHeaders.isNullOrEmpty()) return original
+            if (!original.startsWith("http")) return original
             val proxied = StreamProxy.proxyUrl(original, inputHeaders)
             proxiedUrls.add(proxied to original)
             return proxied
@@ -622,10 +622,12 @@ actual suspend fun muxToMkv(
 
         var exportOk = false
         val masterUrl = masterPlaylistUrl?.takeIf { it.startsWith("http") }
-        if (masterUrl != null && !skipRemoteHlsExport) {
+        val separateRemoteAudio = audioPath?.takeIf { it.startsWith("http", ignoreCase = true) }
+        if (!skipRemoteHlsExport && (masterUrl != null || videoPath.startsWith("http"))) {
             exportOk = remuxRemoteHlsToMkvWithRxFfmpeg(
-                playlistUrl = masterUrl,
+                playlistUrl = urlForHlsExport(if (separateRemoteAudio != null) videoPath else masterUrl ?: videoPath),
                 headers = inputHeaders,
+                audioPlaylistUrl = separateRemoteAudio?.let(::urlForHlsExport),
                 subtitles = subtitles,
                 outputPath = tempOutputPath,
                 durationSeconds = remoteHlsDurationSeconds,
@@ -633,7 +635,7 @@ actual suspend fun muxToMkv(
             )
         }
 
-        if (masterUrl != null && !skipRemoteHlsExport) {
+        if (masterUrl != null && !skipRemoteHlsExport && separateRemoteAudio == null) {
             if (!exportOk) {
                 exportOk = exportHlsPlaylistToFile(
                     context = context,
@@ -644,7 +646,7 @@ actual suspend fun muxToMkv(
             }
         }
 
-        if (!exportOk && videoPath.startsWith("http") && !skipRemoteHlsExport) {
+        if (!exportOk && videoPath.startsWith("http") && !skipRemoteHlsExport && separateRemoteAudio == null) {
             val exportPlaylist = if (videoPath == masterUrl && proxiedUrls.isNotEmpty()) {
                 proxiedUrls.last().first
             } else {
@@ -662,9 +664,8 @@ actual suspend fun muxToMkv(
             val realVideo = resolveContentUriToFilePath(videoPath)
             val realAudio = audioPath?.let { resolveContentUriToFilePath(it) }
 
-            // Local file: just copy directly. Media3 Transformer re-demuxes via
-            // MediaCodec which is very slow for already-downloaded TS segments.
-            // The raw TS plays fine in any video player.
+            // A separate audio dump must be muxed with the video before publishing.
+            // Single-file TS downloads can still use the direct-copy fallback.
             exportOk = finalizeLocalDownload(realVideo, realAudio, tempOutputPath)
         }
 

@@ -310,7 +310,7 @@ val BUILTIN_DEFAULT_STREAM_SOURCE_ID = "hd1"
 val FALLBACK_SERVERS = listOf(
     // Fast, high-uptime native streaming servers
     ServerInfo(id = "hd1", label = "HD-1", type = "sub_dub", active = true, playerType = PlayerType.MPV),
-    ServerInfo(id = "anikoto-m3", label = "anikoto-m3", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "anikoto-m3", label = "home2", type = "sub_dub", active = true, playerType = PlayerType.MPV),
     ServerInfo(id = "moviebox-anime", label = "moviebox", type = "sub_dub", active = true, playerType = PlayerType.MPV),
     ServerInfo(id = "hd2", label = "HD-2", type = "sub_dub", active = true, playerType = PlayerType.MPV),
     ServerInfo(id = "xanime", label = "xanime", type = "sub_dub", active = true, playerType = PlayerType.MPV),
@@ -333,7 +333,7 @@ val FALLBACK_SERVERS = listOf(
     ServerInfo(id = "hdonghua", label = "hdonghua-CN", type = "sub_dub", active = true, playerType = PlayerType.MPV),
     ServerInfo(id = "donghuastream", label = "donghua-1", type = "sub_dub", active = true, playerType = PlayerType.MPV),
     // Embed / Webview fallbacks
-    ServerInfo(id = "flix-if", label = "Flix-IF", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
+    ServerInfo(id = "flix-if", label = "home-if", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
     ServerInfo(id = "megaplay", label = "Megaplay", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
     ServerInfo(id = "anikoto", label = "Aniko", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
     ServerInfo(id = "allmanga", label = "All anime", type = "sub_dub", active = true, playerType = PlayerType.MPV),
@@ -352,7 +352,7 @@ val FALLBACK_SERVERS = listOf(
     ServerInfo(id = "animevilla", label = "animevilla", type = "sub_dub", active = true, playerType = PlayerType.MPV),
     ServerInfo(id = "animevilla-if", label = "animevilla embed", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
     ServerInfo(id = "vidhawk", label = "vidhawk", type = "sub_dub", active = true, playerType = PlayerType.MPV),
-    ServerInfo(id = "flix", label = "flix", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "flix", label = "home", type = "sub_dub", active = true, playerType = PlayerType.MPV),
     // NSFW — only shown when Preferences → Include Hentai is on and the title is adult.
     ServerInfo(id = "oppai", label = "oppai-hentai", type = "sub_dub", active = true, playerType = PlayerType.MPV),
     ServerInfo(id = "hanime", label = "hanime-hentai", type = "sub", active = true, playerType = PlayerType.MPV),

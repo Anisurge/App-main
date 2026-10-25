@@ -6,6 +6,40 @@ import kotlin.test.assertTrue
 
 class HlsPngTsStripVariantTest {
     @Test
+    fun flixSeparateAudioKeepsPlaybackOnMaster() {
+        val master = """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",LANGUAGE="jpn",NAME="Native",DEFAULT=YES,AUTOSELECT=YES,URI="audio/native.m3u8?token=audio"
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",LANGUAGE="eng",NAME="English",DEFAULT=NO,AUTOSELECT=YES,URI="audio/english.m3u8?token=audio"
+            #EXT-X-STREAM-INF:BANDWIDTH=5184,RESOLUTION=1920x1080,AUDIO="audio",CODECS="avc1.64001f,mp4a.40.2"
+            video.m3u8?token=video
+        """.trimIndent()
+
+        assertTrue(
+            HlsPngTsStrip.parseHlsVariantQualities(
+                master,
+                "https://fetch9.flixcloud.cc/_v7/example/master.m3u8?token=master",
+            ).isEmpty(),
+            "Direct video variants would discard the master's separate audio tracks",
+        )
+    }
+
+    @Test
+    fun inBandAudioStillAllowsQualitySelection() {
+        val master = """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Native",DEFAULT=YES
+            #EXT-X-STREAM-INF:BANDWIDTH=1372970,RESOLUTION=1920x1080,AUDIO="audio"
+            muxed.m3u8
+        """.trimIndent()
+
+        assertEquals(
+            listOf("1080p" to "https://cdn.example/muxed.m3u8"),
+            HlsPngTsStrip.parseHlsVariantQualities(master, "https://cdn.example/master.m3u8"),
+        )
+    }
+
+    @Test
     fun masterPlaylistExpandsToResolutionLabelsHighestFirst() {
         val master = """
             #EXTM3U

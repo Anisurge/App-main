@@ -175,10 +175,25 @@ data class WatchUiState(
      */
     val visibleServers: List<ServerInfo>
         get() {
-            val real = servers
-                .filterNot { it.isAutoServer() }
-                .filterForHentaiPreference(includeHentai, isAdultContent)
+            val catalog = servers.filterNot { it.isAutoServer() }
+            // The picker should retain the regular mirrors alongside title-specific sources.
+            // For adult titles with Include Hentai enabled, put hentai sources first, then
+            // home (Flix), then the remaining catalog. Auto selection keeps its own priority.
+            val real = (if (includeHentai && isAdultContent) catalog else
+                catalog.filterNot { it.isHentaiServer() })
                 .filterForDonghua(isDonghuaContent)
+                .sortedWith(
+                    compareBy<ServerInfo>(
+                        { server ->
+                            when {
+                                includeHentai && isAdultContent && server.isHentaiServer() -> 0
+                                isDonghuaContent && server.isDonghuaServer() -> 0
+                                else -> 1
+                            }
+                        },
+                        { server -> if (server.id.equals("flix", ignoreCase = true)) 0 else 1 },
+                    ),
+                )
             return listOf(AUTO_SERVER_INFO) + real
         }
 
@@ -343,7 +358,17 @@ class WatchViewModel(
         }
         viewModelScope.launch {
             settingsStore.playerUtilitiesFlow.collect { value ->
-                _uiState.update { it.copy(playerUtilities = value) }
+                _uiState.update { state ->
+                    val languageChanged = state.playerUtilities.preferredSubtitleLanguage != value.preferredSubtitleLanguage
+                    state.copy(
+                        playerUtilities = value,
+                        currentSubtitleUrl = if (languageChanged && !state.subtitlesDisabled) {
+                            com.r3ap3redit.anisurgex.utils.BatchSubtitleExtract.defaultUrl(
+                                state.availableSubtitles, value.preferredSubtitleLanguage,
+                            )
+                        } else state.currentSubtitleUrl,
+                    )
+                }
             }
         }
         viewModelScope.launch {
@@ -684,10 +709,7 @@ class WatchViewModel(
             )
         }
 
-        val defaultSub =
-            subs.find { !it.isOnline && (it.url?.contains("subtitle.ass") == true || it.url?.contains("subtitle.vtt") == true) }
-                ?: subs.firstOrNull { !it.isOnline }
-                ?: subs.firstOrNull()
+        val defaultSubUrl = preferredSubtitleUrl(subs.toList())
 
         // Start the local file immediately. Online-caption scrape (MegaPlay) is background-only
         // and must not attach stream Referer headers to the video — that used to send
@@ -700,7 +722,7 @@ class WatchViewModel(
                 currentQuality = "Offline",
                 availableQualities = listOf("Offline" to normalizedPath),
                 availableSubtitles = subs.toList(),
-                currentSubtitleUrl = defaultSub?.url,
+                currentSubtitleUrl = defaultSubUrl,
                 currentFontsDir = dir.takeUnless { folder ->
                     folder.startsWith("content://", ignoreCase = true)
                 },
@@ -1196,6 +1218,7 @@ class WatchViewModel(
             )
             // Donghua: CN-suffixed servers first for Chinese titles, hidden otherwise.
             .filterIdsForDonghua(state.isDonghuaContent, isDonghuaId = { isDonghuaSourceId(it) })
+            .let(::homeFirstServerPriority)
     }
 
     private fun pickStreamServer(reqServer: String?, reqLang: String?): Pair<String, String> {
@@ -1815,7 +1838,7 @@ class WatchViewModel(
                     streamSection,
                     defaultQuality,
                 )
-                val selectedSubUrl = com.r3ap3redit.anisurgex.utils.BatchSubtitleExtract.defaultUrl(subtitles)
+                val selectedSubUrl = preferredSubtitleUrl(subtitles)
 
                 // Prefer Aniskip when already loaded; else MegaPlay getSources / batch intro-outro.
                 val skipIntro = currState.introSkip ?: streamSection.intro
@@ -2028,7 +2051,7 @@ class WatchViewModel(
 
         val available = mutableSetOf<String>()
         val noStream = mutableSetOf<String>()
-        firstAvailableServerBase(bases) { base ->
+        firstAvailableServerBase(bases, preferredBases = HOME_SERVER_BASES) { base ->
             if (!isCurrentStream(generation)) return@firstAvailableServerBase false
             val checkingLabel = serverRepository.getServerById(base)?.baseDisplayName
                 ?: serverRepository.getServerById(base)?.label
@@ -2428,7 +2451,7 @@ class WatchViewModel(
                 availableQualities = qualities,
                 currentQuality = defaultQuality,
                 availableSubtitles = subtitles,
-                currentSubtitleUrl = subtitles.firstOrNull()?.url,
+                currentSubtitleUrl = preferredSubtitleUrl(subtitles),
                 subtitlesDisabled = false,
                 offlinePath = null,
                 pendingExtensionStreams = null,
@@ -2503,7 +2526,7 @@ class WatchViewModel(
                         outro = curr.outroSkip,
                     ),
                     availableSubtitles = subtitles,
-                    currentSubtitleUrl = if (!it.subtitlesDisabled) subtitles.firstOrNull()?.url else null,
+                    currentSubtitleUrl = if (!it.subtitlesDisabled) preferredSubtitleUrl(subtitles) else null,
                     showSettingsOverlay = false,
                 )
             }
@@ -2517,7 +2540,7 @@ class WatchViewModel(
                 cachedStreamSection,
                 quality,
             )
-            val defaultUrl = com.r3ap3redit.anisurgex.utils.BatchSubtitleExtract.defaultUrl(subtitles)
+            val defaultUrl = preferredSubtitleUrl(subtitles)
             _uiState.update {
                 it.copy(
                     currentQuality = quality,
@@ -2590,6 +2613,11 @@ class WatchViewModel(
         }
     }
 
+    private fun preferredSubtitleUrl(subtitles: List<com.r3ap3redit.anisurgex.data.models.SubtitleData>): String? =
+        com.r3ap3redit.anisurgex.utils.BatchSubtitleExtract.defaultUrl(
+            subtitles, _uiState.value.playerUtilities.preferredSubtitleLanguage,
+        )
+
     fun setSubtitle(url: String?, subtitleLang: String? = null) {
         DebugCaptureManager.log("WatchVM", "setSubtitle url=${url?.take(60)} lang=$subtitleLang", "info")
         _uiState.update {
@@ -2601,6 +2629,20 @@ class WatchViewModel(
                 showSettingsOverlay = it.showSettingsOverlay,
             )
         }
+        if (url != null) {
+            val track = _uiState.value.availableSubtitles.firstOrNull { it.url == url }
+            val language = track?.let(com.r3ap3redit.anisurgex.utils.BatchSubtitleExtract::languageCode)
+                ?: com.r3ap3redit.anisurgex.utils.BatchSubtitleExtract.normalizeLanguage(subtitleLang)
+            rememberSubtitleLanguage(language)
+        }
+    }
+
+    fun rememberSubtitleLanguage(label: String?) {
+        val language = com.r3ap3redit.anisurgex.utils.BatchSubtitleExtract.normalizeLanguage(label) ?: return
+        val settings = _uiState.value.playerUtilities.copy(preferredSubtitleLanguage = language)
+        // Update immediately so the store collector preserves the exact track just selected.
+        _uiState.update { it.copy(playerUtilities = settings) }
+        viewModelScope.launch { settingsStore.setPlayerUtilities(settings) }
     }
 
     fun setSpeed(speed: Double) {
@@ -2940,8 +2982,12 @@ class WatchViewModel(
             .filter { it.isNotBlank() && !it.isAutoServer() }
             .filter { it !in failedAutoServersThisEpisode }
             .filter { supportsServerLang(it, lang) }
-            // Prefer mirrors the parallel probe already confirmed for this language.
-            .filter { isProbedAvailableForLang(it, lang, available) }
+            // Give Home2 its turn even if a lower-priority background probe finished first.
+            .filter {
+                isProbedAvailableForLang(it, lang, available) ||
+                    (it.removeSuffix("-dub").removeSuffix(":dub") in HOME_SERVER_BASES &&
+                        it !in state.noStreamServersThisEpisode)
+            }
             .firstOrNull()
             // If probe set is empty, still walk priority (strict lang only).
             ?: contentAwarePriority()

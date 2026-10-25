@@ -491,7 +491,9 @@ class InfoService(
                         ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
                 )
             }
-            val body = response.bodyAsText()
+            // flixcloud may serve the master XOR-masked (embed-flow tokens); decode before parsing.
+            val rawBody = response.bodyAsText()
+            val body = HlsPngTsStrip.flixMaskedPlaylistToPlain(rawBody) ?: rawBody
             if (!body.trimStart().startsWith("#EXTM3U", ignoreCase = true)) return emptyList()
             HlsPngTsStrip.parseHlsVariantQualities(body, masterUrl)
         } catch (e: Exception) {

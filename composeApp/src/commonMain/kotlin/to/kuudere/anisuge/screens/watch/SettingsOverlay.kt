@@ -118,6 +118,12 @@ fun SettingsOverlay(
     audioTracks: List<Pair<Int, String>> = emptyList(),
     selectedAudioTrack: Int? = null,
     onAudioTrackSelected: (Int) -> Unit = {},
+    /** Active sub/dub language ("sub"/"dub") — drives the Language section on the Audio page. */
+    currentLang: String = "sub",
+    /** Show the Japanese/English switch on the Audio page (dub-capable stream). */
+    showAudioLangSelector: Boolean = false,
+    /** Switch sub/dub like the episode-line pill; reloads the stream. Null hides the section. */
+    onAudioLangSelected: ((String) -> Unit)? = null,
     subtitleTracks: List<Pair<Int, String>> = emptyList(),
     selectedSubtitleTrack: Int? = null,
     onSubtitleTrackSelected: (Int?) -> Unit = {},
@@ -271,6 +277,9 @@ fun SettingsOverlay(
                                 selectedSubtitleTrack = selectedSubtitleTrack,
                                 subtitleTracks = subtitleTracks,
                                 enhancementsSupported = enhancementsSupported,
+                                currentLang = currentLang,
+                                showAudioLangSelector = showAudioLangSelector,
+                                onAudioLangSelected = onAudioLangSelected,
                                 onNavigate = { currentPage = it },
                                 onPlayExternal = onPlayExternal,
                                 onReset = {
@@ -288,6 +297,9 @@ fun SettingsOverlay(
                                 selectedSubtitleTrack = selectedSubtitleTrack,
                                 subtitleTracks = subtitleTracks,
                                 enhancementsSupported = enhancementsSupported,
+                                currentLang = currentLang,
+                                showAudioLangSelector = showAudioLangSelector,
+                                onAudioLangSelected = onAudioLangSelected,
                                 firstFocus = pageFirstFocus,
                                 onNavigate = { currentPage = it },
                                 onAutoPlayToggle = onAutoPlayToggle,
@@ -447,12 +459,48 @@ fun SettingsOverlay(
                                 backFocusRequester = headerBackFocus,
                             )
                             LazyColumn(modifier = settingsPageBody()) {
+                                // Language switch — same action as the DUB/SUB pill on the episode
+                                // line, so dual-audio streams (flix) are switchable without leaving
+                                // the player. The switch reloads the stream, hence full dismiss.
+                                if (showAudioLangSelector && onAudioLangSelected != null) {
+                                    item(key = "lang-jp") {
+                                        SubMenuItem(
+                                            title = "Japanese",
+                                            isSelected = !currentLang.equals("dub", true),
+                                            focusRequester = pageFirstFocus,
+                                            onClick = {
+                                                if (!currentLang.equals("dub", true)) {
+                                                    currentPage = SettingsMenuPage.MAIN
+                                                } else {
+                                                    onAudioLangSelected("sub")
+                                                    onDismiss()
+                                                }
+                                            },
+                                        )
+                                    }
+                                    item(key = "lang-en") {
+                                        SubMenuItem(
+                                            title = "English",
+                                            isSelected = currentLang.equals("dub", true),
+                                            onClick = {
+                                                if (currentLang.equals("dub", true)) {
+                                                    currentPage = SettingsMenuPage.MAIN
+                                                } else {
+                                                    onAudioLangSelected("dub")
+                                                    onDismiss()
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
                                 items(audioTracks) { (id, label) ->
                                     SubMenuItem(
                                         title = label,
                                         isSelected = id == selectedAudioTrack ||
                                             (selectedAudioTrack == null && id == audioTracks.firstOrNull()?.first),
-                                        focusRequester = if (id == audioTracks.firstOrNull()?.first) pageFirstFocus else null,
+                                        focusRequester = if (id == audioTracks.firstOrNull()?.first &&
+                                            !(showAudioLangSelector && onAudioLangSelected != null)
+                                        ) pageFirstFocus else null,
                                         onClick = {
                                             // Stay in settings — only change track (no full dismiss stutter).
                                             onAudioTrackSelected(id)
@@ -1468,6 +1516,9 @@ private fun MizukiDesktopSettingsMainPage(
     selectedSubtitleTrack: Int?,
     subtitleTracks: List<Pair<Int, String>>,
     enhancementsSupported: Boolean,
+    currentLang: String = "sub",
+    showAudioLangSelector: Boolean = false,
+    onAudioLangSelected: ((String) -> Unit)? = null,
     onNavigate: (SettingsMenuPage) -> Unit,
     onPlayExternal: (() -> Unit)?,
     onReset: () -> Unit,
@@ -1491,9 +1542,12 @@ private fun MizukiDesktopSettingsMainPage(
         else -> "Off"
     }
     val autoplayOn = uiState.autoPlay || uiState.autoNext || uiState.autoSkipIntro || uiState.autoSkipOutro
-    val audioLabel = audioTracks.firstOrNull { it.first == selectedAudioTrack }?.second
-        ?: audioTracks.firstOrNull()?.second
-        ?: "Default"
+    val audioLabel = when {
+        showAudioLangSelector -> if (currentLang.equals("dub", true)) "English" else "Japanese"
+        else -> audioTracks.firstOrNull { it.first == selectedAudioTrack }?.second
+            ?: audioTracks.firstOrNull()?.second
+            ?: "Default"
+    }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 10.dp)) {
         Box(Modifier.fillMaxWidth()) {
@@ -1540,7 +1594,7 @@ private fun MizukiDesktopSettingsMainPage(
                     subtitleColor = MizukiPlayerTokens.AmberSoft,
                     onClick = { onNavigate(SettingsMenuPage.QUALITY) },
                 )
-                if (audioTracks.isNotEmpty()) {
+                if (audioTracks.isNotEmpty() || (showAudioLangSelector && onAudioLangSelected != null)) {
                     SettingsMenuItem(
                         icon = { Icon(getLanguagesIcon(), null, tint = SettingsIcon, modifier = Modifier.size(17.dp)) },
                         title = "Audio",
@@ -1686,6 +1740,9 @@ private fun MizukiSettingsMainPage(
     selectedSubtitleTrack: Int?,
     subtitleTracks: List<Pair<Int, String>>,
     enhancementsSupported: Boolean,
+    currentLang: String = "sub",
+    showAudioLangSelector: Boolean = false,
+    onAudioLangSelected: ((String) -> Unit)? = null,
     firstFocus: FocusRequester,
     onNavigate: (SettingsMenuPage) -> Unit,
     onAutoPlayToggle: (Boolean) -> Unit,
@@ -1709,9 +1766,12 @@ private fun MizukiSettingsMainPage(
         else -> "Off"
     }
     val autoplayOn = uiState.autoPlay || uiState.autoNext || uiState.autoSkipIntro || uiState.autoSkipOutro
-    val audioLabel = audioTracks.firstOrNull { it.first == selectedAudioTrack }?.second
-        ?: audioTracks.firstOrNull()?.second
-        ?: "Default"
+    val audioLabel = when {
+        showAudioLangSelector -> if (currentLang.equals("dub", true)) "English" else "Japanese"
+        else -> audioTracks.firstOrNull { it.first == selectedAudioTrack }?.second
+            ?: audioTracks.firstOrNull()?.second
+            ?: "Default"
+    }
 
     Column(
         Modifier
@@ -1772,7 +1832,7 @@ private fun MizukiSettingsMainPage(
             onClick = { onNavigate(SettingsMenuPage.QUALITY) },
         )
 
-        if (audioTracks.isNotEmpty()) {
+        if (audioTracks.isNotEmpty() || (showAudioLangSelector && onAudioLangSelected != null)) {
             SettingsMenuItem(
                 icon = { Icon(getLanguagesIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
                 title = "Audio",

@@ -454,9 +454,11 @@ fun DownloadEpisodeDialog(
         val streamHeaders = selectedStream.third
         currentHeaders = streamHeaders
         try {
-            val masterContent = com.r3ap3redit.anisurgex.AppComponent.httpClient.get(m3u8Url) {
+            val fetchedMaster = com.r3ap3redit.anisurgex.AppComponent.httpClient.get(m3u8Url) {
                 streamHeaders.forEach { (k, v) -> header(k, v) }
             }.bodyAsText()
+            val masterContent = com.r3ap3redit.anisurgex.utils.HlsPngTsStrip.flixMaskedPlaylistToPlain(fetchedMaster)
+                ?: fetchedMaster
             val tracks = mutableListOf<Pair<String, String>>()
             var maxBandwidth = 0L
 
@@ -482,7 +484,8 @@ fun DownloadEpisodeDialog(
 
             if (availableAudioTracks.isNotEmpty()) {
                 if (selectedAudioLang == null || availableAudioTracks.none { it.first == selectedAudioLang }) {
-                    selectedAudioLang = availableAudioTracks.find { it.first == "jpn" || it.first == "ja" }?.first
+                    val preferredLanguages = if (selectedSubDub == "dub") setOf("eng", "en") else setOf("jpn", "ja")
+                    selectedAudioLang = availableAudioTracks.find { it.first in preferredLanguages }?.first
                         ?: availableAudioTracks.first().first
                 }
             }

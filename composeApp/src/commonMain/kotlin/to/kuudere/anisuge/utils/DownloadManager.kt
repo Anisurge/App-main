@@ -1026,9 +1026,11 @@ object DownloadManager {
                 val legacyForRemuxGuess = server.endsWith("-dub", ignoreCase = true)
                 val apiServerForRemux = if (legacyForRemuxGuess) server.dropLast(4) else server
 
-                val masterPlaylist = httpClient.get(m3u8Url) {
+                // flixcloud may serve the master XOR-masked (embed-flow tokens); decode to plain m3u8.
+                val fetchedMaster = httpClient.get(m3u8Url) {
                     currentHeaders.forEach { (k, v) -> header(k, v) }
                 }.bodyAsText()
+                val masterPlaylist = HlsPngTsStrip.flixMaskedPlaylistToPlain(fetchedMaster) ?: fetchedMaster
 
                 val subsToDownload = mutableListOf<Pair<String, String>>()
                 updateTask(taskId) { it.copy(status = "Downloading subtitles...") }
@@ -1059,16 +1061,33 @@ object DownloadManager {
 
                 // 3. Download Video & Audio
 
-                val audioPlaylistUrl = parseAudioPlaylistUrl(m3u8Url, masterPlaylist, audioLang ?: "jpn")
+                val audioPlaylistUrl = parseAudioPlaylistUrl(
+                    m3u8Url, masterPlaylist,
+                    audioLang ?: if (preferBatchDub || legacyForRemuxGuess) "eng" else "jpn",
+                )
                 val videoPlaylistUrl = getFinalPlaylistUrl(m3u8Url, masterPlaylist)
 
                 val videoPlaylistText = httpClient.get(videoPlaylistUrl) {
                     currentHeaders.forEach { (k, v) -> header(k, v) }
                 }.bodyAsText()
+                // A masked (base64 XOR) variant playlist would hide its #EXT-X-KEY/MAP tags; decode first.
+                val videoPlaylistPlain = HlsPngTsStrip.flixMaskedPlaylistToPlain(videoPlaylistText) ?: videoPlaylistText
 
-                val isEncrypted = videoPlaylistText.contains("#EXT-X-KEY") || masterPlaylist.contains("#EXT-X-KEY")
-                val fmp4LikePlaylist = videoPlaylistText.contains("#EXT-X-MAP", ignoreCase = true) ||
-                        videoPlaylistText.lines().any { line ->
+                require(videoPlaylistPlain.trimStart().startsWith("#EXTM3U")) { "Invalid video playlist" }
+                val audioPlaylistPlain = audioPlaylistUrl?.let { url ->
+                    val response = httpClient.get(url) {
+                        currentHeaders.forEach { (k, v) -> header(k, v) }
+                    }
+                    check(response.status.isSuccess()) { "Audio playlist HTTP ${response.status.value}" }
+                    val body = response.bodyAsText()
+                    (HlsPngTsStrip.flixMaskedPlaylistToPlain(body) ?: body).also {
+                        require(it.trimStart().startsWith("#EXTM3U")) { "Invalid audio playlist" }
+                    }
+                }
+                val isEncrypted = videoPlaylistPlain.contains("#EXT-X-KEY") || masterPlaylist.contains("#EXT-X-KEY") ||
+                    audioPlaylistPlain?.contains("#EXT-X-KEY") == true
+                val fmp4LikePlaylist = videoPlaylistPlain.contains("#EXT-X-MAP", ignoreCase = true) ||
+                        videoPlaylistPlain.lines().any { line ->
                             val l = line.trim()
                             l.isNotEmpty() && !l.startsWith("#") &&
                                     (l.endsWith(".m4s", ignoreCase = true) ||
@@ -1081,12 +1100,12 @@ object DownloadManager {
                         )
 
                 val videoSegments = if (isEncrypted || useHlsUrlRemux) emptyList<String>()
-                else parseSegments(videoPlaylistUrl, videoPlaylistText)
+                else parseSegments(videoPlaylistUrl, videoPlaylistPlain)
 
-                val audioSegments = if (audioPlaylistUrl != null) {
-                    parseSegments(audioPlaylistUrl, httpClient.get(audioPlaylistUrl) {
-                        currentHeaders.forEach { (k, v) -> header(k, v) }
-                    }.bodyAsText())
+                val audioSegments = if (audioPlaylistUrl != null && audioPlaylistPlain != null) {
+                    parseSegments(audioPlaylistUrl, audioPlaylistPlain).also {
+                        require(it.isNotEmpty()) { "Audio playlist has no segments" }
+                    }
                 } else emptyList()
 
                 if (videoSegments.isEmpty() && !isEncrypted && !useHlsUrlRemux) {
@@ -1224,7 +1243,7 @@ object DownloadManager {
                         rawAudioPath
                     } else null
                 val remoteHlsDurationSeconds = if (remoteHlsExport) {
-                    playlistDurationSeconds(videoPlaylistText).takeIf { it > 0.0 }
+                    playlistDurationSeconds(videoPlaylistPlain).takeIf { it > 0.0 }
                 } else null
 
                 val preferLocalTsRemux = HlsPngTsStrip.prefersLocalSegmentMux(

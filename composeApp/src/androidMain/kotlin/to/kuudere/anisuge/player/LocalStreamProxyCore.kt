@@ -374,17 +374,24 @@ internal class LocalStreamProxy {
             // Anikage HLS masters are often `…/index.txt` + text/plain — detect by URL and #EXTM3U sniff.
             if (isPlaylist(targetUrl, contentType) || isLikelyHlsMasterUrl(targetUrl, resolvedUrl)) {
                 val body = source.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+                // flixcloud masks some playlists (audio sub-playlists always) as base64 XOR;
+                // decode to plain m3u8 before the format check and rewriting.
+                val decodedFlix = HlsPngTsStrip.flixMaskedPlaylistToPlain(body)
+                if (decodedFlix != null) {
+                    println("[LocalStreamProxy] flix masked playlist decoded bytes=${body.length} path=${targetUrl.substringBefore('?').takeLast(50)}")
+                }
+                val plain = decodedFlix ?: body
                 // Some providers (e.g. flix when IP token mismatch) return 200 + HTML error page for .m3u8 URL.
                 // Detect and forward error instead of rewriting garbage (which can throw in URI.resolve).
-                if (!body.trimStart().startsWith("#EXTM3U", ignoreCase = true)) {
-                    val bytes = body.toByteArray(StandardCharsets.UTF_8)
+                if (!plain.trimStart().startsWith("#EXTM3U", ignoreCase = true)) {
+                    val bytes = plain.toByteArray(StandardCharsets.UTF_8)
                     writeHeaders(output, 502, "Bad Gateway", contentType.ifBlank { "text/plain" }, bytes.size.toLong())
                     output.write(bytes)
                     output.flush()
                     return
                 }
                 val rewritten = rewritePlaylist(
-                    body,
+                    plain,
                     resolvedUrl.ifBlank { targetUrl },
                     sessionId,
                     rewriteHost,

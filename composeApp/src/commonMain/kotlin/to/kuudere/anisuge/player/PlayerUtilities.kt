@@ -22,8 +22,10 @@ data class PlayerUtilitySettings(
     val subtitleMaxWidthPercent: Int = 100,
     val subtitleBackgroundMode: String = SUBTITLE_BACKGROUND_OUTLINE,
     val subtitleShadow: String = SUBTITLE_SHADOW_OFF,
+    val preferredSubtitleLanguage: String = "eng",
 ) {
     fun sanitized(): PlayerUtilitySettings = copy(
+        preferredSubtitleLanguage = preferredSubtitleLanguage.trim().lowercase().takeIf { it.isNotEmpty() } ?: "eng",
         subtitleDelaySeconds = subtitleDelaySeconds.coerceIn(-30.0, 30.0),
         audioDelaySeconds = audioDelaySeconds.coerceIn(-30.0, 30.0),
         doubleTapSeekSeconds = doubleTapSeekSeconds.takeIf { it in seekDurations } ?: 10,
@@ -159,6 +161,7 @@ fun PlayerUtilitySettings.mpvProperties(defaultBufferMb: Int): Map<String, Strin
         "#${opacityHex(shadowOpacity)}${safe.subtitleBackgroundColor.removePrefix("#")}"
     val horizontalMargin = ((100 - safe.subtitleMaxWidthPercent) * 1280 / 200)
     return linkedMapOf(
+        "slang" to listOf(safe.preferredSubtitleLanguage, "eng").distinct().joinToString(","),
         "sub-delay" to safe.subtitleDelaySeconds.toString(),
         "audio-delay" to safe.audioDelaySeconds.toString(),
         "sub-font" to safe.subtitleFont,

@@ -1003,10 +1003,13 @@ actual fun VideoPlayerSurface(
                                     applyMpvHwdec(state.config.hwdec)
                                     snapshotMpvDiagnostics(state)
                                 }
-                                // Late track discovery only — 2 light retries, never cycle tracks.
+                                // Late track discovery only — bounded retries, never cycle tracks.
+                                // flix/zzen HLS opens the separate audio rendition late (extra
+                                // masked-playlist fetch + key round-trip through the proxy), so
+                                // audio tracks can appear several seconds after FILE_LOADED.
                                 if (eid == MPVLib.MPV_EVENT_FILE_LOADED) {
-                                    repeat(2) { attempt ->
-                                        delay(900L * (attempt + 1))
+                                    repeat(10) { attempt ->
+                                        delay(1000L)
                                         if (!isActive) return@launch
                                         applyMpvAudioOutput(state)
                                         val aid = ensureMpvAudioTrackSelected(state)

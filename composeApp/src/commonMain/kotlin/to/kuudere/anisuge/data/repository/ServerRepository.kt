@@ -52,8 +52,9 @@ class ServerRepository(
         /** Default stream `source` order when the user has not saved a custom priority.
          *  Fast, high-uptime native servers are placed first for immediate playback. */
         val DEFAULT_STREAM_SOURCE_ORDER = listOf(
-            "hd1",
+            "flix",
             "anikoto-m3",
+            "hd1",
             "moviebox-anime",
             "hd2",
             "xanime",
@@ -91,7 +92,6 @@ class ServerRepository(
             "animevilla",
             "animevilla-if",
             "vidhawk",
-            "flix",
         )
 
         /**
@@ -178,7 +178,13 @@ class ServerRepository(
             .filter { it.active }
             .associateBy { it.id.lowercase() }
         val mergedApiServers = apiServers.map { server ->
-            val apiLabel = server.label.ifBlank { localByLowerId[server.id.lowercase()]?.label } ?: server.label
+            // Keep the app's Home names even while the catalog/cache uses the old Flix labels.
+            val apiLabel = when (server.id.lowercase()) {
+                "flix" -> "home"
+                "flix-if" -> "home-if"
+                "anikoto-m3" -> "home2"
+                else -> server.label.ifBlank { localByLowerId[server.id.lowercase()]?.label } ?: server.label
+            }
             val label = overrides[server.id] ?: apiLabel
             val idLower = server.id.lowercase()
             // Hard rules: native `flix` is always MPV (m3u8); `flix-if` is always WebView (iframe).
