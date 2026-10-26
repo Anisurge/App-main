@@ -970,6 +970,24 @@ object DownloadManager {
                     }
                 }
 
+                // Flix's watch flow supplies these headers, but downloads can also start from
+                // prefetched streams (or a saved download task) where that header map is empty.
+                // The Flix CDN returns 403 for playlists, AES keys, and segments without its
+                // site Referer. Detect by both server id and URL because the UI label is “home”.
+                val isFlixDownload = server.contains("flix", ignoreCase = true) ||
+                    m3u8Url.contains("flixcloud", ignoreCase = true) ||
+                    m3u8Url.contains("rundowncdn", ignoreCase = true) ||
+                    m3u8Url.contains("slopnet", ignoreCase = true)
+                if (isFlixDownload) {
+                    currentHeaders["Referer"] = "https://flixcloud.cc/"
+                    currentHeaders["Origin"] = "https://flixcloud.cc"
+                    currentHeaders.putIfAbsent(
+                        "User-Agent",
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+                            "(KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
+                    )
+                }
+
                 assertTaskActive(taskId)
                 waitWhilePaused(taskId)
 

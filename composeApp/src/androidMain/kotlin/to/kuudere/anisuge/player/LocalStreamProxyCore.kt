@@ -20,6 +20,7 @@ import java.util.concurrent.Future
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlinx.coroutines.runBlocking
 import com.r3ap3redit.anisurgex.utils.HlsPngTsStrip
 import com.r3ap3redit.anisurgex.utils.ProgressiveStreamAccel
 
@@ -35,6 +36,7 @@ internal class LocalStreamProxy {
     private val sessions = ConcurrentHashMap<String, Session>()
     private val urls = ConcurrentHashMap<String, String>()
     private val targets = ConcurrentHashMap<String, String>()
+    private val segmentBuffer = HlsSegmentBuffer()
     private val pendingReleases = ConcurrentHashMap<String, ScheduledFuture<*>>()
 
     @Volatile
@@ -93,6 +95,7 @@ internal class LocalStreamProxy {
             pendingReleases.remove(url)
             urls.remove(url)?.let { sessionId ->
                 sessions.remove(sessionId)
+                segmentBuffer.release(sessionId)
                 targets.keys.removeAll { it.startsWith("$sessionId:") }
             }
         }, RELEASE_GRACE_SECONDS, TimeUnit.SECONDS)
@@ -305,6 +308,8 @@ internal class LocalStreamProxy {
         if (ProgressiveStreamAccel.shouldAccelerate(targetUrl)) {
             if (proxyAcceleratedRange(output, targetUrl, session, range)) return
         }
+
+        if (serveBufferedSegment(output, targetUrl, sessionId, session, range)) return
 
         val connection = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -529,6 +534,51 @@ internal class LocalStreamProxy {
         } finally {
             connection.disconnect()
         }
+    }
+
+    /** Fetch the requested segment and four successors concurrently, retaining headers and AES bytes. */
+    private fun serveBufferedSegment(
+        output: BufferedOutputStream,
+        targetUrl: String,
+        sessionId: String,
+        session: Session,
+        range: String?,
+    ): Boolean {
+        val segment = runBlocking {
+            segmentBuffer.read(sessionId, targetUrl) { url, encrypted ->
+                val upstream = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 6_000
+                    readTimeout = 8_000
+                    instanceFollowRedirects = true
+                    applySessionHeaders(session)
+                }
+                try {
+                    // Always fetch whole segments; fake-image CDNs do not reliably honor Range.
+                    if (upstream.responseCode != 200 ||
+                        upstream.contentLengthLong > com.r3ap3redit.anisurgex.utils.CappedByteRead.MAX_PROXY_SEGMENT_BYTES
+                    ) return@read null
+                    val raw = upstream.inputStream.use {
+                        readBytesCapped(it, com.r3ap3redit.anisurgex.utils.CappedByteRead.MAX_PROXY_SEGMENT_BYTES + 1)
+                    }
+                    if (raw.isEmpty() ||
+                        raw.size > com.r3ap3redit.anisurgex.utils.CappedByteRead.MAX_PROXY_SEGMENT_BYTES
+                    ) return@read null
+                    val resolved = upstream.url.toString()
+                    val disguised = HlsPngTsStrip.isDisguisedTsCdnHost(url) ||
+                        HlsPngTsStrip.isDisguisedTsCdnHost(resolved)
+                    val payload = if (!encrypted && disguised) HlsPngTsStrip.stripPngTsWrapper(raw) else raw
+                    HlsSegmentBuffer.Segment(payload, proxiedContentType(resolved, upstream.contentType.orEmpty()))
+                } finally {
+                    upstream.disconnect()
+                }
+            }
+        } ?: return false
+        val slice = sliceForClientRange(segment.bytes, range)
+        val headers = buildSegmentResponseHeaders(200, range, segment.bytes.size, "bytes")
+        writeHeaders(output, headers.status, headers.message, segment.contentType, slice.size.toLong(), headers.extra)
+        output.write(slice)
+        output.flush()
+        return true
     }
 
     private data class ProbeResult(val totalSize: Long, val contentType: String)
@@ -806,6 +856,20 @@ internal class LocalStreamProxy {
         // .ts twin is plain MPEG-TS and decrypting it yields garbage.
         val declaresEncryption = playlistBody.lineSequence().any {
             it.trimStart().startsWith("#EXT-X-KEY", ignoreCase = true)
+        }
+        // Byte-range/fMP4 and subtitle playlists retain the original streaming path.
+        // Register only media playlists, so loading a master never fetches every quality.
+        val mediaLines = playlistBody.lines().map { it.trim() }
+        if (mediaLines.any { it.startsWith("#EXTINF:") } &&
+            mediaLines.none { it.startsWith("#EXT-X-BYTERANGE") || it.startsWith("#EXT-X-MAP") }
+        ) {
+            val segmentUrls = mediaLines.filter { it.isNotEmpty() && !it.startsWith("#") }.map { line ->
+                val resolved = URI(playlistBaseUrl).resolve(line).toString()
+                if (declaresEncryption) resolved else HlsPngTsStrip.zenDisguisedSegmentToTs(resolved)
+            }
+            if (segmentUrls.none { it.substringBefore('?').endsWith(".vtt", ignoreCase = true) }) {
+                segmentBuffer.register(sessionId, playlistBaseUrl, segmentUrls, declaresEncryption)
+            }
         }
         val rewritten = playlistBody.lineSequence().joinToString("\n") { line ->
             val trimmed = line.trim()

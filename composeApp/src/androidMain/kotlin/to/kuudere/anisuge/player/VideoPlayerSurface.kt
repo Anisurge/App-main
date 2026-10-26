@@ -732,11 +732,11 @@ actual fun VideoPlayerSurface(
         // Cache: start reasonably quick, keep more ahead for mewstream/PNG-TS proxy streams
         // (small readahead caused micro-stalls every few seconds on anikoto-m3).
         val proxiedHls = resolvedUrl.contains("127.0.0.1") || resolvedUrl.contains("/proxy/")
-        MPVLib.setOptionString("cache", "yes")
-        MPVLib.setOptionString("cache-secs", if (proxiedHls) "180" else "120")
-        MPVLib.setOptionString("demuxer-readahead-secs", if (proxiedHls) "12" else "5")
-        MPVLib.setOptionString("demuxer-max-bytes", if (proxiedHls) "96M" else "64M")
-        MPVLib.setOptionString("demuxer-max-back-bytes", "48M")
+        applyMpvRuntimeString("cache", "yes")
+        applyMpvRuntimeString("cache-secs", if (proxiedHls) "180" else "120")
+        applyMpvRuntimeString("demuxer-readahead-secs", if (proxiedHls) "30" else "5")
+        applyMpvRuntimeString("demuxer-max-bytes", if (proxiedHls) "96M" else "64M")
+        applyMpvRuntimeString("demuxer-max-back-bytes", "48M")
 
         // Allow mpv to drop frames at the output level when the GPU/decoder cannot keep
         // up, preventing video freezing while audio continues. "vo" drops rendered frames
@@ -786,7 +786,11 @@ actual fun VideoPlayerSurface(
                         "reconnect_delay_max=1,rw_timeout=6000000,timeout=6000000"
             )
         }
-        MPVLib.setOptionString("cache-pause", "no")           // Never stall on micro-gaps
+        // Refill a useful cushion on underflow instead of resuming after a single packet.
+        // Apply as runtime properties too: Android reuses the already initialized splash core.
+        applyMpvRuntimeString("cache-pause", if (proxiedHls) "yes" else "no")
+        applyMpvRuntimeString("cache-pause-wait", if (proxiedHls) "3" else "1")
+        applyMpvRuntimeString("cache-pause-initial", if (proxiedHls) "yes" else "no")
         MPVLib.setOptionString("vd-lavc-fast", "yes")         // Skip unnecessary decode precision
 
 

@@ -382,11 +382,12 @@ internal class MpvPlayer(
         // Always keep last frame visible to prevent white flash during navigation
         mpv.mpv_set_option_string(handle, "keep-open", "yes")
 
-        // Cache: start fast, buffer in background
+        // Match Android: proxied HLS keeps several segments ahead of playback.
+        val proxiedHls = url.contains("127.0.0.1") || url.contains("/proxy/")
         mpv.mpv_set_option_string(handle, "cache", "yes")
-        mpv.mpv_set_option_string(handle, "cache-secs", "60")            // 1min buffer is plenty
-        mpv.mpv_set_option_string(handle, "demuxer-readahead-secs", "5") // Fast start
-        mpv.mpv_set_option_string(handle, "demuxer-max-bytes", "50M")    // Low RAM & fast pipeline
+        mpv.mpv_set_option_string(handle, "cache-secs", if (proxiedHls) "180" else "60")
+        mpv.mpv_set_option_string(handle, "demuxer-readahead-secs", if (proxiedHls) "30" else "5")
+        mpv.mpv_set_option_string(handle, "demuxer-max-bytes", if (proxiedHls) "96M" else "50M")
         mpv.mpv_set_option_string(handle, "demuxer-max-back-bytes", "25M")
 
         // Network optimizations for HTTP/HLS streaming
@@ -432,7 +433,9 @@ internal class MpvPlayer(
                         "reconnect_delay_max=1,rw_timeout=6000000,timeout=6000000"
             )
         }
-        mpv.mpv_set_option_string(handle, "cache-pause", "no") // Don't pause on small cache gaps
+        mpv.mpv_set_option_string(handle, "cache-pause", if (proxiedHls) "yes" else "no")
+        mpv.mpv_set_option_string(handle, "cache-pause-wait", if (proxiedHls) "3" else "1")
+        mpv.mpv_set_option_string(handle, "cache-pause-initial", if (proxiedHls) "yes" else "no")
         mpv.mpv_set_option_string(handle, "vd-lavc-fast", "yes") // Fast decoding bits
         mpv.mpv_set_option_string(handle, "vd-lavc-skipframedrop", "nonref")
 
