@@ -39,6 +39,7 @@ import com.r3ap3redit.anisurgex.data.models.BatchScrapeResponse
 import com.r3ap3redit.anisurgex.data.models.expandForSelection
 import com.r3ap3redit.anisurgex.data.models.excludingHidden
 import com.r3ap3redit.anisurgex.data.models.hidesServer
+import com.r3ap3redit.anisurgex.data.models.orderSelectableServerIds
 import com.r3ap3redit.anisurgex.data.repository.ServerRepository
 import com.r3ap3redit.anisurgex.data.services.InfoService
 import com.r3ap3redit.anisurgex.data.services.StorageService
@@ -204,9 +205,17 @@ fun DownloadEpisodeDialog(
 
     val catalogServers = serverRepository.servers.collectAsState()
     val hiddenServerIds = serverRepository.hiddenServerIds.collectAsState()
-    val allSelectableServers = remember(catalogServers.value, hiddenServerIds.value) {
-        catalogServers.value
+    val serverPriority = serverRepository.userPriority.collectAsState()
+    val allSelectableServers = remember(catalogServers.value, hiddenServerIds.value, serverPriority.value) {
+        val catalog = catalogServers.value
+        val orderedIds = orderSelectableServerIds(
+            catalog = catalog,
+            savedPriority = serverPriority.value,
+            defaultBaseOrder = ServerRepository.DEFAULT_STREAM_SOURCE_ORDER,
+        )
+        catalog
             .expandForSelection()
+            .sortedBy { server -> orderedIds.indexOf(server.id).let { if (it < 0) Int.MAX_VALUE else it } }
             .excludingHidden(hiddenServerIds.value)
             .filterNot { it.id.equals("animepahe", ignoreCase = true) }
             .filterNot { it.playerType == PlayerType.WEBVIEW }

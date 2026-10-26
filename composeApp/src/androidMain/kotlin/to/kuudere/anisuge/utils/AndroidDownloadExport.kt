@@ -283,8 +283,9 @@ internal fun remuxRemoteHlsToMkvWithRxFfmpeg(
         cmd.addAll(
             listOf(
                 "-allowed_extensions", "ALL",
-                "-allowed_segment_extensions", "ALL",
-                "-extension_picky", "0",
+                // RxFFmpeg 4.9.0 only supports allowed_extensions. Newer FFmpeg's
+                // allowed_segment_extensions / extension_picky options abort this command
+                // before any encrypted video or alternate audio can be downloaded.
                 "-protocol_whitelist", "file,http,https,tcp,tls,crypto",
                 "-i", url,
             )
