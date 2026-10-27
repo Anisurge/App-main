@@ -593,8 +593,9 @@ actual suspend fun muxToMkv(
     inputHeaders: Map<String, String>?,
     masterPlaylistUrl: String?,
     preferLocalTsRemux: Boolean,
-    remoteHlsDurationSeconds: Double?,
-    onRemoteHlsProgress: ((progressTimeMs: Long, durationSeconds: Double?) -> Unit)?,
+    remoteHlsVideoSegmentCount: Int?,
+    remoteHlsAudioSegmentCount: Int?,
+    onRemoteHlsSegmentProgress: ((completedSegments: Int, totalSegments: Int) -> Unit)?,
 ): Boolean = withContext(Dispatchers.IO) {
     val proxiedUrls = mutableListOf<Pair<String, String>>() // proxied -> original (for release)
     val context = androidAppContext
@@ -607,9 +608,18 @@ actual suspend fun muxToMkv(
         tempFile.parentFile?.mkdirs()
         val tempOutputPath = tempFile.absolutePath
 
-        fun urlForHlsExport(original: String): String {
+        val totalRemoteSegments = (remoteHlsVideoSegmentCount ?: 0) + (remoteHlsAudioSegmentCount ?: 0)
+        val completedRemoteSegments = java.util.concurrent.atomic.AtomicInteger()
+
+        fun urlForHlsExport(original: String, expectedSegments: Int = 0): String {
             if (!original.startsWith("http")) return original
-            val proxied = StreamProxy.proxyUrl(original, inputHeaders)
+            val onSegmentFetched: (() -> Unit)? = if (expectedSegments > 0 && totalRemoteSegments > 0) {
+                {
+                    val completed = completedRemoteSegments.incrementAndGet().coerceAtMost(totalRemoteSegments)
+                    onRemoteHlsSegmentProgress?.invoke(completed, totalRemoteSegments)
+                }
+            } else null
+            val proxied = StreamProxy.proxyUrl(original, inputHeaders, onSegmentFetched)
             proxiedUrls.add(proxied to original)
             return proxied
         }
@@ -625,13 +635,16 @@ actual suspend fun muxToMkv(
         val separateRemoteAudio = audioPath?.takeIf { it.startsWith("http", ignoreCase = true) }
         if (!skipRemoteHlsExport && (masterUrl != null || videoPath.startsWith("http"))) {
             exportOk = remuxRemoteHlsToMkvWithRxFfmpeg(
-                playlistUrl = urlForHlsExport(if (separateRemoteAudio != null) videoPath else masterUrl ?: videoPath),
+                playlistUrl = urlForHlsExport(
+                    if (separateRemoteAudio != null) videoPath else masterUrl ?: videoPath,
+                    remoteHlsVideoSegmentCount ?: 0,
+                ),
                 headers = inputHeaders,
-                audioPlaylistUrl = separateRemoteAudio?.let(::urlForHlsExport),
+                audioPlaylistUrl = separateRemoteAudio?.let {
+                    urlForHlsExport(it, remoteHlsAudioSegmentCount ?: 0)
+                },
                 subtitles = subtitles,
                 outputPath = tempOutputPath,
-                durationSeconds = remoteHlsDurationSeconds,
-                onProgress = onRemoteHlsProgress,
             )
         }
 

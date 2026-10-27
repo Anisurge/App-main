@@ -31,7 +31,22 @@ internal class LocalStreamProxy {
         const val RELEASE_GRACE_SECONDS = 60L
     }
 
-    private data class Session(val headers: Map<String, String>)
+    private class Session(
+        val headers: Map<String, String>,
+        private val onSegmentFetched: (() -> Unit)? = null,
+    ) {
+        private val fetchedSegments = ConcurrentHashMap.newKeySet<String>()
+
+        fun segmentFetched(url: String) {
+            if (fetchedSegments.add(url)) {
+                try {
+                    onSegmentFetched?.invoke()
+                } catch (e: Exception) {
+                    println("[LocalStreamProxy] segment progress callback failed: ${e.message}")
+                }
+            }
+        }
+    }
 
     private val sessions = ConcurrentHashMap<String, Session>()
     private val urls = ConcurrentHashMap<String, String>()
@@ -63,13 +78,13 @@ internal class LocalStreamProxy {
         thread(start = false, name = "anisurge-stream-release", isDaemon = true) { runnable.run() }
     }
 
-    fun proxyUrl(url: String, headers: Map<String, String>?): String {
+    fun proxyUrl(url: String, headers: Map<String, String>?, onSegmentFetched: (() -> Unit)? = null): String {
         pendingReleases.remove(url)?.cancel(false)
         val sessionId = urls[url] ?: UUID.randomUUID().toString().also { urls[url] = it }
         // Some HLS providers (notably anikoto-m3/mewstream) do not require custom
         // headers, but their segments still need the local proxy to disable broken
         // Range handling and unwrap fake-extension MPEG-TS responses.
-        sessions[sessionId] = Session(headers.orEmpty())
+        sessions[sessionId] = Session(headers.orEmpty(), onSegmentFetched)
         ensureStarted()
         return proxiedUrl(sessionId, url, host = "127.0.0.1", port = serverPort)
     }
@@ -567,6 +582,7 @@ internal class LocalStreamProxy {
                     val disguised = HlsPngTsStrip.isDisguisedTsCdnHost(url) ||
                         HlsPngTsStrip.isDisguisedTsCdnHost(resolved)
                     val payload = if (!encrypted && disguised) HlsPngTsStrip.stripPngTsWrapper(raw) else raw
+                    session.segmentFetched(url)
                     HlsSegmentBuffer.Segment(payload, proxiedContentType(resolved, upstream.contentType.orEmpty()))
                 } finally {
                     upstream.disconnect()

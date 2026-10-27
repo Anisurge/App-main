@@ -1120,8 +1120,9 @@ object DownloadManager {
                         fmp4LikePlaylist || apiServerForRemux.equals("suzu", ignoreCase = true)
                         )
 
+                val parsedVideoSegments = parseSegments(videoPlaylistUrl, videoPlaylistPlain)
                 val videoSegments = if (isEncrypted || useHlsUrlRemux) emptyList<String>()
-                else parseSegments(videoPlaylistUrl, videoPlaylistPlain)
+                else parsedVideoSegments
 
                 val audioSegments = if (audioPlaylistUrl != null && audioPlaylistPlain != null) {
                     parseSegments(audioPlaylistUrl, audioPlaylistPlain).also {
@@ -1246,11 +1247,11 @@ object DownloadManager {
                 // this step, so do not present it as nearly finished before bytes are pulled.
                 val remoteHlsExport = isAndroidPlatform && (isEncrypted || useHlsUrlRemux)
                 val muxStatus = when {
-                    remoteHlsExport -> "Downloading encrypted stream..."
+                    remoteHlsExport -> "Downloading stream: 0%"
                     isAndroidPlatform -> "Finalizing download..."
                     else -> "Muxing into MKV..."
                 }
-                val muxProgress = if (remoteHlsExport) 0.55f else 0.99f
+                val muxProgress = if (remoteHlsExport) 0f else 0.99f
                 updateTask(taskId) { it.copy(status = muxStatus, progress = muxProgress, downloadSpeed = "", eta = "") }
 
                 val muxVideoSource = when {
@@ -1263,9 +1264,9 @@ object DownloadManager {
                     } else if (audioSegments.isNotEmpty()) {
                         rawAudioPath
                     } else null
-                val remoteHlsDurationSeconds = if (remoteHlsExport) {
-                    playlistDurationSeconds(videoPlaylistPlain).takeIf { it > 0.0 }
-                } else null
+                val remoteHlsVideoSegmentCount = parsedVideoSegments.size.takeIf { remoteHlsExport }
+                val remoteHlsAudioSegmentCount = audioSegments.size.takeIf { remoteHlsExport }
+                val remoteHlsSegmentCount = (remoteHlsVideoSegmentCount ?: 0) + (remoteHlsAudioSegmentCount ?: 0)
 
                 val preferLocalTsRemux = HlsPngTsStrip.prefersLocalSegmentMux(
                     masterUrl = m3u8Url,
@@ -1292,16 +1293,18 @@ object DownloadManager {
                     inputHeaders = currentHeaders,
                     masterPlaylistUrl = m3u8Url,
                     preferLocalTsRemux = preferLocalTsRemux,
-                    remoteHlsDurationSeconds = remoteHlsDurationSeconds,
-                    onRemoteHlsProgress = if (remoteHlsExport) { progressTimeMs, durationSeconds ->
-                        val durationMs = ((durationSeconds ?: 0.0) * 1000.0).toLong().coerceAtLeast(1L)
-                        val fraction = (progressTimeMs.toDouble() / durationMs.toDouble()).toFloat().coerceIn(0f, 1f)
-                        val progress = 0.55f + (fraction * 0.43f)
-                        val percent = (progress * 100).toInt().coerceIn(55, 98)
+                    remoteHlsVideoSegmentCount = remoteHlsVideoSegmentCount,
+                    remoteHlsAudioSegmentCount = remoteHlsAudioSegmentCount,
+                    onRemoteHlsSegmentProgress = if (remoteHlsExport && remoteHlsSegmentCount > 0) { completedSegments, totalSegments ->
+                        val complete = completedSegments >= totalSegments
+                        val progress = if (complete) 0.99f else {
+                            (completedSegments.toFloat() / totalSegments.coerceAtLeast(1)) * 0.98f
+                        }
+                        val percent = (progress * 100).toInt().coerceIn(0, 98)
                         updateTask(taskId, persist = false) {
                             it.copy(
-                                status = "Downloading encrypted stream: $percent%",
-                                progress = progress.coerceIn(0.55f, 0.98f),
+                                status = if (complete) "Finalizing download..." else "Downloading stream: $percent%",
+                                progress = progress,
                             )
                         }
                     } else null,
@@ -1706,18 +1709,6 @@ object DownloadManager {
             }
         }
         return baseUrl
-    }
-
-    private fun playlistDurationSeconds(content: String): Double {
-        return content.lineSequence()
-            .map { it.trim() }
-            .filter { it.startsWith("#EXTINF:", ignoreCase = true) }
-            .sumOf { line ->
-                line.substringAfter(':')
-                    .substringBefore(',')
-                    .trim()
-                    .toDoubleOrNull() ?: 0.0
-            }
     }
 
     private suspend fun fetchHlsSegmentBytes(

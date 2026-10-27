@@ -168,8 +168,9 @@ actual suspend fun muxToMkv(
     inputHeaders: Map<String, String>?,
     masterPlaylistUrl: String?,
     preferLocalTsRemux: Boolean,
-    remoteHlsDurationSeconds: Double?,
-    onRemoteHlsProgress: ((progressTimeMs: Long, durationSeconds: Double?) -> Unit)?,
+    remoteHlsVideoSegmentCount: Int?,
+    remoteHlsAudioSegmentCount: Int?,
+    onRemoteHlsSegmentProgress: ((completedSegments: Int, totalSegments: Int) -> Unit)?,
 ): Boolean {
     // TODO: iOS FFmpeg integration
     return false
