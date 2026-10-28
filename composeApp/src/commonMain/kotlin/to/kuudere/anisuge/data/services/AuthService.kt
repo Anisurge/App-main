@@ -55,6 +55,14 @@ class AuthService(
 ) {
     private val _authState = MutableStateFlow<SessionCheckResult>(SessionCheckResult.Checking)
     val authState: StateFlow<SessionCheckResult> = _authState.asStateFlow()
+    /** Use the already authenticated write response without refetching unrelated settings. */
+    fun updateCachedProfile(profile: UserProfile) {
+        val current = _authState.value
+        if (current is SessionCheckResult.Valid && current.user?.id == profile.id) {
+            _authState.value = current.copy(user = profile)
+        }
+    }
+
     private val bffErrorJson = Json { ignoreUnknownKeys = true }
     private val authScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val expiryConfirmMutex = kotlinx.coroutines.sync.Mutex()

@@ -3214,7 +3214,7 @@ private fun MobileSettingsDetail(
 ) {
     val navItem = navItems.find { it.tab == tab }
     val uriHandler = LocalUriHandler.current
-    val pickPfp = com.r3ap3redit.anisurgex.platform.rememberProfileImagePicker(viewModel::onCustomPfpPicked)
+    val pickPfp = com.r3ap3redit.anisurgex.platform.rememberProfileImagePicker(viewModel::onCustomPfpPicked, viewModel::uploadCustomPfp)
     val isShopTab = tab is SettingsTab.Shop
     val isExtensionsTab = tab is SettingsTab.Extensions
     var exSortDialog by remember { mutableStateOf(false) }
@@ -3587,6 +3587,7 @@ private fun SettingsContent(
         when (selectedTab) {
             is SettingsTab.Profile -> ProfileTab(
                 uiState = uiState,
+                onUploadVideo = viewModel::uploadCustomPfp,
                 onRetry = { viewModel.refresh() },
                 onPickCustomPfp = viewModel::onCustomPfpPicked,
                 onOpenAccount = viewModel::openProfileAccount,
@@ -9026,7 +9027,7 @@ private fun MobileProfileAccountDetail(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
 ) {
-    val pickPfp = com.r3ap3redit.anisurgex.platform.rememberProfileImagePicker(viewModel::onCustomPfpPicked)
+    val pickPfp = com.r3ap3redit.anisurgex.platform.rememberProfileImagePicker(viewModel::onCustomPfpPicked, viewModel::uploadCustomPfp)
     val accountScrollState = rememberScrollState()
     var isHeaderVisible by remember { mutableStateOf(true) }
     var lastScrollOffset by remember { mutableIntStateOf(0) }
@@ -10308,6 +10309,7 @@ private fun DesktopBentoDashboard(
 @Composable
 private fun ProfileTab(
     uiState: SettingsUiState,
+    onUploadVideo: suspend (com.r3ap3redit.anisurgex.platform.ChatImagePick) -> Result<Unit>,
     onRetry: () -> Unit = {},
     onPickCustomPfp: (com.r3ap3redit.anisurgex.platform.ChatImagePick?) -> Unit = {},
     onOpenAccount: () -> Unit = {},
@@ -10328,7 +10330,7 @@ private fun ProfileTab(
     onLogout: () -> Unit = {},
     isLoggingOut: Boolean = false,
 ) {
-    val pickPfp = com.r3ap3redit.anisurgex.platform.rememberProfileImagePicker(onPickCustomPfp)
+    val pickPfp = com.r3ap3redit.anisurgex.platform.rememberProfileImagePicker(onPickCustomPfp, onUploadVideo)
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val isDesktopBento = maxWidth >= 600.dp
         Column(modifier = Modifier.fillMaxWidth()) {

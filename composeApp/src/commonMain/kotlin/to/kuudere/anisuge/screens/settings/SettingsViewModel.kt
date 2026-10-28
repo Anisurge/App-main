@@ -3407,29 +3407,28 @@ class SettingsViewModel(
     }
 
     fun onCustomPfpPicked(pick: com.r3ap3redit.anisurgex.platform.ChatImagePick?) {
-        if (pick == null) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isUploadingPfp = true, errorMessage = null) }
+        if (pick != null) viewModelScope.launch { uploadCustomPfp(pick) }
+    }
+
+    /** A failed upload leaves the editor's prepared clip intact for another attempt. */
+    suspend fun uploadCustomPfp(pick: com.r3ap3redit.anisurgex.platform.ChatImagePick): Result<Unit> {
+        if (_uiState.value.isUploadingPfp) return Result.failure(IllegalStateException("An upload is already in progress"))
+        _uiState.update { it.copy(isUploadingPfp = true, errorMessage = null, successMessage = null) }
+        return try {
             bffMeService.uploadCustomPfp(pick).fold(
                 onSuccess = { profile ->
-                    authService.checkSession()
-                    _uiState.update {
-                        it.copy(
-                            isUploadingPfp = false,
-                            userProfile = profile,
-                            successMessage = "Profile picture updated",
-                        )
-                    }
+                    authService.updateCachedProfile(profile)
+                    profileFetchedAtMs = Clock.System.now().toEpochMilliseconds()
+                    _uiState.update { it.copy(userProfile = profile, successMessage = "Profile picture updated") }
+                    Result.success(Unit)
                 },
                 onFailure = { e ->
-                    _uiState.update {
-                        it.copy(
-                            isUploadingPfp = false,
-                            errorMessage = e.message ?: "Failed to upload profile picture",
-                        )
-                    }
+                    _uiState.update { it.copy(errorMessage = e.message ?: "Failed to upload profile picture") }
+                    Result.failure(e)
                 },
             )
+        } finally {
+            _uiState.update { it.copy(isUploadingPfp = false) }
         }
     }
 

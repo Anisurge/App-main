@@ -177,6 +177,7 @@ kotlin {
             implementation(libs.androidx.media3.exoplayer.hls)
             implementation(libs.androidx.media3.ui)
             implementation(libs.androidx.media3.transformer)
+            implementation(libs.androidx.media3.muxer)
             implementation(libs.rxffmpeg)
 
             // Google Cast (Chromecast / Cast TVs) — stream URL casting, not iframe

@@ -35,7 +35,7 @@ const val CHAT_IMAGE_RAW_MAX_BYTES: Long = (40 * 1024 * 1024).toLong()
 const val PROFILE_VIDEO_MAX_BYTES: Long = (3 * 1024 * 1024).toLong()
 const val PROFILE_VIDEO_RAW_MAX_BYTES: Long = (100 * 1024 * 1024).toLong()
 /** Premium video PFP max length after client trim (matches BFF). Longer sources are cropped to this. */
-const val PROFILE_VIDEO_MAX_SECONDS: Int = 6
+const val PROFILE_VIDEO_MAX_SECONDS: Int = 10
 
 fun isProfileVideoMime(mime: String): Boolean {
     val lower = mime.lowercase().trim()
@@ -56,7 +56,6 @@ expect fun rememberChatImagePicker(
     onResult: (ChatImagePick?) -> Unit,
 ): () -> Unit
 
-expect suspend fun normalizeProfileVideoForUpload(pick: ChatImagePick): Result<ChatImagePick>
 
 /**
  * Decode + re-encode chat images as WebP (with downscale/quality ladder) so they fit under

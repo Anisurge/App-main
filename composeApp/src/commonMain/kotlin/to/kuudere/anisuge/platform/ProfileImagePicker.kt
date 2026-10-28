@@ -12,6 +12,7 @@ import com.r3ap3redit.anisurgex.ui.ProfileVideoCropSheet
 @Composable
 fun rememberProfileImagePicker(
     onResult: (ChatImagePick?) -> Unit,
+    uploadVideo: suspend (ChatImagePick) -> Result<Unit>,
 ): () -> Unit {
     var pendingCrop by remember { mutableStateOf<ChatImagePick?>(null) }
     var pendingVideo by remember { mutableStateOf<ChatImagePick?>(null) }
@@ -37,10 +38,8 @@ fun rememberProfileImagePicker(
     pendingVideo?.let { source ->
         ProfileVideoCropSheet(
             sourcePick = source,
-            onConfirm = { processed ->
-                pendingVideo = null
-                onResult(processed)
-            },
+            onUpload = uploadVideo,
+            onUploaded = { pendingVideo = null },
             onCancel = { pendingVideo = null },
         )
     }

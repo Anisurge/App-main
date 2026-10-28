@@ -2,6 +2,8 @@ package com.r3ap3redit.anisurgex.ui
 
 import android.view.ViewGroup
 import androidx.annotation.OptIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +37,12 @@ actual fun ProfileVideoAvatar(
     contentDescription: String?,
     play: Boolean,
 ) {
+    val editorActive by com.r3ap3redit.anisurgex.platform.ProfileVideoEditorPlayback.active.collectAsState()
+    if (editorActive) {
+        ProfileVideoPoster(url, modifier, contentDescription)
+        return
+    }
+
     val context = LocalContext.current
     val playState = rememberUpdatedState(play)
     val mediaSourceFactory = remember(context) {
