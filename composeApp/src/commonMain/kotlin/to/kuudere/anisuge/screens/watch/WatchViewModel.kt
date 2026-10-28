@@ -1664,12 +1664,14 @@ class WatchViewModel(
                 }
             }
 
-            // Pick the right section based on sub/dub
-            var streamSection = if (isDub) dubStreams else subStreams
+            // Keep language attached to the selection while HLS master expansion copies its data.
+            val preparedStream = prepareWatchStreamSection(subStreams, dubStreams, isDub,
+                infoService::fetchHlsVariantQualities)
+            if (!coroutineContext.isActive || !isCurrentStream(generation)) return
 
             // If chosen language has no streams on this server, do not fall back to the opposite language
             // so auto-server failover can locate a server that actually provides the requested language.
-            if (streamSection == null || streamSection.streams.isEmpty()) {
+            if (preparedStream == null) {
                 println("[WatchVM] No streams for requested lang (isDub=$isDub) on server=$apiSource")
                 val hasSub = subStreams?.streams?.isNotEmpty() == true
                 val hasDub = dubStreams?.streams?.isNotEmpty() == true
@@ -1705,72 +1707,11 @@ class WatchViewModel(
                 return
             }
 
-            if (streamSection != null && streamSection.streams.isNotEmpty()) {
-                // Deduplicate qualities: if same quality name appears, append language tag
-                val rawQualities = streamSection.streams.mapNotNull { stream ->
-                    val quality = stream.quality ?: "Auto"
-                    val url = stream.url.ifBlank { null }
-                    if (url != null) quality to url else null
-                }
-
-                // A lone HLS master may still hide a per-resolution ladder. Providers label it
-                // differently ("auto", the provider name) and sign the URL with a ?token=… query,
-                // so match on the playlist path and let fetchHlsVariantQualities decide whether it
-                // is a real master (it returns nothing for a single-rendition media playlist).
-                var qualities = rawQualities
-                val soleUrl = qualities.singleOrNull()?.second
-                if (soleUrl != null && soleUrl.substringBefore('?').substringBefore('#')
-                        .endsWith(".m3u8", ignoreCase = true)
-                ) {
-                    val masterUrl = soleUrl
-                    val masterHeaders = streamSection.streams.first().headers?.asHttpHeaderMap()
-                    val variants = infoService.fetchHlsVariantQualities(masterUrl, masterHeaders)
-                    if (variants.isNotEmpty()) {
-                        val masterStream = streamSection.streams.first()
-                        // Keep Auto (master) + explicit ladder entries.
-                        qualities = listOf("Auto" to masterUrl) + variants.filter {
-                            !it.first.equals("Auto", ignoreCase = true)
-                        }
-                        // Also expand streamingData.sources so the player can resolve headers
-                        // for each variant URL (needed by WatchScreen: streamHeaders lookup).
-                        streamSection = com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData(
-                            providerId = streamSection.providerId,
-                            episodeId = streamSection.episodeId,
-                            error = streamSection.error,
-                            message = streamSection.message,
-                            intro = streamSection.intro,
-                            outro = streamSection.outro,
-                            streams = buildList {
-                                add(
-                                    masterStream.copy(
-                                        url = masterUrl,
-                                        quality = "Auto",
-                                    ),
-                                )
-                                variants.forEach { (label, url) ->
-                                    if (!label.equals("Auto", ignoreCase = true)) {
-                                        add(
-                                            com.r3ap3redit.anisurgex.data.models.StreamInfo(
-                                                url = url,
-                                                quality = label,
-                                                headers = masterStream.headers,
-                                                subtitles = masterStream.subtitles,
-                                            ),
-                                        )
-                                    }
-                                }
-                            },
-                        )
-                        println(
-                            "[WatchVM] expanded auto quality → variants: ${
-                                qualities.joinToString { it.first }
-                            }"
-                        )
-                    }
-                }
-
+            if (preparedStream != null) {
+                val streamSection = preparedStream.section
+                val qualities = preparedStream.qualities
+                val streamLang = preparedStream.language
                 cachedStreamSection = streamSection
-                val streamLang = if (streamSection === dubStreams) "dub" else "sub"
                 println(
                     "[WatchVM] stream ready server=$serverName apiSource=$apiSource lang=$streamLang " +
                             "qualities=${qualities.joinToString { it.first }}"
@@ -3250,6 +3191,7 @@ class WatchViewModel(
         val captured = snapshot ?: return
         if (!isCurrentPlayback(captured) || captured.standalone || !currentTime.isFinite() || !duration.isFinite()) return
         val currState = _uiState.value
+        val savedLanguage = watchProgressLanguage(currState.targetLang, language, currState.defaultLang)
         val episodeId = captured.episodeId
         val animeId = captured.animeId
         val server = captured.server.orEmpty().ifBlank { "auto" }
@@ -3264,7 +3206,7 @@ class WatchViewModel(
         if (animeId.isBlank() || currentTime < 5.0) return
 
         lastPlaybackPositionSec = currentTime
-        lastPlaybackLanguage = language
+        lastPlaybackLanguage = savedLanguage
 
         val progressKey = "$animeId|$episodeId|${currentTime.toInt()}"
         if (progressKey == lastSavedProgressKey) return
@@ -3277,7 +3219,7 @@ class WatchViewModel(
             currentTime = currentTime,
             duration = effectiveDuration,
             server = server,
-            language = language,
+            language = savedLanguage,
             ownerKey = captured.ownerKey,
         )
 
@@ -3286,7 +3228,7 @@ class WatchViewModel(
             return
         }
 
-        println("[WatchVM] saveProgress queued anime=$animeId ep=$episodeId time=${currentTime.toInt()} dur=${effectiveDuration.toInt()} server=$server lang=$language")
+        println("[WatchVM] saveProgress queued anime=$animeId ep=$episodeId time=${currentTime.toInt()} dur=${effectiveDuration.toInt()} server=$server lang=$savedLanguage")
 
         // Latest-wins: cancel any in-flight save — a queued POST pile-up under a slow
         // network saved stale positions and delayed the newest one by minutes.
@@ -3300,7 +3242,7 @@ class WatchViewModel(
                 currentTime = currentTime,
                 duration = effectiveDuration,
                 server = server,
-                language = language,
+                language = savedLanguage,
             )
             if (!isCurrentPlayback(captured)) return@launch
             println("[WatchVM] saveProgress server done anime=$animeId ep=$episodeId time=${currentTime.toInt()} ok=${result != null}")

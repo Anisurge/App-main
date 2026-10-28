@@ -3429,7 +3429,8 @@ fun WatchVideoPlayer(
     onPlayerStateReady: ((VideoPlayerState) -> Unit)? = null,
 ) {
     var showWatchlistSheet by remember { mutableStateOf(false) }
-    val playbackSnapshot = remember(uiState.animeId, uiState.currentEpisodeNumber, uiState.playbackGeneration, uiState.episodeData) {
+    val playbackSnapshot = remember(uiState.animeId, uiState.currentEpisodeNumber, uiState.playbackGeneration,
+        uiState.episodeData, uiState.currentServer, uiState.targetLang) {
         viewModel.playbackSnapshot(uiState)
     }
     val focusRequester = remember { FocusRequester() }
