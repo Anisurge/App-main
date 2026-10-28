@@ -73,7 +73,10 @@ class SettingsService(
             val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/user/settings") {
                 applyProjectRAuth(stored)
             }
-            if (!response.status.isSuccess()) return null
+            if (!response.status.isSuccess()) {
+                println("[SettingsService] getSettings HTTP ${response.status.value}")
+                return null
+            }
             response.body<UserSettings>()
         } catch (e: Exception) {
             println("[SettingsService] getSettings error: ${e.message}")

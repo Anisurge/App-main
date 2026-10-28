@@ -384,6 +384,7 @@ class SettingsViewModel(
     private var originalSettings: UserSettings = UserSettings()
     private var playbackSettingsSyncJob: Job? = null
     private var playbackSettingsSyncGeneration = 0
+    private var settingsLoadedForUserId: String? = null
 
     init {
         // Seed from current session so Settings never flashes a spinner when we already know the user.
@@ -435,13 +436,18 @@ class SettingsViewModel(
                             isLoadingProfile = false,
                         )
                     }
-                    loadSettings()
+                    val userId = incoming?.id ?: result.session.anisurgeUserId
+                    if (!userId.isNullOrBlank() && settingsLoadedForUserId != userId) {
+                        settingsLoadedForUserId = userId
+                        loadSettings()
+                    }
                     loadTrackingState()
                     loadShopInventory(force = false)
                     prefetchEquippedFrame(nextProfile)
                 } else if (result is SessionCheckResult.NoSession || result is SessionCheckResult.Expired) {
                     profileFetchedAtMs = 0L
                     shopInventoryFetchedAtMs = 0L
+                    settingsLoadedForUserId = null
                     _uiState.update { it.copy(userProfile = null, isSignedIn = false, isLoadingProfile = false) }
                 }
             }
@@ -2397,12 +2403,12 @@ class SettingsViewModel(
                 if (loaded != null) {
                     applySettingsFromServer(loaded)
                 } else {
-                    applyLocalPlaybackSettingsFallback(errorMessage = "Failed to load settings")
+                    applyLocalPlaybackSettingsFallback(isOffline = true)
                 }
             } catch (e: Exception) {
+                println("[SettingsViewModel] settings load failed; keeping local preferences: ${e.message}")
                 applyLocalPlaybackSettingsFallback(
-                    isOffline = e.isNetworkError(),
-                    errorMessage = if (e.isNetworkError()) null else "Failed to load settings",
+                    isOffline = true,
                 )
             }
         }
@@ -3402,15 +3408,6 @@ class SettingsViewModel(
 
     fun onCustomPfpPicked(pick: com.r3ap3redit.anisurgex.platform.ChatImagePick?) {
         if (pick == null) return
-        val isVideo = com.r3ap3redit.anisurgex.platform.isProfileVideoMime(pick.mimeType)
-        val profile = _uiState.value.userProfile
-        val canUseVideoPfp = profile?.isPremium == true ||
-                profile?.mp4PfpUnlocked == true ||
-                profile?.animatedPfpUnlocked == true
-        if (isVideo && !canUseVideoPfp) {
-            _uiState.update { it.copy(errorMessage = "Video profile pictures unlock with Premium") }
-            return
-        }
         viewModelScope.launch {
             _uiState.update { it.copy(isUploadingPfp = true, errorMessage = null) }
             bffMeService.uploadCustomPfp(pick).fold(
