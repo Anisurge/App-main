@@ -521,13 +521,14 @@ class LiveChatViewModel(
     // ══════════════════════════════════════════════ Connection manager ══════════════════════════════════════════════
 
     /**
-     * Owns the live WebSocket's lifecycle: connect, and on drop, reconnect with a capped
-     * exponential backoff (1.5s → 3s → 6s → 12s → capped at 15s) instead of a flat 1.5s retry
-     * loop, so a real outage doesn't hammer the server. Backoff resets to the base delay on
-     * every successful [ChatLiveEvent.Connected].
+     * Owns the live WebSocket's lifecycle: connect, and on drop, reconnect. The first retry
+     * is almost immediate so an idle 30s close does not leave the room blank. Later retries
+     * back off (1.5s → 3s → 6s → 12s → capped at 15s) so a real outage does not hammer the
+     * server. Backoff resets on every successful [ChatLiveEvent.Connected].
      */
     private inner class ChatConnectionManager {
         private var attempt = 0
+        private val firstDelayMs = 150L
         private val baseDelayMs = 1_500L
         private val maxDelayMs = 15_000L
 
@@ -557,7 +558,11 @@ class LiveChatViewModel(
         fun scheduleReconnect() {
             if (!screenActive || _uiState.value.needsAuth) return
             reconnectJob?.cancel()
-            val delayMs = (baseDelayMs shl attempt.coerceAtMost(4)).coerceAtMost(maxDelayMs)
+            val delayMs = if (attempt == 0) {
+                firstDelayMs
+            } else {
+                (baseDelayMs shl (attempt - 1).coerceAtMost(4)).coerceAtMost(maxDelayMs)
+            }
             attempt += 1
             reconnectJob = viewModelScope.launch {
                 delay(delayMs)
