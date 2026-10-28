@@ -219,7 +219,7 @@ object CrashReporter {
                 "$backendUrl/v1/crash-report"
             }
         } else {
-            "https://go-mi.n92dev.us.kg/v1/crash-report"
+            "https://api.mizuki.to/v1/crash-report"
         }
 
         val builder = Request.Builder()

@@ -16,7 +16,7 @@ fun resolveProfileMediaUrl(raw: String?): String? {
     }
     val base = AppComponent.ANISURGE_API_URL.trimEnd('/')
         .removeSuffix("/v1")
-        .ifBlank { "https://go-mi.n92dev.us.kg" }
+        .ifBlank { "https://api.mizuki.to" }
     return "$base${if (trimmed.startsWith("/")) trimmed else "/$trimmed"}"
 }
 

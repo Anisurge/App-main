@@ -62,7 +62,7 @@ class CrashActivity : Activity() {
         const val EXTRA_HAS_DISK_REPORT = "crash_has_disk_report"
 
         // Hardcoded to avoid pulling in AppComponent (separate process)
-        private const val BFF_CRASH_URL = "https://go-mi.n92dev.us.kg/v1/crash-report"
+        private const val BFF_CRASH_URL = "https://api.mizuki.to/v1/crash-report"
         private const val MISSING_STACK = "No stack trace available"
 
         // Colors matching the app's default dark theme
