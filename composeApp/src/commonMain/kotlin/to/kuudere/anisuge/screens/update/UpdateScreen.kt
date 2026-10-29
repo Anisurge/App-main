@@ -33,19 +33,28 @@ import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.theme.KuudereRed
 import com.r3ap3redit.anisurgex.theme.Muted
-import com.r3ap3redit.anisurgex.platform.openUrl
+import com.r3ap3redit.anisurgex.platform.*
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 
 @Composable
 fun UpdateScreen(
     state: UpdateState,
     onUpdateLater: () -> Unit,
-    onUpdateNow: () -> Unit
+    updater: AppUpdater,
 ) {
     val strings = LocalAppStrings.current
     var startAnimation by remember { mutableStateOf(false) }
     var isFinishing by remember { mutableStateOf(false) }
-    var isDownloading by remember { mutableStateOf(false) }
+    BindAppUpdater(updater)
+    val progress by updater.state.collectAsState()
+    val isDownloading = progress.busy
+    val updateNow = {
+        when (progress.phase) {
+            UpdatePhase.Ready, UpdatePhase.PermissionRequired, UpdatePhase.InstallerOpened -> updater.install()
+            else -> state.artifact?.let(updater::download)
+        }
+        Unit
+    }
 
     LaunchedEffect(Unit) {
         startAnimation = true
@@ -121,11 +130,10 @@ fun UpdateScreen(
                         UpdateHeader(state = state, isWide = true)
                         
                         UpdateActions(
-                            onUpdateNow = {
-                                isDownloading = true
-                                state.downloadUrl?.let { openUrl(it) }
-                                onUpdateNow()
-                            },
+                            onUpdateNow = updateNow,
+                            progress = progress,
+                            onCancel = updater::cancel,
+                            canDownload = state.artifact != null,
                             onUpdateLater = {
                                 isFinishing = true
                                 onUpdateLater()
@@ -156,7 +164,8 @@ fun UpdateScreen(
                 Column(
                     modifier = Modifier
                         .widthIn(max = 520.dp)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
@@ -169,11 +178,10 @@ fun UpdateScreen(
                     ChangelogCard(state = state)
                     Spacer(modifier = Modifier.height(48.dp))
                     UpdateActions(
-                        onUpdateNow = {
-                            isDownloading = true
-                            state.downloadUrl?.let { openUrl(it) }
-                            onUpdateNow()
-                        },
+                        onUpdateNow = updateNow,
+                        progress = progress,
+                        onCancel = updater::cancel,
+                        canDownload = state.artifact != null,
                         onUpdateLater = {
                             isFinishing = true
                             onUpdateLater()
@@ -322,14 +330,44 @@ private fun UpdateActions(
     onUpdateLater: () -> Unit,
     isFinishing: Boolean,
     isDownloading: Boolean = false,
+    progress: AppUpdateProgress,
+    onCancel: () -> Unit,
+    canDownload: Boolean,
     isCritical: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
     Column(modifier = modifier) {
+        if (progress.phase == UpdatePhase.Downloading) {
+            val fraction = progress.fraction
+            if (fraction != null) {
+                LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+            } else {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            Spacer(Modifier.height(8.dp))
+            val bytes = "${progress.downloaded / (1024 * 1024)} MB"
+            Text(
+                if (fraction != null) "$bytes / ${progress.total!! / (1024 * 1024)} MB · ${(fraction * 100).toInt()}%" else bytes,
+                color = AppColors.text, style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(16.dp))
+        }
+        if (progress.phase == UpdatePhase.PermissionRequired) {
+            Text("Allow installs from this app in Android settings to install the downloaded update.", color = AppColors.text)
+            Spacer(Modifier.height(16.dp))
+        }
+        progress.error?.let {
+            Text(it, color = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.height(16.dp))
+        }
+        if (!canDownload) {
+            Text("No compatible update file is available. Please check again later.", color = AppColors.text)
+            Spacer(Modifier.height(16.dp))
+        }
         Button(
             onClick = onUpdateNow,
-            enabled = !isFinishing && !isDownloading,
+            enabled = !isFinishing && !isDownloading && canDownload,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
@@ -340,12 +378,22 @@ private fun UpdateActions(
             shape = RoundedCornerShape(16.dp)
         ) {
             Text(
-                text = if (isDownloading) strings.openingBrowser else strings.updateNow,
+                text = when (progress.phase) {
+                    UpdatePhase.Downloading -> "Downloading update…"
+                    UpdatePhase.Verifying -> "Verifying update…"
+                    UpdatePhase.PermissionRequired -> "Allow installation"
+                    UpdatePhase.Ready, UpdatePhase.InstallerOpened -> "Install update"
+                    UpdatePhase.Error -> "Download again"
+                    else -> strings.updateNow
+                },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
         }
 
+        if (isDownloading) {
+            TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel download", color = Muted) }
+        }
         if (!isDownloading && !isCritical) {
             Spacer(modifier = Modifier.height(12.dp))
 

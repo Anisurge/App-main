@@ -1333,10 +1333,7 @@ fun App(
                                     popUpTo(Screen.Update.route) { inclusive = true }
                                 }
                             },
-                            onUpdateNow = {
-                                // Link is opened in UpdateScreen.kt,
-                                // we stay here so user can finish download/install
-                            }
+                            updater = updateVm.updater,
                         )
                     }
 

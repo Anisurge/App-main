@@ -7,7 +7,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import com.r3ap3redit.anisurgex.data.services.UpdateService
-import com.r3ap3redit.anisurgex.platform.AppVersion
+import com.r3ap3redit.anisurgex.platform.*
+import com.r3ap3redit.anisurgex.data.services.hasNewerVersion
+import com.r3ap3redit.anisurgex.data.services.selectedUpdateFile
 
 data class UpdateState(
     val currentVersion: String = AppVersion,
@@ -15,6 +17,7 @@ data class UpdateState(
     val changelog: List<String> = emptyList(),
     val isUpdateAvailable: Boolean? = null, // null = checking, true = yes, false = no
     val downloadUrl: String? = null,
+    val artifact: UpdateArtifact? = null,
     val isCritical: Boolean = false,
     val isRequired: Boolean = false,
 )
@@ -23,24 +26,15 @@ class UpdateViewModel(private val updateService: UpdateService) : ViewModel() {
     private val _state = MutableStateFlow(UpdateState())
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
-    init {
-        checkUpdate()
+    val updater = createAppUpdater()
+
+    override fun onCleared() {
+        updater.dispose()
+        super.onCleared()
     }
 
-    private fun isNewerVersion(remote: String, local: String): Boolean {
-        if (remote.isBlank()) return false
-        val remoteClean = remote.substringBefore('-').trim()
-        val localClean = local.substringBefore('-').trim()
-        val remoteParts = remoteClean.split('.').mapNotNull { it.toIntOrNull() }
-        val localParts = localClean.split('.').mapNotNull { it.toIntOrNull() }
-        val maxLen = maxOf(remoteParts.size, localParts.size)
-        for (i in 0 until maxLen) {
-            val remoteVal = remoteParts.getOrElse(i) { 0 }
-            val localVal = localParts.getOrElse(i) { 0 }
-            if (remoteVal > localVal) return true
-            if (remoteVal < localVal) return false
-        }
-        return false
+    init {
+        checkUpdate()
     }
 
     private fun checkUpdate() = viewModelScope.launch {
@@ -52,7 +46,7 @@ class UpdateViewModel(private val updateService: UpdateService) : ViewModel() {
         }
 
         val remoteVersion = response.latestVersion ?: response.version ?: ""
-        val isAvailable = isNewerVersion(remoteVersion, AppVersion)
+        val isAvailable = response.hasNewerVersion(AppVersion)
         val releaseNotes = response.changelog
             ?: response.message
             ?: response.releaseNotes
@@ -66,6 +60,10 @@ class UpdateViewModel(private val updateService: UpdateService) : ViewModel() {
             changelog = releaseNotes,
             isUpdateAvailable = isAvailable,
             downloadUrl = response.downloadUrl,
+            artifact = response.downloadUrl?.let { url ->
+                val file = response.selectedUpdateFile(UpdateFileKey)
+                UpdateArtifact(url, file?.size, file?.sha256, remoteVersion)
+            },
             isCritical = response.critical == true || response.required == true,
             isRequired = response.required == true,
         )
