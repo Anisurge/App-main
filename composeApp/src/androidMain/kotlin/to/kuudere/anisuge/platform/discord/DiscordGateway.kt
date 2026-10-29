@@ -60,11 +60,13 @@ class DiscordGateway(
         private set
     private var heartbeatAcknowledged = true
 
+    @Synchronized
     fun connect() {
         if (job?.isActive == true) return
         job = scope.launch { connectLoop() }
     }
 
+    @Synchronized
     fun disconnect(clearSession: Boolean = true) {
         heartbeatJob?.cancel()
         heartbeatJob = null

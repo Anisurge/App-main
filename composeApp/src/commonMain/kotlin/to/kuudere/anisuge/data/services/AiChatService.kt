@@ -19,6 +19,9 @@ import io.ktor.http.contentType
 import io.ktor.http.decodeURLQueryComponent
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readUTF8Line
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.Json
@@ -48,10 +51,10 @@ class AiChatService(
         history: List<AiChatMessageRequest> = emptyList(),
     ): Flow<AiChatToken> = flow {
         val stored = sessionStore.get() ?: throw IllegalStateException("Not signed in")
-        val system = buildSystemPrompt(buildUserContext())
+        val system = buildSystemPrompt(buildUserContext()).take(12000)
         val baseMessages = buildList {
             add(AiChatProxyMessage(role = "system", content = system))
-            history.takeLast(20).forEach { add(AiChatProxyMessage(it.role, it.content)) }
+            history.takeLast(20).forEach { add(AiChatProxyMessage(it.role, it.content.take(12000))) }
             add(AiChatProxyMessage(role = "user", content = message))
         }
         val messages = baseMessages.toMutableList()
@@ -64,6 +67,7 @@ class AiChatService(
                 request = AiChatProxyRequest(messages = messages, tools = AGENT_TOOLS, toolChoice = "auto"),
             )
             if (result.toolCalls.isEmpty()) {
+                check(result.text.isNotBlank()) { "The AI provider returned an empty reply. Please try again." }
                 finalText = result.text
                 break
             }
@@ -78,7 +82,7 @@ class AiChatService(
                 searchedAnime += toolResult.animeCards
                 messages += AiChatProxyMessage(
                     role = "tool",
-                    content = toolResult.text,
+                    content = toolResult.text.take(12000),
                     toolCallId = call.id,
                 )
             }
@@ -95,12 +99,18 @@ class AiChatService(
         emit(AiChatToken.Done(finalText, recommendedAnime))
     }
 
-    private suspend fun buildUserContext(): String {
-        val user = bffMeService.fetchMe().getOrNull()
-        val watchlist = runCatching { watchlistService.getWatchlist(limit = 100)?.entries.orEmpty() }
-            .getOrDefault(emptyList())
-        val continueWatching = runCatching { homeService.fetchHomeContinueWatching(20) }
-            .getOrDefault(emptyList())
+    private suspend fun buildUserContext(): String = coroutineScope {
+        // Context is optional: a slow library service must not prevent sending a message.
+        val profileJob = async { withTimeoutOrNull(8000) { bffMeService.fetchMe().getOrNull() } }
+        val libraryJob = async { withTimeoutOrNull(8000) {
+            runCatching { watchlistService.getWatchlist(limit = 100)?.entries.orEmpty() }.getOrDefault(emptyList())
+        }.orEmpty() }
+        val watchingJob = async { withTimeoutOrNull(8000) {
+            runCatching { homeService.fetchHomeContinueWatching(20) }.getOrDefault(emptyList())
+        }.orEmpty() }
+        val user = profileJob.await()
+        val watchlist = libraryJob.await()
+        val continueWatching = watchingJob.await()
         val lines = buildList {
             user?.let { add("User: ${it.displayName ?: it.username ?: "User"}") }
             watchlist.groupBy { it.displayFolder ?: "UNKNOWN" }.forEach { (folder, entries) ->
@@ -112,7 +122,7 @@ class AiChatService(
                 }}")
             }
         }
-        return lines.joinToString("\n").ifBlank { "(No profile, watchlist, or continue-watching data found)" }
+        lines.joinToString("\n").ifBlank { "(No profile, watchlist, or continue-watching data found)" }
     }
 
     private fun buildSystemPrompt(userContext: String): String = """
@@ -144,7 +154,8 @@ class AiChatService(
         }.execute { response ->
             if (!response.status.isSuccess()) {
                 val text = runCatching { response.bodyAsText() }.getOrDefault("")
-                throw Exception("AI chat error (${response.status.value}): ${text.take(240)}")
+                val detail = runCatching { json.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.contentOrNull }.getOrNull()
+                throw Exception(detail ?: "AI chat is unavailable (${response.status.value}). Please try again.")
             }
             val channel = response.bodyAsChannel()
             val accumulated = linkedMapOf<Int, ToolCallAccumulator>()
@@ -155,6 +166,9 @@ class AiChatService(
                 val data = line.removePrefix("data:").trim()
                 if (data == "[DONE]") break
                 val obj = runCatching { json.parseToJsonElement(data).jsonObject }.getOrNull() ?: continue
+                if (obj["error"] != null || obj["type"]?.jsonPrimitive?.contentOrNull == "error") {
+                    throw IllegalStateException("The AI provider could not finish the reply. Please try again.")
+                }
                 val delta = obj["choices"]?.jsonArray?.firstOrNull()?.jsonObject?.get("delta")?.jsonObject ?: continue
                 delta["content"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotEmpty() }?.let {
                     fullText.append(it)

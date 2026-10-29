@@ -26,6 +26,12 @@ class AnisurgeApplication : Application() {
         // Initialize context for DataStore access before any Activity/Service runs
         androidAppContext = applicationContext
         DiscordRichPresenceManager.initialize(applicationContext)
+        // Restore RPC before Settings is opened; navigation never owns this session.
+        applicationScope.launch {
+            AppComponent.settingsStore.discordRichPresenceFlow.collect { enabled ->
+                DiscordRichPresenceManager.configure(enabled)
+            }
+        }
 
         // App lock only on cold start (see AppLockController.ensureLockedForNewProcess).
         // Do not lock on app switch / ProcessLifecycle onStop — that broke pickers and annoyed users.

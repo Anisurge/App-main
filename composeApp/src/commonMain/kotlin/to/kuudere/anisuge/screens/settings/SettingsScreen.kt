@@ -10696,7 +10696,7 @@ private fun DiscordRichPresenceTab(
 ) {
     val manager = com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
     val availability = manager.availability
-    val loggedIn = !uiState.discordToken.isNullOrBlank()
+    val loggedIn = manager.isAuthenticated || !uiState.discordToken.isNullOrBlank()
     val connected = loggedIn && uiState.discordRichPresence && availability.supported
 
     LaunchedEffect(Unit) { onRefreshConnection() }

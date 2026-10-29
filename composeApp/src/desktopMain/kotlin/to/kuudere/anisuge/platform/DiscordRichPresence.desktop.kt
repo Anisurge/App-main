@@ -41,7 +41,12 @@ actual object DiscordRichPresenceManager {
 
     actual fun configure(enabled: Boolean) {
         this.enabled = enabled && availability.supported
-        if (!this.enabled) clear()
+        if (!this.enabled) {
+            scope.launch {
+                runCatching { connection?.write(opcode = 1, clearPayload()) }
+                disconnect()
+            }
+        }
     }
 
     actual fun authenticate(token: String) = Unit

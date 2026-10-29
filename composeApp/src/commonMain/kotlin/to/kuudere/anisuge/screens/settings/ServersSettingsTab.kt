@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,6 +52,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,7 +98,8 @@ fun ServersSettingsTab(
 
     var draggingItemIndex by remember { mutableStateOf<Int?>(null) }
     var dragOffset by remember { mutableStateOf(0f) }
-    val itemHeightPx = if (isMobile) 60f else 54f
+    val density = LocalDensity.current.density
+    val rowHeights = remember { mutableMapOf<String, Int>() }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -215,10 +219,11 @@ fun ServersSettingsTab(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         localServerList.forEachIndexed { index, server ->
                             val isDragging = draggingItemIndex == index
-                            val visualOffset = if (isDragging) dragOffset.dp else 0.dp
+                            val visualOffset = if (isDragging) (dragOffset / density).dp else 0.dp
 
                             ServerListRow(
                                 server = server,
+                                modifier = Modifier.onSizeChanged { rowHeights[server.id] = it.height },
                                 priority = index + 1,
                                 visible = uiState.hiddenServerIds.isServerVisibleInSettings(server),
                                 serverLabelOverrides = uiState.serverLabelOverrides,
@@ -234,6 +239,7 @@ fun ServersSettingsTab(
                                     dragOffset += delta
                                     if (draggingItemIndex != null) {
                                         val currentDragIndex = draggingItemIndex!!
+                                        val itemHeightPx = (rowHeights[server.id] ?: (96 * density).toInt()).coerceAtLeast(1).toFloat()
                                         val dragItems = (dragOffset / itemHeightPx).toInt()
                                         val targetIndex = (currentDragIndex + dragItems).coerceIn(0, localServerList.size - 1)
                                         if (targetIndex != currentDragIndex) {
@@ -332,7 +338,83 @@ private fun ServerListRow(
         )
     }
 
-    Box(
+    @Composable
+    fun ServerControls() {
+                // Action Controls: Rename & Reorder Arrows
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    // Rename button
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(AppColors.text.copy(alpha = 0.05f))
+                            .clickable { showRenameDialog = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = "Rename",
+                            tint = AppColors.text.copy(alpha = 0.55f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+
+                    // Move Up
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(AppColors.text.copy(alpha = 0.05f))
+                            .clickable(onClick = onMoveUp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowUp,
+                            contentDescription = "Move Up",
+                            tint = AppColors.text.copy(alpha = 0.55f),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+
+                    // Move Down
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(AppColors.text.copy(alpha = 0.05f))
+                            .clickable(onClick = onMoveDown),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = "Move Down",
+                            tint = AppColors.text.copy(alpha = 0.55f),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+
+                    Spacer(Modifier.width(4.dp))
+
+                    // Minimal iOS-style toggle switch
+                    Switch(
+                        checked = visible,
+                        onCheckedChange = onVisibilityChange,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = AppColors.text,
+                            checkedTrackColor = Color(0xFF10B981),
+                            uncheckedThumbColor = AppColors.text.copy(alpha = 0.50f),
+                            uncheckedTrackColor = AppColors.text.copy(alpha = 0.12f),
+                            uncheckedBorderColor = AppColors.text.copy(alpha = 0.20f),
+                        ),
+                        modifier = Modifier.scale(0.80f),
+                    )
+                }
+    }
+
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .offset(y = offsetY)
@@ -340,6 +422,7 @@ private fun ServerListRow(
             .zIndex(if (isDragging) 10f else 0f)
             .background(rowBg),
     ) {
+        val compact = maxWidth < 520.dp
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
@@ -351,7 +434,7 @@ private fun ServerListRow(
                 // Drag handle
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(if (isHovered) AppColors.text.copy(alpha = 0.08f) else Color.Transparent)
                         .pointerInput(Unit) {
@@ -381,11 +464,10 @@ private fun ServerListRow(
                     modifier = Modifier.widthIn(min = 18.dp),
                 )
 
-                // Server Name & clean subtle meta
-                Row(
+                // Let status occupy its own line instead of squeezing it beside the name.
+                Column(
                     modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
                         text = server.displayName,
@@ -452,6 +534,9 @@ private fun ServerListRow(
                                 )
                                 Text(
                                     text = "${latency}ms",
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
                                     color = Color(0xFF10B981),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
@@ -475,6 +560,9 @@ private fun ServerListRow(
                                 )
                                 Text(
                                     text = "Offline",
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
                                     color = Color(0xFFEF4444),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
@@ -484,78 +572,15 @@ private fun ServerListRow(
                     }
                 }
 
-                // Action Controls: Rename & Reorder Arrows
+                if (!compact) ServerControls()
+
+            }
+
+            if (compact) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    // Rename button
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(AppColors.text.copy(alpha = 0.05f))
-                            .clickable { showRenameDialog = true },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = "Rename",
-                            tint = AppColors.text.copy(alpha = 0.55f),
-                            modifier = Modifier.size(13.dp),
-                        )
-                    }
-
-                    // Move Up
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(AppColors.text.copy(alpha = 0.05f))
-                            .clickable(onClick = onMoveUp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowUp,
-                            contentDescription = "Move Up",
-                            tint = AppColors.text.copy(alpha = 0.55f),
-                            modifier = Modifier.size(15.dp),
-                        )
-                    }
-
-                    // Move Down
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(AppColors.text.copy(alpha = 0.05f))
-                            .clickable(onClick = onMoveDown),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = "Move Down",
-                            tint = AppColors.text.copy(alpha = 0.55f),
-                            modifier = Modifier.size(15.dp),
-                        )
-                    }
-
-                    Spacer(Modifier.width(4.dp))
-
-                    // Minimal iOS-style toggle switch
-                    Switch(
-                        checked = visible,
-                        onCheckedChange = onVisibilityChange,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = AppColors.text,
-                            checkedTrackColor = Color(0xFF10B981),
-                            uncheckedThumbColor = AppColors.text.copy(alpha = 0.50f),
-                            uncheckedTrackColor = AppColors.text.copy(alpha = 0.12f),
-                            uncheckedBorderColor = AppColors.text.copy(alpha = 0.20f),
-                        ),
-                        modifier = Modifier.scale(0.80f),
-                    )
-                }
+                    modifier = Modifier.fillMaxWidth().padding(start = 54.dp, end = 16.dp, bottom = 10.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) { ServerControls() }
             }
 
             // Inset Divider between rows

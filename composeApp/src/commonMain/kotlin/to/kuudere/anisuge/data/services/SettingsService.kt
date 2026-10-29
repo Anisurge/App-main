@@ -70,8 +70,8 @@ class SettingsService(
     suspend fun getSettings(): UserSettings? {
         return try {
             val stored = sessionStore.get() ?: return null
-            val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/user/settings") {
-                applyProjectRAuth(stored)
+            val response = httpClient.get("${AnisurgeApi.v1Base}/me/preferences") {
+                applyAnisurgeAuth(stored)
             }
             if (!response.status.isSuccess()) {
                 println("[SettingsService] getSettings HTTP ${response.status.value}")
@@ -79,6 +79,7 @@ class SettingsService(
             }
             response.body<UserSettings>()
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             println("[SettingsService] getSettings error: ${e.message}")
             null
         }
@@ -89,14 +90,26 @@ class SettingsService(
     ): UserSettings? {
         return try {
             val stored = sessionStore.get() ?: return null
-            val response = httpClient.patch("${AppComponent.PROJECT_R_BASE_URL}/user/settings") {
-                applyProjectRAuth(stored)
+            val response = httpClient.patch("${AnisurgeApi.v1Base}/me/preferences") {
+                applyAnisurgeAuth(stored)
                 contentType(ContentType.Application.Json)
-                setBody(settings)
+                // PATCH must include defaults too: otherwise false -> true disappears
+                // when the shared JSON client omits default-valued properties.
+                setBody(buildJsonObject {
+                    put("autoPlay", settings.autoPlay)
+                    put("autoNext", settings.autoNext)
+                    put("defaultLang", settings.defaultLang)
+                    put("skipIntro", settings.skipIntro)
+                    put("skipOutro", settings.skipOutro)
+                    put("showComments", settings.showComments)
+                    put("publicWatchlist", settings.publicWatchlist)
+                    put("syncPercentage", settings.syncPercentage)
+                })
             }
             if (!response.status.isSuccess()) return null
             response.body<UserSettings>()
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             println("[SettingsService] updateSettings error: ${e.message}")
             null
         }

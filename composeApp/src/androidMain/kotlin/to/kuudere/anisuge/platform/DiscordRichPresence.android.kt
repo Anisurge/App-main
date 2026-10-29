@@ -23,7 +23,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.util.concurrent.ConcurrentHashMap
 
 actual object DiscordRichPresenceManager {
-    private const val OAUTH_MARKER = "oauth"
     private const val DISCORD_APP_LOGO_URL = "https://files.catbox.moe/634gs8.png"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val connectionMutex = Mutex()
@@ -65,6 +64,7 @@ actual object DiscordRichPresenceManager {
         // Restore previous session on cold start
         val store = tokenStore!!
         val userToken = store.userToken()
+        authenticated = !userToken.isNullOrBlank() || store.accessToken() != null
         if (!userToken.isNullOrBlank()) {
             android.util.Log.i("DiscordRPC", "initialize: restored user token from KeyStore")
             usingUserToken = true
@@ -82,6 +82,7 @@ actual object DiscordRichPresenceManager {
             val result = runCatching {
                 val tokens = auth.authorize(activity)
                 val store = tokenStore ?: error("Discord token store is unavailable")
+                store.clearUserToken()
                 store.store(tokens)
                 check(store.accessToken() != null) { "Discord access token was not persisted" }
                 usingUserToken = false
@@ -96,7 +97,6 @@ actual object DiscordRichPresenceManager {
     }
 
     actual fun authenticateUserToken(rawToken: String) {
-        android.util.Log.i("DiscordRPC", "authenticateUserToken: token=${rawToken.take(20)}...")
         if (!availability.supported || rawToken.isBlank()) {
             android.util.Log.w("DiscordRPC", "authenticateUserToken: availability=${availability.supported} tokenBlank=${rawToken.isBlank()}")
             return
@@ -127,15 +127,15 @@ actual object DiscordRichPresenceManager {
         if (!availability.supported || token.isBlank()) return
         if (tokenStore == null) return
         scope.launch {
-            if (token == OAUTH_MARKER) {
-                authenticated = tokenStore?.accessToken() != null
-                usingUserToken = false
-            } else {
-                // Older releases stored a Discord client token in DataStore. Do not reuse it:
-                // it is not an OAuth session and must not be copied into KeyStore or the BFF.
-                authenticated = false
+            // The encrypted session belongs to the application, not the Settings page.
+            // Re-emitting the DataStore marker must not reset an existing connection.
+            usingUserToken = !tokenStore?.userToken().isNullOrBlank()
+            authenticated = usingUserToken || tokenStore?.accessToken() != null
+            if (usingUserToken) {
+                if (enabled) gateway.connect()
+            } else if (authenticated) {
+                refreshAndReconnect()
             }
-            if (authenticated && !usingUserToken) refreshAndReconnect()
         }
     }
 
@@ -144,11 +144,14 @@ actual object DiscordRichPresenceManager {
         this.enabled = enabled && availability.supported
         if (!this.enabled) {
             lastActivity = null
+            gateway.clear()
+            gateway.disconnect()
         } else {
             val hasToken = usingUserToken || authenticated
             if (hasToken) {
                 android.util.Log.i("DiscordRPC", "configure: calling gateway.connect()")
-                gateway.connect()
+                if (usingUserToken) gateway.connect()
+                else scope.launch { refreshAndReconnect() }
                 lastActivity?.let(::sendActivity)
             }
         }

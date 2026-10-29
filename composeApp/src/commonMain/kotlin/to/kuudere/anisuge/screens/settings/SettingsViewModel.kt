@@ -479,8 +479,6 @@ class SettingsViewModel(
                 _uiState.update { it.copy(discordToken = token) }
                 if (!token.isNullOrBlank()) {
                     com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager.authenticate(token)
-                } else {
-                    com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager.logout()
                 }
             }
         }
@@ -916,14 +914,16 @@ class SettingsViewModel(
     fun refreshDiscordConnection() {
         viewModelScope.launch {
             val token = settingsStore.discordTokenFlow.first()
+            val manager = com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
             _uiState.update { it.copy(discordToken = token) }
-            if (token.isNullOrBlank()) {
+            if (token.isNullOrBlank() && !manager.isAuthenticated) {
                 _uiState.update { it.copy(successMessage = "Discord is not connected") }
-                com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager.logout()
                 return@launch
             }
-            // Re-apply token through the unified save flow (handles oauth vs user-token internally)
-            saveDiscordToken(token)
+            // Reconnect the persisted session without rewriting credentials or enabling
+            // RPC merely because the user opened this page.
+            if (!token.isNullOrBlank()) manager.authenticate(token)
+            manager.configure(_uiState.value.discordRichPresence)
             _uiState.update { it.copy(successMessage = "Discord connection refreshed") }
         }
     }
@@ -2415,30 +2415,10 @@ class SettingsViewModel(
     }
 
     private suspend fun applySettingsFromServer(loaded: UserSettings) {
-        // Once playback prefs exist locally, don't overwrite them with potentially stale
-        // server data. Use local DataStore as source of truth for playback prefs and
-        // only take non-playback fields from server.
-        val hasLocalPlaybackPrefs = settingsStore.hasPlaybackPreferenceValues()
-        val effective = if (playbackSettingsSyncJob?.isActive == true || hasLocalPlaybackPrefs) {
-            val local = readLocalPlaybackSettings()
-            loaded.copy(
-                autoPlay = local.autoPlay,
-                autoNext = local.autoNext,
-                skipIntro = local.skipIntro,
-                skipOutro = local.skipOutro,
-                defaultLang = local.defaultLang,
-                syncPercentage = local.syncPercentage,
-            )
-        } else {
-            // First-run: auto play/next on for continuous streaming; skip intro/outro stay
-            // off unless the user opts in (don't force skip from a stale server row either).
-            loaded.copy(
-                autoPlay = true,
-                autoNext = true,
-                skipIntro = false,
-                skipOutro = false,
-            )
-        }
+        // Account preferences win on load; preserve only changes still being saved.
+        val effective = if (playbackSettingsSyncJob?.isActive == true || _uiState.value.hasSettingsChanges) {
+            _uiState.value.settings
+        } else loaded
         originalSettings = effective
         _uiState.update {
             it.copy(
@@ -2449,18 +2429,6 @@ class SettingsViewModel(
             )
         }
         pushPlaybackPrefsToLocalStore(effective)
-        if (hasLocalPlaybackPrefs && playbackSettingsDiffer(loaded, effective)) {
-            settingsService.updateSettings(effective)
-        }
-    }
-
-    private fun playbackSettingsDiffer(left: UserSettings, right: UserSettings): Boolean {
-        return left.autoPlay != right.autoPlay ||
-                left.autoNext != right.autoNext ||
-                left.skipIntro != right.skipIntro ||
-                left.skipOutro != right.skipOutro ||
-                left.defaultLang != right.defaultLang ||
-                left.syncPercentage != right.syncPercentage
     }
 
     private suspend fun applyLocalPlaybackSettingsFallback(
@@ -2503,9 +2471,17 @@ class SettingsViewModel(
     }
 
     fun saveSettings() {
+        playbackSettingsSyncJob?.cancel()
+        val generation = ++playbackSettingsSyncGeneration
+        val requested = _uiState.value.settings
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true) }
-            val saved = settingsService.updateSettings(_uiState.value.settings)
+            _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
+            pushPlaybackPrefsToLocalStore(requested)
+            val saved = settingsService.updateSettings(requested)
+            if (generation != playbackSettingsSyncGeneration) {
+                _uiState.update { it.copy(isSaving = false) }
+                return@launch
+            }
             if (saved != null) {
                 originalSettings = saved
                 _uiState.update {
@@ -2518,7 +2494,7 @@ class SettingsViewModel(
                 }
                 pushPlaybackPrefsToLocalStore(saved)
             } else {
-                _uiState.update { it.copy(isSaving = false, errorMessage = "Failed to save settings") }
+                _uiState.update { it.copy(isSaving = false, errorMessage = "Preferences saved on this device, but account sync failed. Try saving again.") }
             }
         }
     }
@@ -2562,10 +2538,7 @@ class SettingsViewModel(
 
     private suspend fun syncPlaybackSettingsToServer(prefs: UserSettings, generation: Int) {
         try {
-            val current = settingsService.getSettings()
-            if (generation != playbackSettingsSyncGeneration) return
-            val base = current ?: UserSettings()
-            val merged = base.copy(
+            val merged = prefs.copy(
                 autoPlay = prefs.autoPlay,
                 autoNext = prefs.autoNext,
                 skipIntro = prefs.skipIntro,
@@ -2591,12 +2564,16 @@ class SettingsViewModel(
                     it.copy(
                         settings = authoritative,
                         hasSettingsChanges = false,
+                        errorMessage = null,
                     )
                 }
                 // Do NOT pushPlaybackPrefsToLocalStore here — local store already
                 // has the correct values from persistPlaybackPreference.
+            } else {
+                _uiState.update { it.copy(errorMessage = "Preferences saved on this device, but account sync failed. Try saving again.") }
             }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             println("[SettingsViewModel] syncPlaybackSettings error: ${e.message}")
         }
     }

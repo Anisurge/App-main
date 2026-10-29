@@ -108,6 +108,7 @@ class AiChatViewModel(
                     }
                 }
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 state = state.copy(
                     streaming = false,
                     streamingText = "",
