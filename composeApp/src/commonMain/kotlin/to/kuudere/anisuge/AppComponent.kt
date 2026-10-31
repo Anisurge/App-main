@@ -50,7 +50,7 @@ object AppComponent {
     /** Anisurge BFF — auth, profile, preferences, watchlist, continue, progress. */
     const val ANISURGE_API_URL = "https://api.mizuki.to"
     /** Login-screen backup when the primary host is down. */
-    const val ANISURGE_API_BACKUP_URL = "https://db.anisurge.qzz.io"
+    const val ANISURGE_API_BACKUP_URL = "https://api.mizuki.to"
     /** Public catalog for batch_scrape source ids (Next site); not the Project-R API host. */
     const val STREAMING_SERVERS_CATALOG_URL = "https://mizuki.to/api/v1/streaming/servers"
     /** Anonymous install heartbeat for admin dashboard metrics (no account or PII). */
