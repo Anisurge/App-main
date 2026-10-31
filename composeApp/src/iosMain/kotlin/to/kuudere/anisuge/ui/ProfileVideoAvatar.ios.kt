@@ -13,6 +13,7 @@ actual fun ProfileVideoAvatar(
     modifier: Modifier,
     contentDescription: String?,
     play: Boolean,
+    muted: Boolean,
 ) {
     // play is unused — AsyncImage shows a static frame either way.
     AsyncImage(

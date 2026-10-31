@@ -23,7 +23,20 @@ import kotlinx.coroutines.*
 
 /** RxFFmpeg 4.9.0 has no libvpx. Media3 uses Android's VP9/VP8 encoders and an actual WebM muxer. */
 internal suspend fun encodeProfileWebm(input: String, output: String, meta: ProfileVideoMetadata,
-    selection: ProfileVideoSelection, scale: Int, vp9: Boolean): Int = withContext(Dispatchers.Main.immediate) {
+    selection: ProfileVideoSelection, scale: Int, vp9: Boolean, keepAudio: Boolean = false, chatQuality: Boolean = false): Int {
+    val bitrates = if (chatQuality) listOf(8_000_000, 4_000_000, 2_000_000) else listOf(0)
+    var last = 1
+    for (bitrate in bitrates) {
+        java.io.File(output).delete()
+        last = encodeProfileWebmOnce(input, output, meta, selection, scale, vp9, keepAudio, chatQuality, bitrate)
+        if (last != 0) return last
+        if (!chatQuality || java.io.File(output).length() <= CHAT_VIDEO_MAX_BYTES) return 0
+    }
+    return if (java.io.File(output).length() in 1..CHAT_VIDEO_MAX_BYTES) 0 else last
+}
+
+private suspend fun encodeProfileWebmOnce(input: String, output: String, meta: ProfileVideoMetadata,
+    selection: ProfileVideoSelection, scale: Int, vp9: Boolean, keepAudio: Boolean, chatQuality: Boolean, chatBitrate: Int): Int = withContext(Dispatchers.Main.immediate) {
     val mime = if (vp9) MimeTypes.VIDEO_VP9 else MimeTypes.VIDEO_VP8
     if (EncoderSelector.DEFAULT.selectEncoderInfos(mime).isEmpty()) return@withContext -2
     val edit = selection.validated(meta)
@@ -36,14 +49,24 @@ internal suspend fun encodeProfileWebm(input: String, output: String, meta: Prof
         .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
             .setStartPositionMs((edit.startSeconds * 1000).toLong())
             .setEndPositionMs((edit.endSeconds * 1000).toLong()).build()).build()
-    val edited = EditedMediaItem.Builder(item).setRemoveAudio(true).setFrameRate(24)
-        .setEffects(Effects(emptyList(), listOf(crop,
-            Presentation.createForWidthAndHeight(scale, scale, Presentation.LAYOUT_SCALE_TO_FIT),
-            FrameDropEffect.createDefaultFrameDropEffect(24f)))).build()
-    val bitrate = when { scale >= 512 -> 700_000; scale >= 384 -> 500_000; scale >= 320 -> 350_000; else -> 250_000 }
+    val canKeepAudio = keepAudio && EncoderSelector.DEFAULT.selectEncoderInfos(MimeTypes.AUDIO_OPUS).isNotEmpty()
+    val edited = if (chatQuality) {
+        val height = meta.height / 2 * 2
+        EditedMediaItem.Builder(item).setRemoveAudio(!canKeepAudio)
+            .setEffects(Effects(emptyList(), listOf(
+                Presentation.createForHeight(height.coerceAtLeast(2)),
+            ))).build()
+    } else {
+        EditedMediaItem.Builder(item).setRemoveAudio(!canKeepAudio).setFrameRate(24)
+            .setEffects(Effects(emptyList(), listOf(crop,
+                Presentation.createForWidthAndHeight(scale, scale, Presentation.LAYOUT_SCALE_TO_FIT),
+                FrameDropEffect.createDefaultFrameDropEffect(24f)))).build()
+    }
+    val bitrate = if (chatQuality) chatBitrate else when { scale >= 512 -> 700_000; scale >= 384 -> 500_000; scale >= 320 -> 350_000; else -> 250_000 }
     suspendCancellableCoroutine { continuation ->
         val transformer = Transformer.Builder(androidAppContext)
             .setVideoMimeType(mime)
+            .apply { if (canKeepAudio) setAudioMimeType(MimeTypes.AUDIO_OPUS) }
             .setEncoderFactory(DefaultEncoderFactory.Builder(androidAppContext).setEnableFallback(false)
                 .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(bitrate).build()).build())
             .setMuxerFactory(ProfileWebmMuxerFactory())
@@ -72,11 +95,14 @@ internal suspend fun encodeProfileWebm(input: String, output: String, meta: Prof
 private class ProfileWebmMuxerFactory : Muxer.Factory {
     override fun create(path: String): Muxer = try { ProfileWebmMuxer(path) }
         catch (e: Exception) { throw Muxer.MuxerException("Could not create WebM", e) }
-    override fun getSupportedSampleMimeTypes(trackType: Int): ImmutableList<String> =
-        if (trackType == C.TRACK_TYPE_VIDEO) ImmutableList.of(MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_VP8) else ImmutableList.of()
+    override fun getSupportedSampleMimeTypes(trackType: Int): ImmutableList<String> = when (trackType) {
+        C.TRACK_TYPE_VIDEO -> ImmutableList.of(MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_VP8)
+        C.TRACK_TYPE_AUDIO -> ImmutableList.of(MimeTypes.AUDIO_OPUS)
+        else -> ImmutableList.of()
+    }
 }
 
-/** Single video track only: audio has already been removed by EditedMediaItem. */
+/** Video plus optional Opus. Muxer starts on the first sample so both tracks can be added first. */
 private class ProfileWebmMuxer(path: String) : Muxer {
     private val muxer = MediaMuxer(path, MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM)
     private data class Track(val index: Int) : Muxer.TrackToken
@@ -84,13 +110,18 @@ private class ProfileWebmMuxer(path: String) : Muxer {
     private var closed = false
     override fun addTrack(format: Format): Muxer.TrackToken = try {
         check(!started && !closed)
-        check(format.sampleMimeType == MimeTypes.VIDEO_VP9 || format.sampleMimeType == MimeTypes.VIDEO_VP8)
-        val track = Track(muxer.addTrack(MediaFormatUtil.createMediaFormatFromFormat(format)))
-        muxer.start(); started = true
-        track
-    } catch (e: Exception) { throw Muxer.MuxerException("Could not start WebM", e) }
+        val mime = format.sampleMimeType
+        check(mime == MimeTypes.VIDEO_VP9 || mime == MimeTypes.VIDEO_VP8 || mime == MimeTypes.AUDIO_OPUS)
+        Track(muxer.addTrack(MediaFormatUtil.createMediaFormatFromFormat(format)))
+    } catch (e: Exception) { throw Muxer.MuxerException("Could not add WebM track", e) }
     override fun writeSampleData(trackToken: Muxer.TrackToken, byteBuffer: ByteBuffer, bufferInfo: MediaCodec.BufferInfo) {
-        try { muxer.writeSampleData((trackToken as Track).index, byteBuffer, bufferInfo) }
+        try {
+            if (!started) {
+                muxer.start()
+                started = true
+            }
+            muxer.writeSampleData((trackToken as Track).index, byteBuffer, bufferInfo)
+        }
         catch (e: Exception) { throw Muxer.MuxerException("Could not write WebM", e) }
     }
     override fun addMetadataEntry(metadataEntry: Metadata.Entry) = Unit

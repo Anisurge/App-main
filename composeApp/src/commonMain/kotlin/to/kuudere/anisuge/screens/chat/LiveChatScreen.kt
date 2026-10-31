@@ -75,6 +75,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
@@ -175,12 +176,12 @@ import com.r3ap3redit.anisurgex.ui.ChatUsernameLabel
 import com.r3ap3redit.anisurgex.ui.ChatDecoratedAvatar
 import com.r3ap3redit.anisurgex.ui.StickerInline
 import com.r3ap3redit.anisurgex.ui.ProfileVideoAvatar
-import com.r3ap3redit.anisurgex.ui.ProfileVideoCropSheet
 import com.r3ap3redit.anisurgex.ui.ProfileVideoPoster
 import com.r3ap3redit.anisurgex.ui.ChatMediaPickerDialog
 import com.r3ap3redit.anisurgex.ui.ChatMediaPickerTab
 import com.r3ap3redit.anisurgex.ui.chatAccentColor
 import com.r3ap3redit.anisurgex.platform.copyToClipboard
+import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import com.r3ap3redit.anisurgex.platform.rememberChatImagePicker
 import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
 import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
@@ -291,19 +292,11 @@ fun LiveChatScreen(
         animationSpec = tween(150),
         label = "chat-send-rotation",
     )
-    var pendingChatVideo by remember { mutableStateOf<ChatImagePick?>(null) }
     val canAttachVideo = state.isCurrentUserStaff || state.isCurrentUserDev
     val pickChatImage = rememberChatImagePicker(
         allowVideo = canAttachVideo,
         onError = viewModel::onImagePickFailed,
-        onResult = { pick ->
-            if (pick != null && com.r3ap3redit.anisurgex.platform.isProfileVideoMime(pick.mimeType)) {
-                if (!canAttachVideo) viewModel.onImagePickFailed("Only staff and devs can send videos in chat")
-                else pendingChatVideo = pick
-            } else {
-                viewModel.onImagePicked(pick)
-            }
-        },
+        onResult = viewModel::onChatMediaPicked,
     )
 
     DisposableEffect(Unit) {
@@ -1230,6 +1223,14 @@ fun LiveChatScreen(
                                     CommandSuggestionRow(onCommand = viewModel::executeSlashCommand)
                                     Spacer(Modifier.height(6.dp))
                                 }
+                                if (state.isPreparingVideo) {
+                                    Text(
+                                        "Converting video to WebM…",
+                                        color = AppColors.text.copy(alpha = 0.7f),
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(bottom = 6.dp),
+                                    )
+                                }
                                 state.pendingImage?.let { pending ->
                                     PendingChatImageChip(
                                         pick = pending,
@@ -1255,7 +1256,7 @@ fun LiveChatScreen(
                                                 .size(36.dp)
                                                 .clip(CircleShape)
                                                 .clickable(
-                                                    enabled = !state.isSending && state.cooldownSecondsLeft == 0,
+                                                    enabled = !state.isSending && !state.isPreparingVideo && state.cooldownSecondsLeft == 0,
                                                     onClick = pickChatImage,
                                                 ),
                                             contentAlignment = Alignment.Center,
@@ -1373,18 +1374,6 @@ fun LiveChatScreen(
             FullScreenChatImagePreview(
                 image = image,
                 onDismiss = { previewChatImage = null },
-            )
-        }
-        pendingChatVideo?.let { source ->
-            ProfileVideoCropSheet(
-                sourcePick = source,
-                confirmLabel = "Use in chat",
-                onUpload = { prepared ->
-                    viewModel.onImagePicked(prepared)
-                    Result.success(Unit)
-                },
-                onUploaded = { pendingChatVideo = null },
-                onCancel = { pendingChatVideo = null },
             )
         }
     }
@@ -3970,18 +3959,30 @@ private fun ChatImageAttachmentView(
     onClick: () -> Unit,
 ) {
     if (image.url.isBlank()) return
-    if (com.r3ap3redit.anisurgex.platform.isProfileVideoMime(image.mimeType) ||
-        image.url.endsWith(".webm", true) || image.url.endsWith(".mp4", true)
-    ) {
-        ProfileVideoPoster(
-            url = image.url,
-            contentDescription = image.fileName ?: "Chat video",
-            modifier = Modifier
+    if (chatAttachmentIsVideo(image)) {
+        Box(
+            Modifier
                 .widthIn(max = 352.dp)
                 .height(220.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .clickable(onClick = onClick),
-        )
+        ) {
+            ProfileVideoPoster(
+                url = image.url,
+                contentDescription = image.fileName ?: "Chat video",
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                Modifier
+                    .align(Alignment.Center)
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = "Play video", tint = Color.White, modifier = Modifier.size(28.dp))
+            }
+        }
         return
     }
     AsyncImage(
@@ -4007,82 +4008,28 @@ private fun FullScreenChatImagePreview(
     val scope = rememberCoroutineScope()
     var isSaving by remember { mutableStateOf(false) }
     var saveMessage by remember { mutableStateOf<String?>(null) }
+    val isVideo = chatAttachmentIsVideo(image)
+    val mediaName = image.fileName?.takeIf { it.isNotBlank() } ?: if (isVideo) "Video" else "Image"
 
-    var scale by remember { mutableStateOf(1f) }
-    var offsetX by remember { mutableStateOf(0f) }
-    var offsetY by remember { mutableStateOf(0f) }
+    PlatformBackHandler(onBack = onDismiss)
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTransformGestures { _, pan, zoom, _ ->
-                        scale = (scale * zoom).coerceIn(1f, 5f)
-                        offsetX += pan.x
-                        offsetY += pan.y
-                    }
-                }
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    translationX = offsetX
-                    translationY = offsetY
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (com.r3ap3redit.anisurgex.platform.isProfileVideoMime(image.mimeType) ||
-                image.url.endsWith(".webm", true) || image.url.endsWith(".mp4", true)
-            ) {
-                ProfileVideoAvatar(
-                    url = image.url,
-                    contentDescription = image.fileName ?: "Chat video",
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                AsyncImage(
-                    model = image.url,
-                    contentDescription = image.fileName ?: "Chat image",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTapGestures {
-                        if (scale.compareTo(1.01f) <= 0) {
-                            onDismiss()
-                        } else {
-                            scale = 1f
-                            offsetX = 0f
-                            offsetY = 0f
-                        }
-                    }
-                },
-        )
-
         Row(
             modifier = Modifier
-                .align(Alignment.TopCenter)
                 .padding(horizontal = 16.dp, vertical = 14.dp)
-                .widthIn(max = 760.dp)
                 .fillMaxWidth()
                 .mizukiGlass(RoundedCornerShape(20.dp))
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                Text("Image", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(if (isVideo) "Video" else "Image", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    image.fileName ?: "Shared in chat",
+                    mediaName,
                     color = Color(0xFF94A3B8),
                     fontSize = 11.sp,
                     maxLines = 1,
@@ -4094,10 +4041,34 @@ private fun FullScreenChatImagePreview(
             }
         }
 
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isVideo) {
+                ProfileVideoAvatar(
+                    url = image.url,
+                    contentDescription = mediaName,
+                    muted = false,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                AsyncImage(
+                    model = image.url,
+                    contentDescription = mediaName,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+
         Row(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 32.dp)
+                .align(Alignment.CenterHorizontally)
+                .padding(bottom = 28.dp, top = 12.dp)
                 .clip(RoundedCornerShape(999.dp))
                 .background(Color.White)
                 .clickable(enabled = !isSaving) {
@@ -4121,16 +4092,16 @@ private fun FullScreenChatImagePreview(
                             val fileName =
                                 "$safeName-${kotlinx.datetime.Clock.System.now().toEpochMilliseconds()}.$extension"
                             val dir = com.r3ap3redit.anisurgex.utils.getDownloadsDirectory()
-                            val imagesDir = "$dir/Images"
-                            com.r3ap3redit.anisurgex.platform.KmpFileSystem.createDirectories(imagesDir)
+                            val folder = if (isVideo) "$dir/Videos" else "$dir/Images"
+                            com.r3ap3redit.anisurgex.platform.KmpFileSystem.createDirectories(folder)
                             com.r3ap3redit.anisurgex.platform.KmpFileSystem.write(
-                                "$imagesDir/$fileName",
+                                "$folder/$fileName",
                                 bytes,
                             )
-                            saveMessage = "Saved to $imagesDir"
+                            saveMessage = "Saved to $folder"
                         } catch (e: Exception) {
                             e.printStackTrace()
-                            saveMessage = "Failed to save image"
+                            saveMessage = if (isVideo) "Failed to save video" else "Failed to save image"
                         } finally {
                             isSaving = false
                         }
@@ -4142,25 +4113,31 @@ private fun FullScreenChatImagePreview(
             if (isSaving) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(18.dp),
-                    color = Color.White,
+                    color = Color.Black,
                     strokeWidth = 2.dp,
                 )
             } else {
                 Icon(
                     Icons.Default.Download,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = Color.Black,
                     modifier = Modifier.size(18.dp),
                 )
             }
             Spacer(Modifier.width(8.dp))
             Text(
-                text = saveMessage ?: "Save Image",
+                text = saveMessage ?: if (isVideo) "Save Video" else "Save Image",
                 color = Color.Black,
                 fontSize = 14.sp,
             )
         }
     }
+}
+
+private fun chatAttachmentIsVideo(image: ChatImageAttachment): Boolean {
+    return com.r3ap3redit.anisurgex.platform.isProfileVideoMime(image.mimeType) ||
+        image.url.endsWith(".webm", true) ||
+        image.url.endsWith(".mp4", true)
 }
 
 private fun formatChatImageBytes(bytes: Long): String =

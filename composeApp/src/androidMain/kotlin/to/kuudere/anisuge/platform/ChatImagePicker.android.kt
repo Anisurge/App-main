@@ -1,11 +1,50 @@
 package com.r3ap3redit.anisurgex.platform
 
+import android.Manifest
+import android.content.ContentUris
 import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -18,29 +57,146 @@ actual fun rememberChatImagePicker(
     onResult: (ChatImagePick?) -> Unit,
 ): () -> Unit {
     val scope = rememberCoroutineScope()
-    val launcher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent(),
-    ) { uri: Uri? ->
-        // Always end suppress after the system picker returns (success or cancel).
-        AppLockController.endTransientLeave()
-        if (uri == null) {
-            onResult(null)
-            return@rememberLauncherForActivityResult
+    var showGallery by remember { mutableStateOf(false) }
+    if (showGallery) {
+        DeviceMediaGallery(
+            allowVideo = allowVideo,
+            onDismiss = {
+                showGallery = false
+                onResult(null)
+            },
+            onPick = { uri ->
+                showGallery = false
+                scope.launch {
+                    val pick = withContext(Dispatchers.IO) { readChatImage(uri, allowVideo) }
+                    if (pick != null) onResult(pick)
+                    else onError("Could not prepare that file (convert failed or file too large)")
+                }
+            },
+            onError = onError,
+        )
+    }
+    return { showGallery = true }
+}
+
+private data class GalleryMedia(val uri: Uri, val isVideo: Boolean, val added: Long)
+
+@Composable
+private fun DeviceMediaGallery(
+    allowVideo: Boolean,
+    onDismiss: () -> Unit,
+    onPick: (Uri) -> Unit,
+    onError: (String) -> Unit,
+) {
+    val permissions = if (Build.VERSION.SDK_INT >= 33) {
+        buildList {
+            add(Manifest.permission.READ_MEDIA_IMAGES)
+            if (allowVideo) add(Manifest.permission.READ_MEDIA_VIDEO)
+        }.toTypedArray()
+    } else {
+        arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    }
+    var granted by remember { mutableStateOf(false) }
+    var items by remember { mutableStateOf<List<GalleryMedia>>(emptyList()) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        granted = result.values.any { it }
+        if (!granted) onError("Allow photo access to pick an image or video")
+    }
+    LaunchedEffect(allowVideo) {
+        val already = permissions.all {
+            androidAppContext.checkSelfPermission(it) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
         }
-        scope.launch {
-            val pick = withContext(Dispatchers.IO) { readChatImage(uri, allowVideo) }
-            if (pick != null) {
-                onResult(pick)
+        if (already) granted = true else permissionLauncher.launch(permissions)
+    }
+    LaunchedEffect(granted, allowVideo) {
+        if (!granted) return@LaunchedEffect
+        items = withContext(Dispatchers.IO) { loadDeviceMedia(allowVideo) }
+    }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0F))) {
+            Text(
+                if (allowVideo) "Photos and videos" else "Photos",
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 20.dp, top = 22.dp),
+            )
+            IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+                Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
+            }
+            if (items.isEmpty()) {
+                Text(
+                    if (granted) "Nothing in the gallery yet" else "Waiting for photo access",
+                    color = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.align(Alignment.Center),
+                )
             } else {
-                onError("Could not prepare that image (convert failed or file too large)")
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    modifier = Modifier.fillMaxSize().padding(top = 64.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    items(items, key = { it.uri.toString() }) { item ->
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(1f)
+                                .clickable { onPick(item.uri) },
+                        ) {
+                            AsyncImage(
+                                model = item.uri,
+                                contentDescription = if (item.isVideo) "Video" else "Photo",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            if (item.isVideo) {
+                                Box(
+                                    Modifier
+                                        .align(Alignment.Center)
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.55f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.Default.PlayArrow, contentDescription = "Video", tint = Color.White)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
-    return {
-        // Gallery / documents leave the process (ProcessLifecycle onStop) — don't treat as lock.
-        AppLockController.beginTransientLeave()
-        launcher.launch(if (allowVideo) "*/*" else "image/*")
+}
+
+private fun loadDeviceMedia(allowVideo: Boolean): List<GalleryMedia> {
+    val resolver = androidAppContext.contentResolver
+    val out = ArrayList<GalleryMedia>(400)
+    fun scan(base: Uri, video: Boolean) {
+        resolver.query(
+            base,
+            arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DATE_ADDED),
+            null,
+            null,
+            "${MediaStore.MediaColumns.DATE_ADDED} DESC",
+        )?.use { cursor ->
+            val idCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+            val dateCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_ADDED)
+            var count = 0
+            while (cursor.moveToNext() && count < 240) {
+                val uri = ContentUris.withAppendedId(base, cursor.getLong(idCol))
+                out += GalleryMedia(uri, video, cursor.getLong(dateCol))
+                count++
+            }
+        }
     }
+    scan(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, false)
+    if (allowVideo) scan(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true)
+    return out.sortedByDescending { it.added }
 }
 
 private fun readChatImage(uri: Uri, allowVideo: Boolean): ChatImagePick? {

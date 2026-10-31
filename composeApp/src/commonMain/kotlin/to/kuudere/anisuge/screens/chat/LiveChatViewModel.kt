@@ -100,6 +100,7 @@ data class LiveChatUiState(
     val stickerError: String? = null,
     val purchasingStickerId: String? = null,
     val pendingImage: ChatImagePick? = null,
+    val isPreparingVideo: Boolean = false,
     val typingUsers: List<ChatTypingUser> = emptyList(),
     val readReceipts: List<ChatReadReceipt> = emptyList(),
     val pinnedMessage: ChatPinnedMessage? = null,
@@ -1251,6 +1252,28 @@ class LiveChatViewModel(
 
     // ══════════════════════════════════════════════ Images / stickers ══════════════════════════════════════════════
 
+    fun onChatMediaPicked(pick: ChatImagePick?) {
+        if (pick == null) return
+        if (!com.r3ap3redit.anisurgex.platform.isProfileVideoMime(pick.mimeType)) {
+            onImagePicked(pick)
+            return
+        }
+        val staff = _uiState.value.isCurrentUserStaff || _uiState.value.isCurrentUserDev
+        if (!staff) {
+            onImagePickFailed("Only staff and devs can send videos in chat")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isPreparingVideo = true, error = null) }
+            val prepared = runCatching { com.r3ap3redit.anisurgex.platform.convertChatVideoToWebm(pick) }
+            _uiState.update { it.copy(isPreparingVideo = false) }
+            prepared.fold(
+                onSuccess = { onImagePicked(it) },
+                onFailure = { onImagePickFailed(it.message ?: "Could not convert that video") },
+            )
+        }
+    }
+
     fun onImagePicked(pick: ChatImagePick?) {
         // null = user cancelled the picker (not a prepare failure).
         if (pick == null) return
@@ -1269,8 +1292,8 @@ class LiveChatViewModel(
                 _uiState.update { it.copy(error = "Only staff and devs can send videos in chat") }
                 return
             }
-            if (pick.bytes.size > com.r3ap3redit.anisurgex.platform.PROFILE_VIDEO_MAX_BYTES) {
-                _uiState.update { it.copy(error = "Video must be less than 3 MB") }
+            if (pick.bytes.size > com.r3ap3redit.anisurgex.platform.CHAT_VIDEO_MAX_BYTES) {
+                _uiState.update { it.copy(error = "Video must be less than 15 MB") }
                 return
             }
             _uiState.update { it.copy(pendingImage = pick, error = null) }

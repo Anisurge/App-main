@@ -46,6 +46,7 @@ actual fun ProfileVideoAvatar(
     modifier: Modifier,
     contentDescription: String?,
     play: Boolean,
+    muted: Boolean,
 ) {
     val editorActive by com.r3ap3redit.anisurgex.platform.ProfileVideoEditorPlayback.active.collectAsState()
     if (editorActive) {
@@ -88,7 +89,7 @@ actual fun ProfileVideoAvatar(
             VideoPlayerConfig(
                 url = url,
                 loop = true,
-                muted = true,
+                muted = muted,
                 showControls = false,
                 enableSubs = false,
                 embeddedFonts = false,

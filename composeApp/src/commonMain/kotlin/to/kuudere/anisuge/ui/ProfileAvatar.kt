@@ -171,6 +171,8 @@ expect fun ProfileVideoAvatar(
     contentDescription: String? = null,
     /** When false, keep the last frame visible but pause decoding (chat scroll). */
     play: Boolean = true,
+    /** Profile clips stay silent. Chat fullscreen passes false. */
+    muted: Boolean = true,
 )
 
 /**

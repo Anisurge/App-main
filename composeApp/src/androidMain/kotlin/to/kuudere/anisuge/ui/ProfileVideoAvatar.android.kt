@@ -36,6 +36,7 @@ actual fun ProfileVideoAvatar(
     modifier: Modifier,
     contentDescription: String?,
     play: Boolean,
+    muted: Boolean,
 ) {
     val editorActive by com.r3ap3redit.anisurgex.platform.ProfileVideoEditorPlayback.active.collectAsState()
     if (editorActive) {
@@ -67,7 +68,7 @@ actual fun ProfileVideoAvatar(
                 // Single-item infinite loop (profile clips are ~4–6s).
                 repeatMode = Player.REPEAT_MODE_ONE
                 playWhenReady = playState.value
-                volume = 0f
+                volume = if (muted) 0f else 1f
                 videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
                 setMediaItem(MediaItem.fromUri(url))
                 prepare()
@@ -107,7 +108,7 @@ actual fun ProfileVideoAvatar(
     // Keep play/pause in sync when parent toggles (member sheet vs static list).
     LaunchedEffect(play, player) {
         player.repeatMode = Player.REPEAT_MODE_ONE
-        player.volume = 0f
+        player.volume = if (muted) 0f else 1f
         if (play) {
             if (player.playbackState == Player.STATE_ENDED ||
                 player.playbackState == Player.STATE_IDLE
@@ -146,7 +147,7 @@ actual fun ProfileVideoAvatar(
             val view = host.getChildAt(0) as? PlayerView ?: return@AndroidView
             if (view.player !== player) view.player = player
             player.repeatMode = Player.REPEAT_MODE_ONE
-            player.volume = 0f
+            player.volume = if (muted) 0f else 1f
             if (play) {
                 player.playWhenReady = true
             }

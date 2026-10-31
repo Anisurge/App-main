@@ -45,6 +45,16 @@ data class ProfileVideoSelection(val startSeconds: Double, val endSeconds: Doubl
 }
 data class PreparedProfileVideo(val previewUrl: String, val pick: ChatImagePick, val metadata: ProfileVideoMetadata)
 
+/** Keep the first 10 seconds, the original frame, and the audio. Encoded as WebM up to 15 MB. */
+suspend fun convertChatVideoToWebm(pick: ChatImagePick): ChatImagePick {
+    val source = ProfileVideoSource.open(pick)
+    try {
+        return source.exportChat().pick
+    } finally {
+        source.close()
+    }
+}
+
 /** Avatar players yield their native resources while the dedicated editor is open. */
 object ProfileVideoEditorPlayback { val active = MutableStateFlow(false) }
 
@@ -52,7 +62,7 @@ expect fun profileVideoCacheDirectory(): String
 expect suspend fun readProfileVideoMetadata(path: String): ProfileVideoMetadata
 /** Cancel only this export; never interrupt an unrelated episode download. */
 expect suspend fun encodeProfileVideo(input: String, output: String, meta: ProfileVideoMetadata,
-    selection: ProfileVideoSelection, scale: Int, crf: Int, vp9: Boolean): Int
+    selection: ProfileVideoSelection, scale: Int, crf: Int, vp9: Boolean, keepAudio: Boolean, chatQuality: Boolean = false): Int
 
 @Composable
 expect fun ProfileVideoEditorPlayer(
@@ -61,17 +71,21 @@ expect fun ProfileVideoEditorPlayer(
 )
 
 internal fun profileVideoExportArguments(input: String, output: String, meta: ProfileVideoMetadata,
-    selection: ProfileVideoSelection, scale: Int, crf: Int, vp9: Boolean): List<String> {
+    selection: ProfileVideoSelection, scale: Int, crf: Int, vp9: Boolean, keepAudio: Boolean = false, chatQuality: Boolean = false): List<String> {
     val edit = selection.validated(meta)
     val side = ((min(meta.width, meta.height) * edit.crop.side).toInt() / 2 * 2).coerceAtLeast(2)
     val x = ((edit.crop.left * meta.width).roundToInt() / 2 * 2).coerceIn(0, meta.width - side)
     val y = ((edit.crop.top * meta.height).roundToInt() / 2 * 2).coerceIn(0, meta.height - side)
+    val audio = if (keepAudio) listOf("-map", "0:a:0?", "-c:a", "libopus", "-b:a", if (chatQuality) "128k" else "64k") else listOf("-an")
+    val videoFilter = if (chatQuality) "scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1" else "crop=$side:$side:$x:$y,scale=$scale:$scale,setsar=1,fps=24"
+    val videoBitrate = if (chatQuality) "8M" else if (vp9) "0" else "700k"
+    val videoCrf = if (chatQuality) "18" else crf.toString()
     return listOf("-y", "-ss", edit.startSeconds.toString(), "-i", input,
-        "-t", (edit.endSeconds - edit.startSeconds).toString(), "-map", "0:v:0", "-vf",
-        "crop=$side:$side:$x:$y,scale=$scale:$scale,setsar=1,fps=24", "-an", "-sn", "-dn",
+        "-t", (edit.endSeconds - edit.startSeconds).toString(), "-map", "0:v:0") + audio + listOf("-vf",
+        videoFilter, "-sn", "-dn",
         "-map_metadata", "-1", "-metadata:s:v:0", "rotate=0", "-c:v", if (vp9) "libvpx-vp9" else "libvpx",
-        "-b:v", if (vp9) "0" else "700k", "-crf", crf.toString(), "-pix_fmt", "yuv420p",
-        "-deadline", "good", "-cpu-used", "4", "-auto-alt-ref", "0", "-f", "webm", output)
+        "-b:v", videoBitrate, "-crf", videoCrf, "-pix_fmt", "yuv420p",
+        "-deadline", "good", "-cpu-used", if (chatQuality) "2" else "4", "-auto-alt-ref", "0", "-f", "webm", output)
 }
 
 class ProfileVideoSource private constructor(
@@ -81,7 +95,7 @@ class ProfileVideoSource private constructor(
     private val mutex = Mutex()
     private var closed = false
 
-    suspend fun prepare(selection: ProfileVideoSelection): PreparedProfileVideo = mutex.withLock {
+    suspend fun prepare(selection: ProfileVideoSelection, keepAudio: Boolean = false): PreparedProfileVideo = mutex.withLock {
         withContext(Dispatchers.IO) {
             check(!closed)
             val edit = selection.validated(metadata)
@@ -94,7 +108,7 @@ class ProfileVideoSource private constructor(
                     for ((scale, crf) in listOf(512 to 36, 384 to 40, 320 to 42, 256 to 45)) {
                         currentCoroutineContext().ensureActive()
                         candidate.delete()
-                        val rc = encodeProfileVideo(input.absolutePath, candidate.absolutePath, metadata, edit, scale, crf, vp9)
+                        val rc = encodeProfileVideo(input.absolutePath, candidate.absolutePath, metadata, edit, scale, crf, vp9, keepAudio, false)
                         currentCoroutineContext().ensureActive()
                         if (rc != 0 || !candidate.exists() || candidate.length() == 0L) {
                             lastError = if (rc == -2) "WebM encoding is unavailable on this device. Try updating the app or using another device."
@@ -118,6 +132,24 @@ class ProfileVideoSource private constructor(
                 PreparedProfileVideo(best.toURI().toString(), ChatImagePick(bytes, "video/webm",
                     "$name-square.webm", bytes.size.toLong()), outputMeta)
             } finally { candidate.delete() }
+        }
+    }
+
+    suspend fun exportChat(): PreparedProfileVideo = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            check(!closed)
+            val end = min(PROFILE_VIDEO_MAX_SECONDS.toDouble(), metadata.durationSeconds)
+            val selection = ProfileVideoSelection(0.0, end, ProfileVideoCrop(0.0, 0.0, 1.0))
+            val output = File(directory, "chat.webm")
+            output.delete()
+            val rc = encodeProfileVideo(input.absolutePath, output.absolutePath, metadata, selection, metadata.width, 18, true, true, true)
+            check(rc == 0 && output.exists() && output.length() in 1..CHAT_VIDEO_MAX_BYTES) {
+                "Could not convert that video under 15 MB. Try a shorter clip."
+            }
+            val bytes = output.readBytes()
+            val outputMeta = readProfileVideoMetadata(output.absolutePath)
+            PreparedProfileVideo(output.toURI().toString(), ChatImagePick(bytes, "video/webm",
+                "$name.webm", bytes.size.toLong()), outputMeta)
         }
     }
 

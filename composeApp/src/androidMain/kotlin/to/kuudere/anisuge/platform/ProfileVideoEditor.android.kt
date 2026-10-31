@@ -25,8 +25,8 @@ actual suspend fun readProfileVideoMetadata(path: String): ProfileVideoMetadata 
     } finally { reader.release() }
 }
 actual suspend fun encodeProfileVideo(input: String, output: String, meta: ProfileVideoMetadata,
-    selection: ProfileVideoSelection, scale: Int, crf: Int, vp9: Boolean): Int =
-    encodeProfileWebm(input, output, meta, selection, scale, vp9)
+    selection: ProfileVideoSelection, scale: Int, crf: Int, vp9: Boolean, keepAudio: Boolean, chatQuality: Boolean): Int =
+    encodeProfileWebm(input, output, meta, selection, scale, vp9, keepAudio, chatQuality)
 
 @Composable
 actual fun ProfileVideoEditorPlayer(url: String, start: Double, end: Double, seek: Double?, playing: Boolean,

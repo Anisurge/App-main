@@ -256,13 +256,13 @@ class ChatService(
         }
         val video = com.r3ap3redit.anisurgex.platform.isProfileVideoMime(pick.mimeType)
         val maxBytes = if (video) {
-            com.r3ap3redit.anisurgex.platform.PROFILE_VIDEO_MAX_BYTES
+            com.r3ap3redit.anisurgex.platform.CHAT_VIDEO_MAX_BYTES
         } else {
             CHAT_IMAGE_MAX_BYTES
         }
         if (pick.bytes.size > maxBytes) {
             return Result.failure(
-                IllegalStateException(if (video) "Video must be less than 3 MB" else "Image must be less than 2.5 MB"),
+                IllegalStateException(if (video) "Video must be less than 15 MB" else "Image must be less than 2.5 MB"),
             )
         }
         return try {

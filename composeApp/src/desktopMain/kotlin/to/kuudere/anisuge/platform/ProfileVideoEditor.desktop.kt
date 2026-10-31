@@ -24,8 +24,8 @@ private suspend fun profileProcess(arguments: List<String>): Pair<Int, String> =
     } finally { process?.destroyForcibly(); log.delete() }
 }
 actual suspend fun encodeProfileVideo(input: String, output: String, meta: ProfileVideoMetadata,
-    selection: ProfileVideoSelection, scale: Int, crf: Int, vp9: Boolean): Int {
-    val result = profileProcess(profileVideoExportArguments(input, output, meta, selection, scale, crf, vp9))
+    selection: ProfileVideoSelection, scale: Int, crf: Int, vp9: Boolean, keepAudio: Boolean, chatQuality: Boolean): Int {
+    val result = profileProcess(profileVideoExportArguments(input, output, meta, selection, scale, crf, vp9, keepAudio, chatQuality))
     return if (result.first != 0 && "Unknown encoder" in result.second) -2 else result.first
 }
 
