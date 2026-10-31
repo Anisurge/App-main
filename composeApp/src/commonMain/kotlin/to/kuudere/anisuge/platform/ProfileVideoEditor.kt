@@ -45,8 +45,15 @@ data class ProfileVideoSelection(val startSeconds: Double, val endSeconds: Doubl
 }
 data class PreparedProfileVideo(val previewUrl: String, val pick: ChatImagePick, val metadata: ProfileVideoMetadata)
 
-/** Keep the first 10 seconds, the original frame, and the audio. Encoded as WebM up to 15 MB. */
-suspend fun convertChatVideoToWebm(pick: ChatImagePick): ChatImagePick {
+/**
+ * Upload an MP4 or WebM under 10 MB unchanged.
+ * Larger clips are converted in full (no 10-second trim) to a compressed WebM under 15 MB.
+ */
+suspend fun prepareChatVideo(pick: ChatImagePick): ChatImagePick {
+    val mime = pick.mimeType.lowercase()
+    val passthrough = (mime == "video/mp4" || mime == "video/webm") &&
+        pick.bytes.size in 1 until CHAT_VIDEO_COMPRESS_BYTES
+    if (passthrough) return pick
     val source = ProfileVideoSource.open(pick)
     try {
         return source.exportChat().pick
@@ -72,18 +79,22 @@ expect fun ProfileVideoEditorPlayer(
 
 internal fun profileVideoExportArguments(input: String, output: String, meta: ProfileVideoMetadata,
     selection: ProfileVideoSelection, scale: Int, crf: Int, vp9: Boolean, keepAudio: Boolean = false, chatQuality: Boolean = false): List<String> {
-    val edit = selection.validated(meta)
+    val edit = if (chatQuality) {
+        selection.copy(startSeconds = 0.0, endSeconds = meta.durationSeconds.coerceAtLeast(0.1))
+    } else {
+        selection.validated(meta)
+    }
     val side = ((min(meta.width, meta.height) * edit.crop.side).toInt() / 2 * 2).coerceAtLeast(2)
     val x = ((edit.crop.left * meta.width).roundToInt() / 2 * 2).coerceIn(0, meta.width - side)
     val y = ((edit.crop.top * meta.height).roundToInt() / 2 * 2).coerceIn(0, meta.height - side)
     val audio = if (keepAudio) listOf("-map", "0:a:0?", "-c:a", "libopus", "-b:a", if (chatQuality) "128k" else "64k") else listOf("-an")
     val videoFilter = if (chatQuality) "scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1" else "crop=$side:$side:$x:$y,scale=$scale:$scale,setsar=1,fps=24"
-    val videoBitrate = if (chatQuality) "8M" else if (vp9) "0" else "700k"
-    val videoCrf = if (chatQuality) "18" else crf.toString()
+    val videoBitrate = if (chatQuality) "0" else if (vp9) "0" else "700k"
+    val videoCrf = if (chatQuality) "36" else crf.toString()
     return listOf("-y", "-ss", edit.startSeconds.toString(), "-i", input,
         "-t", (edit.endSeconds - edit.startSeconds).toString(), "-map", "0:v:0") + audio + listOf("-vf",
         videoFilter, "-sn", "-dn",
-        "-map_metadata", "-1", "-metadata:s:v:0", "rotate=0", "-c:v", if (vp9) "libvpx-vp9" else "libvpx",
+        "-map_metadata", "-1", "-metadata:s:v:0", "rotate=0", "-c:v", if (chatQuality) "libsvtav1" else if (vp9) "libvpx-vp9" else "libvpx",
         "-b:v", videoBitrate, "-crf", videoCrf, "-pix_fmt", "yuv420p",
         "-deadline", "good", "-cpu-used", if (chatQuality) "2" else "4", "-auto-alt-ref", "0", "-f", "webm", output)
 }
@@ -138,8 +149,7 @@ class ProfileVideoSource private constructor(
     suspend fun exportChat(): PreparedProfileVideo = mutex.withLock {
         withContext(Dispatchers.IO) {
             check(!closed)
-            val end = min(PROFILE_VIDEO_MAX_SECONDS.toDouble(), metadata.durationSeconds)
-            val selection = ProfileVideoSelection(0.0, end, ProfileVideoCrop(0.0, 0.0, 1.0))
+            val selection = ProfileVideoSelection(0.0, metadata.durationSeconds.coerceAtLeast(0.1), ProfileVideoCrop(0.0, 0.0, 1.0))
             val output = File(directory, "chat.webm")
             output.delete()
             val rc = encodeProfileVideo(input.absolutePath, output.absolutePath, metadata, selection, metadata.width, 18, true, true, true)

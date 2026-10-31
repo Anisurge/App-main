@@ -1150,7 +1150,7 @@ class LiveChatViewModel(
                 // Trigger level-up overlay if chat XP caused a level-up; unlock images at 10+.
                 postResult.xp?.let { xp ->
                     if (xp.didLevelUp && xp.level > 0) LevelUpTrigger.fire(xp.level)
-                    if (xp.level >= 10) _uiState.update { it.copy(canSendChatImages = true) }
+                    if (xp.level >= 10) _uiState.update { it.copy(canSendChatImages = true, currentUserLevel = maxOf(it.currentUserLevel, xp.level)) }
                 }
             },
             onFailure = { e ->
@@ -1252,20 +1252,25 @@ class LiveChatViewModel(
 
     // ══════════════════════════════════════════════ Images / stickers ══════════════════════════════════════════════
 
+    private fun canSendChatVideo(): Boolean {
+        val state = _uiState.value
+        return state.isCurrentUserStaff || state.isCurrentUserDev ||
+            state.currentUserLevel >= com.r3ap3redit.anisurgex.platform.CHAT_VIDEO_MIN_LEVEL
+    }
+
     fun onChatMediaPicked(pick: ChatImagePick?) {
         if (pick == null) return
         if (!com.r3ap3redit.anisurgex.platform.isProfileVideoMime(pick.mimeType)) {
             onImagePicked(pick)
             return
         }
-        val staff = _uiState.value.isCurrentUserStaff || _uiState.value.isCurrentUserDev
-        if (!staff) {
-            onImagePickFailed("Only staff and devs can send videos in chat")
+        if (!canSendChatVideo()) {
+            onImagePickFailed("Reach level 30 to send videos in chat")
             return
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isPreparingVideo = true, error = null) }
-            val prepared = runCatching { com.r3ap3redit.anisurgex.platform.convertChatVideoToWebm(pick) }
+            val prepared = runCatching { com.r3ap3redit.anisurgex.platform.prepareChatVideo(pick) }
             _uiState.update { it.copy(isPreparingVideo = false) }
             prepared.fold(
                 onSuccess = { onImagePicked(it) },
@@ -1287,9 +1292,8 @@ class LiveChatViewModel(
         }
         // Picker already converts to WebP under CHAT_IMAGE_MAX_BYTES; re-check for safety.
         if (com.r3ap3redit.anisurgex.platform.isProfileVideoMime(pick.mimeType)) {
-            val staff = _uiState.value.isCurrentUserStaff || _uiState.value.isCurrentUserDev
-            if (!staff) {
-                _uiState.update { it.copy(error = "Only staff and devs can send videos in chat") }
+            if (!canSendChatVideo()) {
+                _uiState.update { it.copy(error = "Reach level 30 to send videos in chat") }
                 return
             }
             if (pick.bytes.size > com.r3ap3redit.anisurgex.platform.CHAT_VIDEO_MAX_BYTES) {

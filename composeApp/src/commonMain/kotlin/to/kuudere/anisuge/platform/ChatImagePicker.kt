@@ -35,6 +35,9 @@ const val CHAT_IMAGE_RAW_MAX_BYTES: Long = (40 * 1024 * 1024).toLong()
 const val PROFILE_VIDEO_MAX_BYTES: Long = (3 * 1024 * 1024).toLong()
 /** Community chat clips. Profile pictures stay on [PROFILE_VIDEO_MAX_BYTES]. */
 const val CHAT_VIDEO_MAX_BYTES: Long = (15 * 1024 * 1024).toLong()
+/** MP4 or WebM at or above this size is recompressed. Smaller files upload as picked. */
+const val CHAT_VIDEO_COMPRESS_BYTES: Long = (10 * 1024 * 1024).toLong()
+const val CHAT_VIDEO_MIN_LEVEL: Int = 30
 const val PROFILE_VIDEO_RAW_MAX_BYTES: Long = (100 * 1024 * 1024).toLong()
 /** Premium video PFP max length after client trim (matches BFF). Longer sources are cropped to this. */
 const val PROFILE_VIDEO_MAX_SECONDS: Int = 10

@@ -25,7 +25,11 @@ private suspend fun profileProcess(arguments: List<String>): Pair<Int, String> =
 }
 actual suspend fun encodeProfileVideo(input: String, output: String, meta: ProfileVideoMetadata,
     selection: ProfileVideoSelection, scale: Int, crf: Int, vp9: Boolean, keepAudio: Boolean, chatQuality: Boolean): Int {
-    val result = profileProcess(profileVideoExportArguments(input, output, meta, selection, scale, crf, vp9, keepAudio, chatQuality))
+    val args = profileVideoExportArguments(input, output, meta, selection, scale, crf, vp9, keepAudio, chatQuality)
+    var result = profileProcess(args)
+    if (chatQuality && result.first != 0 && "Unknown encoder" in result.second) {
+        result = profileProcess(args.map { if (it == "libsvtav1") "libvpx-vp9" else it })
+    }
     return if (result.first != 0 && "Unknown encoder" in result.second) -2 else result.first
 }
 

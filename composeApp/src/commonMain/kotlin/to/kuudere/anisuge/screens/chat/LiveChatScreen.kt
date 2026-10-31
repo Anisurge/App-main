@@ -292,7 +292,7 @@ fun LiveChatScreen(
         animationSpec = tween(150),
         label = "chat-send-rotation",
     )
-    val canAttachVideo = state.isCurrentUserStaff || state.isCurrentUserDev
+    val canAttachVideo = state.isCurrentUserStaff || state.isCurrentUserDev || state.currentUserLevel >= com.r3ap3redit.anisurgex.platform.CHAT_VIDEO_MIN_LEVEL
     val pickChatImage = rememberChatImagePicker(
         allowVideo = canAttachVideo,
         onError = viewModel::onImagePickFailed,
