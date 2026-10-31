@@ -433,9 +433,10 @@ internal class MpvPlayer(
                         "reconnect_delay_max=1,rw_timeout=6000000,timeout=6000000"
             )
         }
-        mpv.mpv_set_option_string(handle, "cache-pause", if (proxiedHls) "yes" else "no")
+        val warmStart = proxiedHls || state.config.prefetchStart
+        mpv.mpv_set_option_string(handle, "cache-pause", if (warmStart) "yes" else "no")
         mpv.mpv_set_option_string(handle, "cache-pause-wait", if (proxiedHls) "3" else "1")
-        mpv.mpv_set_option_string(handle, "cache-pause-initial", if (proxiedHls) "yes" else "no")
+        mpv.mpv_set_option_string(handle, "cache-pause-initial", if (warmStart) "yes" else "no")
         mpv.mpv_set_option_string(handle, "vd-lavc-fast", "yes") // Fast decoding bits
         mpv.mpv_set_option_string(handle, "vd-lavc-skipframedrop", "nonref")
 

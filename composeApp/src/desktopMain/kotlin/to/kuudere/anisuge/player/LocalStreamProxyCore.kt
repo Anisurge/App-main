@@ -373,31 +373,7 @@ internal class LocalStreamProxy {
     ): Boolean {
         val segment = runBlocking {
             segmentBuffer.read(sessionId, targetUrl) { url, encrypted ->
-                val upstream = (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 6_000
-                    readTimeout = 8_000
-                    instanceFollowRedirects = true
-                    applySessionHeaders(session)
-                }
-                try {
-                    // Always fetch whole segments; fake-image CDNs do not reliably honor Range.
-                    if (upstream.responseCode != 200 ||
-                        upstream.contentLengthLong > com.r3ap3redit.anisurgex.utils.CappedByteRead.MAX_PROXY_SEGMENT_BYTES
-                    ) return@read null
-                    val raw = upstream.inputStream.use {
-                        readBytesCapped(it, com.r3ap3redit.anisurgex.utils.CappedByteRead.MAX_PROXY_SEGMENT_BYTES + 1)
-                    }
-                    if (raw.isEmpty() ||
-                        raw.size > com.r3ap3redit.anisurgex.utils.CappedByteRead.MAX_PROXY_SEGMENT_BYTES
-                    ) return@read null
-                    val resolved = upstream.url.toString()
-                    val disguised = HlsPngTsStrip.isDisguisedTsCdnHost(url) ||
-                        HlsPngTsStrip.isDisguisedTsCdnHost(resolved)
-                    val payload = if (!encrypted && disguised) HlsPngTsStrip.stripPngTsWrapper(raw) else raw
-                    HlsSegmentBuffer.Segment(payload, proxiedContentType(resolved, upstream.contentType.orEmpty()))
-                } finally {
-                    upstream.disconnect()
-                }
+                fetchBufferedSegment(session, url, encrypted)
             }
         } ?: return false
         val slice = sliceForClientRange(segment.bytes, range)
@@ -406,6 +382,33 @@ internal class LocalStreamProxy {
         output.write(slice)
         output.flush()
         return true
+    }
+
+    private fun fetchBufferedSegment(session: Session, url: String, encrypted: Boolean): HlsSegmentBuffer.Segment? {
+        val upstream = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 6_000
+            readTimeout = 20_000
+            instanceFollowRedirects = true
+            applySessionHeaders(session)
+        }
+        try {
+            if (upstream.responseCode != 200 ||
+                upstream.contentLengthLong > com.r3ap3redit.anisurgex.utils.CappedByteRead.MAX_PROXY_SEGMENT_BYTES
+            ) return null
+            val raw = upstream.inputStream.use {
+                readBytesCapped(it, com.r3ap3redit.anisurgex.utils.CappedByteRead.MAX_PROXY_SEGMENT_BYTES + 1)
+            }
+            if (raw.isEmpty() ||
+                raw.size > com.r3ap3redit.anisurgex.utils.CappedByteRead.MAX_PROXY_SEGMENT_BYTES
+            ) return null
+            val resolved = upstream.url.toString()
+            val disguised = HlsPngTsStrip.isDisguisedTsCdnHost(url) ||
+                HlsPngTsStrip.isDisguisedTsCdnHost(resolved)
+            val payload = if (!encrypted && disguised) HlsPngTsStrip.stripPngTsWrapper(raw) else raw
+            return HlsSegmentBuffer.Segment(payload, proxiedContentType(resolved, upstream.contentType.orEmpty()))
+        } finally {
+            upstream.disconnect()
+        }
     }
 
     private data class ProbeResult(val totalSize: Long, val contentType: String)
@@ -609,6 +612,11 @@ internal class LocalStreamProxy {
             }
             if (segmentUrls.none { it.substringBefore('?').endsWith(".vtt", ignoreCase = true) }) {
                 segmentBuffer.register(sessionId, playlistBaseUrl, segmentUrls, declaresEncryption)
+                sessions[sessionId]?.let { session ->
+                    segmentBuffer.prime(sessionId, playlistBaseUrl) { url, encrypted ->
+                        fetchBufferedSegment(session, url, encrypted)
+                    }
+                }
             }
         }
         val rewritten = playlistBody.lineSequence().joinToString("\n") { line ->

@@ -97,7 +97,7 @@ class HlsSegmentPrefetchTest {
         try {
             val master = proxy.proxyUrl(original, mapOf("Referer" to "https://flixcloud.cc/", "Origin" to "https://flixcloud.cc"))
             val media = URL(master).readText().lineSequence().filter { it.startsWith("http") }.toList()
-            assertTrue(requests.isEmpty(), "Playlist loading must not fetch unselected qualities")
+            assertTrue(requests.size <= 5, "Only the first playback window may start with the playlist")
             val first = workers.submit<ByteArray> { URL(media[0]).readBytes() }
             assertTrue(firstFiveStarted.await(5, TimeUnit.SECONDS), "Five upstream segments must start before any completes")
             assertEquals((0..4).toSet(), requests.keys.toSet())

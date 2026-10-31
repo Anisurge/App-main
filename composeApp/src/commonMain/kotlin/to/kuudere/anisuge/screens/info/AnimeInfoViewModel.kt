@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -64,6 +65,7 @@ data class AnimeInfoUiState(
     val franchiseOrder: List<FranchiseEntry> = emptyList(),
     val isLoadingThemes: Boolean = false,
     val themes: List<AnimeThemeItem> = emptyList(),
+    val themesAnilistId: Int? = null,
     val extensionMappingStatus: ExtensionMappingStatus = ExtensionMappingStatus.Idle,
     val extensionMappedTitle: String? = null,
     val extensionPrefetchServerId: String? = null,
@@ -79,6 +81,7 @@ class AnimeInfoViewModel(
 
     private val _uiState = MutableStateFlow(AnimeInfoUiState())
     val uiState: StateFlow<AnimeInfoUiState> = _uiState.asStateFlow()
+    private var themesJob: Job? = null
 
     private var currentAnimeId: String? = null
 
@@ -105,7 +108,10 @@ class AnimeInfoViewModel(
                     isLoading = true,
                     error = null,
                     episodes = emptyList(),
-                    isLoadingEpisodes = false
+                    isLoadingEpisodes = false,
+                    themes = emptyList(),
+                    themesAnilistId = null,
+                    isLoadingThemes = false,
                 )
             }
             try {
@@ -159,16 +165,22 @@ class AnimeInfoViewModel(
 
     fun expandThemes() {
         val state = _uiState.value
-        if (state.isLoadingThemes || state.themes.isNotEmpty()) return
         val anilistId = state.details?.anilistId
             ?: state.details?.id?.toIntOrNull()
             ?: currentAnimeId?.toIntOrNull()
             ?: return
         if (anilistId <= 0) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingThemes = true) }
+        if (state.themesAnilistId == anilistId && (state.themes.isNotEmpty() || state.isLoadingThemes)) return
+        val requestedAnimeId = currentAnimeId
+        themesJob?.cancel()
+        themesJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingThemes = true, themes = emptyList(), themesAnilistId = anilistId) }
             val themes = infoService.getAnimeThemes(anilistId)?.themes.orEmpty()
-            _uiState.update { it.copy(isLoadingThemes = false, themes = themes) }
+            if (currentAnimeId != requestedAnimeId) return@launch
+            _uiState.update {
+                if (it.themesAnilistId != anilistId) it
+                else it.copy(isLoadingThemes = false, themes = themes, themesAnilistId = anilistId)
+            }
         }
     }
 

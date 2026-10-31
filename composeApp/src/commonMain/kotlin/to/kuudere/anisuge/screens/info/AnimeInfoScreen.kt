@@ -740,6 +740,9 @@ private fun MizukiMusicTabSection(
 ) {
     var selectedCategory by remember { mutableStateOf("OP") }
     var selectedTheme by remember { mutableStateOf<AnimeThemeItem?>(null) }
+    LaunchedEffect(state.details?.animeId, state.themesAnilistId) {
+        selectedTheme = null
+    }
     var downloadStatus by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(downloadStatus) {
@@ -988,6 +991,8 @@ private fun ThemePreviewDialog(theme: AnimeThemeItem, onDismiss: () -> Unit, onD
         showControls = true,
         enableSubs = false,
         autoPlay = true,
+        loop = true,
+        prefetchStart = true,
     )
     Dialog(onDismissRequest = onDismiss) {
         Column(

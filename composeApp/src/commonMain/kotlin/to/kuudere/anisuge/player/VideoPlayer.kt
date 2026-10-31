@@ -120,6 +120,7 @@ fun rememberVideoPlayerState(
     utilities:    PlayerUtilitySettings = PlayerUtilitySettings.DEFAULT,
     screenshotAnimeTitle: String = "Anime",
     screenshotEpisodeNumber: Int = 1,
+    prefetchStart: Boolean = false,
 ): VideoPlayerState = remember(url, mediaKey) {
     VideoPlayerState(
         VideoPlayerConfig(
@@ -140,6 +141,7 @@ fun rememberVideoPlayerState(
             utilities     = utilities,
             screenshotAnimeTitle = screenshotAnimeTitle,
             screenshotEpisodeNumber = screenshotEpisodeNumber,
+            prefetchStart = prefetchStart,
         )
     ).apply {
         pauseRequested = !autoPlay

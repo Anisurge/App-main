@@ -7,6 +7,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
@@ -39,6 +40,14 @@ internal class HlsSegmentBuffer {
             tracks.removeAll { it.session == session && it.playlist == playlist }
             tracks.add(Track(session, playlist, urls, encrypted))
         }
+    }
+
+    /** Start the first five segments as soon as this media playlist is chosen. */
+    fun prime(session: String, playlist: String, fetch: suspend (url: String, encrypted: Boolean) -> Segment?) {
+        val first = synchronized(lock) {
+            tracks.lastOrNull { it.session == session && it.playlist == playlist }?.urls?.firstOrNull()
+        } ?: return
+        scope.launch { read(session, first, fetch) }
     }
 
     fun release(session: String) = synchronized(lock) {

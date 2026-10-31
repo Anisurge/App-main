@@ -788,9 +788,10 @@ actual fun VideoPlayerSurface(
         }
         // Refill a useful cushion on underflow instead of resuming after a single packet.
         // Apply as runtime properties too: Android reuses the already initialized splash core.
-        applyMpvRuntimeString("cache-pause", if (proxiedHls) "yes" else "no")
+        val warmStart = proxiedHls || state.config.prefetchStart
+        applyMpvRuntimeString("cache-pause", if (warmStart) "yes" else "no")
         applyMpvRuntimeString("cache-pause-wait", if (proxiedHls) "3" else "1")
-        applyMpvRuntimeString("cache-pause-initial", if (proxiedHls) "yes" else "no")
+        applyMpvRuntimeString("cache-pause-initial", if (warmStart) "yes" else "no")
         MPVLib.setOptionString("vd-lavc-fast", "yes")         // Skip unnecessary decode precision
 
 

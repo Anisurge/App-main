@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -147,12 +150,16 @@ private fun DeviceMediaGallery(
                                 .aspectRatio(1f)
                                 .clickable { onPick(item.uri) },
                         ) {
-                            AsyncImage(
-                                model = item.uri,
-                                contentDescription = if (item.isVideo) "Video" else "Photo",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                            if (item.isVideo) {
+                                VideoGalleryThumb(item.uri, Modifier.fillMaxSize())
+                            } else {
+                                AsyncImage(
+                                    model = item.uri,
+                                    contentDescription = "Photo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                             if (item.isVideo) {
                                 Box(
                                     Modifier
@@ -172,6 +179,35 @@ private fun DeviceMediaGallery(
         }
     }
 }
+
+@Composable
+private fun VideoGalleryThumb(uri: Uri, modifier: Modifier) {
+    var frame by remember(uri) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(uri) {
+        frame = withContext(Dispatchers.IO) { loadVideoFrame(uri) }
+    }
+    val bitmap = frame
+    if (bitmap != null) {
+        Image(bitmap, contentDescription = "Video", contentScale = ContentScale.Crop, modifier = modifier)
+    } else {
+        Box(modifier.background(Color(0xFF1A1A1F)))
+    }
+}
+
+private fun loadVideoFrame(uri: Uri): ImageBitmap? = runCatching {
+    val bitmap = if (Build.VERSION.SDK_INT >= 29) {
+        androidAppContext.contentResolver.loadThumbnail(uri, android.util.Size(320, 320), null)
+    } else {
+        val retriever = android.media.MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(androidAppContext, uri)
+            retriever.getFrameAtTime(1_000_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        } finally {
+            retriever.release()
+        }
+    }
+    bitmap?.asImageBitmap()
+}.getOrNull()
 
 private fun loadDeviceMedia(allowVideo: Boolean): List<GalleryMedia> {
     val resolver = androidAppContext.contentResolver

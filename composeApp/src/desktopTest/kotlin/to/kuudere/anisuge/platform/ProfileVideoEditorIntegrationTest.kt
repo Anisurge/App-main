@@ -108,7 +108,7 @@ class ProfileVideoEditorIntegrationTest {
             val meta = readProfileVideoMetadata(file.path)
             val selection = ProfileVideoSelection(1.0, 2.0, ProfileVideoCrop.centered(meta))
             val vp8 = File(dir, "fallback.webm")
-            assertEquals(0, encodeProfileVideo(file.path, vp8.path, meta, selection, 256, 36, false))
+            assertEquals(0, encodeProfileVideo(file.path, vp8.path, meta, selection, 256, 36, false, false, false))
             val codec = command("ffprobe", "-v", "error", "-show_entries", "stream=codec_name", "-of", "csv=p=0", vp8.path).decodeToString()
             assertTrue("vp8" in codec, codec)
             val source = ProfileVideoSource.open(pick(file))

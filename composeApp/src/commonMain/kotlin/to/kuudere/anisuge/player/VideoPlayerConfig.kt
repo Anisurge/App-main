@@ -41,4 +41,6 @@ data class VideoPlayerConfig(
     /** Human-readable metadata used when naming screenshots. */
     val screenshotAnimeTitle: String = "Anime",
     val screenshotEpisodeNumber: Int = 1,
+    /** Buffer a short direct file before the first frame so theme previews do not stutter. */
+    val prefetchStart: Boolean = false,
 )
