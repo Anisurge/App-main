@@ -55,7 +55,7 @@ object AppComponent {
     const val STREAMING_SERVERS_CATALOG_URL = "https://mizuki.to/api/v1/streaming/servers"
     /** Anonymous install heartbeat for admin dashboard metrics (no account or PII). */
     const val ANALYTICS_PING_URL = "https://mizuki.to/api/v1/app/ping"
-    const val STREAMING_URL = "https://fec.anisurge.lol/api"
+    const val STREAMING_URL = "https://go-scraper.n92dev.us.kg/api"
 
     val httpClient: HttpClient by lazy {
         createHttpClient {
