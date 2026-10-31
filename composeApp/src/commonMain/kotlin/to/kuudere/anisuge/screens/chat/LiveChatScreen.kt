@@ -174,6 +174,9 @@ import com.r3ap3redit.anisurgex.utils.Uri
 import com.r3ap3redit.anisurgex.ui.ChatUsernameLabel
 import com.r3ap3redit.anisurgex.ui.ChatDecoratedAvatar
 import com.r3ap3redit.anisurgex.ui.StickerInline
+import com.r3ap3redit.anisurgex.ui.ProfileVideoAvatar
+import com.r3ap3redit.anisurgex.ui.ProfileVideoCropSheet
+import com.r3ap3redit.anisurgex.ui.ProfileVideoPoster
 import com.r3ap3redit.anisurgex.ui.ChatMediaPickerDialog
 import com.r3ap3redit.anisurgex.ui.ChatMediaPickerTab
 import com.r3ap3redit.anisurgex.ui.chatAccentColor
@@ -288,10 +291,19 @@ fun LiveChatScreen(
         animationSpec = tween(150),
         label = "chat-send-rotation",
     )
+    var pendingChatVideo by remember { mutableStateOf<ChatImagePick?>(null) }
+    val canAttachVideo = state.isCurrentUserStaff || state.isCurrentUserDev
     val pickChatImage = rememberChatImagePicker(
-        allowVideo = false,
+        allowVideo = canAttachVideo,
         onError = viewModel::onImagePickFailed,
-        onResult = viewModel::onImagePicked,
+        onResult = { pick ->
+            if (pick != null && com.r3ap3redit.anisurgex.platform.isProfileVideoMime(pick.mimeType)) {
+                if (!canAttachVideo) viewModel.onImagePickFailed("Only staff and devs can send videos in chat")
+                else pendingChatVideo = pick
+            } else {
+                viewModel.onImagePicked(pick)
+            }
+        },
     )
 
     DisposableEffect(Unit) {
@@ -1361,6 +1373,18 @@ fun LiveChatScreen(
             FullScreenChatImagePreview(
                 image = image,
                 onDismiss = { previewChatImage = null },
+            )
+        }
+        pendingChatVideo?.let { source ->
+            ProfileVideoCropSheet(
+                sourcePick = source,
+                confirmLabel = "Use in chat",
+                onUpload = { prepared ->
+                    viewModel.onImagePicked(prepared)
+                    Result.success(Unit)
+                },
+                onUploaded = { pendingChatVideo = null },
+                onCancel = { pendingChatVideo = null },
             )
         }
     }
@@ -3946,6 +3970,20 @@ private fun ChatImageAttachmentView(
     onClick: () -> Unit,
 ) {
     if (image.url.isBlank()) return
+    if (com.r3ap3redit.anisurgex.platform.isProfileVideoMime(image.mimeType) ||
+        image.url.endsWith(".webm", true) || image.url.endsWith(".mp4", true)
+    ) {
+        ProfileVideoPoster(
+            url = image.url,
+            contentDescription = image.fileName ?: "Chat video",
+            modifier = Modifier
+                .widthIn(max = 352.dp)
+                .height(220.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClick = onClick),
+        )
+        return
+    }
     AsyncImage(
         model = image.url,
         contentDescription = image.fileName ?: "Chat image",
@@ -3997,12 +4035,22 @@ private fun FullScreenChatImagePreview(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            AsyncImage(
-                model = image.url,
-                contentDescription = image.fileName ?: "Chat image",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize(),
-            )
+            if (com.r3ap3redit.anisurgex.platform.isProfileVideoMime(image.mimeType) ||
+                image.url.endsWith(".webm", true) || image.url.endsWith(".mp4", true)
+            ) {
+                ProfileVideoAvatar(
+                    url = image.url,
+                    contentDescription = image.fileName ?: "Chat video",
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                AsyncImage(
+                    model = image.url,
+                    contentDescription = image.fileName ?: "Chat image",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
 
         Box(

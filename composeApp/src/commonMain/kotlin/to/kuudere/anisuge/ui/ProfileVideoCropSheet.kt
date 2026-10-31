@@ -50,6 +50,7 @@ fun ProfileVideoCropSheet(
     onUpload: suspend (ChatImagePick) -> Result<Unit>,
     onUploaded: () -> Unit,
     onCancel: () -> Unit,
+    confirmLabel: String = "Set as profile picture",
 ) {
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
@@ -232,7 +233,7 @@ fun ProfileVideoCropSheet(
                             Text(when(stage) {
                                 VideoEditStage.Edit -> "Prepare preview"
                                 VideoEditStage.Preparing -> "Preparing…"
-                                VideoEditStage.Review -> "Set as profile picture"
+                                VideoEditStage.Review -> confirmLabel
                                 VideoEditStage.Uploading -> "Uploading…"
                             })
                         }

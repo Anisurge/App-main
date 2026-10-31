@@ -1263,6 +1263,19 @@ class LiveChatViewModel(
             return
         }
         // Picker already converts to WebP under CHAT_IMAGE_MAX_BYTES; re-check for safety.
+        if (com.r3ap3redit.anisurgex.platform.isProfileVideoMime(pick.mimeType)) {
+            val staff = _uiState.value.isCurrentUserStaff || _uiState.value.isCurrentUserDev
+            if (!staff) {
+                _uiState.update { it.copy(error = "Only staff and devs can send videos in chat") }
+                return
+            }
+            if (pick.bytes.size > com.r3ap3redit.anisurgex.platform.PROFILE_VIDEO_MAX_BYTES) {
+                _uiState.update { it.copy(error = "Video must be less than 3 MB") }
+                return
+            }
+            _uiState.update { it.copy(pendingImage = pick, error = null) }
+            return
+        }
         if (pick.bytes.size > CHAT_IMAGE_MAX_BYTES) {
             _uiState.update { it.copy(error = "Image is still too large after compression (max 2.5 MB)") }
             return

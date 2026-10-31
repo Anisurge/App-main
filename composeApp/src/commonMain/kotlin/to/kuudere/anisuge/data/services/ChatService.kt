@@ -254,8 +254,16 @@ class ChatService(
         if (pick.bytes.isEmpty()) {
             return Result.failure(IllegalStateException("Selected image is empty"))
         }
-        if (pick.bytes.size > CHAT_IMAGE_MAX_BYTES) {
-            return Result.failure(IllegalStateException("Image must be less than 2.5 MB"))
+        val video = com.r3ap3redit.anisurgex.platform.isProfileVideoMime(pick.mimeType)
+        val maxBytes = if (video) {
+            com.r3ap3redit.anisurgex.platform.PROFILE_VIDEO_MAX_BYTES
+        } else {
+            CHAT_IMAGE_MAX_BYTES
+        }
+        if (pick.bytes.size > maxBytes) {
+            return Result.failure(
+                IllegalStateException(if (video) "Video must be less than 3 MB" else "Image must be less than 2.5 MB"),
+            )
         }
         return try {
             val response = httpClient.post("${AnisurgeApi.v1Base}/chat/upload") {
