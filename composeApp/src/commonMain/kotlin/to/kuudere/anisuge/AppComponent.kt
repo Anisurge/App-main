@@ -48,14 +48,14 @@ object AppComponent {
     /** Project-R catalog and legacy social services. */
     const val PROJECT_R_BASE_URL = "https://api.reanime.to/api/v1"
     /** Anisurge BFF — auth, profile, preferences, watchlist, continue, progress. */
-    const val ANISURGE_API_URL = "https://go-mi.n92dev.us.kg"
+    const val ANISURGE_API_URL = "https://mapi.mizuki.to"
     /** Login-screen backup when the primary host is down. */
     const val ANISURGE_API_BACKUP_URL = "https://api.mizuki.to"
     /** Public catalog for batch_scrape source ids (Next site); not the Project-R API host. */
     const val STREAMING_SERVERS_CATALOG_URL = "https://mizuki.to/api/v1/streaming/servers"
     /** Anonymous install heartbeat for admin dashboard metrics (no account or PII). */
     const val ANALYTICS_PING_URL = "https://mizuki.to/api/v1/app/ping"
-    const val STREAMING_URL = "https://go-scraper.n92dev.us.kg/api"
+    const val STREAMING_URL = "https://scrape.mizuki.to/api"
 
     val httpClient: HttpClient by lazy {
         createHttpClient {
