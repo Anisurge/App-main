@@ -1119,7 +1119,7 @@ private fun IosDiscoverHeroBanner(
         ) {
             val url = when {
                 item.imageUrl.startsWith("http") -> item.imageUrl
-                item.imageUrl.isNotBlank() -> "https://api.reanime.to/img/poster/${item.imageUrl}"
+                item.imageUrl.isNotBlank() -> com.r3ap3redit.anisurgex.data.services.ProjectRMirrors.posterUrl(item.imageUrl)
                 else -> ""
             }
 

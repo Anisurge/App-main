@@ -4,7 +4,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
-import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.LatestAiredResponse
 
 class NewOnAppService(
@@ -15,7 +14,7 @@ class NewOnAppService(
         cursor: String? = null,
     ): LatestAiredResponse? {
         return try {
-            val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/home/new-on-site") {
+            val response = httpClient.projectRGet("/home/new-on-site") {
                 parameter("limit", limit)
                 cursor?.let { parameter("cursor", it) }
             }

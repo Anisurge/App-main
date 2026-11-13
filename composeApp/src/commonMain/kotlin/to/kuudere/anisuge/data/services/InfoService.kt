@@ -151,7 +151,7 @@ class InfoService(
     ): AnimeDetails? {
         return try {
             val stored = sessionStore.get()
-            val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/anime/$slug") {
+            val response = httpClient.projectRGet("/anime/$slug") {
                 parameter("include_episodes", includeEpisodes)
                 if (stored != null) applyProjectRAuth(stored)
             }
@@ -172,7 +172,7 @@ class InfoService(
         recap: Boolean = true,
     ): EpisodeListResponse? {
         return try {
-            val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/anime/$slug/episodes") {
+            val response = httpClient.projectRGet("/anime/$slug/episodes") {
                 parameter("limit", limit)
                 if (offset > 0) parameter("offset", offset)
                 parameter("filler", filler)
@@ -193,7 +193,7 @@ class InfoService(
     ): WatchInfoResponse? {
         return try {
             val stored = sessionStore.get() ?: return null
-            val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/watch/$slug") {
+            val response = httpClient.projectRGet("/watch/$slug") {
                 applyProjectRAuth(stored)
                 ep?.let { parameter("ep", it) }
                 nid?.let { parameter("nid", it) }
@@ -209,7 +209,7 @@ class InfoService(
 
     suspend fun getRecommendations(slug: String): RecommendationsResponse? {
         return try {
-            val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/anime/$slug/recommendations")
+            val response = httpClient.projectRGet("/anime/$slug/recommendations")
             response.body<RecommendationsResponse>()
         } catch (e: Exception) {
             println("[InfoService] getRecommendations error: ${e.message}")

@@ -31,7 +31,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
-import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.AnimeDetails
 import com.r3ap3redit.anisurgex.data.models.ContinueWatchingResponse
 import com.r3ap3redit.anisurgex.data.models.ReanimeExportItem
@@ -569,7 +568,7 @@ class WatchHistorySyncService(
 
     private suspend fun resolveProjectRAnimeDetails(animeId: String): AnimeDetails? {
         return try {
-            val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/anime/$animeId")
+            val response = httpClient.projectRGet("/anime/$animeId")
             if (!response.status.isSuccess()) return null
             response.body()
         } catch (_: Exception) {

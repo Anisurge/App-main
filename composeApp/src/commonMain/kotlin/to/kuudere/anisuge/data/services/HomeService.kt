@@ -6,7 +6,6 @@ import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.http.encodeURLPathPart
 import io.ktor.client.request.parameter
-import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
 import com.r3ap3redit.anisurgex.data.models.ContinueWatchingResponse
@@ -28,7 +27,7 @@ class HomeService(
         if (!forceRefresh) cachedHomeData?.takeIf { it.first == lang }?.let { return it.second }
 
         return try {
-            val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/home") {
+            val response = httpClient.projectRGet("/home") {
                 lang?.let { parameter("lang", it) }
             }
             if (response.status.value !in 200..299) return null
@@ -159,7 +158,7 @@ class HomeService(
         cursor: String? = null
     ): LatestAiredResponse? {
         return try {
-            val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/home/latest-aired") {
+            val response = httpClient.projectRGet("/home/latest-aired") {
                 lang?.let { parameter("lang", it) }
                 parameter("limit", limit)
                 cursor?.let { parameter("cursor", it) }
@@ -174,7 +173,7 @@ class HomeService(
     /** Trending/top anime for a period: `this hour`, `today`, `week`, `month`. */
     suspend fun fetchTopAnime(period: String = "week", limit: Int = 20): TopAnimeResponse? {
         return try {
-            val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/top/anime") {
+            val response = httpClient.projectRGet("/top/anime") {
                 parameter("period", period)
                 parameter("limit", limit)
             }
@@ -188,7 +187,7 @@ class HomeService(
     /** Content-based recommendations for a given anime slug/id. */
     suspend fun fetchRecommendations(slug: String): RecommendationsResponse? {
         return try {
-            val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/anime/$slug/recommendations")
+            val response = httpClient.projectRGet("/anime/$slug/recommendations")
             response.body<RecommendationsResponse>()
         } catch (e: Exception) {
             println("[HomeService] fetchRecommendations error: ${e.message}")

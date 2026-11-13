@@ -11,7 +11,6 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
-import com.r3ap3redit.anisurgex.AppComponent
 import kotlinx.serialization.json.Json
 import com.r3ap3redit.anisurgex.data.models.BffErrorResponse
 import com.r3ap3redit.anisurgex.data.models.CurrentUserResponse
@@ -37,7 +36,7 @@ class SettingsService(
     suspend fun getUserProfile(): CurrentUserResponse? {
         return try {
             val stored = sessionStore.get() ?: return null
-            val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/user") {
+            val response = httpClient.projectRGet("/user") {
                 applyProjectRAuth(stored)
             }
             if (!response.status.isSuccess()) return null
@@ -53,7 +52,7 @@ class SettingsService(
     ): ProfileUpdateResponse? {
         return try {
             val stored = sessionStore.get() ?: return null
-            val response = httpClient.patch("${AppComponent.PROJECT_R_BASE_URL}/user") {
+            val response = httpClient.projectRPatch("/user") {
                 applyProjectRAuth(stored)
                 contentType(ContentType.Application.Json)
                 setBody(request)
@@ -145,7 +144,7 @@ class SettingsService(
     suspend fun getNotificationCount(): NotificationCountResponse? {
         return try {
             val stored = sessionStore.get() ?: return null
-            val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/notifications/count") {
+            val response = httpClient.projectRGet("/notifications/count") {
                 applyProjectRAuth(stored)
             }
             if (!response.status.isSuccess()) return null
@@ -163,7 +162,7 @@ class SettingsService(
     ): NotificationsResponse? {
         return try {
             val stored = sessionStore.get() ?: return null
-            val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/notifications/$type") {
+            val response = httpClient.projectRGet("/notifications/$type") {
                 applyProjectRAuth(stored)
                 parameter("page", page)
                 typeQuery?.let { parameter("type", it) }
@@ -184,7 +183,7 @@ class SettingsService(
             val body = buildJsonObject {
                 if (type.isNotBlank()) put("type", type)
             }
-            val response = httpClient.post("${AppComponent.PROJECT_R_BASE_URL}/notifications/mark-all-read") {
+            val response = httpClient.projectRPost("/notifications/mark-all-read") {
                 applyProjectRAuth(stored)
                 contentType(ContentType.Application.Json)
                 setBody(body.toString())

@@ -5,7 +5,6 @@ import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
-import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.SearchResponse
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyProjectRAuth
 import kotlinx.coroutines.CancellationException
@@ -39,7 +38,7 @@ class SearchService(
         includeAdult: Boolean = false,
     ): SearchResponse? {
         val stored = sessionStore.get()
-        val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/search") {
+        val response = httpClient.projectRGet("/search") {
             q?.let { parameter("q", it) }
             parameter("limit", limit)
             if (offset > 0) parameter("offset", offset)
@@ -66,7 +65,7 @@ class SearchService(
         q: String? = null,
     ): Map<String, List<String>>? {
         return try {
-            val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/search/facets/$type") {
+            val response = httpClient.projectRGet("/search/facets/$type") {
                 q?.let { parameter("q", it) }
             }
             response.body()

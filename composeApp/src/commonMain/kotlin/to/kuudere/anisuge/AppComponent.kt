@@ -45,8 +45,17 @@ object AppComponent {
         }
     }
 
-    /** Project-R catalog and legacy social services. */
+    /**
+     * Project-R catalog and legacy social services. Runtime requests go through
+     * [com.r3ap3redit.anisurgex.data.services.ProjectRMirrors], which auto-switches
+     * between the reanime.to / reanime.cz / reanime.wtf mirrors when one is down.
+     */
     const val PROJECT_R_BASE_URL = "https://api.reanime.to/api/v1"
+    val PROJECT_R_BASE_URLS = listOf(
+        "https://api.reanime.to/api/v1",
+        "https://reanime.cz/api/v1",
+        "https://api.reanime.wtf/api/v1",
+    )
     /** Anisurge BFF — auth, profile, preferences, watchlist, continue, progress. */
     const val ANISURGE_API_URL = "https://mapi.mizuki.to"
     /** Login-screen backup when the primary host is down. */
@@ -89,7 +98,9 @@ object AppComponent {
                         val hasAuth = response.call.request.headers.contains(HttpHeaders.Authorization)
                         val bffBase = com.r3ap3redit.anisurgex.data.services.AnisurgeApi.resolvedBaseUrl.trimEnd('/')
                         val isBffRoute = (url.startsWith(bffBase) || url.startsWith(ANISURGE_API_URL) || url.startsWith(ANISURGE_API_BACKUP_URL) || url.contains("db.anisurge") || url.contains("api.mizuki.to") || url.contains("mapi.mizuki.to") || url.contains("go-mi.n92dev.us.kg")) &&
-                            !url.contains("reanime.to")
+                            !url.contains("reanime.to") &&
+                            !url.contains("reanime.cz") &&
+                            !url.contains("reanime.wtf")
                         val isAuthAttempt = url.contains("/v1/auth/login") ||
                             url.contains("/v1/auth/signup") ||
                             url.contains("/v1/auth/forgot-password") ||

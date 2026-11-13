@@ -12,7 +12,6 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
-import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.CommunityCategoriesResponse
 import com.r3ap3redit.anisurgex.data.models.CommunityFlatCommentRequest
 import com.r3ap3redit.anisurgex.data.models.CommunityNestedCommentRequest
@@ -42,7 +41,7 @@ class CommunityService(
         private val ErrorBodyJson = Json { ignoreUnknownKeys = true }
     }
 
-    private val baseUrl = "${AppComponent.PROJECT_R_BASE_URL}/community"
+    private fun baseUrl(path: String) = "/community$path"
 
     private suspend fun primaryToken(): String? {
         val session = sessionStore.get() ?: return null
@@ -58,15 +57,15 @@ class CommunityService(
     }
 
     suspend fun getStats(): CommunityStatsResponse? = runCatching {
-        httpClient.get("$baseUrl/stats").body<CommunityStatsResponse>()
+        httpClient.projectRGet(baseUrl("/stats")).body<CommunityStatsResponse>()
     }.getOrNull()
 
     suspend fun getCategories(): CommunityCategoriesResponse? = runCatching {
-        httpClient.get("$baseUrl/categories").body<CommunityCategoriesResponse>()
+        httpClient.projectRGet(baseUrl("/categories")).body<CommunityCategoriesResponse>()
     }.getOrNull()
 
     suspend fun getTrending(): CommunityPostsResponse? = runCatching {
-        httpClient.get("$baseUrl/trending").body<CommunityPostsResponse>()
+        httpClient.projectRGet(baseUrl("/trending")).body<CommunityPostsResponse>()
     }.getOrNull()
 
     suspend fun getPosts(
@@ -75,7 +74,7 @@ class CommunityService(
         limit: Int = 10,
         offset: Int = 0,
     ): CommunityPostsResponse? = runCatching {
-        httpClient.get("$baseUrl/posts") {
+        httpClient.projectRGet(baseUrl("/posts")) {
             parameter("sort", sort)
             parameter("category", category)
             parameter("limit", limit)
@@ -84,12 +83,12 @@ class CommunityService(
     }.getOrNull()
 
     suspend fun getPost(id: String): CommunitySinglePostResponse? = runCatching {
-        httpClient.get("$baseUrl/posts/$id").body<CommunitySinglePostResponse>()
+        httpClient.projectRGet(baseUrl("/posts/$id")).body<CommunitySinglePostResponse>()
     }.getOrNull()
 
     suspend fun getPostComments(postId: String): CommentsResponse? = runCatching {
         val requestToken = primaryToken()
-        httpClient.get("$baseUrl/posts/$postId/comments") {
+        httpClient.projectRGet(baseUrl("/posts/$postId/comments")) {
             requestToken?.let { header("Authorization", "Bearer ${sanitizedBearerCredential(it)}") }
         }.body<CommentsResponse>()
     }.getOrNull()
@@ -114,7 +113,7 @@ class CommunityService(
         return try {
             // Prefer REST shape (same tree as GET .../posts/{id}/comments). Use kotlinx objects so the JSON
             // plugin emits real application/json objects (buildJsonObject.toString() can mis-serialize).
-            var response = httpClient.post("$baseUrl/posts/$postId/comments") {
+            var response = httpClient.projectRPost(baseUrl("/posts/$postId/comments")) {
                 header("Authorization", "Bearer $credential")
                 contentType(ContentType.Application.Json)
                 setBody(nestedBody)
@@ -125,7 +124,7 @@ class CommunityService(
                     response.status == HttpStatusCode.NotFound ||
                             response.status == HttpStatusCode.MethodNotAllowed
                 if (tryFlat) {
-                    response = httpClient.post("$baseUrl/comment") {
+                    response = httpClient.projectRPost(baseUrl("/comment")) {
                         header("Authorization", "Bearer $credential")
                         contentType(ContentType.Application.Json)
                         setBody(flatBody)
@@ -174,14 +173,14 @@ class CommunityService(
     }
 
     suspend fun getLeaderboard(period: String = "all"): CommunityLeaderboardResponse? = runCatching {
-        httpClient.get("$baseUrl/leaderboard/users") {
+        httpClient.projectRGet(baseUrl("/leaderboard/users")) {
             parameter("period", period)
         }.body<CommunityLeaderboardResponse>()
     }.getOrNull()
 
     suspend fun getUnreadCount(): CommunityUnreadCountResponse? = runCatching {
         val requestToken = primaryToken()
-        httpClient.get("$baseUrl/unread-count") {
+        httpClient.projectRGet(baseUrl("/unread-count")) {
             requestToken?.let { header("Authorization", "Bearer ${sanitizedBearerCredential(it)}") }
         }.body<CommunityUnreadCountResponse>()
     }.getOrNull()
@@ -191,7 +190,7 @@ class CommunityService(
             ?: return Result.failure(IllegalStateException("Please log in to create a post."))
         val credential = sanitizedBearerCredential(token)
         return runCatching {
-            val response = httpClient.post("$baseUrl/posts") {
+            val response = httpClient.projectRPost(baseUrl("/posts")) {
                 header("Authorization", "Bearer $credential")
                 contentType(ContentType.Application.Json)
                 setBody(payload)
@@ -208,7 +207,7 @@ class CommunityService(
             ?: return Result.failure(IllegalStateException("Please log in to vote."))
         val credential = sanitizedBearerCredential(token)
         return runCatching {
-            val response = httpClient.post("$baseUrl/posts/$postId/vote") {
+            val response = httpClient.projectRPost(baseUrl("/posts/$postId/vote")) {
                 header("Authorization", "Bearer $credential")
                 contentType(ContentType.Application.Json)
                 setBody(CommunityVoteRequest(vote))

@@ -1446,7 +1446,7 @@ private fun HeroCarousel(
             ) { page ->
                 val item = displayItems[page]
                 val bannerUrl = item.bannerUrl?.takeIf { it.isNotBlank() }
-                    ?: (if (item.imageUrl.startsWith("http")) item.imageUrl else "https://api.reanime.to/img/poster/${item.imageUrl}")
+                    ?: (if (item.imageUrl.startsWith("http")) item.imageUrl else com.r3ap3redit.anisurgex.data.services.ProjectRMirrors.posterUrl(item.imageUrl))
 
                 Box(
                     modifier = Modifier
@@ -2044,7 +2044,7 @@ private fun HeroThumbnailCard(
     val cardWidth = if (isLargeDevice) 132.dp else 118.dp
     val cardHeight = if (isLargeDevice) 76.dp else 68.dp
     val bannerUrl = item.bannerUrl?.takeIf { it.isNotBlank() }
-        ?: (if (item.imageUrl.startsWith("http")) item.imageUrl else "https://api.reanime.to/img/poster/${item.imageUrl}")
+        ?: (if (item.imageUrl.startsWith("http")) item.imageUrl else com.r3ap3redit.anisurgex.data.services.ProjectRMirrors.posterUrl(item.imageUrl))
 
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -2201,7 +2201,7 @@ private fun ExpandedHero(
                         .clickable { onAnimeClick(item) }
                 ) {
                     AsyncImage(
-                        model = if (img.startsWith("http")) img else "https://api.reanime.to/img/poster/$img",
+                        model = if (img.startsWith("http")) img else com.r3ap3redit.anisurgex.data.services.ProjectRMirrors.posterUrl(img),
                         contentDescription = item.resolveDisplayTitle(),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -2728,7 +2728,7 @@ private fun NetflixTop10Card(
             ) {
                 val url = when {
                     item.imageUrl.startsWith("http") -> item.imageUrl
-                    item.imageUrl.isNotBlank() -> "https://api.reanime.to/img/poster/${item.imageUrl}"
+                    item.imageUrl.isNotBlank() -> com.r3ap3redit.anisurgex.data.services.ProjectRMirrors.posterUrl(item.imageUrl)
                     else -> ""
                 }
                 AsyncImage(
@@ -3204,7 +3204,7 @@ private fun stripHtmlTags(htmlContent: String): String {
 private fun resolveProfileImageUrl(raw: String?): String? =
     com.r3ap3redit.anisurgex.ui.resolveProfileMediaUrl(raw)
         ?: raw?.takeIf { it.isNotBlank() && !it.startsWith("http", ignoreCase = true) }
-            ?.let { "https://api.reanime.to${if (it.startsWith("/")) it else "/$it"}" }
+            ?.let { com.r3ap3redit.anisurgex.data.services.ProjectRMirrors.mediaUrl(it) }
 
 /** Settings → Preferences default audio (true = Dub). Used for Watch Now, not continue-watching resume. */
 @Composable
@@ -3370,7 +3370,7 @@ private fun MinimalisticHero(
 
             Box(Modifier.fillMaxSize()) {
                 AsyncImage(
-                    model = if (img.startsWith("http")) img else "https://api.reanime.to/img/poster/$img",
+                    model = if (img.startsWith("http")) img else com.r3ap3redit.anisurgex.data.services.ProjectRMirrors.posterUrl(img),
                     contentDescription = item.resolveDisplayTitle(),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
@@ -3603,7 +3603,7 @@ private fun MinimalisticMediaRow(
                         .aspectRatio(0.72f)
                         .clip(RoundedCornerShape(11.dp))
                 ) {
-                    val poster = if (item.imageUrl.startsWith("http")) item.imageUrl else "https://api.reanime.to/img/poster/${item.imageUrl}"
+                    val poster = if (item.imageUrl.startsWith("http")) item.imageUrl else com.r3ap3redit.anisurgex.data.services.ProjectRMirrors.posterUrl(item.imageUrl)
                     AsyncImage(
                         model = poster,
                         contentDescription = item.resolveDisplayTitle(),
@@ -6385,7 +6385,7 @@ private fun NeoHero(
     onInfo: () -> Unit
 ) {
     val img = item.bannerUrl?.takeIf { it.isNotBlank() } ?: item.imageUrl.takeIf { it.isNotBlank() } ?: ""
-    val model = if (img.isBlank()) null else if (img.startsWith("http")) img else "https://api.reanime.to/img/poster/$img"
+    val model = if (img.isBlank()) null else if (img.startsWith("http")) img else com.r3ap3redit.anisurgex.data.services.ProjectRMirrors.posterUrl(img)
 
     // Inset artwork card with a floating glass info panel (distinct from the full-bleed hero layouts).
     Box(

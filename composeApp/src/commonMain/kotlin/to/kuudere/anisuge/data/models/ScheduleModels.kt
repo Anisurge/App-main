@@ -59,8 +59,8 @@ data class ScheduleAnime(
     val epCount: Int = 0,
     val year: Int = 0,
 ) {
-    val imageUrl: String get() = coverImage.bestUrl.ifBlank { if (cover.startsWith("http")) cover else if (cover.isNotBlank()) "https://api.reanime.to/img/poster/$cover" else "" }
-    val bannerUrl: String? get() = bannerImage.ifBlank { null } ?: banner?.let { if (it.startsWith("http")) it else if (it.isNotBlank()) "https://api.reanime.to/img/banner/$it" else null }
+    val imageUrl: String get() = coverImage.bestUrl.ifBlank { com.r3ap3redit.anisurgex.data.services.ProjectRMirrors.posterUrl(cover) }
+    val bannerUrl: String? get() = bannerImage.ifBlank { null } ?: banner?.let { com.r3ap3redit.anisurgex.data.services.ProjectRMirrors.bannerUrl(it).takeIf { it.isNotBlank() } }
     val activeSlug: String get() = animeId.ifBlank { id }
     val displayTitle: String get() = title.displayTitle
     val displayEpisodeNumber: Int get() = if (episodeNumber > 0) episodeNumber else (nextAiringEpisode?.episode ?: 1)
