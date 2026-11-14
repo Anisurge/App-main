@@ -114,15 +114,6 @@ class HomeViewModel(
 
     private suspend fun loadPersonalized(force: Boolean = false) = personalMutex.withLock {
         if (force) request { librarySyncService.syncWithReanime(force = true) }
-        val rows = mutableListOf<WatchlistEntry>()
-        var offset = 0
-        while (true) {
-            val page = watchlistService.getWatchlist(limit = 100, offset = offset)
-            if (page == null) break
-            rows += page.entries
-            offset += page.entries.size
-            if (page.entries.isEmpty() || offset >= page.total) break
-        }
         loadContinueWatching()
         syncOfflineProgressToServer()
         publish()
@@ -143,13 +134,21 @@ class HomeViewModel(
 
     suspend fun syncOfflineProgressToServer() {
         val pending = LocalProgressStore.allPending(LocalProgressStore.ACCOUNT_OWNER_KEY)
-        for (entry in pending) {
-            val saved = request { AppComponent.infoService.saveProgress(
-                animeId = entry.animeId, anilistId = null, malId = null, episodeId = entry.episodeId,
-                currentTime = entry.currentTime, duration = entry.duration, server = entry.server,
-                language = entry.language,
-            ) }
-            if (saved != null) LocalProgressStore.remove(entry)
+        // Entries are unique per anime/episode, so a small bounded batch can
+        // reconcile faster without racing writes to the same progress row.
+        for (batch in pending.chunked(3)) {
+            coroutineScope {
+                batch.map { entry ->
+                    async {
+                        val saved = request { AppComponent.infoService.saveProgress(
+                            animeId = entry.animeId, anilistId = null, malId = null, episodeId = entry.episodeId,
+                            currentTime = entry.currentTime, duration = entry.duration, server = entry.server,
+                            language = entry.language,
+                        ) }
+                        if (saved != null) LocalProgressStore.remove(entry)
+                    }
+                }.awaitAll()
+            }
         }
     }
     fun removeContinueItem(item: ContinueWatchingItem) {
