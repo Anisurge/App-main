@@ -303,11 +303,12 @@ fun SearchScreen(
                                         modifier = Modifier
                                             .clip(MizukiUi.CornerInput)
                                             .background(MizukiUi.Blue)
+                                            .heightIn(min = 44.dp)
                                             .clickable { viewModel.clearFilters(); viewModel.onKeywordChange("") }
                                             .padding(horizontal = 18.dp, vertical = 10.dp)
                                     ) {
                                         Text(
-                                            text = "Reset Search",
+                                            text = strings.resetFilters,
                                             color = AppColors.onAccent,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold
@@ -458,23 +459,29 @@ private fun IosSearchBar(
                         Spacer(Modifier.width(8.dp))
                         Box(
                             modifier = Modifier
-                                .size(20.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (clearHovered) MizukiUi.SurfaceInteractive
-                                    else MizukiUi.SurfaceElevated
-                                )
-                                .border(BorderStroke(0.5.dp, MizukiUi.Separator), CircleShape)
+                                .size(44.dp)
                                 .hoverable(interClear)
                                 .clickable { onValueChange("") },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = "Clear",
-                                tint = MizukiUi.LabelSecondary,
-                                modifier = Modifier.size(11.dp)
-                            )
+                            Box(
+                                Modifier
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (clearHovered) MizukiUi.SurfaceInteractive
+                                        else MizukiUi.SurfaceElevated
+                                    )
+                                    .border(BorderStroke(0.5.dp, MizukiUi.Separator), CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = strings.clearLabel,
+                                    tint = MizukiUi.LabelSecondary,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -610,6 +617,7 @@ private fun IosCategoryPills(
                     .clip(MizukiUi.CornerPill)
                     .background(bg)
                     .border(border, MizukiUi.CornerPill)
+                    .heightIn(min = 44.dp)
                     .hoverable(inter)
                     .clickable(
                         interactionSource = inter,
@@ -1329,14 +1337,17 @@ private fun ActiveChip(label: String, onRemove: () -> Unit) {
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold
         )
-        Icon(
-            imageVector = Icons.Default.Close,
-            contentDescription = "Remove",
-            tint = MizukiUi.Blue,
-            modifier = Modifier
-                .size(13.dp)
-                .clickable(onClick = onRemove)
-        )
+        Box(
+            Modifier.size(44.dp).clickable(onClick = onRemove),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Remove",
+                tint = MizukiUi.Blue,
+                modifier = Modifier.size(13.dp),
+            )
+        }
     }
 }
 

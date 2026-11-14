@@ -495,6 +495,7 @@ private fun WatchLoadingChrome(
     failoverFrom: String? = null,
     failoverTo: String? = null,
     episodeTitle: String? = null,
+    onRetry: (() -> Unit)? = null,
 ) {
     val switching = !failoverFrom.isNullOrBlank() && !failoverTo.isNullOrBlank()
     val kind = if (switching) {
@@ -564,6 +565,21 @@ private fun WatchLoadingChrome(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Normal,
             )
+            if (onRetry != null && !switching && !checkingLine) {
+                Spacer(Modifier.height(18.dp))
+                Button(
+                    onClick = onRetry,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AppColors.accent,
+                        contentColor = AppColors.onAccent,
+                    ),
+                    modifier = Modifier.heightIn(min = MizukiPlayerTokens.TouchTarget),
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Try this source again", fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
 
         Row(
@@ -3866,6 +3882,9 @@ fun WatchVideoPlayer(
                     onSettings = { viewModel.toggleSettingsOverlay() },
                     serverLabel = serverLabel,
                     episodeTitle = episodeTitle,
+                    onRetry = if (!stillLoading && uiState.offlinePath == null) {
+                        { viewModel.switchServer(uiState.currentServer.ifBlank { "auto" }) }
+                    } else null,
                 )
                 AnimatedWatchSettingsOverlay(visible = uiState.showSettingsOverlay) {
                     val servers = uiState.visibleServers

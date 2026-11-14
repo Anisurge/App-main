@@ -85,6 +85,7 @@ import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Build
@@ -128,6 +129,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Download
@@ -267,28 +269,8 @@ private val SETTINGS_GROUP: Color
 private val SETTINGS_GROUP_BORDER: Color
     get() = if (AppColors.background == Color.Black) AppColors.text.copy(alpha = 0.20f) else AppColors.border
 
-/** Stable accent colours for nav / list icon badges (inspired by modern settings UIs). */
-private fun settingsIconColor(tab: SettingsTab): Color = when (tab) {
-    is SettingsTab.Profile -> Color(0xFF8B5CF6)
-    is SettingsTab.Shop -> Color(0xFFEC4899)
-    is SettingsTab.Berries -> Color(0xFFF59E0B)
-    is SettingsTab.Level -> Color(0xFFEAB308)
-    is SettingsTab.Servers -> Color(0xFF3B82F6)
-    is SettingsTab.Extensions -> Color(0xFF06B6D4)
-    is SettingsTab.Preferences -> Color(0xFFA855F7)
-    is SettingsTab.Appearance -> Color(0xFF6366F1)
-    is SettingsTab.Sync -> Color(0xFF14B8A6)
-    is SettingsTab.Backup -> Color(0xFF0EA5E9)
-    is SettingsTab.Discord -> Color(0xFF5865F2)
-    is SettingsTab.Community -> Color(0xFFF43F5E)
-    is SettingsTab.Storage -> Color(0xFF64748B)
-    is SettingsTab.Status -> Color(0xFF22C55E)
-    is SettingsTab.Sessions -> Color(0xFF0EA5E9)
-    is SettingsTab.Security -> Color(0xFFEF4444)
-    is SettingsTab.Notifications -> Color(0xFFF97316)
-    is SettingsTab.Developer -> Color(0xFF94A3B8)
-    is SettingsTab.Connect -> Color(0xFF8B5CF6)
-}
+/** Settings navigation uses the selected app theme's accent instead of a second palette. */
+private fun settingsIconColor(@Suppress("UNUSED_PARAMETER") tab: SettingsTab): Color = AppColors.accent
 
 private fun settingsNavSubtitle(tab: SettingsTab): String = when (tab) {
     is SettingsTab.Profile -> "Account, photo, frames"
@@ -587,21 +569,6 @@ private val PREMIUM_BENEFITS = listOf(
 )
 
 // ── Data ────────────────────────────────────────────────────────────────────────
-data class SettingsNavItem(
-    val tab: SettingsTab,
-    val label: String,
-    val icon: ImageVector,
-    /** Berries tab uses the Beli mark (฿) instead of [icon]. */
-    val useBeliIcon: Boolean = false,
-    val accent: Color = Color.Unspecified,
-    val subtitle: String = "",
-) {
-    val iconColor: Color
-        get() = if (accent != Color.Unspecified) accent else settingsIconColor(tab)
-    val detailSubtitle: String
-        get() = subtitle.ifBlank { settingsNavSubtitle(tab) }
-}
-
 @Composable
 private fun SupportAndGiveawaysSection(modifier: Modifier = Modifier) {
     val uriHandler = LocalUriHandler.current
@@ -827,16 +794,19 @@ fun SettingsScreen(
         add(item(SettingsTab.Berries, "Berries", Icons.Rounded.Star, useBeli = true))
         add(item(SettingsTab.Level, "Level", Icons.Rounded.EmojiEvents))
         add(item(SettingsTab.Servers, strings.servers, Icons.Rounded.Dns))
+        add(item(SettingsTab.Extensions, "Extensions", Icons.Rounded.Extension))
         add(item(SettingsTab.Preferences, strings.preferences, Icons.Rounded.Settings))
         add(item(SettingsTab.Appearance, strings.appearance, Icons.Rounded.Visibility))
         add(item(SettingsTab.Sync, strings.sync, Icons.Rounded.Sync))
         add(item(SettingsTab.Backup, "Backup & Restore", Icons.Rounded.Storage))
+        add(item(SettingsTab.Connect, "Linked Accounts", Icons.Rounded.Link))
         add(item(SettingsTab.Discord, "Discord", Icons.Rounded.Link))
         // Community — not ready yet
         // add(item(SettingsTab.Community, "Community", Icons.Rounded.Sync))
         add(item(SettingsTab.Storage, strings.storage, Icons.Rounded.Storage))
         add(item(SettingsTab.Status, "Status", Icons.Rounded.Info))
         add(item(SettingsTab.Sessions, strings.sessions, Icons.Rounded.Devices))
+        add(item(SettingsTab.Security, "Security", Icons.Rounded.Security))
         add(item(SettingsTab.Notifications, strings.notifications, Icons.Rounded.Notifications))
         add(item(SettingsTab.Developer, "Developer", Icons.Rounded.BugReport))
     }
@@ -996,6 +966,7 @@ fun SettingsScreen(
                                 modifier = Modifier.align(Alignment.Center),
                             ) {
                                 SettingsTopDock(
+                                    navItems = navItems,
                                     selectedTab = selectedTab,
                                     showProfileAccount = uiState.showProfileAccount,
                                     onTabSelect = { tab ->
@@ -1762,10 +1733,10 @@ private fun Sidebar(
         SettingsTab.Profile, SettingsTab.Shop, SettingsTab.Berries, SettingsTab.Level,
     )
     val appTabs = setOf(
-        SettingsTab.Servers, SettingsTab.Preferences, SettingsTab.Appearance,
+        SettingsTab.Servers, SettingsTab.Preferences, SettingsTab.Appearance, SettingsTab.Extensions,
     )
     val dataTabs = setOf(
-        SettingsTab.Sync, SettingsTab.Backup, SettingsTab.Discord, SettingsTab.Storage, SettingsTab.Status,
+        SettingsTab.Sync, SettingsTab.Backup, SettingsTab.Discord, SettingsTab.Storage, SettingsTab.Status, SettingsTab.Connect,
     )
     val securityTabs = setOf(
         SettingsTab.Sessions, SettingsTab.Security, SettingsTab.Notifications, SettingsTab.Developer,
@@ -2263,14 +2234,23 @@ private fun MobileSettingsList(
         PremiumBenefitsDropdown()
 
         // ── Grouped Categorized Navigation Cards ──
+        // Keep every destination discoverable in the same grouped navigation. These
+        // groups intentionally cover the entire SettingsTab set so a feature cannot
+        // disappear from mobile navigation when its shortcut card is absent.
         val accountGroup = navItems.filter {
-            it.tab in listOf(SettingsTab.Shop, SettingsTab.Berries, SettingsTab.Level, SettingsTab.Sessions)
+            it.tab in listOf(
+                SettingsTab.Shop, SettingsTab.Berries, SettingsTab.Level,
+                SettingsTab.Sessions, SettingsTab.Security,
+            )
         }
         val playbackGroup = navItems.filter {
-            it.tab in listOf(SettingsTab.Preferences, SettingsTab.Servers, SettingsTab.Sync)
+            it.tab in listOf(SettingsTab.Preferences, SettingsTab.Servers, SettingsTab.Extensions)
         }
         val appGroup = navItems.filter {
-            it.tab in listOf(SettingsTab.Appearance, SettingsTab.Storage, SettingsTab.Backup, SettingsTab.Discord)
+            it.tab in listOf(
+                SettingsTab.Appearance, SettingsTab.Storage, SettingsTab.Backup,
+                SettingsTab.Discord, SettingsTab.Sync, SettingsTab.Connect,
+            )
         }
         val systemGroup = navItems.filter {
             it.tab in listOf(SettingsTab.Status, SettingsTab.Notifications, SettingsTab.Developer)
@@ -2278,7 +2258,7 @@ private fun MobileSettingsList(
 
         if (accountGroup.isNotEmpty()) {
             Text(
-                "Account & Rewards",
+                "Account & Security",
                 color = TEXT,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
@@ -2302,7 +2282,7 @@ private fun MobileSettingsList(
 
         if (appGroup.isNotEmpty()) {
             Text(
-                "Customization",
+                "App & Integrations",
                 color = TEXT,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
@@ -3427,9 +3407,7 @@ private fun MobileSettingsDetail(
                         }
                     }
 
-                    is SettingsTab.Community -> {
-                        Box(Modifier.fillMaxSize())
-                    }
+                    is SettingsTab.Community -> SettingsComingSoon(Modifier.fillMaxSize())
 
                     is SettingsTab.Storage -> StorageTab(
                         uiState = uiState,
@@ -3727,31 +3705,7 @@ private fun SettingsContent(
                 }
             }
 
-            is SettingsTab.Community -> {
-                Box(Modifier.fillMaxSize())
-                /* CommunityTab(
-                    uiState = uiState,
-                    onRefresh = viewModel::refreshCommunity,
-                    onSortChange = viewModel::setCommunitySort,
-                    onCategoryChange = viewModel::setCommunityCategory,
-                    onLeaderboardPeriodChange = viewModel::setCommunityLeaderboardPeriod,
-                    onLoadMore = viewModel::loadMoreCommunityPosts,
-                    onVote = viewModel::voteCommunityPost,
-                    onDraftTitleChange = viewModel::setCommunityDraftTitle,
-                    onDraftContentChange = viewModel::setCommunityDraftContent,
-                    onDraftCategoryChange = viewModel::setCommunityDraftCategory,
-                    onDraftFlairChange = viewModel::setCommunityDraftFlair,
-                    onDraftSpoilerChange = viewModel::setCommunityDraftSpoiler,
-                    onCreatePost = viewModel::createCommunityPost,
-                    onOpenPost = viewModel::openCommunityPostDetail,
-                    onDismissPostDetail = viewModel::dismissCommunityPostDetail,
-                    onCommentDraftChange = viewModel::setCommunityDetailCommentDraft,
-                    onCommentSpoilerChange = viewModel::setCommunityDetailCommentSpoiler,
-                    onSubmitComment = viewModel::submitCommunityPostComment,
-                    onImageClick = viewModel::showCommunityFullscreenImage,
-                    onDismissFullscreenImage = viewModel::dismissCommunityFullscreenImage,
-                ) */
-            }
+            is SettingsTab.Community -> SettingsComingSoon(Modifier.fillMaxSize())
 
             is SettingsTab.Storage -> StorageTab(
                 uiState = uiState,
@@ -9096,283 +9050,6 @@ private fun MobileProfileAccountDetail(
     }
 }
 
-// ── Desktop Settings Floating Navigation Dock (Mizuki Liquid Glass) ──────────
-
-private data class SettingsTopDockItem(
-    val key: String,
-    val label: String,
-    val icon: ImageVector? = null,
-    val useBeli: Boolean = false,
-    val isDividerBefore: Boolean = false,
-    val isSelected: Boolean = false,
-    val onClick: () -> Unit,
-)
-
-@Composable
-private fun SettingsTopDock(
-    selectedTab: SettingsTab,
-    showProfileAccount: Boolean,
-    onTabSelect: (SettingsTab) -> Unit,
-    onOverview: () -> Unit,
-    onOpenAccount: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val isDashboard = selectedTab is SettingsTab.Profile && !showProfileAccount
-
-    val dockItems = remember(selectedTab, showProfileAccount) {
-        listOf(
-            SettingsTopDockItem(
-                key = "overview",
-                label = "Overview",
-                icon = Icons.Rounded.GridView,
-                isSelected = isDashboard,
-                onClick = onOverview,
-            ),
-            SettingsTopDockItem(
-                key = "preferences",
-                label = "Preferences",
-                icon = Icons.Rounded.Tune,
-                isSelected = !showProfileAccount && selectedTab is SettingsTab.Preferences,
-                onClick = { onTabSelect(SettingsTab.Preferences) },
-            ),
-            SettingsTopDockItem(
-                key = "appearance",
-                label = "Appearance",
-                icon = Icons.Rounded.Palette,
-                isSelected = !showProfileAccount && selectedTab is SettingsTab.Appearance,
-                onClick = { onTabSelect(SettingsTab.Appearance) },
-            ),
-            SettingsTopDockItem(
-                key = "servers",
-                label = "Servers",
-                icon = Icons.Rounded.Dns,
-                isSelected = !showProfileAccount && selectedTab is SettingsTab.Servers,
-                onClick = { onTabSelect(SettingsTab.Servers) },
-            ),
-            SettingsTopDockItem(
-                key = "store",
-                label = "Store",
-                icon = Icons.Rounded.ShoppingBag,
-                isSelected = !showProfileAccount && selectedTab is SettingsTab.Shop,
-                onClick = { onTabSelect(SettingsTab.Shop) },
-            ),
-            SettingsTopDockItem(
-                key = "berries",
-                label = "Berries",
-                useBeli = true,
-                isSelected = !showProfileAccount && selectedTab is SettingsTab.Berries,
-                onClick = { onTabSelect(SettingsTab.Berries) },
-            ),
-            SettingsTopDockItem(
-                key = "sync",
-                label = "Sync",
-                icon = Icons.Rounded.Sync,
-                isSelected = !showProfileAccount && selectedTab is SettingsTab.Sync,
-                onClick = { onTabSelect(SettingsTab.Sync) },
-            ),
-            SettingsTopDockItem(
-                key = "storage",
-                label = "Storage",
-                icon = Icons.Rounded.Storage,
-                isSelected = !showProfileAccount && selectedTab is SettingsTab.Storage,
-                onClick = { onTabSelect(SettingsTab.Storage) },
-            ),
-            SettingsTopDockItem(
-                key = "sessions",
-                label = "Sessions",
-                icon = Icons.Rounded.Devices,
-                isSelected = !showProfileAccount && selectedTab is SettingsTab.Sessions,
-                onClick = { onTabSelect(SettingsTab.Sessions) },
-            ),
-            SettingsTopDockItem(
-                key = "account",
-                label = "Account",
-                icon = Icons.Rounded.Person,
-                isDividerBefore = true,
-                isSelected = showProfileAccount,
-                onClick = onOpenAccount,
-            ),
-        )
-    }
-
-    val dockShape = CircleShape
-
-    Box(
-        modifier = modifier
-            .shadow(
-                elevation = 28.dp,
-                shape = dockShape,
-                spotColor = Color.Black.copy(alpha = 0.85f),
-                ambientColor = Color.Black.copy(alpha = 0.50f),
-            )
-            .clip(dockShape)
-            .background(DockFrostCardBrush)
-            .border(
-                BorderStroke(
-                    1.dp,
-                    DockFrostBorderBrush,
-                ),
-                dockShape,
-            )
-            .padding(horizontal = 6.dp, vertical = 5.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            dockItems.forEach { item ->
-                if (item.isDividerBefore) {
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 2.dp)
-                            .width(0.75.dp)
-                            .height(18.dp)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.Transparent,
-                                        AppColors.text.copy(alpha = 0.20f),
-                                        Color.Transparent,
-                                    )
-                                )
-                            )
-                    )
-                }
-
-                SettingsDockSlot(item = item)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingsDockSlot(
-    item: SettingsTopDockItem,
-    baseSize: Dp = 38.dp,
-) {
-    val inter = remember { MutableInteractionSource() }
-    val hovered by inter.collectIsHoveredAsState()
-
-    val slotShape = CircleShape
-
-    val slotBg = when {
-        item.isSelected -> Brush.verticalGradient(
-            listOf(
-                Color(0xFFFFFFFF),
-                Color(0xFFE8EAEE),
-            )
-        )
-        hovered -> Brush.verticalGradient(
-            listOf(
-                AppColors.text.copy(alpha = 0.22f),
-                AppColors.text.copy(alpha = 0.12f),
-            )
-        )
-        else -> Brush.verticalGradient(
-            listOf(
-                AppColors.text.copy(alpha = 0.12f),
-                AppColors.text.copy(alpha = 0.06f),
-            )
-        )
-    }
-
-    val slotBorder = when {
-        item.isSelected -> BorderStroke(1.dp, AppColors.text)
-        hovered -> BorderStroke(1.dp, AppColors.text.copy(alpha = 0.32f))
-        else -> BorderStroke(0.75.dp, AppColors.text.copy(alpha = 0.18f))
-    }
-
-    val iconTint by animateColorAsState(
-        targetValue = when {
-            item.isSelected -> AppColors.surface
-            hovered -> AppColors.text
-            else -> AppColors.text
-        },
-        animationSpec = tween(150),
-        label = "settings_dock_tint"
-    )
-
-    Box(
-        modifier = Modifier.size(baseSize),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .hoverable(inter)
-                .then(
-                    if (item.isSelected) {
-                        Modifier.shadow(
-                            elevation = 14.dp,
-                            shape = slotShape,
-                            spotColor = AppColors.text.copy(alpha = 0.45f),
-                            ambientColor = AppColors.text.copy(alpha = 0.25f),
-                        )
-                    } else Modifier
-                )
-                .clip(slotShape)
-                .background(slotBg)
-                .then(
-                    if (slotBorder != null) Modifier.border(slotBorder, slotShape)
-                    else Modifier
-                )
-                .clickable(
-                    interactionSource = inter,
-                    indication = null,
-                    onClick = item.onClick
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (item.useBeli) {
-                Text(
-                    "฿",
-                    color = if (item.isSelected) AppColors.surface else Color(0xFFFBBF24),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-            } else if (item.icon != null) {
-                Icon(
-                    imageVector = item.icon,
-                    contentDescription = item.label,
-                    tint = iconTint,
-                    modifier = Modifier.size(baseSize * 0.48f),
-                )
-            }
-        }
-
-        // Minimalist Frosted Tooltip on Hover
-        AnimatedVisibility(
-            visible = hovered && !item.isSelected,
-            enter = fadeIn(tween(80)) + slideInVertically(tween(80)) { it / 2 },
-            exit = fadeOut(tween(60)) + slideOutVertically(tween(60)) { it / 2 },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .offset(y = baseSize + 6.dp)
-                .zIndex(20f),
-        ) {
-            Box(
-                modifier = Modifier
-                    .shadow(12.dp, CircleShape, spotColor = Color.Black.copy(0.80f))
-                    .clip(CircleShape)
-                    .background(AppColors.surfaceVariant.copy(alpha = 0.95f))
-                    .border(0.6.dp, AppColors.text.copy(0.22f), CircleShape)
-                    .padding(horizontal = 9.dp, vertical = 3.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = item.label,
-                    color = AppColors.text,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = (-0.1).sp,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
 // ── Bento Nav Card Component (Dock Frost Liquid Glass UI/UX) ────────────────
 @Composable
 internal fun BentoSectionHeader(title: String, modifier: Modifier = Modifier) {
@@ -11532,4 +11209,3 @@ private fun ServiceLogo(
         }
     }
 }
-

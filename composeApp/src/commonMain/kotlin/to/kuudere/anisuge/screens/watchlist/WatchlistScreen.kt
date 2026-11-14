@@ -681,14 +681,17 @@ private fun ActiveWatchlistChip(label: String, onRemove: () -> Unit) {
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold
         )
-        Icon(
-            imageVector = Icons.Default.Close,
-            contentDescription = "Remove",
-            tint = MizukiUi.LabelSecondary,
-            modifier = Modifier
-                .size(12.dp)
-                .clickable(onClick = onRemove)
-        )
+        Box(
+            Modifier.size(44.dp).clickable(onClick = onRemove),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Remove",
+                tint = MizukiUi.LabelSecondary,
+                modifier = Modifier.size(12.dp),
+            )
+        }
     }
 }
 

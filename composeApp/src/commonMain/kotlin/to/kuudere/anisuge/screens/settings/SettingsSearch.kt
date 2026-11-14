@@ -11,6 +11,11 @@ data class SettingsSearchEntry(
 val SETTINGS_SEARCH_ENTRIES = listOf(
     SettingsSearchEntry("sessions", "Sessions", "Sessions", listOf("device", "login", "logout", "signed in"), SettingsTab.Sessions),
     SettingsSearchEntry("security", "Security", "Security", listOf("2fa", "totp", "authenticator", "fingerprint", "face", "biometric", "app lock", "password"), SettingsTab.Security),
+    SettingsSearchEntry("extensions", "Extensions", "Playback & streaming", listOf("providers", "sources", "install", "repository", "anime source"), SettingsTab.Extensions),
+    SettingsSearchEntry("linked-accounts", "Linked accounts", "Account & integrations", listOf("connect", "oauth", "account", "link", "tracking"), SettingsTab.Connect),
+    SettingsSearchEntry("level", "Level and XP", "Account & rewards", listOf("experience", "rank", "progress", "rewards"), SettingsTab.Level),
+    SettingsSearchEntry("developer", "Developer tools", "System", listOf("debug", "logs", "capture", "diagnostics"), SettingsTab.Developer),
+    SettingsSearchEntry("service-status", "Service status", "System", listOf("health", "outage", "availability", "server status"), SettingsTab.Status),
     SettingsSearchEntry("default-audio", "Default audio", "Preferences", listOf("sub", "dub", "language", "playback"), SettingsTab.Preferences),
     SettingsSearchEntry("autoplay", "Auto play", "Preferences", listOf("playback", "episode"), SettingsTab.Preferences),
     SettingsSearchEntry("autonext", "Auto next episode", "Preferences", listOf("playback", "next"), SettingsTab.Preferences),
