@@ -14,7 +14,9 @@ import androidx.media3.common.util.MediaFormatUtil
 import androidx.media3.effect.Crop
 import androidx.media3.effect.FrameDropEffect
 import androidx.media3.effect.Presentation
+import androidx.media3.muxer.BufferInfo
 import androidx.media3.muxer.Muxer
+import androidx.media3.muxer.MuxerException
 import androidx.media3.transformer.*
 import com.google.common.collect.ImmutableList
 import java.nio.ByteBuffer
@@ -103,7 +105,7 @@ private suspend fun encodeProfileWebmOnce(input: String, output: String, meta: P
 
 private class ProfileWebmMuxerFactory : Muxer.Factory {
     override fun create(path: String): Muxer = try { ProfileWebmMuxer(path) }
-        catch (e: Exception) { throw Muxer.MuxerException("Could not create WebM", e) }
+        catch (e: Exception) { throw MuxerException("Could not create WebM", e) }
     override fun getSupportedSampleMimeTypes(trackType: Int): ImmutableList<String> = when (trackType) {
         C.TRACK_TYPE_VIDEO -> ImmutableList.of(MimeTypes.VIDEO_AV1, MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_VP8)
         C.TRACK_TYPE_AUDIO -> ImmutableList.of(MimeTypes.AUDIO_OPUS)
@@ -114,31 +116,33 @@ private class ProfileWebmMuxerFactory : Muxer.Factory {
 /** Video plus optional Opus. Muxer starts on the first sample so both tracks can be added first. */
 private class ProfileWebmMuxer(path: String) : Muxer {
     private val muxer = MediaMuxer(path, MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM)
-    private data class Track(val index: Int) : Muxer.TrackToken
     private var started = false
     private var closed = false
-    override fun addTrack(format: Format): Muxer.TrackToken = try {
+    override fun addTrack(format: Format): Int = try {
         check(!started && !closed)
         val mime = format.sampleMimeType
         check(mime == MimeTypes.VIDEO_VP9 || mime == MimeTypes.VIDEO_VP8 || mime == MimeTypes.VIDEO_AV1 || mime == MimeTypes.AUDIO_OPUS)
-        Track(muxer.addTrack(MediaFormatUtil.createMediaFormatFromFormat(format)))
-    } catch (e: Exception) { throw Muxer.MuxerException("Could not add WebM track", e) }
-    override fun writeSampleData(trackToken: Muxer.TrackToken, byteBuffer: ByteBuffer, bufferInfo: MediaCodec.BufferInfo) {
+        muxer.addTrack(MediaFormatUtil.createMediaFormatFromFormat(format))
+    } catch (e: Exception) { throw MuxerException("Could not add WebM track", e) }
+    override fun writeSampleData(trackId: Int, byteBuffer: ByteBuffer, bufferInfo: BufferInfo) {
         try {
             if (!started) {
                 muxer.start()
                 started = true
             }
-            muxer.writeSampleData((trackToken as Track).index, byteBuffer, bufferInfo)
+            val platformBufferInfo = MediaCodec.BufferInfo().apply {
+                set(0, bufferInfo.size, bufferInfo.presentationTimeUs, bufferInfo.flags)
+            }
+            muxer.writeSampleData(trackId, byteBuffer, platformBufferInfo)
         }
-        catch (e: Exception) { throw Muxer.MuxerException("Could not write WebM", e) }
+        catch (e: Exception) { throw MuxerException("Could not write WebM", e) }
     }
     override fun addMetadataEntry(metadataEntry: Metadata.Entry) = Unit
     override fun close() {
         if (closed) return
         closed = true
         try { if (started) muxer.stop() }
-        catch (e: Exception) { throw Muxer.MuxerException("Could not finish WebM", e) }
+        catch (e: Exception) { throw MuxerException("Could not finish WebM", e) }
         finally { muxer.release() }
     }
 }

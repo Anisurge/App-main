@@ -65,19 +65,11 @@ val macosVersion = numericVersion.split(".").let {
     }
 }
 
-// nav 2.9.0 → savedstate 1.3.6 → compose.ui:1.10.1 → skiko-awt:0.9.37.4 (JVM JAR)
-// compose.desktop.currentOs:1.8.0 pins skiko-awt-runtime-linux-x64:0.8.18 (native .so)
-// The 0.8.18 .so lacks glFlush() → UnsatisfiedLinkError at runtime.
-// Force ALL skiko artifacts to the version the JVM JAR already resolved to.
 configurations.all {
     resolutionStrategy {
         force("com.squareup.okhttp3:okhttp:${libs.versions.okhttp.get()}")
         force("com.squareup.okhttp3:okhttp-sse:${libs.versions.okhttp.get()}")
         eachDependency {
-            if (requested.group == "org.jetbrains.skiko") {
-                useVersion("0.9.37.4")
-                because("Align Skiko native runtime with JVM JAR version resolved by compose.ui:1.10.1")
-            }
             if (requested.group == "com.squareup.okhttp3" && requested.name.startsWith("okhttp")) {
                 useVersion(libs.versions.okhttp.get())
                 because("Align OkHttp artifacts to a single version")
@@ -198,9 +190,7 @@ kotlin {
         desktopMain.dependencies {
             implementation(libs.apng.core)
             implementation(compose.desktop.currentOs)
-            // The runtime already resolves UI 1.10.1; compile against its modal Back API too.
-            implementation("org.jetbrains.compose.ui:ui:1.10.1")
-            implementation("org.jetbrains.compose.ui:ui-backhandler:1.10.1")
+            implementation("org.jetbrains.compose.ui:ui-backhandler:${libs.versions.compose.plugin.get()}")
             implementation("androidx.navigationevent:navigationevent:1.0.2")
             implementation(libs.kotlinx.coroutines.swing)
             // QR generation (2FA setup + pairing)
@@ -246,8 +236,7 @@ kotlin {
 
         val desktopTest by getting {
             dependencies {
-                // Match the Compose UI version resolved through navigation/savedstate.
-                implementation("org.jetbrains.compose.ui:ui-test-junit4:1.10.1")
+                implementation("org.jetbrains.compose.ui:ui-test-junit4:${libs.versions.compose.plugin.get()}")
             }
         }
     }
