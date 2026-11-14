@@ -2990,18 +2990,21 @@ private fun MizukiInfoEpisodeRow(
             modifier = Modifier.fillMaxHeight(),
         ) {
             Box(
-                Modifier.size(34.dp).clip(CircleShape)
-                    .background(AppColors.text.copy(alpha = 0.10f))
-                    .border(1.dp, AppColors.text.copy(alpha = 0.16f), CircleShape)
-                    .clickable(onClick = onPlay),
+                Modifier.size(44.dp).clickable(onClick = onPlay),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Default.PlayArrow, "Play episode ${episode.number}", tint = AppColors.text, modifier = Modifier.size(17.dp))
+                Box(
+                    Modifier.size(34.dp).clip(CircleShape)
+                        .background(AppColors.text.copy(alpha = 0.10f))
+                        .border(1.dp, AppColors.text.copy(alpha = 0.16f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Default.PlayArrow, "Play episode ${episode.number}", tint = AppColors.text, modifier = Modifier.size(17.dp))
+                }
             }
             Spacer(Modifier.height(6.dp))
             Box(
-                Modifier.size(24.dp).clip(CircleShape)
-                    .clickable(onClick = onDownload),
+                Modifier.size(44.dp).clickable(onClick = onDownload),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Default.Download, "Download episode ${episode.number}", tint = MizukiInfoTokens.Secondary, modifier = Modifier.size(15.dp))

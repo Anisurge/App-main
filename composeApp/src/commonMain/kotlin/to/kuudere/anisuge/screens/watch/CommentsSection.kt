@@ -1193,16 +1193,17 @@ private fun CommentItem(
                     Spacer(Modifier.weight(1f))
 
                     Box {
-                        Icon(
-                            Icons.Default.MoreHoriz,
-                            contentDescription = "More",
-                            tint = TextMuted,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clip(CircleShape)
-                                .clickable { onDropdownToggle(model.data.id) }
-                                .padding(2.dp),
-                        )
+                        Box(
+                            Modifier.size(44.dp).clickable { onDropdownToggle(model.data.id) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Default.MoreHoriz,
+                                contentDescription = "More",
+                                tint = TextMuted,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                         DropdownMenu(
                             expanded = model.showMoreDropdown,
                             onDismissRequest = { onDropdownToggle(model.data.id) },

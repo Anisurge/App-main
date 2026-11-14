@@ -629,10 +629,9 @@ private fun LiquidMobileListCard(
                     // Minimal subtle delete icon
                     Box(
                         modifier = Modifier
-                            .size(20.dp)
-                            .clip(CircleShape)
+                            .size(44.dp)
                             .clickable(onClick = onDelete),
-                        contentAlignment = Alignment.Center
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Default.Close,
