@@ -191,7 +191,13 @@ data class WatchUiState(
                                 else -> 1
                             }
                         },
-                        { server -> if (server.id.equals("flix", ignoreCase = true)) 0 else 1 },
+                        // Outside Auto mode, respect the user's saved priority order
+                        // (the servers flow is already sorted by it) — no forced home-first.
+                        // In Auto mode, home2 → home lead the list.
+                        { server ->
+                            val homeIdx = com.r3ap3redit.anisurgex.screens.watch.homeServerBaseRank(server.id)
+                            if (autoServerMode && homeIdx < Int.MAX_VALUE) homeIdx else 1
+                        },
                     ),
                 )
             return listOf(AUTO_SERVER_INFO) + real
@@ -310,6 +316,8 @@ class WatchViewModel(
 
     /** Server explicitly chosen in player settings (not the Settings → priority list default). */
     private var userPinnedStreamServer: String? = null
+    /** Cached Settings → Servers "start playback with" mode: "auto" (default) or "priority". */
+    private var defaultServerMode: String = "auto"
     /** Servers already tried for this episode when Auto failover is running. */
     private var failedAutoServersThisEpisode: MutableSet<String> = linkedSetOf()
     private var autoServerEpisodeKey: String = ""
@@ -340,6 +348,7 @@ class WatchViewModel(
         viewModelScope.launch { settingsStore.autoSkipIntroFlow.collect { v -> _uiState.update { it.copy(autoSkipIntro = v) } } }
         viewModelScope.launch { settingsStore.autoSkipOutroFlow.collect { v -> _uiState.update { it.copy(autoSkipOutro = v) } } }
         viewModelScope.launch { settingsStore.defaultLangFlow.collect { v -> _uiState.update { it.copy(defaultLang = v) } } }
+        viewModelScope.launch { settingsStore.defaultServerModeFlow.collect { v -> defaultServerMode = v } }
         viewModelScope.launch {
             settingsStore.includeHentaiFlow.collect { v ->
                 _uiState.update { it.copy(includeHentai = v) }
@@ -436,10 +445,13 @@ class WatchViewModel(
             userPinnedStreamServer = null
         }
         val requestedServer = server?.lowercase()?.takeIf { it.isNotBlank() }
-        // Explicit deep-link/continue server pins; otherwise default to Auto mode.
+        // Explicit deep-link/continue server pins; otherwise default to Auto — or, when
+        // Settings → Servers "start with my priority" is on, the user's top priority server
+        // (resolved language-aware in pickStreamServer via fallbackServerForLang).
+        // defaultServerMode is kept fresh by its flow collector + a re-read in fetchEpisodeData.
         val startInAuto = when {
             offlinePath != null -> false
-            requestedServer == null -> true
+            requestedServer == null -> defaultServerMode != "priority"
             requestedServer.isAutoServer() || requestedServer == AUTO_SERVER_ID -> true
             else -> false
         }
@@ -931,6 +943,8 @@ class WatchViewModel(
         if (_uiState.value.defaultLang != storedDefaultLang) {
             _uiState.update { it.copy(defaultLang = storedDefaultLang) }
         }
+        // Same for the start-with mode ("auto" vs "priority") — must be fresh before pickStreamServer.
+        defaultServerMode = runCatching { settingsStore.getDefaultServerMode() }.getOrDefault(defaultServerMode)
         val storedIncludeHentai =
             runCatching { settingsStore.includeHentaiFlow.first() }.getOrDefault(_uiState.value.includeHentai)
         // Resolve adult flag before server pick so hentai-only mirrors apply on first stream.
@@ -1218,7 +1232,9 @@ class WatchViewModel(
             )
             // Donghua: CN-suffixed servers first for Chinese titles, hidden otherwise.
             .filterIdsForDonghua(state.isDonghuaContent, isDonghuaId = { isDonghuaSourceId(it) })
-            .let(::homeFirstServerPriority)
+            // Home-first hoisting is an Auto-rotation policy only — never override the
+            // saved priority order when playback starts on the user's top server.
+            .let { if (state.autoServerMode) homeFirstServerPriority(it) else it }
     }
 
     private fun pickStreamServer(reqServer: String?, reqLang: String?): Pair<String, String> {
@@ -1278,7 +1294,9 @@ class WatchViewModel(
         }
 
         // Auto mode (default): resolve to virtual Auto so loadVideoStream runs parallel probe pick.
-        if (state.autoServerMode && userPinnedStreamServer == null) {
+        // Priority mode without a pin: fall through to fallbackServerForLang → top of the
+        // user's saved order (never Auto), honoring the requested sub/dub language.
+        if (state.autoServerMode && userPinnedStreamServer == null && defaultServerMode != "priority") {
             return effectiveLang to AUTO_SERVER_ID
         }
 
@@ -1295,7 +1313,7 @@ class WatchViewModel(
             return effectiveLang to prior
         }
 
-        if (state.autoServerMode) {
+        if (state.autoServerMode && defaultServerMode != "priority") {
             return effectiveLang to AUTO_SERVER_ID
         }
 

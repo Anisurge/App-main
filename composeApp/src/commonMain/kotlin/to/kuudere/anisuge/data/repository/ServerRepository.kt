@@ -50,10 +50,10 @@ class ServerRepository(
         private const val CACHE_VALIDITY_MS = 60 * 60 * 1000L
 
         /** Default stream `source` order when the user has not saved a custom priority.
-         *  Fast, high-uptime native servers are placed first for immediate playback. */
+         *  Home mirrors first (home2 → home), then fast native servers. */
         val DEFAULT_STREAM_SOURCE_ORDER = listOf(
-            "flix",
             "anikoto-m3",
+            "flix",
             "hd1",
             "moviebox-anime",
             "hd2",

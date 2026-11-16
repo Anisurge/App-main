@@ -78,6 +78,7 @@ fun ServersSettingsTab(
     onReset: () -> Unit,
     onServerVisibilityChange: (String, Boolean) -> Unit,
     onRename: (String, String) -> Unit,
+    onDefaultServerMode: (String) -> Unit = {},
     isMobile: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
@@ -167,6 +168,47 @@ fun ServersSettingsTab(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
+            }
+        }
+
+        // Start-playback mode: Auto (probe + failover) vs the user's saved priority order.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(DockFrostCardBrush)
+                .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(18.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Start playback with",
+                    color = AppColors.text,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = if (uiState.defaultServerMode == "priority")
+                        "Top of your priority list, with failover to the next one"
+                    else
+                        "Auto — probes all servers and picks the fastest",
+                    color = AppColors.textMuted,
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
+                    modifier = Modifier.padding(top = 1.dp),
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(AppColors.text.copy(alpha = 0.08f))
+                    .border(0.75.dp, AppColors.text.copy(alpha = 0.14f), CircleShape)
+                    .padding(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DefaultModeOption("Auto", uiState.defaultServerMode != "priority") { onDefaultServerMode("auto") }
+                DefaultModeOption("My order", uiState.defaultServerMode == "priority") { onDefaultServerMode("priority") }
             }
         }
 
@@ -594,6 +636,33 @@ private fun ServerListRow(
                 )
             }
         }
+    }
+}
+
+/**
+ * Segmented option pill for the "Start playback with" selector.
+ */
+@Composable
+private fun DefaultModeOption(label: String, selected: Boolean, onClick: () -> Unit) {
+    val inter = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(
+                if (selected) AppColors.text.copy(alpha = 0.85f)
+                else Color.Transparent
+            )
+            .clickable(interactionSource = inter, indication = null, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = if (selected) AppColors.surface else AppColors.textMuted,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
     }
 }
 

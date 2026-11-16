@@ -882,7 +882,7 @@ object DownloadManager {
                         currentHeaders = resolved.headers
                         mergeSubtitleTracks(resolved.subtitleTracks)
                     } else {
-                        val serverCandidates = listOf(server, "anikage", "anitaku-1", "anitaku", "anidb", "miruro")
+                        val serverCandidates = listOf(server, "anikoto-m3", "flix", "anikage", "anitaku-1", "anitaku", "anidb", "miruro")
                             .map { it.trim() }
                             .filter { it.isNotBlank() }
                             .distinctBy { it.lowercase() }

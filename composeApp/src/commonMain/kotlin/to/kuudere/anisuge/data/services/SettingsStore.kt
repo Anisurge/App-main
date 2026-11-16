@@ -56,6 +56,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val SERVER_PRIORITY_KEY = stringPreferencesKey("server_priority")
         val HIDDEN_SERVER_IDS_KEY = stringPreferencesKey("hidden_server_ids")
         val SERVER_LABEL_OVERRIDES_KEY = stringPreferencesKey("server_label_overrides")
+        /** Playback start mode: "auto" (probe + failover) or "priority" (start on top priority server). */
+        val DEFAULT_SERVER_MODE_KEY = stringPreferencesKey("default_server_mode")
         val DOWNLOAD_PATH_KEY = stringPreferencesKey("download_path")
         val NOTIFICATIONS_ENABLED_KEY = booleanPreferencesKey("notifications_enabled")
         val NOTIFICATIONS_NEW_EPISODE_KEY = booleanPreferencesKey("notifications_new_episode")
@@ -314,6 +316,20 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setServerPriority(priority: List<String>) {
         dataStore.edit { it[SERVER_PRIORITY_KEY] = json.encodeToString(priority) }
+    }
+
+    /** "auto" (default) or "priority" — see [DEFAULT_SERVER_MODE_KEY]. */
+    val defaultServerModeFlow: Flow<String> = prefsData.map { preferences ->
+        preferences[DEFAULT_SERVER_MODE_KEY]?.takeIf { it == "auto" || it == "priority" } ?: "auto"
+    }
+
+    suspend fun getDefaultServerMode(): String {
+        return prefsData.map { it[DEFAULT_SERVER_MODE_KEY]?.takeIf { v -> v == "auto" || v == "priority" } ?: "auto" }.first()
+    }
+
+    suspend fun setDefaultServerMode(mode: String) {
+        val normalized = if (mode == "priority") "priority" else "auto"
+        dataStore.edit { it[DEFAULT_SERVER_MODE_KEY] = normalized }
     }
 
     suspend fun setHiddenServerIds(ids: Set<String>) {

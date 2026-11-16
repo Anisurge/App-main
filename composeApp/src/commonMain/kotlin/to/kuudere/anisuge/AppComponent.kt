@@ -50,11 +50,11 @@ object AppComponent {
      * [com.r3ap3redit.anisurgex.data.services.ProjectRMirrors], which auto-switches
      * between the reanime.to / reanime.cz / reanime.wtf mirrors when one is down.
      */
-    const val PROJECT_R_BASE_URL = "https://api.reanime.to/api/v1"
+    const val PROJECT_R_BASE_URL = "https://reanime.cz/api/v1"
     val PROJECT_R_BASE_URLS = listOf(
-        "https://api.reanime.to/api/v1",
         "https://reanime.cz/api/v1",
         "https://api.reanime.wtf/api/v1",
+        "https://api.reanime.to/api/v1",
     )
     /** Anisurge BFF — auth, profile, preferences, watchlist, continue, progress. */
     const val ANISURGE_API_URL = "https://mapi.mizuki.to"

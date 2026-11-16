@@ -3427,6 +3427,7 @@ private fun MobileSettingsDetail(
                         onReset = viewModel::resetServerPriority,
                         onServerVisibilityChange = viewModel::setServerVisible,
                         onRename = viewModel::setServerLabel,
+                        onDefaultServerMode = viewModel::setDefaultServerMode,
                     )
 
                     is SettingsTab.Status -> StatusTab(
@@ -3725,6 +3726,7 @@ private fun SettingsContent(
                 onReset = viewModel::resetServerPriority,
                 onServerVisibilityChange = viewModel::setServerVisible,
                 onRename = viewModel::setServerLabel,
+                onDefaultServerMode = viewModel::setDefaultServerMode,
             )
 
             is SettingsTab.Status -> StatusTab(onOpenStatus = { uriHandler.openUri(ANISURGE_STATUS_URL) })
@@ -7762,6 +7764,7 @@ private fun ServersTab(
     onReset: () -> Unit,
     onServerVisibilityChange: (String, Boolean) -> Unit,
     onRename: (String, String) -> Unit,
+    onDefaultServerMode: (String) -> Unit = {},
 ) {
     ServersSettingsTab(
         uiState = uiState,
@@ -7770,6 +7773,7 @@ private fun ServersTab(
         onReset = onReset,
         onServerVisibilityChange = onServerVisibilityChange,
         onRename = onRename,
+        onDefaultServerMode = onDefaultServerMode,
         isMobile = false,
     )
 }
@@ -7783,6 +7787,7 @@ private fun MobileServersContent(
     onReset: () -> Unit,
     onServerVisibilityChange: (String, Boolean) -> Unit,
     onRename: (String, String) -> Unit,
+    onDefaultServerMode: (String) -> Unit = {},
 ) {
     ServersSettingsTab(
         uiState = uiState,
@@ -7791,6 +7796,7 @@ private fun MobileServersContent(
         onReset = onReset,
         onServerVisibilityChange = onServerVisibilityChange,
         onRename = onRename,
+        onDefaultServerMode = onDefaultServerMode,
         isMobile = true,
     )
 }

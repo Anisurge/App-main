@@ -8,7 +8,14 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
-internal val HOME_SERVER_BASES = listOf("flix", "anikoto-m3")
+internal val HOME_SERVER_BASES = listOf("anikoto-m3", "flix")
+
+/** 0-based rank of a server id's home base (home2 → home), or [Int.MAX_VALUE] when not a home mirror. */
+internal fun homeServerBaseRank(serverId: String): Int {
+    val base = serverId.lowercase().removeSuffix("-dub").removeSuffix(":dub")
+    val idx = HOME_SERVER_BASES.indexOf(base)
+    return if (idx == -1) Int.MAX_VALUE else idx
+}
 
 /** Keep language variants together; preserve the remaining saved/health order. */
 internal fun homeFirstServerPriority(ids: List<String>): List<String> {

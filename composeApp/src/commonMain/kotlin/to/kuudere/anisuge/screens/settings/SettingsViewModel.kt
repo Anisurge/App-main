@@ -93,6 +93,8 @@ data class SettingsUiState(
     val serverPriority: List<String> = emptyList(),
     val hasServerPriorityChanges: Boolean = false,
     val isLoadingServers: Boolean = false,
+    /** "auto" (probe + failover) or "priority" (start on the top saved server). */
+    val defaultServerMode: String = "auto",
     val availableServers: List<com.r3ap3redit.anisurgex.data.models.ServerInfo> = emptyList(),
     val hiddenServerIds: Set<String> = emptySet(),
     val serverLabelOverrides: Map<String, String> = emptyMap(),
@@ -551,6 +553,11 @@ class SettingsViewModel(
             serverRepository.userPriority.collect { priority ->
                 val collapsed = priority.collapseToBaseServerPriority()
                 _uiState.update { it.copy(serverPriority = collapsed, hasServerPriorityChanges = false) }
+            }
+        }
+        viewModelScope.launch {
+            settingsStore.defaultServerModeFlow.collect { mode ->
+                _uiState.update { it.copy(defaultServerMode = mode) }
             }
         }
         viewModelScope.launch {
@@ -2370,6 +2377,13 @@ class SettingsViewModel(
                     successMessage = "Reset to default priority"
                 )
             }
+        }
+    }
+
+    fun setDefaultServerMode(mode: String) {
+        viewModelScope.launch {
+            settingsStore.setDefaultServerMode(mode)
+            _uiState.update { it.copy(defaultServerMode = if (mode == "priority") "priority" else "auto") }
         }
     }
 

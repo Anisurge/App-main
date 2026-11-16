@@ -1134,10 +1134,10 @@ private fun RelatedSeasonCard(
 }
 
 /**
- * Recommended batch-download servers in priority order: Anikage, Anitaku, AniDB, Miruro.
+ * Recommended batch-download servers in priority order: home2, home, then Anikage/Anitaku/AniDB/Miruro.
  * The user's pick is always tried first; these are the fallbacks if it fails.
  */
-private val BATCH_RECOMMENDED_SERVERS = listOf("anikage", "anitaku-1", "anitaku", "anidb", "miruro")
+private val BATCH_RECOMMENDED_SERVERS = listOf("anikoto-m3", "flix", "anikage", "anitaku-1", "anitaku", "anidb", "miruro")
 
 private suspend fun preflightBatchDownloadServer(
     animeId: String,
@@ -3335,7 +3335,7 @@ private fun SeasonBatchPickerDialog(
 ) {
     val serverRepository = remember { com.r3ap3redit.anisurgex.AppComponent.serverRepository }
     val catalogServers by serverRepository.servers.collectAsState()
-    // Recommended batch servers (Anikage, Anitaku, AniDB, Miruro) shown first, then the rest of the catalog.
+    // Recommended batch servers (home2, home, Anikage, Anitaku, AniDB, Miruro) shown first, then the rest of the catalog.
     val batchServers = remember(catalogServers) {
         val available = catalogServers
             .filterNot { it.id.equals("animepahe", ignoreCase = true) }

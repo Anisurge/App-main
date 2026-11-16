@@ -19,9 +19,9 @@ import java.util.Collections
  */
 internal object ProjectRMirrors {
     val hosts = listOf(
-        "https://api.reanime.to/api/v1",
         "https://reanime.cz/api/v1",
         "https://api.reanime.wtf/api/v1",
+        "https://api.reanime.to/api/v1",
     )
 
     /** Primary mirror, kept for display/back-compat references. */
