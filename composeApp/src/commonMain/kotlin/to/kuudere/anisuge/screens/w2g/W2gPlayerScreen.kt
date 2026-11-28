@@ -211,12 +211,6 @@ fun W2gPlayerScreen(
         viewModel.enterRoom(inviteCode, userId)
     }
 
-    LaunchedEffect(state.chatMessages.size) {
-        if (state.chatMessages.isNotEmpty()) {
-            chatListState.animateScrollToItem(state.chatMessages.size - 1)
-        }
-    }
-
     DisposableEffect(Unit) {
         onDispose { viewModel.disconnect() }
     }
@@ -1485,6 +1479,21 @@ private fun W2gChatPanel(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var previousLatestId by remember { mutableStateOf<String?>(null) }
+    val latestId = chatMessages.lastOrNull()?.id
+    LaunchedEffect(chatListState, latestId) {
+        val previous = previousLatestId
+        previousLatestId = latestId
+        if (latestId == null || chatListState.isScrollInProgress) return@LaunchedEffect
+
+        // After an append, the previous newest row can still be the last visible row.
+        val wasAtLatest = !chatListState.canScrollForward ||
+            chatListState.layoutInfo.visibleItemsInfo.lastOrNull()?.key == previous
+        if (previous == null || wasAtLatest) {
+            chatListState.requestScrollToItem(chatMessages.lastIndex)
+        }
+    }
+
     Column(modifier = modifier) {
         Row(
             modifier = Modifier
@@ -1750,56 +1759,36 @@ private fun W2gChatSheet(
             onDismiss()
         },
         sheetState = sheetState,
+        sheetGesturesEnabled = false,
         containerColor = Color.Transparent,
         dragHandle = null,
         scrimColor = Color.Black.copy(alpha = 0.32f),
     ) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height((maxHeight * 0.92f).coerceAtLeast(420.dp))
-                    .mizukiGlass(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)),
-            ) {
-                Box(
-                    Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        Modifier
-                            .width(36.dp)
-                            .height(4.dp)
-                            .clip(W2PillShape)
-                            .background(Color.White.copy(alpha = 0.18f)),
-                    )
+        W2gChatPanel(
+            chatMessages = chatMessages,
+            chatListState = chatListState,
+            hostUserId = hostUserId,
+            currentUserId = currentUserId,
+            chatInput = chatInput,
+            onChatInputChange = { chatInput = it },
+            onSend = {
+                if (chatInput.isNotBlank()) {
+                    onSend(chatInput)
+                    chatInput = ""
                 }
-                W2gChatPanel(
-                    chatMessages = chatMessages,
-                    chatListState = chatListState,
-                    hostUserId = hostUserId,
-                    currentUserId = currentUserId,
-                    chatInput = chatInput,
-                    onChatInputChange = { chatInput = it },
-                    onSend = {
-                        if (chatInput.isNotBlank()) {
-                            onSend(chatInput)
-                            chatInput = ""
-                        }
-                    },
-                    onQuickReaction = onQuickReaction,
-                    onOpenStickers = {
-                        focusManager.safeClearFocus(force = true)
-                        onLoadStickers()
-                        stickerPickerOpen = true
-                    },
-                    onClose = onDismiss,
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                )
-            }
-        }
+            },
+            onQuickReaction = onQuickReaction,
+            onOpenStickers = {
+                focusManager.safeClearFocus(force = true)
+                onLoadStickers()
+                stickerPickerOpen = true
+            },
+            onClose = onDismiss,
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.92f)
+                .mizukiGlass(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)),
+        )
     }
 }
 
