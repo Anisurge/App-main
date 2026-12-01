@@ -87,7 +87,7 @@ actual object ExternalPlayer {
                 }
                 context.startActivity(intent)
             } else {
-                context.startActivity(Intent.createChooser(intent, "Play with"))
+                context.startActivity(chooser(intent))
             }
             true
         } catch (e: Exception) {
@@ -96,7 +96,7 @@ actual object ExternalPlayer {
                 return try {
                     intent.component = null
                     intent.setPackage(null)
-                    context.startActivity(Intent.createChooser(intent, "Play with"))
+                    context.startActivity(chooser(intent))
                     true
                 } catch (e2: Exception) {
                     println("[ExternalPlayer] chooser fallback failed: ${e2.message}")
@@ -106,6 +106,10 @@ actual object ExternalPlayer {
             false
         }
     }
+
+    /** Started from the application context, so the chooser itself needs NEW_TASK. */
+    private fun chooser(intent: Intent): Intent =
+        Intent.createChooser(intent, "Play with").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     private fun applyPreferredPackage(intent: Intent, pkg: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && pkg.contains("vlc")) {
