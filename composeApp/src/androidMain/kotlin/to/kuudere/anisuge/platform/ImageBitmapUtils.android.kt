@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.platform
 
+import androidx.core.graphics.scale
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
@@ -28,17 +29,13 @@ actual fun cropSquareBitmap(
             target[y * size + x] = pixels[sy * source.width + sx]
         }
     }
-    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val bmp = androidx.core.graphics.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     bmp.setPixels(target, 0, size, 0, 0, size, size)
     return bmp.asImageBitmap()
 }
 
 private fun imageBitmapToAndroidBitmap(bitmap: ImageBitmap): Bitmap {
-    val androidBitmap = Bitmap.createBitmap(
-        bitmap.width,
-        bitmap.height,
-        Bitmap.Config.ARGB_8888,
-    )
+    val androidBitmap = androidx.core.graphics.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
     val buffer = IntArray(bitmap.width * bitmap.height)
     bitmap.readPixels(buffer)
     androidBitmap.setPixels(buffer, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
@@ -79,6 +76,6 @@ actual fun scaleImageBitmapToMaxDim(source: ImageBitmap, maxDim: Int): ImageBitm
     val nw = (source.width * scale).toInt().coerceAtLeast(1)
     val nh = (source.height * scale).toInt().coerceAtLeast(1)
     val androidBitmap = imageBitmapToAndroidBitmap(source)
-    val scaled = Bitmap.createScaledBitmap(androidBitmap, nw, nh, true)
+    val scaled = (androidBitmap).scale(nw, nh, true)
     return scaled.asImageBitmap()
 }

@@ -66,7 +66,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
@@ -460,7 +459,7 @@ private fun EmojiPickerTabContent(
     onOpenCustomize: () -> Unit,
 ) {
     val settingsStore = AppComponent.settingsStore
-    val clipboardManager = LocalClipboardManager.current
+
     val scope = rememberCoroutineScope()
 
     // ── Search Bar ────────────────────────────────────────────────────────────
@@ -797,7 +796,7 @@ private fun EmojiPickerTabContent(
                                     Text("📋 Copy Emoji", color = AppColors.text.copy(alpha = 0.85f), fontSize = 13.sp)
                                 },
                                 onClick = {
-                                    clipboardManager.setText(AnnotatedString(item.emoji))
+                                    com.r3ap3redit.anisurgex.platform.copyToClipboard(item.emoji)
                                     menuExpanded = false
                                 },
                             )
@@ -881,7 +880,7 @@ private fun EmojiPickerTabContent(
                                     Text("📋 Copy Emoji", color = AppColors.text.copy(alpha = 0.85f), fontSize = 13.sp)
                                 },
                                 onClick = {
-                                    clipboardManager.setText(AnnotatedString(item.emoji))
+                                    com.r3ap3redit.anisurgex.platform.copyToClipboard(item.emoji)
                                     menuExpanded = false
                                 },
                             )

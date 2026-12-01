@@ -76,3 +76,8 @@ composeApp/packaging/app-resources/linux/**
 composeApp/packaging/app-resources/linux/mpv/**
 composeApp/packaging/app-resources/common/**
 !composeApp/packaging/app-resources/README.md
+
+# Local-only working artifacts
+/.mimosa/
+/lumen/
+/bug.mp4

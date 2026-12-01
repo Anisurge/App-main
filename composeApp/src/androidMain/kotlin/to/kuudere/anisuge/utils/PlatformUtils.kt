@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.utils
 
+import androidx.core.net.toUri
 import android.content.ContentUris
 import android.content.ContentValues
 import android.os.Environment
@@ -175,7 +176,7 @@ private fun listMediaStoreSiblingSubtitles(videoContentUri: String): List<String
             emptyList()
         }
     }
-    val uri = Uri.parse(videoContentUri)
+    val uri = (videoContentUri).toUri()
     val resolver = androidAppContext.contentResolver
     val projection = arrayOf(
         MediaStore.MediaColumns.DISPLAY_NAME,
@@ -358,6 +359,7 @@ private fun publishToAppOfflineFolder(
     }
 }
 
+@androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
 private fun publishToMediaStoreDownloads(
     tempFile: File,
     fileName: String,
@@ -418,7 +420,7 @@ actual fun deleteDownloadedFile(path: String): Boolean {
     if (path.isBlank()) return true
     return try {
         if (path.startsWith("content://")) {
-            val uri = Uri.parse(path)
+            val uri = (path).toUri()
             val deleted = if (DocumentsContract.isTreeUri(uri)) {
                 KmpFileSystem.delete(path, mustExist = false)
                 true
@@ -452,7 +454,7 @@ actual fun fileSize(path: String): Long {
     if (path.isBlank()) return 0L
     return try {
         if (path.startsWith("content://")) {
-            androidAppContext.contentResolver.openFileDescriptor(Uri.parse(path), "r")?.use {
+            androidAppContext.contentResolver.openFileDescriptor((path).toUri(), "r")?.use {
                 it.statSize.takeIf { size -> size >= 0L } ?: 0L
             } ?: 0L
         } else {
@@ -536,7 +538,7 @@ actual fun openDirectory(path: String) {
                 .filter { path.startsWith(it) }
                 .maxByOrNull { it.length }
             val intent = Intent(Intent.ACTION_VIEW).apply {
-                data = Uri.parse(persistedRoot ?: path)
+                data = (persistedRoot ?: path).toUri()
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
@@ -550,7 +552,7 @@ actual fun openDirectory(path: String) {
         val extRoot = Environment.getExternalStorageDirectory().absolutePath
         val relativePath = dir.absolutePath.removePrefix(extRoot).removePrefix("/")
         val encodedPath = relativePath.replace("/", "%2F")
-        val documentUri = Uri.parse("content://com.android.externalstorage.documents/document/primary%3A$encodedPath")
+        val documentUri = ("content://com.android.externalstorage.documents/document/primary%3A$encodedPath").toUri()
 
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(documentUri, DocumentsContract.Document.MIME_TYPE_DIR)
@@ -559,7 +561,7 @@ actual fun openDirectory(path: String) {
         androidAppContext.startActivity(intent)
     } catch (e: Exception) {
         try {
-            val uri = Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADownload%2FMizuki")
+            val uri = ("content://com.android.externalstorage.documents/document/primary%3ADownload%2FMizuki").toUri()
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -728,7 +730,7 @@ private const val THEME_DL_CHANNEL = "anisurge_theme_dl"
 private const val THEME_DL_NOTIF_ID = 2000
 
 private fun ensureThemeDlChannel(manager: android.app.NotificationManager) {
-    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+    run {
         if (manager.getNotificationChannel(THEME_DL_CHANNEL) == null) {
             val channel = android.app.NotificationChannel(
                 THEME_DL_CHANNEL, "Theme Downloads",
@@ -766,17 +768,14 @@ actual fun notifyThemeDownloadComplete(title: String, filePath: String) {
         val extRoot = android.os.Environment.getExternalStorageDirectory().absolutePath
         val relativePath = dir.absolutePath.removePrefix(extRoot).removePrefix("/")
         val encodedPath = relativePath.replace("/", "%2F")
-        val documentUri = android.net.Uri.parse(
-            "content://com.android.externalstorage.documents/document/primary%3A$encodedPath"
-        )
+        val documentUri = ("content://com.android.externalstorage.documents/document/primary%3A$encodedPath").toUri()
         val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
             setDataAndType(documentUri, android.provider.DocumentsContract.Document.MIME_TYPE_DIR)
             addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         val pendingIntent = android.app.PendingIntent.getActivity(
             androidAppContext, THEME_DL_NOTIF_ID, intent,
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M)
-                android.app.PendingIntent.FLAG_IMMUTABLE else 0
+            android.app.PendingIntent.FLAG_IMMUTABLE
         )
         val notification = androidx.core.app.NotificationCompat.Builder(androidAppContext, THEME_DL_CHANNEL)
             .setSmallIcon(com.r3ap3redit.anisurgex.R.mipmap.ic_launcher_foreground)

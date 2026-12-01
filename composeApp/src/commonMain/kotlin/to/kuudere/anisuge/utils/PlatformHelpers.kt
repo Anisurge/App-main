@@ -1,6 +1,6 @@
 package com.r3ap3redit.anisurgex.utils
 
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 /** Cross-platform epoch millis. */
 fun currentTimeMillis(): Long = Clock.System.now().toEpochMilliseconds()

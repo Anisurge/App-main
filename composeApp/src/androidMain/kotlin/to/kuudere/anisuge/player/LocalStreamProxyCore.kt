@@ -412,7 +412,7 @@ internal class LocalStreamProxy {
                 }
                 val rewritten = rewritePlaylist(
                     plain,
-                    if (targetUrl.substringAfter('#', "").startsWith("anisurge-hls-variant=")) targetUrl else resolvedUrl.ifBlank { targetUrl },
+                    if (HlsPngTsStrip.hasHlsSelection(targetUrl)) targetUrl else resolvedUrl.ifBlank { targetUrl },
                     sessionId,
                     rewriteHost,
                     rewritePort,
@@ -984,7 +984,7 @@ internal class LocalStreamProxy {
      * (lavf/mpv then treat m3u8 as MPEG-TS and fail open). Segment lines from playlists still can.
      */
     private fun proxyPathSuffix(targetUrl: String, fromPlaylistLine: Boolean = false): String {
-        val lowerUrl = targetUrl.substringBefore('?').lowercase()
+        val lowerUrl = targetUrl.substringBefore('#').substringBefore('?').lowercase()
         return when {
             lowerUrl.endsWith(".m3u8") ||
                 lowerUrl.endsWith("index.txt") ||

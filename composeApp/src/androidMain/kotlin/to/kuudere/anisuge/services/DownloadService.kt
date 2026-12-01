@@ -134,10 +134,8 @@ class DownloadService : Service() {
             NOTIFICATION_ID,
             launch,
             android.app.PendingIntent.FLAG_UPDATE_CURRENT or
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                run {
                     android.app.PendingIntent.FLAG_IMMUTABLE
-                } else {
-                    0
                 },
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
@@ -202,10 +200,8 @@ class DownloadService : Service() {
             TIMEOUT_NOTIF_ID,
             launch,
             android.app.PendingIntent.FLAG_UPDATE_CURRENT or
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                run {
                     android.app.PendingIntent.FLAG_IMMUTABLE
-                } else {
-                    0
                 },
         )
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
@@ -224,7 +220,7 @@ class DownloadService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun createChannelIfNeeded() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        run {
             val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
             if (manager.getNotificationChannel(CHANNEL_ID) == null) {
                 val channel = NotificationChannel(

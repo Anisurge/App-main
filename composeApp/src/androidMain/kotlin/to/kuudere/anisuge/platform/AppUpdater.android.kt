@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.platform
 
+import androidx.core.net.toUri
 import com.r3ap3redit.anisurgex.data.services.validateUpdateVersion
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -66,7 +67,12 @@ internal class AndroidAppUpdater : AppUpdater {
                     require(artifact.url.startsWith("https://")) { "The update download must use HTTPS." }
                     check(directory.isDirectory || directory.mkdirs()) { "Cannot create update storage. Free some storage and try again." }
                     artifact.size?.takeIf { it > 0 }?.let {
-                        check(directory.usableSpace > it + 10L * 1024 * 1024) { "Not enough storage for this update. Free some space and try again." }
+                        val storage = context.getSystemService(android.os.storage.StorageManager::class.java)
+                        val available = if (storage != null) {
+                            runCatching { storage.getAllocatableBytes(storage.getUuidForPath(directory)) }
+                                .getOrElse { directory.usableSpace }
+                        } else directory.usableSpace
+                        check(available > it + 10L * 1024 * 1024) { "Not enough storage for this update. Free some space and try again." }
                     }
                     val request = client.newCall(Request.Builder().url(artifact.url).build())
                     call = request
@@ -172,14 +178,14 @@ internal class AndroidAppUpdater : AppUpdater {
             return
         }
         try {
-            if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+            if (!context.packageManager.canRequestPackageInstalls()) {
                 progress.value = progress.value.copy(phase = UpdatePhase.PermissionRequired, error = null)
                 // First show an explanation; the next explicit tap opens Settings.
                 if (!awaitingPermission) {
                     awaitingPermission = true
                     return
                 }
-                context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, ("package:${context.packageName}").toUri())
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 return
             }
@@ -195,7 +201,7 @@ internal class AndroidAppUpdater : AppUpdater {
 
     fun resume() {
         active = true
-        if (progress.value.phase == UpdatePhase.PermissionRequired && Build.VERSION.SDK_INT >= 26 && context.packageManager.canRequestPackageInstalls()) install()
+        if (progress.value.phase == UpdatePhase.PermissionRequired && context.packageManager.canRequestPackageInstalls()) install()
         else if (progress.value.phase == UpdatePhase.InstallerOpened) progress.value = progress.value.copy(phase = UpdatePhase.Ready)
     }
     fun stop(changingConfiguration: Boolean) {

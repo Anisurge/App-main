@@ -115,6 +115,7 @@ private const val DeleteAnimDurationMs = 280L
 
 private fun extensionItemKey(source: ExtensionSource): String = "${source.engine.name}:${source.id}"
 
+@Suppress("DEPRECATION") // Old saved engine rows still need display colors.
 private val EngineAccent = mapOf(
     ExtensionEngine.ANISURGE to Color(0xFF7C3AED),
     ExtensionEngine.BUILTIN to Color(0xFF14B8A6),
@@ -569,6 +570,7 @@ fun ExtensionsSettings(
                             if (!share.repoUrl.isNullOrBlank()) {
                                 runCatching { manager.addRepositoryAutoDetect(share.repoUrl) }
                             }
+                            @Suppress("DEPRECATION") // Preserve the legacy share fallback.
                             val engine = ExtensionEngine.entries.firstOrNull {
                                 it.name.equals(share.engine, ignoreCase = true)
                             } ?: ExtensionEngine.ANIYOMI

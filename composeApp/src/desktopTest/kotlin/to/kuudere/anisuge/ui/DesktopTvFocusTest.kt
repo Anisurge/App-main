@@ -32,6 +32,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.DesktopComposeTestRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -55,7 +56,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class, androidx.compose.ui.test.InternalTestApi::class)
 class DesktopTvFocusTest {
     @get:Rule
-    val compose = DesktopComposeTestRule()
+    val compose = createComposeRule()
 
     @Test
     fun activationKeysFireOncePerPressIncludingRepeatedDownsAndUps() {
@@ -330,7 +331,7 @@ class DesktopTvFocusTest {
     @OptIn(InternalComposeUiApi::class)
     private fun sendRawKey(key: Key, type: KeyEventType, count: Int = 1) {
         compose.runOnIdle {
-            repeat(count) { compose.scene.sendKeyEvent(KeyEvent(key = key, type = type)) }
+            repeat(count) { (compose as DesktopComposeTestRule).scene.sendKeyEvent(KeyEvent(key = key, type = type)) }
         }
     }
 

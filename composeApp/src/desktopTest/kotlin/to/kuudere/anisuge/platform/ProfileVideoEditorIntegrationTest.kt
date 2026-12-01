@@ -94,7 +94,7 @@ class ProfileVideoEditorIntegrationTest {
                     }
                 } finally { source.close() }
                 assertFalse(inputPath.exists(), "Input leaked after closing")
-                assertFalse(outputPath?.exists() == true, "Export leaked after closing")
+                assertFalse(outputPath.exists(), "Export leaked after closing")
             }
         } finally { dir.deleteRecursively() }
     }

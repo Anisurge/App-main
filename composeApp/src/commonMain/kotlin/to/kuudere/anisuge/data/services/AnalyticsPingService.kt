@@ -6,7 +6,7 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import com.r3ap3redit.anisurgex.data.models.AnalyticsPingRequest
 import com.r3ap3redit.anisurgex.platform.analyticsPingOs
 import com.r3ap3redit.anisurgex.platform.AppVersion

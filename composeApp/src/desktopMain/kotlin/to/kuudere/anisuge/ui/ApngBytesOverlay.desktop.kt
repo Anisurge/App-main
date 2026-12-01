@@ -11,7 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.currentCoroutineContext
@@ -54,6 +54,6 @@ actual fun ApngBytesOverlay(
         }
     }
     Canvas(modifier = modifier.onSizeChanged { measuredSize = it }) {
-        lease?.draw(drawContext.canvas.nativeCanvas, size.width, size.height, if (isPlaying) frame else 0)
+        lease?.draw(drawContext.canvas.skiaCanvas, size.width, size.height, if (isPlaying) frame else 0)
     }
 }

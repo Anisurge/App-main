@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.profiles
 
+import kotlinx.datetime.number
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -48,8 +49,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
@@ -320,7 +321,7 @@ private fun ViewingInsightsSession(
                         Text(it, color = AppColors.error)
                         OutlinedButton(onClick = { if (requestIsCurrent()) refresh++ }) { Text(strings.retry) }
                     }
-                    loaded.stats?.let { ViewingInsightsContent(it) }
+                    loaded.stats.let { ViewingInsightsContent(it) }
                     Column(
                         Modifier.fillMaxWidth().mizukiGlass(shape = MizukiUi.CornerCard).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -334,7 +335,7 @@ private fun ViewingInsightsSession(
                         Text(strings.insightsDescription, color = MizukiUi.LabelSecondary, fontSize = 12.sp, lineHeight = 18.sp)
                         Text(strings.utcReporting, color = MizukiUi.LabelSecondary, fontSize = 12.sp, lineHeight = 18.sp)
                         Text(strings.insightsCompletionNote, color = MizukiUi.LabelSecondary, fontSize = 12.sp, lineHeight = 18.sp)
-                        loaded.stats?.coverageStartedAt?.let { Text(strings.coverageSince(it.take(10)), color = MizukiUi.LabelSecondary, fontSize = 12.sp) }
+                        loaded.stats.coverageStartedAt?.let { Text(strings.coverageSince(it.take(10)), color = MizukiUi.LabelSecondary, fontSize = 12.sp) }
                     }
                 }
             }
@@ -523,7 +524,7 @@ internal fun computeInsightsFromContinueWatching(
             val parsedInstant = item.updatedAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
             if (parsedInstant != null) {
                 earliestInstant = if (earliestInstant == null || parsedInstant < earliestInstant) parsedInstant else earliestInstant
-                sampleMonth = parsedInstant.toLocalDateTime(TimeZone.UTC).monthNumber
+                sampleMonth = parsedInstant.toLocalDateTime(TimeZone.UTC).month.number
             }
 
             distinctEpisodes.add("$animeId\u0000$epId")
@@ -587,7 +588,7 @@ internal fun computeInsightsFromContinueWatching(
         if (parsedInstant != null) {
             earliestInstant = if (earliestInstant == null || parsedInstant < earliestInstant) parsedInstant else earliestInstant
         }
-        val compMonth = parsedInstant?.toLocalDateTime(TimeZone.UTC)?.monthNumber ?: 6
+        val compMonth = parsedInstant?.toLocalDateTime(TimeZone.UTC)?.month?.number ?: 6
 
         val existingAnime = animeMap[animeId]
         if (existingAnime == null) {

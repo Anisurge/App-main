@@ -4,10 +4,12 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+private val testJson = Json { ignoreUnknownKeys = true }
+
 class AnimeDetailsDeserializationTest {
     @Test
     fun acceptsNullOptionalDetailsCollections() {
-        val details = Json { ignoreUnknownKeys = true }.decodeFromString<AnimeDetails>(
+        val details = testJson.decodeFromString<AnimeDetails>(
             """
             {
               "anime_id": "overgeared-pxw2qn",

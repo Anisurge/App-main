@@ -231,6 +231,7 @@ actual class ExtensionRuntime actual constructor() {
         }
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private fun resolveBridgeSourceId(source: ExtensionSource): String {
         if (source.engine == ExtensionEngine.CLOUDSTREAM) {
             return source.runtimeId?.takeIf { it.isNotBlank() } ?: source.id
@@ -247,12 +248,14 @@ actual class ExtensionRuntime actual constructor() {
         return source.runtimeId ?: source.id
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private fun bridgeIsAnime(source: ExtensionSource): Boolean =
         when (source.engine) {
             ExtensionEngine.MANGAYOMI -> false
             else -> source.isAnime
         }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private fun reloadBridgeForSource(source: ExtensionSource, force: Boolean = false) {
         when (source.engine) {
             ExtensionEngine.MANGAYOMI -> {
@@ -285,6 +288,7 @@ actual class ExtensionRuntime actual constructor() {
         }
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     actual suspend fun loadInstalledSources(paths: List<String>): List<ExtensionSource> =
         withContext<List<ExtensionSource>>(Dispatchers.IO) {
             val now = System.currentTimeMillis()
@@ -382,6 +386,7 @@ actual class ExtensionRuntime actual constructor() {
             loaded
         }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     actual suspend fun search(source: ExtensionSource, query: String): List<ExtensionMedia> =
         withContext(Dispatchers.IO) {
             if (source.usesIntegratedScriptRuntime()) return@withContext scriptSearch(source, query)
@@ -436,6 +441,7 @@ actual class ExtensionRuntime actual constructor() {
             results
         }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     actual suspend fun details(
         source: ExtensionSource,
         media: ExtensionMedia,
@@ -513,6 +519,7 @@ actual class ExtensionRuntime actual constructor() {
         fetchVideos(source, episode)
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     actual suspend fun videosStream(
         source: ExtensionSource,
         episode: ExtensionEpisode,
@@ -546,6 +553,7 @@ actual class ExtensionRuntime actual constructor() {
         result
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private suspend fun fetchVideos(source: ExtensionSource, episode: ExtensionEpisode): List<ExtensionVideo> {
         if (source.usesIntegratedScriptRuntime()) return scriptVideos(source, episode)
 
@@ -684,9 +692,9 @@ actual class ExtensionRuntime actual constructor() {
                 java.lang.Double.TYPE -> value is Double || value is Float
                 java.lang.Float.TYPE -> value is Float || value is Double
                 else -> type.isAssignableFrom(value.javaClass) ||
-                        (type == java.lang.String::class.java && value is String) ||
-                        (type == java.lang.Long::class.java && value is Long) ||
-                        (type == java.lang.Integer::class.java && value is Int)
+                        (type == String::class.java && value is String) ||
+                        (type == Long::class.javaObjectType && value is Long) ||
+                        (type == Int::class.javaObjectType && value is Int)
             }
         }
 
@@ -742,6 +750,7 @@ actual class ExtensionRuntime actual constructor() {
         ctx.startActivity(intent)
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private fun parseInstalledScriptSource(path: String): ExtensionSource? {
         val file = File(path)
         if (!file.exists() || !file.isFile || !file.extension.equals("js", ignoreCase = true)) return null
@@ -763,6 +772,7 @@ actual class ExtensionRuntime actual constructor() {
     private fun scriptSourcePath(source: ExtensionSource): String =
         source.installedPath?.takeIf { it.isNotBlank() } ?: ExtensionPlatformFiles.stagingPathFor(source)
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private suspend fun scriptSearch(source: ExtensionSource, query: String): List<ExtensionMedia> {
         val raw =
             callScript(source, if (source.engine == ExtensionEngine.SORA) "searchResults" else "search", listOf(query))
@@ -779,6 +789,7 @@ actual class ExtensionRuntime actual constructor() {
         }
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private suspend fun scriptDetails(
         source: ExtensionSource,
         media: ExtensionMedia
@@ -805,6 +816,7 @@ actual class ExtensionRuntime actual constructor() {
         ) to episodes
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private suspend fun scriptVideos(source: ExtensionSource, episode: ExtensionEpisode): List<ExtensionVideo> {
         if (source.engine == ExtensionEngine.MANGAYOMI) {
             val raw = callScript(source, "getVideoList", listOf(episode.url))
@@ -874,6 +886,7 @@ actual class ExtensionRuntime actual constructor() {
                         path.contains("/mangayomi/") || path.contains("\\mangayomi\\")
                 )
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private fun ExtensionSource.usesIntegratedScriptRuntime(): Boolean =
         engine == ExtensionEngine.SORA || (engine == ExtensionEngine.MANGAYOMI && artifactExtension() == "js")
 
@@ -991,14 +1004,14 @@ private fun Throwable.rootCause(): Throwable =
 
 /** Android 14+ rejects writable APKs in DexClassLoader — match Aniyomi/AnymeX install behavior. */
 private fun finalizeInstalledArtifact(file: File) {
-    file.setReadable(true, false)
+    file.setReadable(true, true)
     file.setWritable(false, false)
     file.setReadOnly()
 }
 
 private fun makeWritableForReplace(file: File) {
     if (!file.exists()) return
-    file.setWritable(true, false)
+    file.setWritable(true, true)
     file.delete()
 }
 
@@ -1021,6 +1034,7 @@ actual object ExtensionPlatformFiles {
     actual fun rootDir(): String =
         File(androidAppContext.filesDir, "extensions").apply { mkdirs() }.absolutePath
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     actual fun stagingPathFor(source: ExtensionSource): String {
         val safeId = source.uninstallKey().replace(Regex("[^A-Za-z0-9._-]"), "_")
         val ext = source.artifactExtension()
@@ -1065,14 +1079,14 @@ actual object ExtensionPlatformFiles {
                 if (read > 0) output.write(buffer, 0, read)
             }
         }
-        file.setReadable(true, false)
+        file.setReadable(true, true)
         Unit
     }
 
     actual fun delete(path: String): Boolean {
         val file = File(path)
         if (!file.exists()) return true
-        file.setWritable(true, false)
+        file.setWritable(true, true)
         return file.delete()
     }
 
@@ -1175,6 +1189,7 @@ private fun pathMatchesSource(path: String, source: ExtensionSource): Boolean {
             pathStemMatchesBridgeName(fileStem, source.name)
 }
 
+@Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
 private fun parseSources(raw: Any?, engine: ExtensionEngine, paths: List<String>): List<ExtensionSource> {
     val list = raw as? List<*> ?: return emptyList()
     val parsed = list.mapIndexedNotNull { index: Int, item: Any? ->
@@ -1301,9 +1316,11 @@ private fun parseVideos(raw: Any?): List<ExtensionVideo> =
         ExtensionVideo(url, map["quality"]?.toString() ?: map["name"]?.toString() ?: "Auto", headers, allSubtitles)
     }.orEmpty()
 
+private val extensionResponseJson = Json { ignoreUnknownKeys = true; isLenient = true }
+
 private fun String.parseJsonArrayOrEmpty(): JsonArray =
     runCatching {
-        when (val root = Json { ignoreUnknownKeys = true; isLenient = true }.parseToJsonElement(this)) {
+        when (val root = extensionResponseJson.parseToJsonElement(this)) {
             is JsonArray -> root
             is JsonObject -> root["results"] as? JsonArray ?: root["data"] as? JsonArray ?: JsonArray(emptyList())
             else -> JsonArray(emptyList())
@@ -1312,9 +1329,7 @@ private fun String.parseJsonArrayOrEmpty(): JsonArray =
 
 private fun String.parseJsonObjectOrNull(): JsonObject? =
     runCatching {
-        Json {
-            ignoreUnknownKeys = true; isLenient = true
-        }.parseToJsonElement(this) as? JsonObject
+        extensionResponseJson.parseToJsonElement(this) as? JsonObject
     }.getOrNull()
 
 private fun JsonObject.string(key: String): String? = this[key]?.jsonPrimitive?.contentOrNull

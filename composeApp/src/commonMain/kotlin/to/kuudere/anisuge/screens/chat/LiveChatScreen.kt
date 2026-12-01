@@ -152,7 +152,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import anisurge.composeapp.generated.resources.Res
@@ -3620,7 +3620,7 @@ private fun ReplyComposerBanner(
                     when {
                         parent.metadata.sticker != null -> "Sticker"
                         parent.metadata.image != null -> "Photo"
-                        parent.metadata.anime != null -> parent.metadata.anime?.title ?: "Anime"
+                        parent.metadata.anime != null -> parent.metadata.anime.title
                         else -> "Message"
                     }
                 },
@@ -4090,7 +4090,7 @@ private fun FullScreenChatImagePreview(
                                 ?.takeIf { it.length in 2..5 }
                                 ?: "jpg"
                             val fileName =
-                                "$safeName-${kotlinx.datetime.Clock.System.now().toEpochMilliseconds()}.$extension"
+                                "$safeName-${kotlin.time.Clock.System.now().toEpochMilliseconds()}.$extension"
                             val dir = com.r3ap3redit.anisurgex.utils.getDownloadsDirectory()
                             val folder = if (isVideo) "$dir/Videos" else "$dir/Images"
                             com.r3ap3redit.anisurgex.platform.KmpFileSystem.createDirectories(folder)
@@ -4179,7 +4179,7 @@ private fun formatChatTimestamp(isoTimestamp: String): String {
         val localZone = TimeZone.currentSystemDefault()
         val instant = Instant.parse(isoTimestamp)
         val localDt = instant.toLocalDateTime(localZone)
-        val now = kotlinx.datetime.Clock.System.now().toLocalDateTime(localZone)
+        val now = kotlin.time.Clock.System.now().toLocalDateTime(localZone)
 
         val hour = localDt.hour.toString().padStart(2, '0')
         val minute = localDt.minute.toString().padStart(2, '0')
@@ -4188,7 +4188,7 @@ private fun formatChatTimestamp(isoTimestamp: String): String {
         if (localDt.date == now.date) {
             time
         } else {
-            val day = localDt.dayOfMonth
+            val day = localDt.day
             val month = localDt.month.name.take(3).lowercase()
                 .replaceFirstChar { it.uppercase() }
             "$day $month, $time"
@@ -5775,7 +5775,7 @@ private fun ModerationListRow(
             val sub = buildString {
                 append(if (isBan) "Banned" else "Timed out")
                 if (!isBan && entry.until != null) {
-                    val mins = ((entry.until - kotlinx.datetime.Clock.System.now().toEpochMilliseconds()) / 60000).toInt()
+                    val mins = ((entry.until - kotlin.time.Clock.System.now().toEpochMilliseconds()) / 60000).toInt()
                     append(" · ${if (mins > 0) "${mins}m left" else "expiring"}")
                 }
                 if (entry.reason.isNotBlank()) append(" · ${entry.reason}")

@@ -94,12 +94,25 @@ private fun DeviceMediaGallery(
     val permissions = if (Build.VERSION.SDK_INT >= 33) {
         buildList {
             add(Manifest.permission.READ_MEDIA_IMAGES)
+            if (Build.VERSION.SDK_INT >= 34) add(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
             if (allowVideo) add(Manifest.permission.READ_MEDIA_VIDEO)
         }.toTypedArray()
     } else {
         arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
     }
     var granted by remember { mutableStateOf(false) }
+    var galleryGeneration by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(lifecycle, allowVideo) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                granted = hasGalleryMediaAccess(false) || (allowVideo && hasGalleryMediaAccess(true))
+                galleryGeneration++
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     var items by remember { mutableStateOf<List<GalleryMedia>>(emptyList()) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -108,15 +121,19 @@ private fun DeviceMediaGallery(
         if (!granted) onError("Allow photo access to pick an image or video")
     }
     LaunchedEffect(allowVideo) {
-        val already = permissions.all {
-            androidAppContext.checkSelfPermission(it) ==
-                android.content.pm.PackageManager.PERMISSION_GRANTED
-        }
+        // Partial access can display selected items, but reopening must allow reselection.
+        val already = hasGalleryMediaAccess(false, selectedAccessAllowed = false) &&
+            (!allowVideo || hasGalleryMediaAccess(true, selectedAccessAllowed = false))
         if (already) granted = true else permissionLauncher.launch(permissions)
     }
-    LaunchedEffect(granted, allowVideo) {
-        if (!granted) return@LaunchedEffect
-        items = withContext(Dispatchers.IO) { loadDeviceMedia(allowVideo) }
+    LaunchedEffect(granted, allowVideo, galleryGeneration) {
+        if (!granted) {
+            items = emptyList()
+            return@LaunchedEffect
+        }
+        items = withContext(Dispatchers.IO) {
+            try { loadDeviceMedia(allowVideo) } catch (_: SecurityException) { emptyList() }
+        }
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0F))) {
@@ -209,6 +226,19 @@ private fun loadVideoFrame(uri: Uri): ImageBitmap? = runCatching {
     bitmap?.asImageBitmap()
 }.getOrNull()
 
+private fun hasGalleryMediaAccess(video: Boolean, selectedAccessAllowed: Boolean = true): Boolean {
+    fun has(permission: String) = androidAppContext.checkSelfPermission(permission) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+    return galleryMediaPermissionGranted(Build.VERSION.SDK_INT, video, selectedAccessAllowed, ::has)
+}
+
+@android.annotation.SuppressLint("InlinedApi") // Permission-name strings are safe on old Android; the supplied SDK selects which to check.
+internal fun galleryMediaPermissionGranted(sdk: Int, video: Boolean, selectedAccessAllowed: Boolean = true, has: (String) -> Boolean): Boolean =
+    if (sdk >= 33) {
+        has(if (video) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_MEDIA_IMAGES) ||
+            (sdk >= 34 && selectedAccessAllowed && has(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED))
+    } else has(Manifest.permission.READ_EXTERNAL_STORAGE)
+
 private fun loadDeviceMedia(allowVideo: Boolean): List<GalleryMedia> {
     val resolver = androidAppContext.contentResolver
     val out = ArrayList<GalleryMedia>(400)
@@ -230,8 +260,8 @@ private fun loadDeviceMedia(allowVideo: Boolean): List<GalleryMedia> {
             }
         }
     }
-    scan(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, false)
-    if (allowVideo) scan(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true)
+    if (hasGalleryMediaAccess(false)) scan(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, false)
+    if (allowVideo && hasGalleryMediaAccess(true)) scan(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true)
     return out.sortedByDescending { it.added }
 }
 

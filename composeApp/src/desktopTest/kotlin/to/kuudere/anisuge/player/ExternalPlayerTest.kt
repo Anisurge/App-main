@@ -83,15 +83,16 @@ class ExternalPlayerTest {
 
     @Test
     fun localFileUrisAreDecodedAndNegativeResumeIsClamped() {
+        val file = java.io.File(System.getProperty("java.io.tmpdir"), "video one.mkv").absoluteFile
         val args = desktopPlayerCommand(
             "mpv", "/usr/bin/mpv",
             request().copy(
-                url = "file:///tmp/video%20one.mkv", isLocalFile = true,
+                url = file.toURI().toASCIIString(), isLocalFile = true,
                 startPositionMs = -1, headers = null, subtitlePaths = emptyList(),
             ),
         )
         assertEquals(
-            listOf("/usr/bin/mpv", "--force-window=yes", "--start=0.000", "--", "/tmp/video one.mkv"),
+            listOf("/usr/bin/mpv", "--force-window=yes", "--start=0.000", "--", file.path),
             args,
         )
     }
@@ -136,14 +137,15 @@ class ExternalPlayerTest {
 
     @Test
     fun iinaDecodesLocalFilesAndOmitsAbsentSubtitlesAndHeaders() {
+        val file = java.io.File(System.getProperty("java.io.tmpdir"), "video one.mkv").absoluteFile
         val executable = "/Applications/IINA.app/Contents/MacOS/iina-cli"
         for (headers in listOf(null, emptyMap<String, String>())) {
             assertEquals(
-                listOf(executable, "--no-stdin", "--mpv-start=0.000", "/tmp/video one.mkv"),
+                listOf(executable, "--no-stdin", "--mpv-start=0.000", file.path),
                 desktopPlayerCommand(
                     "iina", executable,
                     request().copy(
-                        url = "file:///tmp/video%20one.mkv", isLocalFile = true,
+                        url = file.toURI().toASCIIString(), isLocalFile = true,
                         startPositionMs = -1, headers = headers, subtitlePaths = emptyList(),
                     ),
                 ),

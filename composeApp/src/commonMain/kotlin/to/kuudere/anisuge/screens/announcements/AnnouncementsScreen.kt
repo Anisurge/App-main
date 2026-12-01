@@ -44,8 +44,8 @@ import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 private object MizukiNotifTokens {
     val Oled: Color get() = AppColors.background

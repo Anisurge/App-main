@@ -121,7 +121,7 @@ object SubtitleUtils {
     }
 
     private fun openUrlConnection(url: String, headers: Map<String, String>?): java.net.URLConnection {
-        val conn = java.net.URL(url).openConnection()
+        val conn = networkUrl(url).openConnection()
         val ua = headers?.entries?.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
             ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
         conn.setRequestProperty("User-Agent", ua)

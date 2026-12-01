@@ -44,6 +44,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
+import com.r3ap3redit.anisurgex.ui.ChristmasTree
+import com.r3ap3redit.anisurgex.ui.SnowfallOverlay
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -1280,6 +1282,8 @@ private fun TvLayout(
                     )
                 )
         )
+        // Seasonal dressing: snow over the whole TV backdrop
+        SnowfallOverlay(Modifier.fillMaxSize(), flakeCount = 60)
 
         Column(
             modifier = Modifier
@@ -2151,6 +2155,11 @@ private fun MizukiAnimeInfoLayout(
                                     )
                                 }
                             }
+                        }
+                        // Seasonal dressing: snow over the hero banner + tree in the corner
+                        SnowfallOverlay(Modifier.fillMaxSize(), flakeCount = 40)
+                        Box(Modifier.align(Alignment.BottomEnd).padding(10.dp).size(84.dp)) {
+                            ChristmasTree(Modifier.fillMaxSize())
                         }
                     }
                 }
@@ -3870,7 +3879,7 @@ private fun FullScreenImagePreview(
                                 .trim()
                                 .ifBlank { "anime" }
                             val fileName =
-                                "$safeName - ${kotlinx.datetime.Clock.System.now().toEpochMilliseconds()}.jpg"
+                                "$safeName - ${kotlin.time.Clock.System.now().toEpochMilliseconds()}.jpg"
                             val dir = com.r3ap3redit.anisurgex.utils.getDownloadsDirectory()
                             val imagesDir = "$dir/Images"
                             com.r3ap3redit.anisurgex.platform.KmpFileSystem.createDirectories(imagesDir)

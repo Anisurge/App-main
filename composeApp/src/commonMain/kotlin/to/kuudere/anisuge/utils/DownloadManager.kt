@@ -1145,7 +1145,7 @@ object DownloadManager {
 
                 var totalBytesDownloaded = listOf(rawVideoPath, rawAudioPath)
                     .sumOf { path -> if (KmpFileSystem.exists(path)) fileSize(path) else 0L }
-                var lastMeasureTime = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+                var lastMeasureTime = kotlin.time.Clock.System.now().toEpochMilliseconds()
                 var bytesSinceLastMeasure = 0L
 
                 // Download Video — skip concat when FFmpeg will demux HLS from URLs (encrypted, fMP4/Suzu, …)
@@ -1182,7 +1182,7 @@ object DownloadManager {
                     ) { index, bytes, speed ->
                         totalBytesDownloaded += bytes
                         bytesSinceLastMeasure += bytes
-                        val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+                        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
                         val diff = now - lastMeasureTime
                         if (diff >= 1000) {
                             val measuredSpeed =
@@ -1628,7 +1628,7 @@ object DownloadManager {
                         sink.write(buffer, offset = 0, byteCount = read)
                         bytesDownloaded += read
 
-                        val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+                        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
                         if (expectedLength > 0L) {
                             val percent = ((bytesDownloaded * 100) / expectedLength).toInt().coerceIn(0, 100)
                             if (percent != lastPercent && (now - lastUiUpdateAt) >= 200L) {
@@ -1808,7 +1808,7 @@ object DownloadManager {
         }
 
         val sink = KmpFileSystem.sink(outputPath, append = effectiveStart > 0).buffer()
-        var lastMeasureTime = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        var lastMeasureTime = kotlin.time.Clock.System.now().toEpochMilliseconds()
         var bytesSinceLastMeasure = 0L
         try {
             // Seed progress UI for resumes so the bar doesn't jump back to 0%.
@@ -1850,7 +1850,7 @@ object DownloadManager {
 
                     val completed = progressOffset + segmentIndex + 1
                     val progress = completed.toFloat() / totalSegments.coerceAtLeast(1)
-                    val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+                    val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
                     val diff = now - lastMeasureTime
                     val speed = if (diff >= 1000) {
                         (bytesSinceLastMeasure.toDouble() / (diff / 1000.0)).also {

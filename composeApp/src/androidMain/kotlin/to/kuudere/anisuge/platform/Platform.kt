@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.platform
 
+import androidx.core.net.toUri
 import okio.Sink
 import okio.Source
 import okio.sink
@@ -130,7 +131,7 @@ actual fun LockScreenOrientation(mode: ScreenOrientationMode) {
 }
 
 internal actual fun internalOpenUrl(url: String) {
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+    val intent = Intent(Intent.ACTION_VIEW, (url).toUri()).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     androidAppContext.startActivity(intent)
@@ -198,7 +199,7 @@ actual fun isFolderWritable(path: String): Boolean {
 
 private fun isSafFolderWritable(path: String): Boolean {
     return try {
-        val uri = Uri.parse(path)
+        val uri = (path).toUri()
         if (DocumentsContract.isTreeUri(uri)) {
             // Compare by normalised URI string — Uri.equals() can differ on encoding
             val uriStr = uri.toString().trimEnd('/')
@@ -235,7 +236,7 @@ private fun isSafFolderWritable(path: String): Boolean {
 actual fun persistFolderPermission(path: String) {
     if (path.startsWith("content://")) {
         try {
-            val uri = Uri.parse(path)
+            val uri = (path).toUri()
             if (DocumentsContract.isTreeUri(uri)) {
                 androidAppContext.contentResolver.takePersistableUriPermission(
                     uri,
@@ -321,7 +322,7 @@ actual object KmpFileSystem {
     }
 
     private fun getDocumentFromPath(path: String): DocumentFile? {
-        val uri = Uri.parse(path)
+        val uri = (path).toUri()
         if (uri.pathSegments.contains("document")) {
             return DocumentFile.fromSingleUri(androidAppContext, uri)
         }
@@ -330,7 +331,7 @@ actual object KmpFileSystem {
             .filter { path.startsWith(it) }
             .maxByOrNull { it.length }
         if (persisted != null) {
-            var currentDoc = DocumentFile.fromTreeUri(androidAppContext, Uri.parse(persisted)) ?: return null
+            var currentDoc = DocumentFile.fromTreeUri(androidAppContext, (persisted).toUri()) ?: return null
             val relative = path.removePrefix(persisted).trim('/')
             if (relative.isBlank()) return currentDoc
             relative.split('/').filter { it.isNotBlank() }.forEach { segment ->
@@ -355,7 +356,7 @@ actual object KmpFileSystem {
             .filter { path.startsWith(it) }
             .maxByOrNull { it.length } ?: return null
 
-        var currentDoc = DocumentFile.fromTreeUri(androidAppContext, Uri.parse(persisted)) ?: return null
+        var currentDoc = DocumentFile.fromTreeUri(androidAppContext, (persisted).toUri()) ?: return null
 
         // 2. Extract relative path and traverse
         val relative = path.removePrefix(persisted).trim('/')
@@ -415,7 +416,7 @@ actual fun updateDownloadNotification(
         val manager = androidAppContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         // Channel must exist before startForegroundService / startForeground.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        run {
             if (manager.getNotificationChannel(DOWNLOAD_CHANNEL_ID) == null) {
                 val channel = NotificationChannel(
                     DOWNLOAD_CHANNEL_ID,
@@ -460,7 +461,7 @@ actual fun updateDownloadNotification(
             androidAppContext,
             0,
             intent,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) android.app.PendingIntent.FLAG_IMMUTABLE else 0
+            android.app.PendingIntent.FLAG_IMMUTABLE
         )
 
         val notificationBuilder = NotificationCompat.Builder(androidAppContext, DOWNLOAD_CHANNEL_ID)
@@ -508,7 +509,7 @@ actual fun updateSyncProgressNotification(
 
     val manager = androidAppContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    run {
         if (manager.getNotificationChannel(SYNC_CHANNEL_ID) == null) {
             val channel = NotificationChannel(
                 SYNC_CHANNEL_ID,
@@ -545,7 +546,7 @@ actual fun updateSyncProgressNotification(
         SYNC_NOTIF_ID,
         intent,
         PendingIntent.FLAG_UPDATE_CURRENT or
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0,
+                PendingIntent.FLAG_IMMUTABLE,
     )
 
     val shortSummary = statusText.lineSequence().firstOrNull { it.isNotBlank() }?.take(200)

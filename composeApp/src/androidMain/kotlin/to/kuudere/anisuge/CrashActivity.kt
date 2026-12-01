@@ -50,7 +50,7 @@ import java.util.concurrent.TimeUnit
  *
  * Uses plain Android Views — no Compose, no AppComponent, no shared state.
  */
-class CrashActivity : Activity() {
+class CrashActivity : androidx.activity.ComponentActivity() {
 
     companion object {
         const val EXTRA_STACK_TRACE = "crash_stack_trace"
@@ -93,13 +93,18 @@ class CrashActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                restartApp()
+            }
+        })
 
         // Edge-to-edge dark status/nav bars
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-        window.statusBarColor = COLOR_BG
-        window.navigationBarColor = COLOR_BG
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            window.decorView.systemUiVisibility = 0 // dark icons disabled = light icons for dark bg
+        configureLegacyBarColors()
+        androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
         }
 
         // Prefer on-disk latest report (survives Intent-extra loss under process kill).
@@ -175,7 +180,7 @@ class CrashActivity : Activity() {
 
         // Title
         root.addView(TextView(this).apply {
-            text = "Something went wrong"
+            text = getString(com.r3ap3redit.anisurgex.R.string.crash_title)
             setTextColor(COLOR_TEXT)
             textSize = 22f
             typeface = Typeface.DEFAULT_BOLD
@@ -188,7 +193,7 @@ class CrashActivity : Activity() {
 
         // Subtitle
         root.addView(TextView(this).apply {
-            text = "The app crashed unexpectedly. The crash report has been sent automatically."
+            text = getString(com.r3ap3redit.anisurgex.R.string.crash_subtitle)
             setTextColor(COLOR_TEXT_MUTED)
             textSize = 13f
             gravity = Gravity.CENTER
@@ -261,7 +266,7 @@ class CrashActivity : Activity() {
         // Copy button
         buttonContainer.addView(createButton("Copy Error", COLOR_SURFACE_VARIANT, COLOR_TEXT) {
             copyToClipboard(formattedDetails)
-            (it as? Button)?.text = "Copied!"
+            (it as? Button)?.text = getString(com.r3ap3redit.anisurgex.R.string.utility_copied)
             Toast.makeText(this, "Crash report copied", Toast.LENGTH_SHORT).show()
         })
 
@@ -343,7 +348,7 @@ class CrashActivity : Activity() {
 
     private fun sendCrashToBff(silent: Boolean) {
         if (!silent) {
-            sendButton?.text = "Sending..."
+            sendButton?.text = getString(com.r3ap3redit.anisurgex.R.string.crash_sending)
             sendButton?.isEnabled = false
         }
 
@@ -392,7 +397,7 @@ class CrashActivity : Activity() {
             override fun onFailure(call: Call, e: IOException) {
                 if (!silent) {
                     runOnUiThread {
-                        sendButton?.text = "Failed — tap to retry"
+                        sendButton?.text = getString(com.r3ap3redit.anisurgex.R.string.crash_send_failed)
                         sendButton?.isEnabled = true
                     }
                 }
@@ -403,10 +408,10 @@ class CrashActivity : Activity() {
                     if (!silent) {
                         runOnUiThread {
                             if (it.isSuccessful) {
-                                sendButton?.text = "Sent ✓"
+                                sendButton?.text = getString(com.r3ap3redit.anisurgex.R.string.crash_sent)
                                 sendButton?.isEnabled = false
                             } else {
-                                sendButton?.text = "Failed — tap to retry"
+                                sendButton?.text = getString(com.r3ap3redit.anisurgex.R.string.crash_send_failed)
                                 sendButton?.isEnabled = true
                             }
                         }
@@ -471,15 +476,19 @@ class CrashActivity : Activity() {
         }.getOrDefault("unknown")
     }
 
+    @Suppress("DEPRECATION") // System bar colors remain effective before enforced edge-to-edge.
+    private fun configureLegacyBarColors() {
+        if (Build.VERSION.SDK_INT < 35) {
+            window.statusBarColor = COLOR_BG
+            window.navigationBarColor = COLOR_BG
+        }
+    }
+
     private fun isoNow(): String {
         val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
         format.timeZone = TimeZone.getTimeZone("UTC")
         return format.format(Date())
     }
 
-    override fun onBackPressed() {
-        // Don't let back button dismiss the crash screen accidentally
-        // User must explicitly tap "Restart App"
-        restartApp()
-    }
+
 }

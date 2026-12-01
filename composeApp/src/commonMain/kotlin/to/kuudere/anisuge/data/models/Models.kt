@@ -160,8 +160,8 @@ data class UserProfile(
         if (isPremium) return true
         val exp = premiumExpiresAt?.trim()?.takeIf { it.isNotEmpty() } ?: return false
         return runCatching {
-            val ms = kotlinx.datetime.Instant.parse(exp).toEpochMilliseconds()
-            ms > kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+            val ms = kotlin.time.Instant.parse(exp).toEpochMilliseconds()
+            ms > kotlin.time.Clock.System.now().toEpochMilliseconds()
         }.getOrDefault(false)
     }
 }

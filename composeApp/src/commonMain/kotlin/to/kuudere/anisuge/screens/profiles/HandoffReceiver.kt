@@ -38,8 +38,8 @@ import com.r3ap3redit.anisurgex.theme.MizukiUi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** A handoff can only be accepted while it is unexpired and describes a coherent playback position. */
 internal fun isHandoffCurrent(handoff: PlaybackHandoff, now: Instant): Boolean {

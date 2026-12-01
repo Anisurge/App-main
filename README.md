@@ -121,7 +121,7 @@ This generates Android APKs, Linux distributions, and Windows portable artifacts
 - **Playback**: libmpv (Desktop), Media3 ExoPlayer (Android)
 - **Networking**: Ktor
 - **Extensions**: Mangayomi-style extension framework
-- **Build**: Gradle 8.13
+- **Build**: Gradle 8.14.7
 
 ---
 

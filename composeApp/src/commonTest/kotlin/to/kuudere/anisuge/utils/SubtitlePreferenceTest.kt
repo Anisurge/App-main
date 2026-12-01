@@ -9,6 +9,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
+private val testJson = Json { ignoreUnknownKeys = true }
+
 class SubtitlePreferenceTest {
     private val english = SubtitleData(lang = "eng", title = "CC", url = "https://cdn/english.srt")
     private val arabic = SubtitleData(lang = "ara", title = "Track 6 (ARA)", url = "https://cdn/arabic.ass", is_default = true)
@@ -35,7 +37,7 @@ class SubtitlePreferenceTest {
 
     @Test
     fun scraperMetadataSurvivesExtractionForOpaqueTrackLabels() {
-        val stream = Json { ignoreUnknownKeys = true }.decodeFromString<StreamInfo>("""
+        val stream = testJson.decodeFromString<StreamInfo>("""
             {"url":"https://cdn/master.m3u8","subtitles":[
               {"label":"Track 6 (ARA)","lang":"ara","default":true,"url":"https://cdn/ar.ass"},
               {"label":"CC","lang":"eng","default":false,"url":"https://cdn/en.srt"}

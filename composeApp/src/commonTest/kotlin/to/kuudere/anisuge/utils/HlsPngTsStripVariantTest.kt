@@ -3,6 +3,8 @@ package com.r3ap3redit.anisurgex.utils
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class HlsPngTsStripVariantTest {
     @Test
@@ -15,13 +17,16 @@ class HlsPngTsStripVariantTest {
             video.m3u8?token=video
         """.trimIndent()
 
-        assertTrue(
-            HlsPngTsStrip.parseHlsVariantQualities(
-                master,
-                "https://fetch9.flixcloud.cc/_v7/example/master.m3u8?token=master",
-            ).isEmpty(),
-            "Direct video variants would discard the master's separate audio tracks",
-        )
+        val url = "https://fetch9.flixcloud.cc/_v7/example/master.m3u8?token=master"
+        val qualities = HlsPngTsStrip.parseHlsVariantQualities(master, url)
+        assertEquals(listOf("1080p" to "$url#anisurge-hls-variant=0"), qualities)
+        val selected = assertNotNull(HlsPngTsStrip.selectHlsMasterVariant(master, qualities.single().second))
+        assertEquals(url, selected.second)
+        assertTrue(selected.first.contains("audio/native.m3u8?token=audio"))
+        assertTrue(selected.first.contains("audio/english.m3u8?token=audio"))
+        assertTrue(selected.first.contains("video.m3u8?token=video"))
+        assertNull(HlsPngTsStrip.selectHlsMasterVariant(master, "$url#anisurge-hls-variant=99"))
+        assertNull(HlsPngTsStrip.selectHlsMasterVariant(master, "$url#unrelated=0"))
     }
 
     @Test

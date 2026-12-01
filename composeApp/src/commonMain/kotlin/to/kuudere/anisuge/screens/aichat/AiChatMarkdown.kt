@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
@@ -273,15 +272,17 @@ private fun buildInlineAnnotatedString(text: String): AnnotatedString {
     return buildInlineAnnotatedString(parseInline(text))
 }
 
-private fun buildInlineAnnotatedString(segments: List<InlineSegment>): AnnotatedString {
+private fun buildInlineAnnotatedString(segments: List<InlineSegment>, onLink: ((String) -> Unit)? = null): AnnotatedString {
     return buildAnnotatedString {
         for (seg in segments) {
             when {
                 seg.linkUrl != null -> {
                     pushStringAnnotation("URL", seg.linkUrl)
+                    if (onLink != null) pushLink(androidx.compose.ui.text.LinkAnnotation.Clickable(seg.linkUrl) { onLink(seg.linkUrl) })
                     withStyle(SpanStyle(color = LinkColor, textDecoration = TextDecoration.Underline)) {
                         append(seg.text)
                     }
+                    if (onLink != null) pop()
                     pop()
                 }
                 seg.code -> {
@@ -325,27 +326,21 @@ private fun InlineMarkdownContent(
     val segments = remember(text) { parseInline(text) }
     val actions = segments.filter { isAiChatActionLink(it.linkUrl) }
     if (actions.isEmpty()) {
-        val annotated = remember(text) { buildInlineAnnotatedString(segments) }
-        ClickableText(
+        val annotated = remember(text, onAction) { buildInlineAnnotatedString(segments, onAction) }
+        Text(
             text = annotated,
             style = style,
             modifier = modifier,
-            onClick = { offset ->
-                annotated.getStringAnnotations("URL", offset, offset).firstOrNull()?.let { onAction(it.item) }
-            },
         )
         return
     }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val remaining = buildInlineAnnotatedString(segments.filterNot { isAiChatActionLink(it.linkUrl) })
+        val remaining = buildInlineAnnotatedString(segments.filterNot { isAiChatActionLink(it.linkUrl) }, onAction)
         if (remaining.text.isNotBlank()) {
-            ClickableText(
+            Text(
                 text = remaining,
                 style = style,
-                onClick = { offset ->
-                    remaining.getStringAnnotations("URL", offset, offset).firstOrNull()?.let { onAction(it.item) }
-                },
             )
         }
         actions.forEach { action ->

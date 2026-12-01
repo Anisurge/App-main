@@ -7,7 +7,7 @@ import com.r3ap3redit.anisurgex.platform.androidAppContext
 actual fun prefetchProfileImage(url: String) {
     val resolved = resolveProfileMediaUrl(url) ?: return
     if (isProfileVideoUrl(resolved)) return
-    val ctx = androidAppContext ?: return
+    val ctx = androidAppContext
     val loader = SingletonImageLoader.get(ctx)
     loader.enqueue(
         ImageRequest.Builder(ctx)

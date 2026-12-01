@@ -3,7 +3,7 @@ package com.r3ap3redit.anisurgex.platform
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 /** Platform biometric / device credential unlock (fingerprint, face, etc.). */
 expect object BiometricLock {

@@ -88,7 +88,7 @@ class SessionStore(private val dataStore: DataStore<Preferences>) {
                 runCatching { json.decodeFromString<SessionInfo>(it) }.getOrNull()
             } ?: return@edit
             updated = current.copy(token = token)
-            prefs[SESSION_KEY] = json.encodeToString(updated!!)
+            prefs[SESSION_KEY] = json.encodeToString(updated)
         }
         return updated
     }

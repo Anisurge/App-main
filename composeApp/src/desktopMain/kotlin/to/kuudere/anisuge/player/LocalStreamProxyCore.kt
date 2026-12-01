@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.player
 
+import com.r3ap3redit.anisurgex.utils.networkUrl
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.net.HttpURLConnection
@@ -174,7 +175,7 @@ internal class LocalStreamProxy {
 
         if (serveBufferedSegment(output, targetUrl, sessionId, session, range)) return
 
-        val connection = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
+        val connection = (networkUrl(targetUrl).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15_000
             readTimeout = 30_000
@@ -224,7 +225,7 @@ internal class LocalStreamProxy {
                 }
                 val plain = decodedFlix ?: body
                 if (plain.trimStart().startsWith("#EXTM3U")) {
-                    val baseForRewrite = if (targetUrl.substringAfter('#', "").startsWith("anisurge-hls-variant=")) targetUrl else resolvedUrl.ifBlank { targetUrl }
+                    val baseForRewrite = if (HlsPngTsStrip.hasHlsSelection(targetUrl)) targetUrl else resolvedUrl.ifBlank { targetUrl }
                     val rewritten = rewritePlaylist(plain, baseForRewrite, sessionId)
                     val bytes = rewritten.toByteArray(StandardCharsets.UTF_8)
                     println(
@@ -385,7 +386,7 @@ internal class LocalStreamProxy {
     }
 
     private fun fetchBufferedSegment(session: Session, url: String, encrypted: Boolean): HlsSegmentBuffer.Segment? {
-        val upstream = (URL(url).openConnection() as HttpURLConnection).apply {
+        val upstream = (networkUrl(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 6_000
             readTimeout = 20_000
             instanceFollowRedirects = true
@@ -445,7 +446,7 @@ internal class LocalStreamProxy {
 
         val isPartial = !range.isNullOrBlank()
         val (start, endInclusive) = if (isPartial) {
-            parseHttpRangeLong(range!!, totalSize) ?: return false
+            parseHttpRangeLong(range, totalSize) ?: return false
         } else {
             0L to (totalSize - 1)
         }
@@ -523,7 +524,7 @@ internal class LocalStreamProxy {
 
     /** 1-byte ranged probe: confirms Range support and reads total size + content type. */
     private fun probeRangeSupport(targetUrl: String, session: Session): ProbeResult? {
-        val connection = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
+        val connection = (networkUrl(targetUrl).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15_000
             readTimeout = 30_000
@@ -551,7 +552,7 @@ internal class LocalStreamProxy {
         start: Long,
         endInclusive: Long,
     ): ByteArray {
-        val connection = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
+        val connection = (networkUrl(targetUrl).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15_000
             readTimeout = 30_000
@@ -688,7 +689,7 @@ internal class LocalStreamProxy {
      * Segment lines rewritten from playlists still use `/segment.ts` for fake .jpg/.js CDNs.
      */
     private fun proxyPathSuffix(targetUrl: String, fromPlaylistLine: Boolean = false): String {
-        val lowerUrl = targetUrl.substringBefore('?').lowercase()
+        val lowerUrl = targetUrl.substringBefore('#').substringBefore('?').lowercase()
         return when {
             lowerUrl.endsWith(".m3u8") ||
                 lowerUrl.endsWith("index.txt") ||

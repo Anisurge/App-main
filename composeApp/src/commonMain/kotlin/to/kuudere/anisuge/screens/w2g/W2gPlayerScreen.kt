@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -151,7 +154,6 @@ fun W2gPlayerScreen(
     var chatInput by remember { mutableStateOf("") }
     val chatListState = rememberLazyListState()
     var isFullscreen by remember { mutableStateOf(false) }
-    var lastRemoteSeekAtMs by remember { mutableStateOf(0L) }
     var showHostLeaveDialog by remember { mutableStateOf(false) }
     var isLeavingRoom by remember { mutableStateOf(false) }
     var sideStickerPickerOpen by remember { mutableStateOf(false) }
@@ -296,8 +298,15 @@ fun W2gPlayerScreen(
                         key(playbackIdentity) {
                             val currentUrl = playback.url
                             val currentServer = room?.server.orEmpty()
-                            val playbackUrl = remember(currentUrl, currentServer, playback.headers) {
-                                if (shouldUseLocalStreamProxy(currentUrl, currentServer, playback.headers)) {
+                            var lastRemoteSeekAtMs by remember { mutableStateOf(0L) }
+                            val startPosition = remember {
+                                if (state.isHost) 0.0 else estimateW2gHostPosition(state.playerState, 0.0)
+                            }
+                            val useProxy = shouldUseLocalStreamProxy(currentUrl, currentServer, playback.headers) ||
+                                ((currentUrl.startsWith("https://", true) || currentUrl.startsWith("http://", true)) &&
+                                    currentUrl.substringBefore('#').substringBefore('?').endsWith(".m3u8", true))
+                            val playbackUrl = remember(currentUrl, useProxy, playback.headers) {
+                                if (useProxy) {
                                     StreamProxy.proxyUrl(currentUrl, playback.headers)
                                 } else {
                                     currentUrl
@@ -308,12 +317,13 @@ fun W2gPlayerScreen(
                                 mediaKey = "${room?.animeId}:${room?.episodeNumber}:${currentUrl}",
                                 hwdec = if (isDesktop || HlsPngTsStrip.isAnikotoFamilyServer(currentServer) || HlsPngTsStrip.isNativeProviderServer(currentServer)) "no" else "auto",
                                 showControls = false,
-                                autoPlay = true,
+                                autoPlay = state.isHost || state.playerState.timestamp <= 0 || state.playerState.playing,
+                                startPosition = startPosition,
                                 headers = playback.headers,
                             )
                             DisposableEffect(playbackUrl) {
                                 onDispose {
-                                    if (shouldUseLocalStreamProxy(currentUrl, currentServer, playback.headers)) {
+                                    if (useProxy) {
                                         StreamProxy.release(currentUrl)
                                     }
                                 }
@@ -394,14 +404,17 @@ fun W2gPlayerScreen(
                                     modifier = Modifier.fillMaxSize(),
                                 )
 
-                                if (!state.isHost) {
+                                if (!state.isHost && videoState.error == null && !videoState.isBuffering &&
+                                    videoState.hasLoadedMedia && state.isConnected && state.playerState.timestamp > 0
+                                ) {
                                     W2gStatusPill(
-                                        text = "Host controls playback",
+                                        text = "Synchronized with Host",
                                         color = W2Host,
                                         showDot = false,
                                         modifier = Modifier
-                                            .align(Alignment.TopStart)
-                                            .padding(12.dp),
+                                            .align(Alignment.TopCenter)
+                                            .then(if (isFullscreen) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier)
+                                            .padding(top = if (isFullscreen) 60.dp else 12.dp),
                                     )
                                 }
                             }
@@ -450,28 +463,20 @@ fun W2gPlayerScreen(
                             }
 
                             if (!state.isHost) {
-                                LaunchedEffect(state.playerState, playbackIdentity) {
-                                    val ps = state.playerState
-                                    if (ps.timestamp > 0) {
-                                        val target = estimateW2gHostPosition(ps, videoState.duration)
-                                        if (target > 0) {
-                                            val diff = abs(videoState.position - target)
-                                            val threshold = if (ps.playing) 1.25 else 0.75
-                                            val now = currentTimeMillis()
-                                            val cooldownElapsed = now - lastRemoteSeekAtMs >= 2_000
-                                            val isLargeJump = diff > 12.0
-                                            if (diff > threshold && (!ps.playing || cooldownElapsed || isLargeJump)) {
-                                                videoState.seekTarget = target
-                                                lastRemoteSeekAtMs = now
-                                            }
-                                        }
-                                        if (ps.playing && (videoState.isPaused || videoState.pauseRequested)) {
-                                            videoState.pauseRequested = false
-                                        } else if (!ps.playing && (!videoState.isPaused || !videoState.pauseRequested)) {
-                                            videoState.pauseRequested = true
-                                        }
-                                    } else if (videoState.isPaused) {
-                                        videoState.pauseRequested = false
+                                LaunchedEffect(state.playerState, videoState.hasLoadedMedia, videoState.isBuffering) {
+                                    val host = state.playerState
+                                    if (host.timestamp <= 0) return@LaunchedEffect
+                                    videoState.pauseRequested = !host.playing
+                                    if (!videoState.hasLoadedMedia || (host.playing && videoState.isBuffering)) return@LaunchedEffect
+
+                                    val target = estimateW2gHostPosition(host, videoState.duration)
+                                    val threshold = if (host.playing) 3.0 else 0.75
+                                    val now = currentTimeMillis()
+                                    if (abs(videoState.position - target) > threshold &&
+                                        (!host.playing || now - lastRemoteSeekAtMs >= 3_000)
+                                    ) {
+                                        videoState.seekTarget = target
+                                        lastRemoteSeekAtMs = now
                                     }
                                 }
                             }
@@ -2028,7 +2033,7 @@ private fun estimateW2gHostPosition(
     playerState: W2gPlayerState,
     duration: Double,
 ): Double {
-    if (playerState.currentTime <= 0) return 0.0
+    if (playerState.timestamp <= 0) return 0.0
     val elapsedSeconds = if (playerState.playing && playerState.timestamp > 0) {
         ((currentTimeMillis() - playerState.timestamp).coerceAtLeast(0L) / 1000.0)
     } else {

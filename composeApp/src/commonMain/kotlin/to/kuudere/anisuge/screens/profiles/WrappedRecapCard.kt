@@ -37,7 +37,7 @@ import com.r3ap3redit.anisurgex.data.models.ViewingInsights
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.i18n.ViewingStrings
 import com.r3ap3redit.anisurgex.theme.PlusJakartaSansFamily
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime

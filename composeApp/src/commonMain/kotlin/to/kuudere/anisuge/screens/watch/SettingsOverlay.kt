@@ -1528,7 +1528,7 @@ private fun MizukiDesktopSettingsMainPage(
         "Auto"
     } else {
         servers.firstOrNull { it.id.equals(uiState.currentServer, ignoreCase = true) }
-            ?.let { it.baseDisplayName ?: it.label }
+            ?.let { it.baseDisplayName }
             ?: uiState.currentServer.ifBlank { "Auto" }
     }
     val captionLabel = when {
@@ -1753,7 +1753,7 @@ private fun MizukiSettingsMainPage(
         "Auto"
     } else {
         servers.firstOrNull { it.id.equals(uiState.currentServer, ignoreCase = true) }
-            ?.let { it.baseDisplayName ?: it.label }
+            ?.let { it.baseDisplayName }
             ?: uiState.currentServer.ifBlank { "Auto" }
     }
     val captionLabel = when {

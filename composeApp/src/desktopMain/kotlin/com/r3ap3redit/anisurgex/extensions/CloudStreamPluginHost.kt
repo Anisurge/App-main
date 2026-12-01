@@ -92,11 +92,11 @@ object CloudStreamPluginHost {
                 val method = api.javaClass.getMethod("search", String::class.java, Int::class.java)
                 val result = method.invoke(api, query, page) ?: return@withContext emptyList()
                 if (result is List<*>) {
-                    result.mapNotNull { (it as? Any)?.toCSMedia() }
+                    result.mapNotNull { it?.toCSMedia() }
                 } else {
                     try {
                         val listField = result.javaClass.getField("list")
-                        (listField.get(result) as? List<*>)?.mapNotNull { (it as? Any)?.toCSMedia() } ?: emptyList()
+                        (listField.get(result) as? List<*>)?.mapNotNull { it?.toCSMedia() } ?: emptyList()
                     } catch (_: Throwable) {
                         emptyList()
                     }
@@ -127,11 +127,11 @@ object CloudStreamPluginHost {
             val linkCallback = { l: Any -> links.add(l) }
             val method = api.javaClass.getMethod(
                 "loadLinks", String::class.java, Boolean::class.java,
-                kotlin.jvm.functions.Function1::class.java,
-                kotlin.jvm.functions.Function1::class.java,
+                kotlin.Function1::class.java,
+                kotlin.Function1::class.java,
             )
             method.invoke(api, dataUrl, false, subCallback, linkCallback)
-            links.mapNotNull { (it as? Any)?.toCSVideoLink() }
+            links.mapNotNull { it.toCSVideoLink() }
         } catch (e: Throwable) {
             println("[$TAG] CS loadLinks failed $internalName: ${e.message}")
             emptyList()

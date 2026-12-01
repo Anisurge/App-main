@@ -15,6 +15,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
@@ -71,17 +72,18 @@ actual class ExtensionRuntime actual constructor() {
         }
         ensureReady()
         val result = call("installExtension", mapOf("path" to path, "isAnime" to isAnime))
-        result as? Boolean ?: false
+        (result as? JsonPrimitive)?.booleanOrNull ?: false
     }
 
     actual suspend fun uninstallExtension(packageName: String, isAnime: Boolean): Boolean = withContext(Dispatchers.IO) {
         ensureReady()
         val result = call("uninstallExtension", mapOf("packageName" to packageName, "isAnime" to isAnime))
-        result as? Boolean ?: false
+        (result as? JsonPrimitive)?.booleanOrNull ?: false
     }
 
     actual suspend fun invalidateInstalledSourcesCache() = Unit
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     actual suspend fun loadInstalledSources(paths: List<String>): List<ExtensionSource> {
         val integratedScriptPaths = paths.filter(::isIntegratedScriptPath)
         val integratedScriptSources = integratedScriptPaths.mapNotNull(::parseInstalledScriptSource)
@@ -102,12 +104,14 @@ actual class ExtensionRuntime actual constructor() {
         }
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     actual suspend fun search(source: ExtensionSource, query: String): List<ExtensionMedia> {
         if (source.usesIntegratedScriptRuntime()) return scriptSearch(source, query)
         val method = if (source.engine == ExtensionEngine.CLOUDSTREAM) "csSearch" else "search"
         return parseDesktopMedia(call(method, mapOf("sourceId" to source.bridgeSourceId(), "query" to query, "page" to 1, "isAnime" to source.isAnime)))
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     actual suspend fun details(
         source: ExtensionSource,
         media: ExtensionMedia,
@@ -128,6 +132,7 @@ actual class ExtensionRuntime actual constructor() {
     actual suspend fun videos(source: ExtensionSource, episode: ExtensionEpisode): List<ExtensionVideo> =
         fetchVideos(source, episode)
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     actual suspend fun videosStream(
         source: ExtensionSource,
         episode: ExtensionEpisode,
@@ -160,6 +165,7 @@ actual class ExtensionRuntime actual constructor() {
         return result
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private suspend fun fetchVideos(source: ExtensionSource, episode: ExtensionEpisode): List<ExtensionVideo> {
         if (source.usesIntegratedScriptRuntime()) return scriptVideos(source, episode)
         val episodePayload = buildMap<String, Any?> {
@@ -280,6 +286,7 @@ actual class ExtensionRuntime actual constructor() {
         _state.value = _state.value.copy(installed = runtimeFile.exists(), ready = false, status = message, error = error.message)
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private fun parseInstalledScriptSource(path: String): ExtensionSource? {
         val file = File(path)
         if (!file.exists() || !file.isFile || !file.extension.equals("js", ignoreCase = true)) return null
@@ -300,6 +307,7 @@ actual class ExtensionRuntime actual constructor() {
     private fun scriptSourcePath(source: ExtensionSource): String =
         source.installedPath?.takeIf { it.isNotBlank() } ?: ExtensionPlatformFiles.stagingPathFor(source)
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private suspend fun scriptSearch(source: ExtensionSource, query: String): List<ExtensionMedia> {
         val raw = callScript(source, if (source.engine == ExtensionEngine.SORA) "searchResults" else "search", listOf(query))
         return raw.parseJsonArrayOrEmpty().mapNotNull { element ->
@@ -310,6 +318,7 @@ actual class ExtensionRuntime actual constructor() {
         }
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private suspend fun scriptDetails(source: ExtensionSource, media: ExtensionMedia): Pair<ExtensionMedia, List<ExtensionEpisode>> {
         if (source.engine == ExtensionEngine.MANGAYOMI) {
             return parseScriptDetailObject(callScript(source, "getDetail", listOf(media.url)), media)
@@ -328,6 +337,7 @@ actual class ExtensionRuntime actual constructor() {
         return media.copy(description = details?.string("description") ?: media.description) to episodes
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private suspend fun scriptVideos(source: ExtensionSource, episode: ExtensionEpisode): List<ExtensionVideo> {
         if (source.engine == ExtensionEngine.MANGAYOMI) {
             return parseScriptVideos(callScript(source, "getVideoList", listOf(episode.url)))
@@ -363,6 +373,7 @@ actual class ExtensionRuntime actual constructor() {
                 path.contains("/mangayomi/") || path.contains("\\mangayomi\\")
             )
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private fun ExtensionSource.usesIntegratedScriptRuntime(): Boolean =
         engine == ExtensionEngine.SORA || (engine == ExtensionEngine.MANGAYOMI && artifactExtension() == "js")
 
@@ -433,6 +444,7 @@ actual object ExtensionPlatformFiles {
     actual fun rootDir(): String =
         File(System.getProperty("user.home"), ".anisurge/extensions").apply { mkdirs() }.absolutePath
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     actual fun stagingPathFor(source: ExtensionSource): String {
         if (source.engine == ExtensionEngine.ANISURGE) {
             return AsxPackStore.packPath(source.id)
@@ -473,6 +485,7 @@ actual object ExtensionPlatformFiles {
     }
     actual fun delete(path: String): Boolean = File(path).delete()
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     actual fun installedApkPathCandidates(source: ExtensionSource): List<String> {
         val pkg = source.uninstallKey()
         val safeId = source.id.replace(Regex("[^A-Za-z0-9._-]"), "_")
@@ -578,6 +591,7 @@ private fun anyToJson(value: Any?): kotlinx.serialization.json.JsonElement = whe
     else -> JsonPrimitive(value.toString())
 }
 
+@Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
 private fun parseDesktopSources(
     data: kotlinx.serialization.json.JsonElement,
     engine: ExtensionEngine,
@@ -672,9 +686,11 @@ private fun parseDesktopVideos(data: kotlinx.serialization.json.JsonElement): Li
         ExtensionVideo(url, o["quality"]?.jsonPrimitive?.contentOrNull ?: o["name"]?.jsonPrimitive?.contentOrNull ?: "Auto", headers, allSubtitles)
     }.orEmpty()
 
+private val extensionResponseJson = Json { ignoreUnknownKeys = true; isLenient = true }
+
 private fun String.parseJsonArrayOrEmpty(): JsonArray =
     runCatching {
-        when (val root = Json { ignoreUnknownKeys = true; isLenient = true }.parseToJsonElement(this)) {
+        when (val root = extensionResponseJson.parseToJsonElement(this)) {
             is JsonArray -> root
             is JsonObject -> root["results"] as? JsonArray ?: root["data"] as? JsonArray ?: JsonArray(emptyList())
             else -> JsonArray(emptyList())
@@ -682,7 +698,7 @@ private fun String.parseJsonArrayOrEmpty(): JsonArray =
     }.getOrElse { JsonArray(emptyList()) }
 
 private fun String.parseJsonObjectOrNull(): JsonObject? =
-    runCatching { Json { ignoreUnknownKeys = true; isLenient = true }.parseToJsonElement(this) as? JsonObject }.getOrNull()
+    runCatching { extensionResponseJson.parseToJsonElement(this) as? JsonObject }.getOrNull()
 
 private fun JsonObject.string(key: String): String? = this[key]?.jsonPrimitive?.contentOrNull
 

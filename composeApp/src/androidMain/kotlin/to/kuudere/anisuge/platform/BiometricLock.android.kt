@@ -10,7 +10,7 @@ import kotlin.coroutines.resume
 
 actual object BiometricLock {
     actual fun isAvailable(): Boolean {
-        val ctx = androidAppContext ?: return false
+        val ctx = androidAppContext
         val manager = BiometricManager.from(ctx)
         val authenticators =
             BiometricManager.Authenticators.BIOMETRIC_WEAK or
@@ -68,25 +68,5 @@ actual object BiometricLock {
         }
     }
 
-    private fun currentActivity(): Activity? {
-        return runCatching {
-            val activityThreadClass = Class.forName("android.app.ActivityThread")
-            val activityThread = activityThreadClass.getMethod("currentActivityThread").invoke(null)
-            val activitiesField = activityThreadClass.getDeclaredField("mActivities")
-            activitiesField.isAccessible = true
-            @Suppress("UNCHECKED_CAST")
-            val activities = activitiesField.get(activityThread) as? Map<*, *> ?: return null
-            for (record in activities.values) {
-                if (record == null) continue
-                val recordClass = record.javaClass
-                val pausedField = recordClass.getDeclaredField("paused")
-                pausedField.isAccessible = true
-                if (pausedField.getBoolean(record)) continue
-                val activityField = recordClass.getDeclaredField("activity")
-                activityField.isAccessible = true
-                return activityField.get(record) as? Activity
-            }
-            null
-        }.getOrNull()
-    }
+    private fun currentActivity(): Activity? = AndroidActivityTracker.current
 }

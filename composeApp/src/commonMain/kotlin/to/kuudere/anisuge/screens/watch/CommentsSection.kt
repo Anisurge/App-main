@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalFocusManager
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import androidx.compose.ui.Alignment
@@ -1015,7 +1014,7 @@ private fun CommentItem(
     onDropdownToggle: (String) -> Unit
 ) {
     val c = model.data
-    val clipboard = LocalClipboardManager.current
+
     val hasThread = model.isReplying || model.replies.isNotEmpty() || c.reply_count > 0
     val isOwnComment = userId != null && (c.authorId == userId)
     val avatarSize = if (depth == 0) 32.dp else 24.dp
@@ -1216,7 +1215,7 @@ private fun CommentItem(
                                     Icon(Icons.Default.ContentCopy, null, tint = TextMuted, modifier = Modifier.size(14.dp))
                                 },
                                 onClick = {
-                                    clipboard.setText(AnnotatedString(c.content))
+                                    com.r3ap3redit.anisurgex.platform.copyToClipboard(c.content)
                                     onDropdownToggle(model.data.id)
                                 },
                             )
@@ -1706,7 +1705,7 @@ fun formatRelTime(isoDate: String): String = try {
     // Approximate epoch seconds (good enough for relative time)
     val daysSinceEpoch = (year - 1970) * 365 + (month - 1) * 30 + (day - 1)
     val epochSec = daysSinceEpoch * 86400L + hour * 3600L + minute * 60L + second
-    val nowSec = kotlinx.datetime.Clock.System.now().epochSeconds
+    val nowSec = kotlin.time.Clock.System.now().epochSeconds
     val s = (nowSec - epochSec).coerceAtLeast(0)
     when {
         s < 60 -> "${s}s ago"

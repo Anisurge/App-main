@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
+import androidx.compose.material.icons.automirrored.rounded.Chat
 import anisurge.composeapp.generated.resources.Res
 import anisurge.composeapp.generated.resources.chat_bg
 import androidx.compose.foundation.BorderStroke
@@ -125,7 +126,7 @@ internal fun resolveUserBadges(user: UserProfile?): List<ProfileBadge> {
             add(ProfileBadge("REANIME", Color(0xFFE11D48), Icons.Rounded.Sync))
         }
         if (user.discordConnected) {
-            add(ProfileBadge("DISCORD", Color(0xFF5865F2), Icons.Rounded.Chat))
+            add(ProfileBadge("DISCORD", Color(0xFF5865F2), Icons.AutoMirrored.Rounded.Chat))
         }
         if (user.isEmailVerified == true) {
             add(ProfileBadge("VERIFIED", Color(0xFF22C55E), Icons.Rounded.Verified))
@@ -682,9 +683,9 @@ internal fun ModernDesktopProfileDashboard(
                             }
                         }
 
-                        if (!user?.username.isNullOrBlank() && user?.username != displayName) {
+                        if (!user?.username.isNullOrBlank() && user.username != displayName) {
                             Text(
-                                text = "@${user?.username}",
+                                text = "@${user.username}",
                                 color = AppColors.textMuted,
                                 fontSize = 13.sp,
                                 modifier = Modifier.offset(y = (-8).dp),
@@ -1099,9 +1100,9 @@ internal fun ModernMobileProfileDashboard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            if (!user?.username.isNullOrBlank() && user?.username != displayName) {
+                            if (!user?.username.isNullOrBlank() && user.username != displayName) {
                                 Text(
-                                    text = "@${user?.username}",
+                                    text = "@${user.username}",
                                     color = AppColors.textMuted,
                                     fontSize = 12.5.sp,
                                 )
@@ -1217,9 +1218,9 @@ internal fun ModernMobileProfileDashboard(
                     // Genuine About Me Card (only if profile info is present)
                     if (!user?.bio.isNullOrBlank() || !user?.website.isNullOrBlank() || !user?.location.isNullOrBlank()) {
                         ProfileAboutMeCard(
-                            bio = user?.bio,
-                            website = user?.website,
-                            location = user?.location,
+                            bio = user.bio,
+                            website = user.website,
+                            location = user.location,
                         )
                     }
                 }

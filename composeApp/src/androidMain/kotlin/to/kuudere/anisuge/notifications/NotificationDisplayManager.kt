@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.notifications
 
+import androidx.core.net.toUri
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -70,7 +71,7 @@ object NotificationDisplayManager {
         // the previous notification's action PendingIntent, which could open the wrong message.
         val requestCode = nextRequestCode.getAndAdd(4)
 
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLink), context, MainActivity::class.java).apply {
+        val intent = Intent(Intent.ACTION_VIEW, (deepLink).toUri(), context, MainActivity::class.java).apply {
             // NEW_TASK: required from NotificationService context when process was dead.
             // CLEAR_TOP|SINGLE_TOP: deliver via onNewIntent when MainActivity is already alive.
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -93,7 +94,7 @@ object NotificationDisplayManager {
 
         val pendingIntent = PendingIntent.getActivity(
             context, requestCode, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val builder = NotificationCompat.Builder(context, channelId)
@@ -119,7 +120,7 @@ object NotificationDisplayManager {
         when (normalizedType) {
             "CHAT", "CHAT_REPLY", "CHAT_MENTION", "CHAT_PINNED", "CHAT_ANNOUNCEMENT" -> {
                 builder.setPriority(NotificationCompat.PRIORITY_HIGH)
-                val chatIntent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLink), context, MainActivity::class.java).apply {
+                val chatIntent = Intent(Intent.ACTION_VIEW, (deepLink).toUri(), context, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
                     putExtra("type", normalizedType)
                     putExtra("actionUrl", deepLink)
@@ -127,7 +128,7 @@ object NotificationDisplayManager {
                 }
                 val chatPending = PendingIntent.getActivity(
                     context, requestCode + 1, chatIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
                 builder.addAction(0, actionLabel ?: if (chatMessageId != null) "Open Message" else "Open Chat", chatPending)
             }
@@ -135,7 +136,7 @@ object NotificationDisplayManager {
                 builder.setPriority(NotificationCompat.PRIORITY_HIGH)
                 if (animeId != null) {
                     val watchUri = "anisurgex://anime/$animeId/episode/${episodeNumber ?: 1}"
-                    val watchIntent = Intent(Intent.ACTION_VIEW, Uri.parse(watchUri), context, MainActivity::class.java).apply {
+                    val watchIntent = Intent(Intent.ACTION_VIEW, (watchUri).toUri(), context, MainActivity::class.java).apply {
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                             Intent.FLAG_ACTIVITY_SINGLE_TOP or
                             Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -154,7 +155,7 @@ object NotificationDisplayManager {
                     }
                     val watchPending = PendingIntent.getActivity(
                         context, requestCode + 2, watchIntent,
-                        PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
                     builder.addAction(0, actionLabel ?: "Watch Now", watchPending)
                 }
@@ -236,7 +237,7 @@ object NotificationDisplayManager {
     private fun messageIdFromUrl(actionUrl: String?): String? {
         if (actionUrl.isNullOrBlank()) return null
         return runCatching {
-            val uri = Uri.parse(actionUrl)
+            val uri = (actionUrl).toUri()
             uri.getQueryParameter("messageId") ?: uri.getQueryParameter("message_id")
         }.getOrNull()?.takeIf { it.isNotBlank() }
     }

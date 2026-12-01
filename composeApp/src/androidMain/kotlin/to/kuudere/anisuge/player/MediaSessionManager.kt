@@ -186,6 +186,7 @@ private class PlayerAdapter(
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> {
                 onPrev?.invoke()
             }
+            else -> Unit // Other seek commands are intentionally handled by the player.
         }
         return Futures.immediateVoidFuture()
     }

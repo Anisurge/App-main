@@ -56,7 +56,6 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -1003,7 +1002,7 @@ private fun StoryOutro(
     onReplay: () -> Unit,
 ) {
     val strings = LocalAppStrings.current.viewing
-    val clipboard = LocalClipboardManager.current
+
     val scope = rememberCoroutineScope()
     var selectedTheme by remember { mutableStateOf(RecapCardTheme.Sunset) }
     val card = rememberRecapCardBitmap(data, profileName, theme = selectedTheme)
@@ -1112,7 +1111,7 @@ private fun StoryOutro(
                 OutlinedButton(
                     onClick = {
                         if (!latestGuard()) return@OutlinedButton
-                        runCatching { clipboard.setText(AnnotatedString(wrappedRecapText(data, strings))) }
+                        runCatching { com.r3ap3redit.anisurgex.platform.copyToClipboard(wrappedRecapText(data, strings)) }
                             .onSuccess { copied = true; message = strings.recapCopied; error = false }
                             .onFailure { error = true; message = strings.insightsCopyFailed }
                     },

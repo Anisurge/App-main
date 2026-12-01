@@ -69,7 +69,7 @@ private fun createQrBitmap(payload: String, size: Int): Bitmap {
                 if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
         }
     }
-    return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also {
+    return androidx.core.graphics.createBitmap(size, size, Bitmap.Config.ARGB_8888).also {
         it.setPixels(pixels, 0, size, 0, 0, size, size)
     }
 }

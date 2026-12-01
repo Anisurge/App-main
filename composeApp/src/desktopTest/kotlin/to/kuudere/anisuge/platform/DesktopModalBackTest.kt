@@ -8,7 +8,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.InternalTestApi
-import androidx.compose.ui.test.junit4.DesktopComposeTestRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
@@ -30,7 +30,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class, InternalTestApi::class)
 class DesktopModalBackTest {
     @get:Rule
-    val compose = DesktopComposeTestRule()
+    val compose = createComposeRule()
 
     @Test
     fun modalHandlerTakesPrecedenceAndRestoresAppHandlerOnRemoval() {

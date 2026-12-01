@@ -46,7 +46,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -89,11 +88,11 @@ fun SecurityTab(
     errorMessage: String?,
     showPageHeader: Boolean = true,
 ) {
-    val clipboard = LocalClipboardManager.current
+
     var copiedHint by remember { mutableStateOf<String?>(null) }
 
     fun copy(text: String, hint: String) {
-        clipboard.setText(AnnotatedString(text))
+        com.r3ap3redit.anisurgex.platform.copyToClipboard(text)
         copiedHint = hint
     }
 

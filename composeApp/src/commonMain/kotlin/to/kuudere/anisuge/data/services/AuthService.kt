@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -406,7 +406,7 @@ class AuthService(
      * user is never logged out for token expiry while actively using the app.
      */
     suspend fun applyRenewedToken(newToken: String) {
-        val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
         // The BFF may stamp the header on many responses in a burst; throttle
         // persistence so a renewal wave costs one DataStore write.
         if (now - lastRenewalAppliedMs < 10 * 60_000L) return

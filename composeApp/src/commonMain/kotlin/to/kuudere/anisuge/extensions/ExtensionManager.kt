@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -507,6 +507,7 @@ class ExtensionManager(
         malId = malId,
     )
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     suspend fun resolveStream(
         animeId: String,
         titles: List<String>,
@@ -702,6 +703,7 @@ class ExtensionManager(
         }
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private suspend fun ensureBridgeReady() {
         if (!runtime.state.value.ready) error("Install the extension runtime first")
         if (_busy.value) refresh()
@@ -751,6 +753,7 @@ class ExtensionManager(
             }.getOrElse { emptyList() }
         }.distinctBy { "${it.engine.name}:${it.id}" }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private fun normalizeInstalledIds(ids: List<String>): Set<String> = ids.map { raw ->
         if (":" in raw) raw
         else "${ExtensionEngine.ANIYOMI.name}:$raw"
@@ -949,6 +952,7 @@ class ExtensionManager(
         return mapping
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private fun sourcesEquivalent(catalog: ExtensionSource, loaded: ExtensionSource): Boolean {
         if (catalog.engine != loaded.engine &&
             !(catalog.engine == ExtensionEngine.SORA && loaded.engine == ExtensionEngine.ANIYOMI)
@@ -1030,6 +1034,7 @@ class ExtensionManager(
         return pending.size
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     suspend fun repairSource(source: ExtensionSource): String {
         require(source.installed) { "Install the extension first" }
         require(source.isBridgeCapableOnPlatform()) {
@@ -1053,6 +1058,7 @@ class ExtensionManager(
     suspend fun exportConfig(): ExtensionBackupConfig = store.configFlow.first()
     suspend fun restoreConfig(value: ExtensionBackupConfig) = store.restore(value)
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private suspend fun parseRepository(body: String, repoUrl: String, engine: ExtensionEngine): List<ExtensionSource> {
         val root = json.parseToJsonElement(body)
         return when (engine) {
@@ -1108,6 +1114,7 @@ class ExtensionManager(
         return results
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private fun parseAniyomi(root: JsonElement, repoUrl: String): List<ExtensionSource> {
         val array = root as? JsonArray ?: root.jsonObject["extensions"] as? JsonArray ?: JsonArray(emptyList())
         val base = repoUrl.substringBeforeLast("/")
@@ -1145,6 +1152,7 @@ class ExtensionManager(
         }
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private fun parseCloudStream(root: JsonElement, repoUrl: String): List<ExtensionSource> {
         val array = when (root) {
             is JsonArray -> root
@@ -1173,12 +1181,15 @@ class ExtensionManager(
         }
     }
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private fun parseMangayomi(root: JsonElement, repoUrl: String): List<ExtensionSource> =
         genericJsSources(root, repoUrl, ExtensionEngine.MANGAYOMI)
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private fun parseSora(root: JsonElement, repoUrl: String): List<ExtensionSource> =
         genericJsSources(root, repoUrl, ExtensionEngine.SORA)
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private fun genericJsSources(root: JsonElement, repoUrl: String, engine: ExtensionEngine): List<ExtensionSource> {
         val array = when {
             root is JsonArray -> root
@@ -1220,6 +1231,7 @@ class ExtensionManager(
         installedById: Set<String> = normalizeInstalledIds(_config.value.installedSourceIds),
     ): String? = if (isInstalledSource(source, installedById)) extensionDownloadPath(source) else null
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private fun detectEngine(root: JsonElement, body: String): ExtensionEngine {
         if (root is JsonObject) {
             val engineName = (root["engine"] as? JsonPrimitive)?.contentOrNull
@@ -1285,6 +1297,7 @@ class ExtensionManager(
     private fun extensionDownloadPath(source: ExtensionSource): String =
         ExtensionPlatformFiles.stagingPathFor(source)
 
+    @Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
     private fun ExtensionSource.usesIntegratedScriptRuntime(): Boolean =
         engine == ExtensionEngine.BUILTIN ||
             engine == ExtensionEngine.ANISURGE ||

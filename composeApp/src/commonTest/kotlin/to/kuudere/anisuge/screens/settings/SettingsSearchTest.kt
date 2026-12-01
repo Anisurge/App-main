@@ -20,9 +20,9 @@ class SettingsSearchTest {
     }
 
     @Test
-    fun hiddenExtensionsAreNotDiscoverableInSettingsSearch() {
-        assertTrue(searchSettings("extensions").none { it.tab == SettingsTab.Extensions })
-        assertTrue(searchSettings("repository plugin").none { it.tab == SettingsTab.Extensions })
+    fun visibleExtensionsAndRepositoriesAreDiscoverableInSettingsSearch() {
+        assertTrue(searchSettings("extensions").any { it.tab == SettingsTab.Extensions })
+        assertTrue(searchSettings("repository providers").any { it.tab == SettingsTab.Extensions })
     }
 
     @Test

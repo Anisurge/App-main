@@ -460,7 +460,8 @@ actual fun WebViewVideoPlayerSurface(
         val activity = context.findActivity()
         var fullscreenView: View? = null
         var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
-        var previousSystemUiVisibility: Int? = null
+        var previousSystemBars: Pair<Boolean, Boolean>? = null
+        var previousBarsBehavior: Int? = null
         var previousRequestedOrientation: Int? = null
 
         fun hideFullscreenView() {
@@ -468,12 +469,22 @@ actual fun WebViewVideoPlayerSurface(
             val decor = activity?.window?.decorView as? ViewGroup
             runCatching { view.clearFocus() }
             runCatching { decor?.removeView(view) }
-            previousSystemUiVisibility?.let { runCatching { activity?.window?.decorView?.systemUiVisibility = it } }
+            previousSystemBars?.let { (statusVisible, navVisible) ->
+                activity?.let { host ->
+                    val controller = androidx.core.view.WindowInsetsControllerCompat(host.window, host.window.decorView)
+                    val status = androidx.core.view.WindowInsetsCompat.Type.statusBars()
+                    val nav = androidx.core.view.WindowInsetsCompat.Type.navigationBars()
+                    if (statusVisible) controller.show(status) else controller.hide(status)
+                    if (navVisible) controller.show(nav) else controller.hide(nav)
+                    previousBarsBehavior?.let { controller.systemBarsBehavior = it }
+                }
+            }
             previousRequestedOrientation?.let { runCatching { activity?.requestedOrientation = it } }
             fullscreenCallback?.onCustomViewHidden()
             fullscreenView = null
             fullscreenCallback = null
-            previousSystemUiVisibility = null
+            previousSystemBars = null
+            previousBarsBehavior = null
             previousRequestedOrientation = null
         }
 
@@ -495,8 +506,7 @@ actual fun WebViewVideoPlayerSurface(
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
-                databaseEnabled = true
-                allowFileAccess = false
+                                allowFileAccess = false
                 allowContentAccess = false
                 mediaPlaybackRequiresUserGesture = false
                 javaScriptCanOpenWindowsAutomatically = false
@@ -615,7 +625,11 @@ actual fun WebViewVideoPlayerSurface(
                     if (fullscreenView != null) hideFullscreenView()
                     fullscreenView = view
                     fullscreenCallback = callback
-                    previousSystemUiVisibility = activity.window.decorView.systemUiVisibility
+                    val insets = androidx.core.view.ViewCompat.getRootWindowInsets(decor)
+                    previousSystemBars = (insets?.isVisible(androidx.core.view.WindowInsetsCompat.Type.statusBars()) ?: true) to
+                        (insets?.isVisible(androidx.core.view.WindowInsetsCompat.Type.navigationBars()) ?: true)
+                    val controller = androidx.core.view.WindowInsetsControllerCompat(activity.window, decor)
+                    previousBarsBehavior = controller.systemBarsBehavior
                     previousRequestedOrientation = activity.requestedOrientation
                     activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                     view.setBackgroundColor(AndroidColor.BLACK)
@@ -626,13 +640,8 @@ actual fun WebViewVideoPlayerSurface(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                         ),
                     )
-                    activity.window.decorView.systemUiVisibility =
-                        View.SYSTEM_UI_FLAG_FULLSCREEN or
-                            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-                            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-                            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
                 }
 
                 override fun onHideCustomView() {
@@ -670,7 +679,7 @@ actual fun WebViewVideoPlayerSurface(
     LaunchedEffect(state.seekTarget) {
         val target = state.seekTarget ?: return@LaunchedEffect
         state.seekTarget = null
-        state.lastUserSeekAtMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        state.lastUserSeekAtMs = kotlin.time.Clock.System.now().toEpochMilliseconds()
         withContext(Dispatchers.Main) {
             webView.evaluateJavascript(
                 "if(window.__anisurgeMegaplaySeek) window.__anisurgeMegaplaySeek(${target}); else if(window.__anisurgePlayer) window.__anisurgePlayer.seek(${target});",

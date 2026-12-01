@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.player
 
+import androidx.core.net.toUri
 import android.graphics.PixelFormat
 import android.net.Uri
 import android.os.Build
@@ -41,7 +42,7 @@ private const val SUB_TAG = "AnisugeSubs"
  * filesystem path from MediaStore; otherwise hand off a detached fd (`fdclose://`).
  */
 private fun resolveContentUriForMpv(context: android.content.Context, url: String): String {
-    val uri = Uri.parse(url)
+    val uri = (url).toUri()
     val resolver = context.contentResolver
     runCatching {
         val projection = arrayOf(
@@ -76,8 +77,8 @@ private fun resolveContentUriForMpv(context: android.content.Context, url: Strin
         }
     }
     return runCatching {
-        val pfd = resolver.openFileDescriptor(uri, "r") ?: return url
-        val fd = pfd.detachFd()
+        // Closing the wrapper after detach leaves the raw fd owned by mpv (fdclose://).
+        val fd = resolver.openFileDescriptor(uri, "r")?.use { it.detachFd() } ?: return url
         println("[VideoPlayerSurface] content URI → fdclose://$fd")
         "fdclose://$fd"
     }.getOrElse { e ->
@@ -347,7 +348,7 @@ private fun ensureMpvAudioTrackSelected(state: VideoPlayerState): Int? {
         val preferred = state.selectedAudioTrack?.takeIf { id -> aTracks.any { it.first == id } }
             ?: aTracks.first().first
         val aidNow = MPVLib.getPropertyString("aid")
-        
+
         // Only force aid when explicitly disabled ("no"/"false") or when user picked a different track.
         // Do NOT trigger on temporary blank audio-codec during buffering — that resets the decoder mid-buffer!
         val needForce = aidNow.isNullOrBlank() ||
@@ -406,11 +407,7 @@ private suspend fun captureAndroidScreenshot(
     val tempFile = File(context.cacheDir, fileName)
     val width = surfaceView.width.takeIf { it > 0 } ?: error("Video surface is not ready")
     val height = surfaceView.height.takeIf { it > 0 } ?: error("Video surface is not ready")
-    val bitmap = android.graphics.Bitmap.createBitmap(
-        width,
-        height,
-        android.graphics.Bitmap.Config.ARGB_8888,
-    )
+    val bitmap = androidx.core.graphics.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
     kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
         android.view.PixelCopy.request(
             surfaceView,
@@ -428,42 +425,57 @@ private suspend fun captureAndroidScreenshot(
             Handler(Looper.getMainLooper()),
         )
     }
-    tempFile.outputStream().use { output ->
-        if (!bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output)) {
-            bitmap.recycle()
-            error("PNG encoding failed")
+    return withContext(Dispatchers.IO) {
+        tempFile.outputStream().use { output ->
+            if (!bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output)) {
+                bitmap.recycle()
+                error("PNG encoding failed")
+            }
         }
-    }
-    bitmap.recycle()
+        bitmap.recycle()
 
-    val resolver = context.contentResolver
-    val values = android.content.ContentValues().apply {
-        put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-        put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/png")
-        put(
-            android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
-            "${android.os.Environment.DIRECTORY_DOWNLOADS}/Mizuki/Screenshots",
-        )
-        put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            // App-specific storage needs no legacy storage permission on Android 8–9.
+            val directory = File(context.getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES)
+                ?: context.filesDir, "Screenshots").apply { mkdirs() }
+            val destination = File(directory, fileName)
+            try {
+                tempFile.copyTo(destination, overwrite = true)
+            } finally {
+                tempFile.delete()
+            }
+            return@withContext "Saved to ${destination.absolutePath}"
+        }
+
+        val resolver = context.contentResolver
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/png")
+            put(
+                android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+                "${android.os.Environment.DIRECTORY_DOWNLOADS}/Mizuki/Screenshots",
+            )
+            put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(
+            android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            values,
+        ) ?: error("Could not create screenshot")
+        try {
+            resolver.openOutputStream(uri)?.use { output ->
+                tempFile.inputStream().use { it.copyTo(output) }
+            } ?: error("Could not write screenshot")
+            values.clear()
+            values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null)
+            throw e
+        } finally {
+            tempFile.delete()
+        }
+        "Saved to Downloads/Mizuki/Screenshots/$fileName"
     }
-    val uri = resolver.insert(
-        android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-        values,
-    ) ?: error("Could not create screenshot")
-    try {
-        resolver.openOutputStream(uri)?.use { output ->
-            tempFile.inputStream().use { it.copyTo(output) }
-        } ?: error("Could not write screenshot")
-        values.clear()
-        values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
-        resolver.update(uri, values, null, null)
-    } catch (e: Exception) {
-        resolver.delete(uri, null, null)
-        throw e
-    } finally {
-        tempFile.delete()
-    }
-    return "Saved to Downloads/Mizuki/Screenshots/$fileName"
 }
 
 @Composable
@@ -532,6 +544,8 @@ actual fun VideoPlayerSurface(
 
     val isSeeking = remember { mutableStateOf(false) }
     val attachIdRef = remember { intArrayOf(0) }
+    // Native OSC receives raw pointer coordinates; accessible controls live in Compose above this non-focusable surface.
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
     val wrappedView = remember(resolvedUrl) {
         // Wrap in a ViewGroup that refuses focus traversal so AndroidView removal
         // does not trigger rootViewRequestFocus into a Compose subtree with a pending
@@ -1202,6 +1216,7 @@ actual fun VideoPlayerSurface(
                                 println("[VideoPlayerSurface] END_FILE transient (pos=$pos dur=$dur)")
                             }
                         }
+                        else -> Unit // Other mpv events do not change playback state here.
                     }
                 }
             }
@@ -1255,7 +1270,7 @@ actual fun VideoPlayerSurface(
                 }
             }
             pendingDetachRunnable = detachGuardRunnable
-            Handler(Looper.getMainLooper()).postDelayed(detachGuardRunnable!!, 50L)
+            Handler(Looper.getMainLooper()).postDelayed(detachGuardRunnable, 50L)
             // We NO LONGER call MPVLib.destroy() here.
             // Destroying the MPVLib singleton while its native threads (e.g. decoder, event loop)
             // are active causes the app to natively crash with SIGABRT (pthread_mutex_lock on destroyed mutex).
@@ -1345,7 +1360,7 @@ actual fun VideoPlayerSurface(
         val target = state.seekTarget ?: return@LaunchedEffect
         // While casting, WatchScreen forwards seeks to Cast; do not scrub local mpv.
         if (state.isRemoteCasting) return@LaunchedEffect
-        state.lastUserSeekAtMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        state.lastUserSeekAtMs = kotlin.time.Clock.System.now().toEpochMilliseconds()
         state.seekTarget = null
         isSeeking.value = true
         val safeTarget = target.coerceAtLeast(0.1)

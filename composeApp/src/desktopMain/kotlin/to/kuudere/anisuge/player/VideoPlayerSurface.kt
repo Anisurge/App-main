@@ -13,7 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -202,7 +202,7 @@ actual fun VideoPlayerSurface(
         Canvas(Modifier.fillMaxSize()) {
             if (frameVersion > 0) {
                 drawIntoCanvas { canvas ->
-                    frame.draw(canvas.nativeCanvas, size.width, size.height)
+                    frame.draw(canvas.skiaCanvas, size.width, size.height)
                 }
             }
         }

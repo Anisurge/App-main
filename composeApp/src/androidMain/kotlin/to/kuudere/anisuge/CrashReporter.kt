@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex
 
+import androidx.core.content.edit
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -72,7 +73,8 @@ object CrashReporter {
 
         if (installed) return
         installed = true
-        Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             try {
                 val ctx = this.appContext ?: return@setDefaultUncaughtExceptionHandler
 
@@ -115,6 +117,8 @@ object CrashReporter {
             } catch (_: InterruptedException) {
                 // ignore
             }
+            // Preserve platform/crash SDK handling after persisting our own report.
+            previousHandler?.uncaughtException(thread, throwable)
             Process.killProcess(Process.myPid())
             System.exit(2)
         }
@@ -145,9 +149,9 @@ object CrashReporter {
         try {
             val crashPrefs = context.getSharedPreferences("crash_reporter_prefs", Context.MODE_PRIVATE)
             if (token.isNullOrBlank()) {
-                crashPrefs.edit().remove("anisurge_token").apply()
+                crashPrefs.edit { remove("anisurge_token") }
             } else {
-                crashPrefs.edit().putString("anisurge_token", token).apply()
+                crashPrefs.edit { putString("anisurge_token", token) }
             }
         } catch (_: Exception) {
             // Best effort

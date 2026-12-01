@@ -296,10 +296,7 @@ private fun SettingsDockSlot(
                 )
                 .clip(slotShape)
                 .background(slotBg)
-                .then(
-                    if (slotBorder != null) Modifier.border(slotBorder, slotShape)
-                    else Modifier
-                )
+                .border(slotBorder, slotShape)
                 .clickable(
                     interactionSource = inter,
                     indication = null,

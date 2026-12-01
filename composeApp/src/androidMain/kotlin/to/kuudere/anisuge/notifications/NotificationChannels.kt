@@ -14,8 +14,7 @@ object NotificationChannels {
     const val MAINTENANCE = "anisurge_maintenance"
 
     fun createAll(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         val channels = listOf(
             NotificationChannel(NEW_EPISODE, "New Episodes", NotificationManager.IMPORTANCE_HIGH).apply {

@@ -46,8 +46,8 @@ class SplashViewModel(
         _status.value = "Starting…"
 
         // Always hold on splash for at least 2 seconds so the user actually sees it.
-        val startMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
-        fun remainingMs(): Long = (2_000L - (kotlinx.datetime.Clock.System.now().toEpochMilliseconds() - startMs)).coerceAtLeast(0L)
+        val startMs = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        fun remainingMs(): Long = (2_000L - (kotlin.time.Clock.System.now().toEpochMilliseconds() - startMs)).coerceAtLeast(0L)
 
         val stored = runCatching { sessionStore.get() }.getOrNull()
         if (stored == null) {

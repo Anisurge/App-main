@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.platform
 
+import androidx.core.graphics.toColorInt
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
@@ -19,16 +20,21 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Toast
 
-class DiscordTokenExtractActivity : Activity() {
+class DiscordTokenExtractActivity : androidx.activity.ComponentActivity() {
 
     private var webView: WebView? = null
     private var extracted = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (extracted) finish() else finishWithCancel()
+            }
+        })
 
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#36393f"))
+            setBackgroundColor(("#36393f").toColorInt())
         }
 
         val webContainer = LinearLayout(this).apply {
@@ -44,8 +50,8 @@ class DiscordTokenExtractActivity : Activity() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 6,
             )
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#5865F2"))
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#2f3136"))
+            progressTintList = android.content.res.ColorStateList.valueOf(("#5865F2").toColorInt())
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(("#2f3136").toColorInt())
         }
 
         val webView = WebView(this).apply {
@@ -57,7 +63,6 @@ class DiscordTokenExtractActivity : Activity() {
             @SuppressLint("SetJavaScriptEnabled")
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.databaseEnabled = true
             settings.setSupportMultipleWindows(false)
             settings.javaScriptCanOpenWindowsAutomatically = false
             WebView.setWebContentsDebuggingEnabled(true)
@@ -105,10 +110,10 @@ class DiscordTokenExtractActivity : Activity() {
             layoutParams = params
         }
 
-        val cancelBtn = createFab("\u2715 Cancel", Color.parseColor("#ED4245"))
+        val cancelBtn = createFab("\u2715 Cancel", ("#ED4245").toColorInt())
         cancelBtn.setOnClickListener { finishWithCancel() }
 
-        val extractBtn = createFab("Extract Now", Color.parseColor("#5865F2"))
+        val extractBtn = createFab("Extract Now", ("#5865F2").toColorInt())
         extractBtn.setOnClickListener { forceExtractToken() }
 
         fabContainer.addView(extractBtn)
@@ -137,7 +142,7 @@ class DiscordTokenExtractActivity : Activity() {
             )
             params.setMargins(dp(6), 0, dp(6), 0)
             layoutParams = params
-            setShadowLayer(8f, 0f, 2f, Color.parseColor("#40000000"))
+            setShadowLayer(8f, 0f, 2f, ("#40000000").toColorInt())
             elevation = dp(4).toFloat()
         }
     }
@@ -300,9 +305,7 @@ class DiscordTokenExtractActivity : Activity() {
         super.onDestroy()
     }
 
-    override fun onBackPressed() {
-        if (extracted) super.onBackPressed() else finishWithCancel()
-    }
+
 
     private fun dp(value: Int): Int {
         return TypedValue.applyDimension(

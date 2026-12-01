@@ -19,7 +19,10 @@ coil = "3.5.0"
 apng = "1.0.1"
 navigationCompose = "2.9.0"
 jna = "5.14.0"
-kotlinx-datetime = "0.6.1"
+# Align Android's already-resolved compatibility artifact with desktop for kotlin.time APIs.
+kotlinx-datetime = "0.8.0-0.6.x-compat"
+compose-material3 = "1.9.0"
+compose-icons = "1.7.3"
 okio = "3.9.0"
 okhttp = "5.3.0"
 media3 = "1.11.1"
@@ -35,8 +38,29 @@ firebase-bom = "33.12.0"
 google-services = "4.4.2"
 backdrop = "1.0.6"
 kyant-shapes = "1.2.0"
+sentry-kmp = "0.30.0"
 
 [libraries]
+jsoup = { module = "org.jsoup:jsoup", version = "1.19.1" }
+compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-plugin" }
+compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-plugin" }
+compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3" }
+compose-icons = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "compose-icons" }
+compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-plugin" }
+compose-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose-plugin" }
+compose-preview = { module = "org.jetbrains.compose.components:components-ui-tooling-preview", version.ref = "compose-plugin" }
+compose-backhandler = { module = "org.jetbrains.compose.ui:ui-backhandler", version.ref = "compose-plugin" }
+jave-core = { module = "ws.schild:jave-core", version.ref = "jave" }
+jave-linux = { module = "ws.schild:jave-nativebin-linux64", version.ref = "jave" }
+jave-windows = { module = "ws.schild:jave-nativebin-win64", version.ref = "jave" }
+jave-macos-arm64 = { module = "ws.schild:jave-nativebin-osxm1", version.ref = "jave" }
+jave-macos-x64 = { module = "ws.schild:jave-nativebin-osx64", version.ref = "jave" }
+androidx-fragment = { module = "androidx.fragment:fragment", version = "1.8.9" }
+androidx-browser = { module = "androidx.browser:browser", version = "1.8.0" }
+androidx-appcompat = { module = "androidx.appcompat:appcompat", version = "1.7.0" }
+androidx-documentfile = { module = "androidx.documentfile:documentfile", version = "1.0.1" }
+android-mpv = { module = "dev.jdtech.mpv:libmpv", version = "0.5.1" }
+androidx-navigationevent = { module = "androidx.navigationevent:navigationevent", version = "1.0.2" }
 # Jave2 for Desktop FFmpeg bundling
 jave-all-deps = { module = "ws.schild:jave-all-deps", version.ref = "jave" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
@@ -102,6 +126,8 @@ zxing-android-embedded = { module = "com.journeyapps:zxing-android-embedded", ve
 # Firebase
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebase-bom" }
 firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
+# Sentry (errors + breadcrumbs, Android + JVM)
+sentry-kmp = { module = "io.sentry:sentry-kotlin-multiplatform", version.ref = "sentry-kmp" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

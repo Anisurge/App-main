@@ -2,6 +2,12 @@ rootProject.name = "Anisurge"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {
+    // Kotlin 2.4 metadata requires R8 >= 9.1.29; retain the existing AGP/KMP integration.
+    // https://developer.android.com/build/kotlin-support
+    buildscript {
+        repositories { google(); mavenCentral() }
+        dependencies { classpath("com.android.tools:r8:9.1.57") }
+    }
     repositories {
         google {
             mavenContent {

@@ -63,6 +63,7 @@ actual fun PlatformAnimatedProfileOverlay(
     }
 }
 
+@androidx.annotation.RequiresApi(Build.VERSION_CODES.P)
 @Composable
 private fun ApngImageDecoderOverlay(
     url: String,

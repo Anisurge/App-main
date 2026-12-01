@@ -2,7 +2,7 @@ package com.r3ap3redit.anisurgex.player
 
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
-import java.net.URL
+import com.r3ap3redit.anisurgex.utils.networkUrl
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -35,10 +35,10 @@ class HlsSegmentPrefetchTest {
         val original = "http://127.0.0.1:${server.address.port}/media.m3u8"
         val proxy = LocalStreamProxy()
         try {
-            val media = URL(proxy.proxyUrl(original, emptyMap())).readText().lineSequence()
+            val media = networkUrl(proxy.proxyUrl(original, emptyMap())).readText().lineSequence()
                 .filter { it.startsWith("http") }.toList()
-            assertContentEquals(ts, URL(media[0]).readBytes())
-            val partial = URL(media[1]).openConnection() as java.net.HttpURLConnection
+            assertContentEquals(ts, networkUrl(media[0]).readBytes())
+            val partial = networkUrl(media[1]).openConnection() as java.net.HttpURLConnection
             partial.setRequestProperty("Range", "bytes=188-375")
             try {
                 assertEquals(206, partial.responseCode)
@@ -96,19 +96,19 @@ class HlsSegmentPrefetchTest {
         val original = "http://127.0.0.1:${server.address.port}/_v7/test/media.m3u8"
         try {
             val master = proxy.proxyUrl(original, mapOf("Referer" to "https://flixcloud.cc/", "Origin" to "https://flixcloud.cc"))
-            val media = URL(master).readText().lineSequence().filter { it.startsWith("http") }.toList()
+            val media = networkUrl(master).readText().lineSequence().filter { it.startsWith("http") }.toList()
             assertTrue(requests.size <= 5, "Only the first playback window may start with the playlist")
-            val first = workers.submit<ByteArray> { URL(media[0]).readBytes() }
+            val first = workers.submit<ByteArray> { networkUrl(media[0]).readBytes() }
             assertTrue(firstFiveStarted.await(5, TimeUnit.SECONDS), "Five upstream segments must start before any completes")
             assertEquals((0..4).toSet(), requests.keys.toSet())
             assertEquals(0, keyRequests.get(), "AES keys are fetched by the player, not the segment queue")
             finishSegments.countDown()
             assertContentEquals(payload(0), first.get(5, TimeUnit.SECONDS))
-            for (index in 1..4) assertContentEquals(payload(index), URL(media[index]).readBytes())
+            for (index in 1..4) assertContentEquals(payload(index), networkUrl(media[index]).readBytes())
             for (index in 0..4) assertEquals(1, requests[index]?.get(), "Segment $index should be fetched once")
             // A jump must use the new segment window and never return cached bytes from the old one.
-            assertContentEquals(payload(12), URL(media[12]).readBytes())
-            assertContentEquals(payload(14), URL(media[14]).readBytes())
+            assertContentEquals(payload(12), networkUrl(media[12]).readBytes())
+            assertContentEquals(payload(14), networkUrl(media[14]).readBytes())
             assertEquals(0, invalidHeaders.get())
         } finally {
             finishSegments.countDown()

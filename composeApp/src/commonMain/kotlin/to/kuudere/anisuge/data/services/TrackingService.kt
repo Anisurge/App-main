@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.data.services
 
+import kotlinx.datetime.number
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -25,7 +26,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
@@ -45,8 +46,8 @@ class TrackingService(
 
     private fun currentYmd(): String {
         val d = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-        val m = d.monthNumber.toString().padStart(2, '0')
-        val day = d.dayOfMonth.toString().padStart(2, '0')
+        val m = d.month.number.toString().padStart(2, '0')
+        val day = d.day.toString().padStart(2, '0')
         return "${d.year}-$m-$day"
     }
 

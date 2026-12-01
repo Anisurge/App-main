@@ -4006,7 +4006,7 @@ private fun AppearanceTab(
                         readOnly = true,
                         singleLine = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = homeDesignExpanded) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        modifier = Modifier.menuAnchor(androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = AppColors.accent,
@@ -4223,7 +4223,7 @@ private fun ThemeDropdown(
                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
             },
             modifier = Modifier
-                .menuAnchor()
+                .menuAnchor(androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                 .fillMaxWidth(),
             shape = RoundedCornerShape(10.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -4299,7 +4299,7 @@ private fun NowPlayingSettingsCard(
     onShareNowPlayingChange: (Boolean) -> Unit,
     onRotateNowPlayingKey: () -> Unit,
 ) {
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+
     var copied by remember { mutableStateOf<String?>(null) }
     val username = uiState.userProfile?.username?.takeIf { it.isNotBlank() }
     val publicUrl = username?.let {
@@ -4308,7 +4308,7 @@ private fun NowPlayingSettingsCard(
     val privateUrl = uiState.nowPlayingKey?.let { key -> publicUrl?.let { "$it?key=$key" } }
 
     fun copy(label: String, value: String) {
-        clipboard.setText(androidx.compose.ui.text.AnnotatedString(value))
+        com.r3ap3redit.anisurgex.platform.copyToClipboard(value)
         copied = label
     }
 
@@ -4439,7 +4439,7 @@ private fun SyncTab(
                 uiState.trackerLastSuccessAt?.let { timestamp ->
                     Text(
                         "Last successful sync: ${
-                            kotlinx.datetime.Instant.fromEpochMilliseconds(timestamp)
+                            kotlin.time.Instant.fromEpochMilliseconds(timestamp)
                         }",
                         color = MUTED,
                         fontSize = 12.sp,
@@ -7266,8 +7266,8 @@ private fun AboutStatItem(label: String, value: String) {
 // ── Helpers ─────────────────────────────────────────────────────────────────────
 private fun formatRelativeTime(timestamp: String): String {
     return try {
-        val instant = kotlinx.datetime.Instant.parse(timestamp)
-        val now = kotlinx.datetime.Clock.System.now()
+        val instant = kotlin.time.Instant.parse(timestamp)
+        val now = kotlin.time.Clock.System.now()
         val diff = now - instant
 
         when {
@@ -7870,7 +7870,7 @@ private fun ProfileSummaryCard(
     isUploadingPfp: Boolean = false,
     onChangePfp: (() -> Unit)? = null,
 ) {
-    val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
+
     val accent = AppColors.accent
     val isDark = AppColors.isDark
 
@@ -7973,7 +7973,7 @@ private fun ProfileSummaryCard(
                 Surface(
                     onClick = {
                         user.id?.let { uid ->
-                            clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(uid))
+                            com.r3ap3redit.anisurgex.platform.copyToClipboard(uid)
                         }
                     },
                     shape = RoundedCornerShape(8.dp),
@@ -10469,7 +10469,7 @@ private fun DiscordChannelConnectionCard(
                 )
                 Text(
                     if (connected) {
-                        uiState.userProfile?.discordUsername
+                        uiState.userProfile.discordUsername
                             ?.takeIf { it.isNotBlank() }
                             ?.let { "@$it" }
                             ?: "Account linked"

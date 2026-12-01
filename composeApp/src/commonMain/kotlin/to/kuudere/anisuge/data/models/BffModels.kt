@@ -142,8 +142,8 @@ fun BffPublicUser.toUserProfile(): UserProfile {
     val isPremiumFlag = (profileExtra?.get("isPremium") as? JsonPrimitive)?.booleanOrNull == true
     val isPremiumFromExpiry = runCatching {
         val exp = resolvedPremiumExpiresAt?.trim()?.takeIf { it.isNotEmpty() } ?: return@runCatching false
-        kotlinx.datetime.Instant.parse(exp).toEpochMilliseconds() >
-            kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        kotlin.time.Instant.parse(exp).toEpochMilliseconds() >
+            kotlin.time.Clock.System.now().toEpochMilliseconds()
     }.getOrDefault(false)
     val isPremium = isPremiumFlag || isPremiumFromExpiry
     val animatedPfpUnlocked =

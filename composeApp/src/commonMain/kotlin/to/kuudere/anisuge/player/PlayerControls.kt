@@ -60,7 +60,7 @@ import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.draw.drawBehind
@@ -712,7 +712,7 @@ fun PlayerControls(
                                 ) {
                                 if ((isFullscreen || com.r3ap3redit.anisurgex.platform.isDesktopPlatform) && !simple && pipManager?.isAvailable == true) {
                                     IconButton(
-                                        onClick = { pipManager?.requestPip?.invoke(16, 9); recordInteraction(forceShow = false) },
+                                        onClick = { pipManager.requestPip.invoke(16, 9); recordInteraction(forceShow = false) },
                                         modifier = Modifier.size(34.dp),
                                     ) {
                                         Icon(getPictureInPictureIcon(), "Picture in picture", tint = chromeIcon, modifier = Modifier.size(18.dp))
@@ -1149,29 +1149,6 @@ fun PlayerControls(
                                             )
                                         }
                                     }
-                                }
-                            } else {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(Color(0xD910121A))
-                                        .border(BorderStroke(1.dp, Color(0x33F59E0B)), RoundedCornerShape(999.dp))
-                                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(7.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(0xFF10B981)),
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        "Synchronized with Host",
-                                        color = Color.White,
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
                                 }
                             }
                         }

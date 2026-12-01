@@ -1,6 +1,15 @@
 name: Build and Release Anisurge-KMP
 
 on:
+  pull_request:
+    paths:
+      - 'composeApp/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew*'
+      - 'scripts/**'
+      - '.github/workflows/build-release.yml'
   push:
     tags:
       - "v*"
@@ -68,8 +77,68 @@ jobs:
           echo "- Source: \`gradle/libs.versions.toml\` → $TOML_VERSION+$TOML_BUILD" >> "$GITHUB_STEP_SUMMARY"
           echo "- CI build number: $CI_BUILD" >> "$GITHUB_STEP_SUMMARY"
 
+  lint-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: "21"
+          distribution: "temurin"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Check Android phone and TV
+        run: ./gradlew :composeApp:lintPhoneDebug :composeApp:lintTvDebug :composeApp:testPhoneDebugUnitTest :composeApp:testTvDebugUnitTest :composeApp:assemblePhoneDebug :composeApp:assembleTvDebug --no-daemon --console=plain
+      - name: Retain emulator APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apks
+          path: composeApp/build/outputs/apk/
+          if-no-files-found: error
+          compression-level: 0
+      - name: Retain verification reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-verification
+          path: |
+            composeApp/build/reports/
+            composeApp/build/test-results/
+
+  android-runtime:
+    needs: lint-and-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [26, 28, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-debug-apks
+          path: emulator-apks
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash scripts/smoke-android.sh emulator-apks
+      - name: Retain emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-runtime-${{ matrix.api }}
+          path: composeApp/build/reports/android-smoke/
+
   build-android:
-    needs: resolve-version
+    needs: [resolve-version, lint-and-tests]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -83,7 +152,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Decode Keystore
+        env:
+          KEYSTORE_DATA: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
+          # PRs without signing secrets use the existing debug-signing fallback.
+          if [[ -z "$KEYSTORE_DATA" ]]; then exit 0; fi
           mkdir -p signing
           echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > signing/android.jks
           echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}" > key.properties
@@ -102,6 +175,10 @@ jobs:
           from pathlib import Path
 
           secret = os.environ["GOOGLE_SERVICES_SECRET"].strip()
+          if not secret:
+              if os.environ["GITHUB_EVENT_NAME"] == "pull_request":
+                  raise SystemExit(0)  # Use the checked-in development Firebase config.
+              raise SystemExit("GOOGLE_SERVICES_JSON_BASE64 is missing")
           candidates = []
 
           try:
@@ -131,16 +208,17 @@ jobs:
           DISCORD_CLIENT_ID: ${{ vars.DISCORD_CLIENT_ID }}
           DISCORD_LARGE_IMAGE_KEY: ${{ vars.DISCORD_LARGE_IMAGE_KEY }}
           DISCORD_SMALL_IMAGE_KEY: ${{ vars.DISCORD_SMALL_IMAGE_KEY }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          SENTRY_ENVIRONMENT: production
         run: |
           chmod +x gradlew
           ./gradlew :composeApp:assemblePhoneRelease :composeApp:assembleTvRelease --no-daemon \
-            -x :composeApp:lintVitalPhoneRelease \
-            -x :composeApp:lintVitalTvRelease \
             -PappVersion="${{ needs.resolve-version.outputs.version_name }}" \
             -PappBuildNumber="${{ needs.resolve-version.outputs.build_num }}" \
             -PcrashReporterUrl="$CRASH_REPORTER_URL" \
             -PcrashReporterAppName="$CRASH_REPORTER_APP_NAME" \
             -PcrashReporterApiKey="$CRASH_REPORTER_API_KEY" \
+            -PsentryDsn="$SENTRY_DSN" \
             -PfullAbi=true \
             -PuniversalApk=true
 
@@ -201,7 +279,7 @@ jobs:
           # libmpv2 + codecs for bundled lib/mpv (like Windows mpv-2.dll); patchelf for $ORIGIN rpath
           # Without libmpv2 the release is ~150MB and shows "Video player unavailable" on Fedora.
           sudo apt-get install -y dpkg-dev rpm desktop-file-utils fakeroot p7zip-full libfuse2 \
-            libmpv2 libmpv-dev patchelf binutils
+            libmpv2 libmpv-dev patchelf binutils xvfb
           # Prove the SONAME is on the runner before we try to bundle it
           ls -la /usr/lib/x86_64-linux-gnu/libmpv.so* /usr/lib64/libmpv.so* 2>/dev/null || true
           ldconfig -p | grep -i libmpv || { echo "::error::libmpv not in ldconfig after apt install"; dpkg -L libmpv2 | head -40; exit 1; }
@@ -231,11 +309,16 @@ jobs:
             exit 1
           fi
 
+      - name: Test desktop shared and platform code
+        run: xvfb-run -a ./gradlew :composeApp:desktopTest --no-daemon --console=plain
+
       - name: Build Linux Distributions
         env:
           DISCORD_CLIENT_ID: ${{ vars.DISCORD_CLIENT_ID }}
           DISCORD_LARGE_IMAGE_KEY: ${{ vars.DISCORD_LARGE_IMAGE_KEY }}
           DISCORD_SMALL_IMAGE_KEY: ${{ vars.DISCORD_SMALL_IMAGE_KEY }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          SENTRY_ENVIRONMENT: production
         run: |
           set -euo pipefail
           chmod +x gradlew
@@ -244,7 +327,8 @@ jobs:
           ./gradlew :composeApp:prepareLinuxAppResources \
             :composeApp:packageDeb :composeApp:packageRpm :composeApp:buildLinuxAppImage :composeApp:createPortableZip --no-daemon \
             -PappVersion="${{ needs.resolve-version.outputs.version_name }}" \
-            -PappBuildNumber="${{ needs.resolve-version.outputs.build_num }}"
+            -PappBuildNumber="${{ needs.resolve-version.outputs.build_num }}" \
+            -PsentryDsn="$SENTRY_DSN"
           # Fail the job if packages lack bundled libmpv (portable zip is easiest to inspect)
           ZIP=$(find composeApp/build/distributions -name '*linux*portable*.zip' -o -name '*.zip' | head -1)
           if [[ -z "$ZIP" ]]; then
@@ -268,6 +352,9 @@ jobs:
             dpkg-deb -c "$DEB" | grep -E 'lib/mpv/libmpv\.so|resources/mpv/libmpv\.so' \
               || { echo "::error::.deb missing libmpv"; dpkg-deb -c "$DEB" | head -40; exit 1; }
           fi
+
+      - name: Verify every package format and portable runtime
+        run: python3 scripts/verify-desktop-artifacts.py --platform linux --arch x86_64
 
       - name: Collect Linux Artifacts
         run: |
@@ -379,18 +466,24 @@ jobs:
           Copy-Item $ffmpegExe.FullName (Join-Path $nativeDir "ffmpeg.exe") -Force
           Write-Host "FFmpeg bundled: $((Get-Item (Join-Path $nativeDir "ffmpeg.exe")).Length / 1MB) MB"
 
+      - name: Test desktop shared and platform code
+        run: ./gradlew :composeApp:desktopTest --no-daemon --console=plain
+
       - name: Build Windows Distributions
         shell: pwsh
         env:
           DISCORD_CLIENT_ID: ${{ vars.DISCORD_CLIENT_ID }}
           DISCORD_LARGE_IMAGE_KEY: ${{ vars.DISCORD_LARGE_IMAGE_KEY }}
           DISCORD_SMALL_IMAGE_KEY: ${{ vars.DISCORD_SMALL_IMAGE_KEY }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          SENTRY_ENVIRONMENT: production
         run: |
           $gradleCommon = @(
             "--no-daemon",
             "--no-parallel",
             "-PappVersion=${{ needs.resolve-version.outputs.version_name }}",
-            "-PappBuildNumber=${{ needs.resolve-version.outputs.build_num }}"
+            "-PappBuildNumber=${{ needs.resolve-version.outputs.build_num }}",
+            "-PsentryDsn=$env:SENTRY_DSN"
           )
           # Stage mpv into app-resources (jpackage MSI/EXE) then package
           ./gradlew @gradleCommon :composeApp:prepareWindowsAppResources
@@ -441,6 +534,9 @@ jobs:
             throw "MSI missing mpv-2.dll / libmpv-2.dll under $($appDir.FullName) — Windows playback would fail"
           }
           Write-Host "MSI smoke test OK — extracted to $($appDir.FullName); libmpv=$($mpv.FullName)"
+
+      - name: Verify every package format and portable runtime
+        run: python scripts/verify-desktop-artifacts.py --platform windows --arch x86_64
 
       - name: Collect Windows Artifacts
         shell: bash
@@ -515,11 +611,16 @@ jobs:
       - name: Generate macOS app icon (.icns)
         run: bash scripts/generate-macos-icon.sh
 
+      - name: Test desktop shared and platform code
+        run: ./gradlew :composeApp:desktopTest --no-daemon --console=plain
+
       - name: Build macOS DMG and portable zip (${{ matrix.arch }})
         env:
           DISCORD_CLIENT_ID: ${{ vars.DISCORD_CLIENT_ID }}
           DISCORD_LARGE_IMAGE_KEY: ${{ vars.DISCORD_LARGE_IMAGE_KEY }}
           DISCORD_SMALL_IMAGE_KEY: ${{ vars.DISCORD_SMALL_IMAGE_KEY }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          SENTRY_ENVIRONMENT: production
         run: |
           set -euo pipefail
           chmod +x gradlew
@@ -532,6 +633,7 @@ jobs:
             --no-daemon
             -PappVersion="${{ needs.resolve-version.outputs.version_name }}"
             -PappBuildNumber="${{ needs.resolve-version.outputs.build_num }}"
+            -PsentryDsn="$SENTRY_DSN"
           )
           if [[ "${{ matrix.use_rosetta }}" == "true" ]]; then
             # Force x86_64 process so skiko/jpackage match the x64 Temurin JDK
@@ -539,6 +641,9 @@ jobs:
           else
             ./gradlew "${GRADLE_ARGS[@]}"
           fi
+
+      - name: Verify every package format and portable runtime
+        run: python3 scripts/verify-desktop-artifacts.py --platform macos --arch ${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }}
 
       - name: Collect macOS Artifacts (${{ matrix.arch }})
         run: |
@@ -631,6 +736,7 @@ jobs:
     needs:
       - resolve-version
       - build-android
+      - android-runtime
       - build-linux
       - build-windows
       - build-macos

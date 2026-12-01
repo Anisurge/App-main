@@ -990,10 +990,13 @@ class WatchViewModel(
                 ?: synthesizeEpisodesFromCount(data.anime?.epCount ?: data.anime?.episodes)
             val initialData = data.copy(episodes = initialEpisodes.takeIf { it.isNotEmpty() })
             _uiState.update { state ->
-                val apiResume = data.progress
-                    ?.takeIf { progressMatchesEpisode(it.episodeId, episodeNumber) }
-                    ?.currentTime
-                val mergedResume = resolveWatchResume(apiResume, state.savedWatchPosition, state.authoritativeResumeSeconds)
+                val apiProgress = data.progress?.takeIf { progressMatchesEpisode(it.episodeId, episodeNumber) }
+                val apiResume = apiProgress?.currentTime
+                // Fully-watched rows (server snaps near-end saves to full duration) — rewatch from 0.
+                val completedResume = apiResume != null && apiProgress?.duration != null &&
+                        apiProgress.duration > 0 && apiResume >= apiProgress.duration - 1.0
+                val mergedResume = if (completedResume) 0.0
+                else resolveWatchResume(apiResume, state.savedWatchPosition, state.authoritativeResumeSeconds)
                 state.copy(
                     isLoading = false,
                     loadingMessage = "Fetching streaming URL...",
@@ -1383,9 +1386,9 @@ class WatchViewModel(
         DebugCaptureManager.setStreamingServer(serverName)
         DebugCaptureManager.log("WatchVM", "loadVideoStream server=$serverName anilistId=${explicitAnilistId ?: _uiState.value.episodeData?.anilistId} ep=${_uiState.value.currentEpisodeNumber}", "info")
 
-        currentServerAttemptStartedAtMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        currentServerAttemptStartedAtMs = kotlin.time.Clock.System.now().toEpochMilliseconds()
         failoverJob?.cancel()
-        lastPlaybackSurfaceChangeMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        lastPlaybackSurfaceChangeMs = kotlin.time.Clock.System.now().toEpochMilliseconds()
         lastSkipEpisodeLengthSec = 0.0
         val currState = _uiState.value
         var anilistId = explicitAnilistId ?: currState.episodeData?.anilistId
@@ -1601,6 +1604,7 @@ class WatchViewModel(
                         episodeNumber = episodeNum,
                         server = scrapeSource,
                         malId = watchMalId,
+                        requestedLanguage = if (isDub) "dub" else "sub",
                     )
                 }
             }
@@ -1617,15 +1621,15 @@ class WatchViewModel(
             }
 
             if (apiSource.equals("flix", ignoreCase = true)) {
-                val subHas = response?.sub?.streams?.size ?: 0
-                val dubHas = response?.dub?.streams?.size ?: 0
-                val subMsg = response?.sub?.message
-                val dubMsg = response?.dub?.message
+                val subHas = response.sub?.streams?.size ?: 0
+                val dubHas = response.dub?.streams?.size ?: 0
+                val subMsg = response.sub?.message
+                val dubMsg = response.dub?.message
                 println("[WatchVM] flix response: subStreams=$subHas dubStreams=$dubHas subMsg=$subMsg dubMsg=$dubMsg")
             }
 
-            var subStreams = response?.sub
-            var dubStreams = response?.dub
+            var subStreams = response.sub
+            var dubStreams = response.dub
 
             // For suzu server, fetch fresh stream URLs from the embed page
             // because the batch_scrape URLs have IP-bound tokens that expire
@@ -1725,7 +1729,7 @@ class WatchViewModel(
                 return
             }
 
-            if (preparedStream != null) {
+            run { // The missing-stream branch above has already returned.
                 val streamSection = preparedStream.section
                 val qualities = preparedStream.qualities
                 val streamLang = preparedStream.language
@@ -1917,23 +1921,6 @@ class WatchViewModel(
                     episodeNumber = episodeNum,
                     episodeLengthSec = lastSkipEpisodeLengthSec.takeIf { it >= 60.0 },
                 )
-            } else {
-                val subErr =
-                    subStreams?.let { s -> if (s.error == true || !s.message.isNullOrBlank()) "sub(error=${s.error},msg=${s.message})" else null }
-                val dubErr =
-                    dubStreams?.let { s -> if (s.error == true || !s.message.isNullOrBlank()) "dub(error=${s.error},msg=${s.message})" else null }
-                val errInfo = listOfNotNull(subErr, dubErr).joinToString(" ")
-                val extra = if (errInfo.isNotBlank()) " $errInfo" else ""
-                val subStreamCount = subStreams?.streams?.size ?: 0
-                val dubStreamCount = dubStreams?.streams?.size ?: 0
-                println("[WatchVM] NO STREAMS FOUND! subStreams=$subStreamCount dubStreams=$dubStreamCount server=$serverName apiSource=$apiSource anilistId=$anilistId ep=$episodeNum$extra")
-                println("[WatchVM] RAW response: sub=${response?.sub} dub=${response?.dub}")
-                DebugCaptureManager.log("WatchVM", "NO STREAMS server=$serverName apiSource=$apiSource anilistId=$anilistId ep=$episodeNum$extra", "warn")
-                DebugCaptureManager.event("stream_empty", "server=$serverName apiSource=$apiSource anilistId=$anilistId ep=$episodeNum")
-                if (isCurrentStream(generation)) {
-                    _uiState.update { it.copy(isLoadingVideo = false, loadingMessage = null, offlinePath = null) }
-                    maybeAutoFailoverAfterStreamMiss(serverName)
-                }
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             println("[WatchVM] loadVideoStream cancelled for server=$serverName")
@@ -2017,9 +2004,9 @@ class WatchViewModel(
                 ?: base
             _uiState.update { it.copy(loadingMessage = "Checking $checkingLabel") }
             try {
-                val resp = infoService.getVideoStream(anilistId, episodeNum, base)
-                val hasSub = resp?.sub?.streams?.isNotEmpty() == true
-                val hasDub = resp?.dub?.streams?.isNotEmpty() == true
+                val resp = infoService.getVideoStream(anilistId, episodeNum, base, requestedLanguage = lang)
+                val hasSub = resp?.sub?.streams?.any { it.url.isNotBlank() } == true
+                val hasDub = resp?.dub?.streams?.any { it.url.isNotBlank() } == true
                 if (!hasSub && !hasDub) {
                     synchronized(noStream) {
                         noStream.add(base)
@@ -2145,8 +2132,8 @@ class WatchViewModel(
                                     println("[WatchVM] probe timed out server=$server (not hiding)")
                                     return@withPermit
                                 }
-                                val hasSub = resp?.sub?.streams?.isNotEmpty() == true
-                                val hasDub = resp?.dub?.streams?.isNotEmpty() == true
+                                val hasSub = resp?.sub?.streams?.any { it.url.isNotBlank() } == true
+                                val hasDub = resp?.dub?.streams?.any { it.url.isNotBlank() } == true
                                 if (!isCurrentStream(generation)) return@withPermit
                                 if (!hasSub && !hasDub) {
                                     _uiState.update { s ->
@@ -2643,7 +2630,7 @@ class WatchViewModel(
             it.copy(
                 sleepTimerMinutes = minutes,
                 sleepTimerDeadlineMs = minutes?.let { value ->
-                    kotlinx.datetime.Clock.System.now().toEpochMilliseconds() + value * 60_000L
+                    kotlin.time.Clock.System.now().toEpochMilliseconds() + value * 60_000L
                 },
                 sleepAfterEpisode = false,
             )
@@ -2686,6 +2673,16 @@ class WatchViewModel(
         if (langServers.isEmpty()) return
 
         val resumePosition = lastPlaybackPositionSec.coerceAtLeast(state.savedWatchPosition)
+        if (state.autoServerMode) {
+            changeServerWithState(
+                newServer = AUTO_SERVER_ID,
+                position = resumePosition,
+                targetAudioLang = normalized,
+                targetSubtitleLang = state.targetSubtitleLang,
+                targetSubtitleLangCode = state.targetSubtitleLangCode,
+            )
+            return
+        }
         val keepCurrent = langServers.any { it.id.equals(state.currentServer, ignoreCase = true) }
         // Prefer the same provider in the other language (anikoto-m3 ↔ anikoto-m3-dub)
         // instead of jumping to whatever is first in priority (often a dead dub mirror).
@@ -2860,7 +2857,7 @@ class WatchViewModel(
         // Debounce: schedule switch after min dwell so we don't rocket through the list.
         failoverJob?.cancel()
         failoverJob = viewModelScope.launch {
-            val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+            val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
             val elapsed = now - currentServerAttemptStartedAtMs
             val waitMs = (FAILOVER_MIN_DWELL_MS - elapsed).coerceAtLeast(0L)
             if (waitMs > 0L) {
@@ -3095,6 +3092,10 @@ class WatchViewModel(
             ?: serverRepository.getServerById(serverId)
     }
 
+    fun dismissSettingsOverlay() {
+        _uiState.update { it.copy(showSettingsOverlay = false) }
+    }
+
     fun toggleSettingsOverlay(page: SettingsMenuPage? = null) {
         _uiState.update {
             it.copy(
@@ -3109,7 +3110,7 @@ class WatchViewModel(
     }
 
     fun setFullscreen(fullscreen: Boolean) {
-        lastPlaybackSurfaceChangeMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        lastPlaybackSurfaceChangeMs = kotlin.time.Clock.System.now().toEpochMilliseconds()
         _uiState.update { it.copy(isFullscreen = fullscreen) }
     }
 
@@ -3129,7 +3130,7 @@ class WatchViewModel(
     ): Boolean {
         if (!_uiState.value.autoNext || _uiState.value.pauseForExternalPlayer()) return false
         if (_uiState.value.offlinePath != null) return false
-        val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
         if (now - lastAutoEpisodeAdvanceMs < 8_000) return false
         if (fromPlayerEof) {
             // Player already classified this as natural EOF — only require a credible watch.
@@ -3351,7 +3352,7 @@ class WatchViewModel(
         }
         val state = _uiState.value
         if (state.offlinePath != null || state.animeId.isBlank() || state.currentEpisodeNumber <= 0) return
-        val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
         val pauseChanged = lastNowPlayingPaused != null && lastNowPlayingPaused != paused
         if (!pauseChanged && now - lastNowPlayingSentAt < 12_000) return
         lastNowPlayingSentAt = now

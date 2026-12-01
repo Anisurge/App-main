@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.crash
 
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -238,7 +239,7 @@ fun CrashScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(Icons.Default.Send, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
+                        Icon(Icons.AutoMirrored.Filled.Send, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
                         Text(
                             text = when (sentState) {
                                 null -> "Send Report"

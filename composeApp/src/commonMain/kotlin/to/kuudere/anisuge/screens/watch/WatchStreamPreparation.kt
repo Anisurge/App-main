@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.watch
 
+import kotlinx.coroutines.withTimeoutOrNull
 import com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData
 import com.r3ap3redit.anisurgex.data.models.asHttpHeaderMap
 
@@ -17,7 +18,7 @@ internal suspend fun prepareWatchStreamSection(
     fetchHlsVariants: suspend (String, Map<String, String>?) -> List<Pair<String, String>>,
 ): PreparedWatchStream? {
     val language = if (requestedDub) "dub" else "sub"
-    val section = (if (requestedDub) dub else sub)?.takeIf { it.streams.isNotEmpty() } ?: return null
+    val section = (if (requestedDub) dub else sub)?.takeIf { it.streams.any { stream -> stream.url.isNotBlank() } } ?: return null
     val qualities = section.streams.mapNotNull { stream ->
         stream.url.takeIf { it.isNotBlank() }?.let { (stream.quality ?: "Auto") to it }
     }
@@ -26,8 +27,10 @@ internal suspend fun prepareWatchStreamSection(
         return PreparedWatchStream(language, section, qualities)
     }
     val master = section.streams.first { it.url == masterUrl }
-    val variants = fetchHlsVariants(masterUrl, master.headers?.asHttpHeaderMap())
-        .filterNot { it.first.equals("Auto", true) }
+    // Quality discovery is optional: never hold playback behind an unresponsive manifest probe.
+    val variants = withTimeoutOrNull(4_000L) {
+        fetchHlsVariants(masterUrl, master.headers?.asHttpHeaderMap())
+    }.orEmpty().filterNot { it.first.equals("Auto", true) }
     if (variants.isEmpty()) return PreparedWatchStream(language, section, qualities)
     // copy keeps section-level captions, fonts and skip ranges as well as stream headers.
     val expanded = section.copy(streams = listOf(master.copy(quality = "Auto")) + variants.map { (label, url) ->

@@ -6,7 +6,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import io.ktor.client.HttpClient
@@ -64,8 +64,28 @@ data class DebugErrorResponse(val error: String)
 
 private fun currentTimeIso(): String = Clock.System.now().toString()
 
+// Sentry error-mirror dedupe window (see DebugCaptureManager.log).
+private const val SENTRY_ERROR_DEDUPE_MS = 30L * 60L * 1000L
+
 object DebugCaptureManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    // Sentry error-mirror dedupe (portable commonMain: no java.util.concurrent).
+    private val sentryErrorDedupe = HashMap<String, Long>()
+
+    private fun currentTimeMs(): Long = Clock.System.now().toEpochMilliseconds()
+
+    private fun shouldReportSentryError(key: String): Boolean = synchronized(sentryErrorDedupe) {
+        val now = currentTimeMs()
+        val last = sentryErrorDedupe[key]
+        if (last == null || now - last > SENTRY_ERROR_DEDUPE_MS) {
+            sentryErrorDedupe[key] = now
+            if (sentryErrorDedupe.size > 500) sentryErrorDedupe.clear()
+            true
+        } else {
+            false
+        }
+    }
 
     private val _isCapturing = MutableStateFlow(false)
     val isCapturing: StateFlow<Boolean> = _isCapturing.asStateFlow()
@@ -114,6 +134,16 @@ object DebugCaptureManager {
     }
 
     fun log(tag: String, message: String, level: String = "info") {
+        // Mirror error-level logs to Sentry even when no capture session is active —
+        // these are the in-app failures (stream errors, player init, sync) that never
+        // crash the process but leave the user on a black/broken screen. Deduped per
+        // message: server probes re-fire the same error many times per episode load.
+        if (level == "error") {
+            val dedupeKey = "[$tag] $message"
+            if (shouldReportSentryError(dedupeKey)) {
+                SentryReporter.captureMessage(dedupeKey, context = mapOf("capture_tag" to tag))
+            }
+        }
         if (!_isCapturing.value) return
         val entry = DebugLogEntry(tag = tag, message = message, level = level)
         _logs.add(entry)

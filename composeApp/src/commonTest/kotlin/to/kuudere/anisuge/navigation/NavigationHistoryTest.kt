@@ -60,7 +60,7 @@ class NavigationHistoryTest {
         val forward = NavigationForwardStack<String>(limit = 2)
         listOf("one", "two", "three").forEach { forward.recordPop(it, true) }
         val routes = mutableListOf<String>()
-        while (forward.forward { routes.add(it) }) Unit
+        while (forward.forward { routes.add(it) }) { /* Drain bounded forward history. */ }
         assertEquals(listOf("three", "two"), routes)
         forward.recordPop("profile", true)
         forward.clear()

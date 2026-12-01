@@ -1,4 +1,3 @@
-@file:OptIn(androidx.media3.common.util.UnstableApi::class)
 package com.r3ap3redit.anisurgex.platform
 
 import android.media.MediaCodec
@@ -24,6 +23,7 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.*
 
 /** RxFFmpeg 4.9.0 has no libvpx. Media3 uses Android's VP9/VP8 encoders and an actual WebM muxer. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal suspend fun encodeProfileWebm(input: String, output: String, meta: ProfileVideoMetadata,
     selection: ProfileVideoSelection, scale: Int, vp9: Boolean, keepAudio: Boolean = false, chatQuality: Boolean = false): Int {
     val duration = meta.durationSeconds.coerceAtLeast(1.0)
@@ -43,6 +43,7 @@ internal suspend fun encodeProfileWebm(input: String, output: String, meta: Prof
     return if (java.io.File(output).length() in 1..CHAT_VIDEO_MAX_BYTES) 0 else last
 }
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 private suspend fun encodeProfileWebmOnce(input: String, output: String, meta: ProfileVideoMetadata,
     selection: ProfileVideoSelection, scale: Int, mime: String, keepAudio: Boolean, chatQuality: Boolean, chatBitrate: Int): Int = withContext(Dispatchers.Main.immediate) {
     if (EncoderSelector.DEFAULT.selectEncoderInfos(mime).isEmpty()) return@withContext -2
@@ -103,6 +104,7 @@ private suspend fun encodeProfileWebmOnce(input: String, output: String, meta: P
     }
 }
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 private class ProfileWebmMuxerFactory : Muxer.Factory {
     override fun create(path: String): Muxer = try { ProfileWebmMuxer(path) }
         catch (e: Exception) { throw MuxerException("Could not create WebM", e) }
@@ -114,6 +116,7 @@ private class ProfileWebmMuxerFactory : Muxer.Factory {
 }
 
 /** Video plus optional Opus. Muxer starts on the first sample so both tracks can be added first. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 private class ProfileWebmMuxer(path: String) : Muxer {
     private val muxer = MediaMuxer(path, MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM)
     private var started = false

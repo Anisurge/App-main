@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import com.r3ap3redit.anisurgex.data.services.AuthService
 import com.r3ap3redit.anisurgex.data.services.SettingsStore
 
@@ -140,7 +140,7 @@ class AuthViewModel(
                 val start = authService.startTvCloudPair()
                 val expiresAtMillis = runCatching {
                     // ISO-8601 from BFF
-                    kotlinx.datetime.Instant.parse(start.expiresAt).toEpochMilliseconds()
+                    kotlin.time.Instant.parse(start.expiresAt).toEpochMilliseconds()
                 }.getOrElse {
                     Clock.System.now().toEpochMilliseconds() +
                         (start.expiresInSeconds.coerceAtLeast(60) * 1000L)

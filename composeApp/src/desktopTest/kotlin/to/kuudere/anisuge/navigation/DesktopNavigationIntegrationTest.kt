@@ -6,7 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.InternalTestApi
-import androidx.compose.ui.test.junit4.DesktopComposeTestRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -27,7 +27,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class, InternalTestApi::class)
 class DesktopNavigationIntegrationTest {
     @get:Rule
-    val compose = DesktopComposeTestRule()
+    val compose = createComposeRule()
 
     @Test
     fun forwardRestoresNavHostPathAndOptionalQueryArguments() {

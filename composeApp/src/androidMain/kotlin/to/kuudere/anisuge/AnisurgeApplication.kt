@@ -21,10 +21,15 @@ class AnisurgeApplication : Application() {
 
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    @OptIn(coil3.annotation.DelicateCoilApi::class)
     override fun onCreate() {
         super.onCreate()
         // Initialize context for DataStore access before any Activity/Service runs
         androidAppContext = applicationContext
+        // Sentry first: its uncaught-exception handler must be installed before
+        // CrashReporter, so hard crashes reach both (CrashReporter chains to previous).
+        com.r3ap3redit.anisurgex.data.services.SentryReporter.init()
+        registerActivityLifecycleCallbacks(com.r3ap3redit.anisurgex.platform.AndroidActivityTracker)
         DiscordRichPresenceManager.initialize(applicationContext)
         // Restore RPC before Settings is opened; navigation never owns this session.
         applicationScope.launch {
@@ -69,6 +74,7 @@ class AnisurgeApplication : Application() {
         // Settings PFP + frames re-download every re-entry. Only hard-clear under real pressure.
         val appCtx = this
         registerComponentCallbacks(object : ComponentCallbacks2 {
+            @Suppress("DEPRECATION") // Older Android releases still deliver these memory-pressure levels.
             override fun onTrimMemory(level: Int) {
                 when {
                     level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE ||
@@ -85,6 +91,7 @@ class AnisurgeApplication : Application() {
                 }
             }
             override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {}
+            @Deprecated("Legacy callback retained for Android versions before API 34")
             override fun onLowMemory() {
                 AnimatedFrameBytesCache.onLowMemory()
                 SingletonImageLoader.get(appCtx).memoryCache?.clear()
@@ -116,6 +123,7 @@ class AnisurgeApplication : Application() {
                         this@AnisurgeApplication,
                         session?.anisurgeToken,
                     )
+                    com.r3ap3redit.anisurgex.data.services.SentryReporter.setUser(session?.anisurgeUserId)
                 }
             } catch (_: Exception) {
                 // Best effort — crash reports still work without auth

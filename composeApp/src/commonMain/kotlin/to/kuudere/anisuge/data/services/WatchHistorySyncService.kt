@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.data.services
 
+import kotlinx.datetime.number
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.header
@@ -15,9 +16,9 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
-import io.ktor.utils.io.readUTF8Line
+import io.ktor.utils.io.readLine
 import kotlinx.coroutines.delay
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
@@ -268,7 +269,7 @@ class WatchHistorySyncService(
             }
             val channel = response.bodyAsChannel()
             while (true) {
-                val line = channel.readUTF8Line() ?: break
+                val line = channel.readLine() ?: break
                 val trimmed = line.trim()
                 if (!trimmed.startsWith("data:")) continue
                 val payload = trimmed.removePrefix("data:").trim()
@@ -657,8 +658,8 @@ class WatchHistorySyncService(
         if (num != null && num > 0) {
             val ms = if (num < 1_000_000_000_000L) num * 1000 else num
             val date = Instant.fromEpochMilliseconds(ms).toLocalDateTime(TimeZone.UTC).date
-            val mo = date.monthNumber.toString().padStart(2, '0')
-            val da = date.dayOfMonth.toString().padStart(2, '0')
+            val mo = date.month.number.toString().padStart(2, '0')
+            val da = date.day.toString().padStart(2, '0')
             return "${date.year}-$mo-$da"
         }
         return null

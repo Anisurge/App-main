@@ -6,7 +6,7 @@ import com.r3ap3redit.anisurgex.platform.PlatformName
 import com.r3ap3redit.anisurgex.platform.deviceSessionMeta
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.player.VideoPlayerState
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 /**
  * Sanitized, copy/pasteable snapshot of the current playback session for diagnosing streaming

@@ -89,4 +89,27 @@ class WatchStreamPreparationTest {
         assertEquals("dub", watchProgressLanguage(null, "dub", false))
     }
 
+    @Test
+    fun slowQualityDiscoveryDoesNotPreventDubPlayback() = runBlocking {
+        val original = master("dub")
+        val selected = assertNotNull(prepareWatchStreamSection(null, original, true) { _, _ ->
+            kotlinx.coroutines.delay(10_000)
+            error("This manifest probe should have timed out")
+        })
+        assertEquals("dub", selected.language)
+        assertEquals(original.streams.first().url, selected.qualities.single().second)
+    }
+
+    @Test
+    fun changingLanguageCancelsPreviousManifestProbe() = runBlocking {
+        var cancelled = false
+        val result = kotlinx.coroutines.withTimeoutOrNull(50) {
+            prepareWatchStreamSection(master("sub"), master("dub"), false) { _, _ ->
+                try { kotlinx.coroutines.awaitCancellation() } finally { cancelled = true }
+            }
+        }
+        assertNull(result)
+        assertTrue(cancelled)
+    }
+
 }

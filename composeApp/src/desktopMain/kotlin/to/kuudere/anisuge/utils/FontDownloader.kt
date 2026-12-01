@@ -25,7 +25,7 @@ actual suspend fun downloadFontsAndGetDir(fonts: List<FontData>, onProgress: ((S
             
             var extension = ".ttf"
             try {
-                val path = URL(urlStr).path
+                val path = networkUrl(urlStr).path
                 if (path.contains(".")) {
                     extension = path.substring(path.lastIndexOf("."))
                 }
@@ -37,7 +37,7 @@ actual suspend fun downloadFontsAndGetDir(fonts: List<FontData>, onProgress: ((S
             if (!fontFile.exists()) {
                 withContext(Dispatchers.Main) { onProgress?.invoke("Downloading font ($count/$total): $finalName") }
                 try {
-                    val conn = URL(urlStr).openConnection()
+                    val conn = networkUrl(urlStr).openConnection()
                     conn.setRequestProperty("User-Agent", "Mozilla/5.0")
                     val stream = conn.getInputStream()
                     val bytes = stream.readBytes()

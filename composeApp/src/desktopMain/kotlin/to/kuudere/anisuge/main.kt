@@ -50,6 +50,7 @@ private fun forceLocaleC() {
     } catch (_: Exception) {}
 }
 
+@OptIn(coil3.annotation.DelicateCoilApi::class)
 fun main() = application {
     // CRITICAL: mpv requires LC_NUMERIC=C. Set it at the very start,
     // before any native libraries are loaded. If this isn't set before
@@ -90,6 +91,10 @@ fun main() = application {
             ).run()
         }
     }
+
+    // Sentry first: its uncaught-exception handler must be installed before
+    // CrashReporter, so hard crashes reach both (CrashReporter chains to previous).
+    com.r3ap3redit.anisurgex.data.services.SentryReporter.init()
 
     CrashReporter.init(
         backendUrl = BuildConfig.CRASH_REPORTER_URL,

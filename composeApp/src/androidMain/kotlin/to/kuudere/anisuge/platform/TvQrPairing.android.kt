@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.platform
 
+import androidx.core.net.toUri
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -66,7 +67,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -758,7 +759,7 @@ private fun createQrBitmap(payload: String, size: Int): Bitmap {
                 if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
         }
     }
-    return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also {
+    return androidx.core.graphics.createBitmap(size, size, Bitmap.Config.ARGB_8888).also {
         it.setPixels(pixels, 0, size, 0, 0, size, size)
     }
 }
@@ -767,7 +768,7 @@ private fun createQrBitmap(payload: String, size: Int): Bitmap {
 private fun extractTvUserCode(raw: String): String? {
     val trimmed = raw.trim()
     if (trimmed.isEmpty()) return null
-    val uri = runCatching { Uri.parse(trimmed) }.getOrNull()
+    val uri = runCatching { (trimmed).toUri() }.getOrNull()
     if (uri != null && (uri.scheme == "anisurge" || uri.scheme == "anisurgex") &&
         uri.host == "tv-login"
     ) {

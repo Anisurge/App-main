@@ -747,7 +747,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun trackerCredentials(): BffIntegrationsPayload? {
         val prefs = prefsData.first()
-        return TrackerCredentialStorage.read(prefs)?.credentials
+        return TrackerCredentialStorage.read(prefs).credentials
     }
 
     suspend fun updateTrackerCredentials(transform: (BffIntegrationsPayload) -> BffIntegrationsPayload) {

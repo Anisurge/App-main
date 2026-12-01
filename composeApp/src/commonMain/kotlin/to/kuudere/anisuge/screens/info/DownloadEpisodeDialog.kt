@@ -1033,7 +1033,7 @@ fun DownloadEpisodeDialog(
                 if (isFinished) {
                     Button(
                         onClick = {
-                            currentTask?.let {
+                            currentTask.let {
                                 com.r3ap3redit.anisurgex.utils.DownloadManager.deleteTaskFiles(it.id)
                             }
                         },

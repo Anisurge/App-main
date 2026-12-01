@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.watchlist
 
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -1028,7 +1029,7 @@ private data class LibraryFolderTab(
 )
 
 private val libraryFolderTabs = listOf(
-    LibraryFolderTab("ALL", "All", Icons.Default.ViewList),
+    LibraryFolderTab("ALL", "All", Icons.AutoMirrored.Filled.ViewList),
     LibraryFolderTab("WATCHING", "Watching", Icons.Default.PlayArrow),
     LibraryFolderTab("PLANNING", "Plan to Watch", Icons.Default.Bookmark),
     LibraryFolderTab("COMPLETED", "Completed", Icons.Default.CheckCircle),

@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.platform
 
+import androidx.core.net.toUri
 import android.app.Activity
 import android.content.Context
 import android.net.Uri
@@ -346,7 +347,7 @@ private class AndroidCastController(private val appContext: Context) {
                             putString(MediaMetadata.KEY_SUBTITLE, it)
                         }
                         request.imageUrl?.takeIf { it.startsWith("http") }?.let {
-                            addImage(WebImage(Uri.parse(it)))
+                            addImage(WebImage((it).toUri()))
                         }
                     }
                     val infoBuilder = MediaInfo.Builder(url)
@@ -601,7 +602,7 @@ private class AndroidCastController(private val appContext: Context) {
             val isMaster = playlistBody != null &&
                     playlistBody.lineSequence().any { it.trim().startsWith("#EXT-X-STREAM-INF") }
 
-            val master = if (isMaster && playlistBody != null) {
+            val master = if (isMaster) {
                 castLog("Injecting SUBTITLES into existing master (${playlistBody.length} bytes)")
                 injectSubtitlesIntoMaster(playlistBody, mediaLines.toString())
             } else {

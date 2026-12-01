@@ -397,13 +397,68 @@ object HlsPngTsStrip {
         }
     }
 
-    /** Filters a master to one variant while retaining its EXT-X-MEDIA audio declarations. */
-    fun selectHlsMasterVariant(body: String, playlistUrl: String): Pair<String, String>? {
-        val marker = "#anisurge-hls-variant="
-        val fragment = playlistUrl.substringAfter('#', "")
-        if (!fragment.startsWith(marker)) return null
-        val selectedIndex = fragment.removePrefix(marker).toIntOrNull() ?: return null
+    /** Local-only selector: never send the player's audio preference to the upstream CDN. */
+    fun withHlsAudioPreference(url: String, requestedLanguage: String?): String {
+        if (!url.startsWith("http", true) ||
+            !url.substringBefore('#').substringBefore('?').endsWith(".m3u8", true)) return url
+        val audio = when (requestedLanguage?.lowercase()) { "dub" -> "en"; "sub" -> "ja"; else -> return url }
+        val selectors = url.substringAfter('#', "").split('&').filter { it.isNotBlank() && !it.startsWith("anisurge-audio=") }
+        return url.substringBefore('#') + "#" + (selectors + "anisurge-audio=$audio").joinToString("&")
+    }
+
+    fun hasHlsSelection(url: String): Boolean = url.substringAfter('#', "").split('&').any {
+        it.startsWith("anisurge-hls-variant=") || it.startsWith("anisurge-audio=")
+    }
+
+    /** Keep one requested audio rendition per group instead of probing every language first. */
+    private fun selectHlsAudio(body: String, audio: String): String {
         val lines = body.lineSequence().toList()
+        fun attribute(line: String, name: String): String? =
+            Regex("(?:[:,])\\s*" + name + "\\s*=\\s*(?:\"([^\"]*)\"|([^,]*))", RegexOption.IGNORE_CASE)
+                .find(line)?.let { it.groupValues[1].ifBlank { it.groupValues[2] }.trim() }
+        val renditions = lines.indices.filter { i ->
+            lines[i].trimStart().startsWith("#EXT-X-MEDIA:", true) && attribute(lines[i], "TYPE").equals("AUDIO", true)
+        }
+        if (renditions.isEmpty()) return body
+        fun language(index: Int) = attribute(lines[index], "LANGUAGE").orEmpty().lowercase().substringBefore('-')
+        fun name(index: Int) = attribute(lines[index], "NAME").orEmpty().lowercase()
+        fun isEnglish(index: Int) = language(index) in setOf("en", "eng") || name(index) == "english"
+        fun isDefault(index: Int) = attribute(lines[index], "DEFAULT").equals("YES", true)
+        val selected = renditions.groupBy { attribute(lines[it], "GROUP-ID") }.values.map { group ->
+            val default = group.firstOrNull(::isDefault)
+            if (audio == "en") {
+                group.firstOrNull(::isEnglish) ?: default ?: group.first()
+            } else {
+                val original = group.filterNot(::isEnglish)
+                original.firstOrNull { name(it) in setOf("native", "original") }
+                    ?: original.firstOrNull { language(it) in setOf("ja", "jpn") || name(it) == "japanese" }
+                    ?: original.firstOrNull(::isDefault)
+                    ?: original.firstOrNull()
+                    ?: default
+                    ?: group.first()
+            }
+        }.toSet()
+        fun enable(line: String, key: String): String {
+            val pattern = Regex("(?:^|,)" + key + "=(?:YES|NO)", RegexOption.IGNORE_CASE)
+            return if (pattern.containsMatchIn(line)) pattern.replace(line) { match ->
+                (if (match.value.startsWith(',')) "," else "") + "$key=YES"
+            } else "$line,$key=YES"
+        }
+        return lines.indices.filter { it !in renditions || it in selected }.joinToString("\n") { i ->
+            if (i in selected) enable(enable(lines[i], "DEFAULT"), "AUTOSELECT") else lines[i]
+        }
+    }
+
+    /** Applies playback selectors while retaining the selected variant's rendition declarations. */
+    fun selectHlsMasterVariant(body: String, playlistUrl: String): Pair<String, String>? {
+        val marker = "anisurge-hls-variant="
+        val selectors = playlistUrl.substringAfter('#', "").split('&')
+        val audio = selectors.firstOrNull { it.startsWith("anisurge-audio=") }?.substringAfter('=')
+        val selectedBody = if (audio == "en" || audio == "ja") selectHlsAudio(body, audio) else body
+        val variant = selectors.firstOrNull { it.startsWith(marker) }
+            ?: return if (selectedBody != body) selectedBody to playlistUrl.substringBefore('#') else null
+        val selectedIndex = variant.removePrefix(marker).toIntOrNull() ?: return null
+        val lines = selectedBody.lineSequence().toList()
         val entries = mutableListOf<Triple<Int, Int, Int>>()
         var lineIndex = 0
         while (lineIndex < lines.size) {

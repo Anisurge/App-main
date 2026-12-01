@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.extensions
 
+import androidx.core.graphics.toColorInt
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.graphics.Color
@@ -16,7 +17,7 @@ import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 
-class CloudflareBypassActivity : Activity() {
+class CloudflareBypassActivity : androidx.activity.ComponentActivity() {
 
     private var webView: WebView? = null
     private lateinit var progressBar: ProgressBar
@@ -25,14 +26,19 @@ class CloudflareBypassActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (webView?.canGoBack() == true) webView?.goBack() else finish()
+            }
+        })
 
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#1a1a2e"))
+            setBackgroundColor(("#1a1a2e").toColorInt())
         }
 
         errorView = TextView(this).apply {
-            text = "Loading..."
-            setTextColor(Color.parseColor("#FFFFFF"))
+            text = getString(com.r3ap3redit.anisurgex.R.string.utility_loading)
+            setTextColor(("#FFFFFF").toColorInt())
             textSize = 14f
             gravity = android.view.Gravity.CENTER
             visibility = View.GONE
@@ -86,7 +92,7 @@ class CloudflareBypassActivity : Activity() {
             }
         } catch (e: Exception) {
             Log.e(TAG, "WebView creation failed: ${e.message}", e)
-            errorView.text = "WebView not available: ${e.message}"
+            errorView.text = getString(com.r3ap3redit.anisurgex.R.string.utility_webview_error, e.message)
             errorView.visibility = View.VISIBLE
             webView = null
         }
@@ -122,13 +128,7 @@ class CloudflareBypassActivity : Activity() {
         }
     }
 
-    override fun onBackPressed() {
-        if (webView?.canGoBack() == true) {
-            webView?.goBack()
-        } else {
-            super.onBackPressed()
-        }
-    }
+
 
     override fun onDestroy() {
         webView?.destroy()

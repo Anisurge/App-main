@@ -84,6 +84,7 @@ data class StreamInfo(
     val subtitles: List<StreamSubtitle> = emptyList(),
     @SerialName("embedUrl") val embedUrl: String? = null,
     @SerialName("embed_url") val embedUrlSnake: String? = null,
+    val expiresAt: Long? = null,
 ) {
     val resolvedEmbedUrl: String?
         get() = embedUrl?.takeIf { it.isNotBlank() } ?: embedUrlSnake?.takeIf { it.isNotBlank() }

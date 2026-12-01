@@ -112,8 +112,8 @@ import coil3.request.ImageRequest
 import coil3.size.Size as CoilSize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 import com.r3ap3redit.anisurgex.data.models.BffAnimeGameItem
 import com.r3ap3redit.anisurgex.data.models.BffCoinFlipResponse
 import com.r3ap3redit.anisurgex.data.models.BffWheelSpinResponse

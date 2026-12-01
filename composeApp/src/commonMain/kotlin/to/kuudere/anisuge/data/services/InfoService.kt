@@ -58,7 +58,7 @@ class InfoService(
             val response = httpClient.get(url)
             if (response.status.value !in 200..299) return null
             val bodyText = response.bodyAsText()
-            val jsonRoot = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.parseToJsonElement(bodyText) as? kotlinx.serialization.json.JsonObject ?: return null
+            val jsonRoot = kotlinx.serialization.json.Json.parseToJsonElement(bodyText) as? kotlinx.serialization.json.JsonObject ?: return null
             val animeList = jsonRoot["anime"] as? kotlinx.serialization.json.JsonArray ?: return null
             val animeObj = animeList.firstOrNull() as? kotlinx.serialization.json.JsonObject ?: return null
             val animeName = (animeObj["name"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: "AniList $anilistId"
@@ -226,6 +226,7 @@ class InfoService(
         episodeNumber: Int,
         server: String,
         malId: Int? = null,
+        requestedLanguage: String? = null,
     ): BatchScrapeResponse? {
         DebugCaptureManager.log("InfoService", "getVideoStream anilistId=$anilistId ep=$episodeNumber server=$server", "info")
         val normalizedServer = server.lowercase().removeSuffix("-dub").removeSuffix(":dub")
@@ -259,27 +260,33 @@ class InfoService(
         val now = currentTimeMillis()
         videoStreamCacheLock.withLock {
             videoStreamCache[cacheKey]
-                ?.takeIf { now - it.storedAtMs <= videoStreamCacheTtlMs }
+                ?.takeIf { now - it.storedAtMs <= videoStreamCacheTtlMs && it.response.hasUsableStreams(requestedLanguage, now) }
                 ?.response
         }?.let { return it }
 
+        var nativeFallback: BatchScrapeResponse? = null
         // Inbuilt default: resolve MegaPlay on-device first (scraper independence), then batch_scrape.
         if (MegaPlayStreamResolver.isBuiltinSource(normalizedServer)) {
             val native = try {
                 megaPlayResolver.resolveBatch(anilistId, episodeNumber, malId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 println("[InfoService] MegaPlay native resolve error: ${e.message}")
                 null
             }
-            val nativeHasStream =
-                (native?.sub?.streams?.isNotEmpty() == true) || (native?.dub?.streams?.isNotEmpty() == true)
+            nativeFallback = native?.takeIf { it.hasUsableStreams(null, currentTimeMillis()) }
+            val nativeHasStream = native?.hasUsableStreams(requestedLanguage, currentTimeMillis()) == true
             if (native != null && nativeHasStream) {
                 println(
                     "[InfoService] anikoto-m3 native MegaPlay ok anilistId=$anilistId ep=$episodeNumber " +
                         "sub=${native.sub?.streams?.size ?: 0} dub=${native.dub?.streams?.size ?: 0}",
                 )
-                cacheVideoStream(cacheKey, native)
-                return native
+                if (native.hasUsableStreams("sub", currentTimeMillis()) && native.hasUsableStreams("dub", currentTimeMillis())) {
+                    cacheVideoStream(cacheKey, native)
+                    return native
+                }
+                // Complete a partial native result from the shared API before offering a language switch.
             }
             println(
                 "[InfoService] anikoto-m3 native miss — falling back to batch_scrape " +
@@ -287,7 +294,7 @@ class InfoService(
             )
         }
 
-        return try {
+        val scraped = try {
             kotlinx.coroutines.withTimeoutOrNull(5_500L) {
                 val response = httpClient.get(AppComponent.STREAMING_URL) {
                     parameter("action", "batch_scrape")
@@ -298,19 +305,24 @@ class InfoService(
                 }
                 response.body<BatchScrapeResponse>()
             }?.also { body ->
-                cacheVideoStream(cacheKey, body)
                 val subCount = body.sub?.streams?.size ?: 0
                 val dubCount = body.dub?.streams?.size ?: 0
                 DebugCaptureManager.log("InfoService", "batch_scrape ok anilistId=$anilistId ep=$episodeNumber server=$normalizedServer subStreams=$subCount dubStreams=$dubCount", "info")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             println("[InfoService] getVideoStream error: ${e.message}")
             DebugCaptureManager.log("InfoService", "batch_scrape error anilistId=$anilistId ep=$episodeNumber server=$normalizedServer: ${e.message}", "error")
             null
         }
+        val result = mergeStreamResponses(scraped, nativeFallback, currentTimeMillis())
+        result?.let { cacheVideoStream(cacheKey, it) }
+        return result
     }
 
     private suspend fun cacheVideoStream(cacheKey: String, body: BatchScrapeResponse) {
+        if (!body.hasUsableStreams(null, currentTimeMillis())) return
         videoStreamCacheLock.withLock {
             videoStreamCache[cacheKey] = CachedVideoStream(currentTimeMillis(), body)
             if (videoStreamCache.size > 40) {
@@ -496,6 +508,8 @@ class InfoService(
             val body = HlsPngTsStrip.flixMaskedPlaylistToPlain(rawBody) ?: rawBody
             if (!body.trimStart().startsWith("#EXTM3U", ignoreCase = true)) return emptyList()
             HlsPngTsStrip.parseHlsVariantQualities(body, masterUrl)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             println("[InfoService] fetchHlsVariantQualities error for $masterUrl: ${e.message}")
             emptyList()

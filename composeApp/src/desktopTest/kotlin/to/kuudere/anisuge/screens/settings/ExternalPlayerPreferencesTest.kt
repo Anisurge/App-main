@@ -11,7 +11,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.InternalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.DesktopComposeTestRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -36,7 +36,7 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class, InternalTestApi::class)
 class ExternalPlayerPreferencesTest {
-    @get:Rule val compose = DesktopComposeTestRule()
+    @get:Rule val compose = createComposeRule()
     private val directory = Files.createTempDirectory("external-player-settings").toFile()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val dataStore = PreferenceDataStoreFactory.createWithPath(scope = scope) {

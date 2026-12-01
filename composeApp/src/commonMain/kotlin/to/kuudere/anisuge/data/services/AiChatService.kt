@@ -18,7 +18,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.decodeURLQueryComponent
 import io.ktor.http.isSuccess
-import io.ktor.utils.io.readUTF8Line
+import io.ktor.utils.io.readLine
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
@@ -161,7 +161,7 @@ class AiChatService(
             val accumulated = linkedMapOf<Int, ToolCallAccumulator>()
             val fullText = StringBuilder()
             while (!channel.isClosedForRead) {
-                val line = channel.readUTF8Line() ?: break
+                val line = channel.readLine() ?: break
                 if (!line.startsWith("data:")) continue
                 val data = line.removePrefix("data:").trim()
                 if (data == "[DONE]") break
@@ -272,7 +272,7 @@ class AiChatService(
             put("type", JsonPrimitive("function"))
             put("function", buildJsonObject {
                 put("name", JsonPrimitive(functionName))
-                put("arguments", JsonPrimitive(arguments.toString()))
+                put("arguments", JsonPrimitive(arguments))
             })
         }
     }

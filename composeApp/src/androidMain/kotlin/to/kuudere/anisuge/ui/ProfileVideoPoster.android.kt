@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.ui
 
+import androidx.core.graphics.scale
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.util.LruCache
@@ -71,7 +72,7 @@ private object VideoPosterCache {
             val scale = 256f / maxOf(frame.width, frame.height)
             val w = (frame.width * scale).toInt().coerceAtLeast(1)
             val h = (frame.height * scale).toInt().coerceAtLeast(1)
-            Bitmap.createScaledBitmap(frame, w, h, true).also {
+            (frame).scale(w, h, true).also {
                 if (it !== frame) frame.recycle()
             }
         } else {

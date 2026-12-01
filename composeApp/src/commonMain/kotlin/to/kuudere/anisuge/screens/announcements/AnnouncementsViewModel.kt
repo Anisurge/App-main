@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 import com.r3ap3redit.anisurgex.data.models.Announcement
 import com.r3ap3redit.anisurgex.data.models.AnnouncementCreatePoll
 import com.r3ap3redit.anisurgex.data.models.AnnouncementCreatePollOption
@@ -245,7 +245,7 @@ class AnnouncementsViewModel(
         val service = watchlistService ?: return null
         val entries = runCatching { service.getWatchlist(limit = 200)?.entries.orEmpty() }
             .getOrDefault(emptyList())
-        if (service != null && entries.isEmpty()) return null
+        if (entries.isEmpty()) return null
         val matches = mutableMapOf<String, String>()
         for (entry in entries) {
             if (entry.displayFolder == "DROPPED") continue

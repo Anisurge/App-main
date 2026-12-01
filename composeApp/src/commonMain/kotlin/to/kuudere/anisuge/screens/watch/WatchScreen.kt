@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.watch
 
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import com.r3ap3redit.anisurgex.theme.AppColors
@@ -57,7 +58,7 @@ import com.r3ap3redit.anisurgex.ui.AppToastHost
 import com.r3ap3redit.anisurgex.ui.AppToastKind
 import com.r3ap3redit.anisurgex.ui.showAppToast
 import androidx.compose.ui.input.key.*
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import com.r3ap3redit.anisurgex.platform.DiscordPresenceActivity
@@ -620,7 +621,7 @@ private fun WatchLoadingChrome(
 @Composable
 fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: String = "") {
     val activeWatchLang = uiState.targetLang ?: if (uiState.defaultLang) "dub" else "sub"
-    val dubServers = uiState.visibleServers.filter { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) }
+    val dubServers = uiState.servers.filter { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) }
     val hasDubServers = dubServers.isNotEmpty()
     val activePanel = uiState.activeSidePanel ?: "episodes"
 
@@ -1708,7 +1709,7 @@ private fun MizukiDesktopInfoPanel(uiState: WatchUiState, viewModel: WatchViewMo
                     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text("Genres", color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            anime?.genres.orEmpty().forEach { genre -> MizukiInfoChip(genre) }
+                            anime.genres.orEmpty().forEach { genre -> MizukiInfoChip(genre) }
                         }
                     }
                 }
@@ -1772,7 +1773,7 @@ private fun AndroidWatchPageLayout(
     val playerKey = "$animeId-${uiState.currentEpisodeNumber}-${offlinePath ?: "online"}"
 
     val activeWatchLang = uiState.targetLang ?: if (uiState.defaultLang) "dub" else "sub"
-    val dubServers = uiState.visibleServers.filter { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) }
+    val dubServers = uiState.servers.filter { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) }
     val hasDubServers = dubServers.isNotEmpty()
     val currentServerIsMegaplay = uiState.currentServer.equals("megaplay", ignoreCase = true) ||
             uiState.currentServer.equals("megaplay-dub", ignoreCase = true)
@@ -2024,8 +2025,11 @@ private fun AndroidWatchPageLayout(
             }
             SettingsOverlay(
                 uiState = uiState,
+                currentLang = uiState.targetLang ?: if (uiState.defaultLang) "dub" else "sub",
+                showAudioLangSelector = uiState.offlinePath == null && uiState.servers.any { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) },
+                onAudioLangSelected = viewModel::switchAudioLang,
                 servers = servers,
-                onDismiss = { viewModel.toggleSettingsOverlay() },
+                onDismiss = viewModel::dismissSettingsOverlay,
                 onQualitySelected = { quality ->
                     ps?.let { viewModel.saveCurrentPosition(it.position) }
                     viewModel.setQuality(quality)
@@ -3516,8 +3520,11 @@ fun WatchVideoPlayer(
                 val servers = uiState.visibleServers
                 SettingsOverlay(
                     uiState = uiState,
+                    currentLang = uiState.targetLang ?: if (uiState.defaultLang) "dub" else "sub",
+                    showAudioLangSelector = uiState.offlinePath == null && uiState.servers.any { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) },
+                    onAudioLangSelected = viewModel::switchAudioLang,
                     servers = servers,
-                    onDismiss = { viewModel.toggleSettingsOverlay() },
+                    onDismiss = viewModel::dismissSettingsOverlay,
                     onQualitySelected = { viewModel.setQuality(it) },
                     onSubtitleSelected = { url ->
                         val selectedSub = uiState.availableSubtitles.firstOrNull { it.url == url }
@@ -3773,7 +3780,7 @@ fun WatchVideoPlayer(
                     val uriHandler = LocalUriHandler.current
                     IconButton(onClick = { uriHandler.openUri(embedUrl) }, modifier = Modifier.size(36.dp)) {
                         Icon(
-                            Icons.Default.OpenInNew,
+                            Icons.AutoMirrored.Filled.OpenInNew,
                             contentDescription = "Open in Browser",
                             tint = Color.White.copy(alpha = 0.85f),
                             modifier = Modifier.size(18.dp),
@@ -3798,7 +3805,7 @@ fun WatchVideoPlayer(
                     SettingsOverlay(
                         uiState = uiState,
                         servers = servers,
-                        onDismiss = { viewModel.toggleSettingsOverlay() },
+                        onDismiss = viewModel::dismissSettingsOverlay,
                         onQualitySelected = { viewModel.setQuality(it) },
                         onSubtitleSelected = { url ->
                             val selectedSub = uiState.availableSubtitles.firstOrNull { it.url == url }
@@ -3809,6 +3816,9 @@ fun WatchVideoPlayer(
                         onSpeedSelected = { viewModel.setSpeed(it) },
                         onCycleAudio = { },
                         audioTracks = emptyList(),
+                        currentLang = uiState.targetLang ?: if (uiState.defaultLang) "dub" else "sub",
+                        showAudioLangSelector = uiState.servers.any { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) },
+                        onAudioLangSelected = viewModel::switchAudioLang,
                         selectedAudioTrack = null,
                         onAudioTrackSelected = { },
                         subtitleTracks = emptyList(),
@@ -3891,7 +3901,7 @@ fun WatchVideoPlayer(
                     SettingsOverlay(
                         uiState = uiState,
                         servers = servers,
-                        onDismiss = { viewModel.toggleSettingsOverlay() },
+                        onDismiss = viewModel::dismissSettingsOverlay,
                         onQualitySelected = { viewModel.setQuality(it) },
                         onSubtitleSelected = { url ->
                             val selectedSub = uiState.availableSubtitles.firstOrNull { it.url == url }
@@ -3902,6 +3912,9 @@ fun WatchVideoPlayer(
                         onSpeedSelected = { viewModel.setSpeed(it) },
                         onCycleAudio = { },
                         audioTracks = emptyList(),
+                        currentLang = uiState.targetLang ?: if (uiState.defaultLang) "dub" else "sub",
+                        showAudioLangSelector = uiState.servers.any { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) },
+                        onAudioLangSelected = viewModel::switchAudioLang,
                         selectedAudioTrack = null,
                         onAudioTrackSelected = { },
                         subtitleTracks = emptyList(),
@@ -3940,7 +3953,7 @@ fun WatchVideoPlayer(
                 if (currentSource == null && !uiState.streamingData?.sources.isNullOrEmpty()) {
                     println(
                         "[WatchScreen] header lookup MISS: currentUrl not in sources " +
-                            "(n=${uiState.streamingData?.sources?.size}) — using first-source headers " +
+                            "(n=${uiState.streamingData.sources.size}) — using first-source headers " +
                             "${streamHeaders?.keys}",
                     )
                 }
@@ -3951,11 +3964,12 @@ fun WatchVideoPlayer(
                     ?.joinToString("\u0001") { "${it.key}=${it.value}" }
                     .orEmpty()
             }
-            val playbackUrl = remember(currentUrl, streamHeaderKey) {
-                if (shouldUseLocalStreamProxy(currentUrl, uiState.currentServer, streamHeaders)) {
-                    StreamProxy.proxyUrl(currentUrl, streamHeaders)
+            val playbackUrl = remember(currentUrl, streamHeaderKey, uiState.targetLang, uiState.currentServer) {
+                val selectedUrl = HlsPngTsStrip.withHlsAudioPreference(currentUrl, uiState.targetLang)
+                if (shouldUseLocalStreamProxy(selectedUrl, uiState.currentServer, streamHeaders)) {
+                    StreamProxy.proxyUrl(selectedUrl, streamHeaders)
                 } else {
-                    currentUrl
+                    selectedUrl
                 }
             }
 
@@ -4251,7 +4265,7 @@ fun WatchVideoPlayer(
                     }
                     // Don't ignore "paused" before the first frame — autoplay can report paused while stuck.
                     val neverLoaded = !playerState.hasLoadedMedia
-                    if (uiState.offlinePath != null || (playerState.isPaused && !neverLoaded && playerState.position > 0.5)) {
+                    if (playerState.isPaused && !neverLoaded && playerState.position > 0.5) {
                         stuckDurationMs = 0L
                         continue
                     }
@@ -4438,7 +4452,7 @@ fun WatchVideoPlayer(
                         lastTickAt = 0L
                         return@collect
                     }
-                    val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+                    val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
                     val delta = if (lastTickAt == 0L) 0L else (now - lastTickAt).coerceIn(0L, 1_000L)
                     lastTickAt = now
                     val intro = skipIntro
@@ -5416,7 +5430,7 @@ fun WatchVideoPlayer(
                                 null,
                                 playerState.position,
                                 playerState.duration,
-                            ) ?: intro!!.end!!.plus(0.5)
+                            ) ?: intro.end.plus(0.5)
                             playerState.lastUserSeekAtMs =
                                 Clock.System.now().toEpochMilliseconds()
                             playerState.seekTarget = target
@@ -5496,7 +5510,7 @@ fun WatchVideoPlayer(
                                 outro,
                                 playerState.position,
                                 playerState.duration,
-                            ) ?: outro!!.end!!.plus(0.5)
+                            ) ?: outro.end.plus(0.5)
                             playerState.lastUserSeekAtMs =
                                 Clock.System.now().toEpochMilliseconds()
                             playerState.seekTarget = target
@@ -5556,7 +5570,7 @@ fun WatchVideoPlayer(
                         SettingsOverlay(
                             uiState = uiState,
                             servers = servers,
-                            onDismiss = { viewModel.toggleSettingsOverlay() },
+                            onDismiss = viewModel::dismissSettingsOverlay,
                             onQualitySelected = { quality ->
                                 viewModel.saveCurrentPosition(playerState.position)
                                 viewModel.setQuality(quality)
@@ -5576,7 +5590,7 @@ fun WatchVideoPlayer(
                             selectedAudioTrack = playerState.selectedAudioTrack,
                             onAudioTrackSelected = { playerState.selectedAudioTrack = it },
                             currentLang = uiState.targetLang ?: if (uiState.defaultLang) "dub" else "sub",
-                            showAudioLangSelector = !isOffline && uiState.visibleServers.any {
+                            showAudioLangSelector = !isOffline && uiState.servers.any {
                                 com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id)
                             },
                             onAudioLangSelected = { viewModel.switchAudioLang(it) },
@@ -5648,8 +5662,11 @@ fun WatchVideoPlayer(
                 val servers = uiState.visibleServers
                 SettingsOverlay(
                     uiState = uiState,
+                    currentLang = uiState.targetLang ?: if (uiState.defaultLang) "dub" else "sub",
+                    showAudioLangSelector = uiState.offlinePath == null && uiState.servers.any { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) },
+                    onAudioLangSelected = viewModel::switchAudioLang,
                     servers = servers,
-                    onDismiss = { viewModel.toggleSettingsOverlay() },
+                    onDismiss = viewModel::dismissSettingsOverlay,
                     onQualitySelected = { viewModel.setQuality(it) },
                     onSubtitleSelected = { url ->
                         val selectedSub = uiState.availableSubtitles.firstOrNull { it.url == url }
@@ -5703,7 +5720,7 @@ internal fun shouldUseLocalStreamProxy(
     // proxy (java.net.URL cannot open content://, and mpv already reads the URI directly).
     if (isLocalPlaybackUrl(url) || apiServer.equals("offline", ignoreCase = true)) return false
     // Quality URLs backed by a filtered HLS master are virtual selectors consumed by this proxy.
-    if (url.substringAfter('#', "").startsWith("anisurge-hls-variant=")) return true
+    if (HlsPngTsStrip.hasHlsSelection(url)) return true
     val lower = url.substringBefore('#').lowercase()
     val path = lower.substringBefore('?')
     val host = lower.substringAfter("://", "").substringBefore('/')

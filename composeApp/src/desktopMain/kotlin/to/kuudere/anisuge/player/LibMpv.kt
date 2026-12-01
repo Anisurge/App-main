@@ -9,6 +9,7 @@ import java.io.File
 open class mpv_render_param : com.sun.jna.Structure() {
     @JvmField var type: Int = 0
     @JvmField var data: Pointer? = null
+    @Suppress("UNCHECKED_CAST") // JNA creates an array of the concrete Structure subclass.
     override fun toArray(size: Int): Array<mpv_render_param> {
         return super.toArray(size) as Array<mpv_render_param>
     }

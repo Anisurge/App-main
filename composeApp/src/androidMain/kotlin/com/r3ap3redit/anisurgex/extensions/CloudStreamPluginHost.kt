@@ -99,6 +99,7 @@ object CloudStreamPluginHost {
                         "addAssetPath", String::class.java
                     )
                     addPath.invoke(assets, file.absolutePath)
+                    @Suppress("DEPRECATION") // Isolated resources for legacy plugin APKs, not the app resources.
                     val res = Resources(
                         assets,
                         ctx.resources.displayMetrics,
@@ -221,8 +222,8 @@ object CloudStreamPluginHost {
                 "loadLinks",
                 String::class.java,
                 Boolean::class.java,
-                Object::class.java,  // (SubtitleFile) -> Unit
-                Object::class.java,  // (ExtractorLink) -> Unit
+                Any::class.java,  // (SubtitleFile) -> Unit
+                Any::class.java,  // (ExtractorLink) -> Unit
             )
             // Use lambda proxies — SubtitleFile & ExtractorLink are kotlin classes
             val subCallback: (Any) -> Unit = { s -> subtitles.add(s) }
@@ -288,7 +289,7 @@ object CloudStreamPluginHost {
                 // Use its withLock {} to access the inner list safely
                 val withLockMethod = allProvidersObj?.javaClass?.getMethod(
                     "withLock",
-                    kotlin.jvm.functions.Function1::class.java,
+                    kotlin.Function1::class.java,
                 )
                 val results = mutableListOf<Any?>()
                 if (withLockMethod != null) {

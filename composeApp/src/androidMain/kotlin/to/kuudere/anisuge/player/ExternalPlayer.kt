@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.player
 
+import androidx.core.net.toUri
 import android.content.ClipData
 import android.content.ComponentName
 import android.content.Intent
@@ -126,7 +127,7 @@ actual object ExternalPlayer {
     }
 
     private fun uriFor(request: ExternalPlayRequest): Uri? {
-        if (!request.isLocalFile) return Uri.parse(request.url)
+        if (!request.isLocalFile) return (request.url).toUri()
         return uriFromPath(request.url)
     }
 
@@ -134,9 +135,9 @@ actual object ExternalPlayer {
         return try {
             when {
                 path.startsWith("content://") || path.startsWith("http://") || path.startsWith("https://") ->
-                    Uri.parse(path)
+                    (path).toUri()
                 path.startsWith("file://") -> {
-                    val file = File(Uri.parse(path).path ?: return null)
+                    val file = File((path).toUri().path ?: return null)
                     FileProvider.getUriForFile(
                         androidAppContext,
                         androidAppContext.packageName + ".fileprovider",
@@ -145,7 +146,7 @@ actual object ExternalPlayer {
                 }
                 else -> {
                     val file = File(path)
-                    if (!file.exists()) return Uri.parse(path)
+                    if (!file.exists()) return (path).toUri()
                     FileProvider.getUriForFile(
                         androidAppContext,
                         androidAppContext.packageName + ".fileprovider",

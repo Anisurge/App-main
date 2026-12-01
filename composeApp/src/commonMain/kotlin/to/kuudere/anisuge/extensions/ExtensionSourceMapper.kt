@@ -60,25 +60,25 @@ internal object ExtensionSourceMapper {
 
         if (!savedTitle.isNullOrBlank()) {
             runSearch(savedTitle, savedTitle, heavy = false)
-            if (bestScore >= 0.7 && bestMatch != null) return bestMatch!! to bestScore
+            if (bestScore >= 0.7 && bestMatch != null) return bestMatch to bestScore
         }
 
         val english = searchTitles.firstOrNull().orEmpty()
         val romaji = searchTitles.getOrNull(1).orEmpty()
         if (english.isNotBlank()) {
             runSearch(english, english, heavy = false)
-            if (bestScore >= AUTO_PICK_THRESHOLD && bestMatch != null) return bestMatch!! to bestScore
+            if (bestScore >= AUTO_PICK_THRESHOLD && bestMatch != null) return bestMatch to bestScore
         }
         if (bestScore < 0.95 && romaji.isNotBlank() && normalizeLight(romaji) != normalizeLight(english)) {
             runSearch(romaji, romaji, heavy = false)
-            if (bestScore >= AUTO_PICK_THRESHOLD && bestMatch != null) return bestMatch!! to bestScore
+            if (bestScore >= AUTO_PICK_THRESHOLD && bestMatch != null) return bestMatch to bestScore
         }
         if (bestScore < 0.9) {
             for (synonym in searchTitles.drop(2)) {
                 if (bestScore >= 0.95) break
                 runSearch(synonym, synonym, heavy = false)
             }
-            if (bestScore >= AUTO_PICK_THRESHOLD && bestMatch != null) return bestMatch!! to bestScore
+            if (bestScore >= AUTO_PICK_THRESHOLD && bestMatch != null) return bestMatch to bestScore
         }
         if (bestScore < 0.7 && english.isNotBlank()) {
             runSearch(normalizeHeavy(english), english, heavy = true)
@@ -87,7 +87,7 @@ internal object ExtensionSourceMapper {
         if (bestMatch == null) return null
 
         if (bestScore >= AUTO_PICK_THRESHOLD || fallbackResults.size <= 1) {
-            return bestMatch!! to bestScore
+            return bestMatch to bestScore
         }
 
         val chosen = chooseCandidate(fallbackResults.sortedByDescending { it.second }.take(8), english)

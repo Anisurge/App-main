@@ -2,6 +2,7 @@ package com.r3ap3redit.anisurgex.screens.home
 
 import com.r3ap3redit.anisurgex.ui.OfflineState
 import com.r3ap3redit.anisurgex.theme.MizukiUi
+import com.r3ap3redit.anisurgex.ui.SnowfallOverlay
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.data.models.UserProfile
 import com.r3ap3redit.anisurgex.data.models.Announcement
@@ -604,6 +605,18 @@ fun HomeScreen(
                         )
                     }
 
+                    // Seasonal dressing: snow drifting over the brand wordmark (no-op after Dec 31)
+                    if (currentTab != AnisugTab.Settings) {
+                        SnowfallOverlay(
+                            Modifier
+                                .align(Alignment.TopStart)
+                                .windowInsetsPadding(WindowInsets.statusBars)
+                                .padding(start = 4.dp)
+                                .size(width = 260.dp, height = 56.dp),
+                            flakeCount = 28,
+                        )
+                    }
+
                     if (!showDesktopLiveChat) {
                         val useFloatingBottomBar = settingsState.floatingBottomNav
                         if (useFloatingBottomBar) {
@@ -749,6 +762,18 @@ fun HomeScreen(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
                                 .onGloballyPositioned { topBarHeightPx = it.size.height }
+                        )
+                    }
+
+                    // Seasonal dressing: snow drifting over the brand wordmark (no-op after Dec 31)
+                    if (currentTab != AnisugTab.Settings) {
+                        SnowfallOverlay(
+                            Modifier
+                                .align(Alignment.TopStart)
+                                .windowInsetsPadding(WindowInsets.statusBars)
+                                .padding(start = 4.dp)
+                                .size(width = 260.dp, height = 56.dp),
+                            flakeCount = 28,
                         )
                     }
 
@@ -1564,7 +1589,7 @@ private fun HeroCarousel(
                 ) { page ->
                     val item = displayItems[page]
                     val rank = (page % 10) + 1
-                    val formatBadge = (item.format ?: item.type ?: "TV").uppercase()
+                    val formatBadge = item.format.uppercase()
                     val audioBadge = if (item.dubbed > 0 && item.subbed > 0) "SUB • DUB" else if (item.dubbed > 0) "DUB" else "SUB"
 
                     Column {
@@ -2251,7 +2276,7 @@ private fun ExpandedHero(
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             item.malScore?.takeIf { it > 0 }?.let { MalScoreBadge(it.toDouble()) }
-                            val meta = listOfNotNull(item.year?.toString(), item.status?.takeIf { it.isNotBlank() }).joinToString("  •  ")
+                            val meta = listOfNotNull(item.year?.toString(), item.status.takeIf { it.isNotBlank() }).joinToString("  •  ")
                             if (meta.isNotBlank()) Text(meta, color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
                         }
                         Spacer(Modifier.height(14.dp))
@@ -2821,7 +2846,7 @@ private fun NetflixTop10Card(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            item.genres?.firstOrNull()?.let { genre ->
+            item.genres.firstOrNull()?.let { genre ->
                 Text(
                     text = genre,
                     color = AppColors.textMuted,
@@ -3460,7 +3485,7 @@ private fun MinimalisticHero(
 
                         val meta = listOfNotNull(
                             item.year?.toString(),
-                            item.status?.takeIf { it.isNotBlank() }
+                            item.status.takeIf { it.isNotBlank() }
                         ).joinToString("  •  ")
                         if (meta.isNotBlank()) {
                             Text(

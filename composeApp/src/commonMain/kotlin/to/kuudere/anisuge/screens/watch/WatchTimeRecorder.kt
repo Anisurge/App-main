@@ -81,7 +81,7 @@ class WatchTimeRecorder(
         val positionFresh = lastPositionChangeMillis?.let { monotonicMillis - it in 0..MAX_STALLED_POSITION_MS } == true
         val plausibleStep = before != null && positionDelta != null && elapsed != null && positionDelta >= -0.25 &&
             positionDelta <= (elapsed / 1000.0 * maxOf(observation.playbackSpeed, before.playbackSpeed) + 2.0)
-        if (continuousClock && elapsed!! > 0 && before?.canCount == true && observation.canCount && plausibleStep && positionFresh) {
+        if (continuousClock && elapsed > 0 && before?.canCount == true && observation.canCount && plausibleStep && positionFresh) {
             accumulatedSeconds += elapsed / 1000.0
             lastCountedAt = occurredAt
         } else if (accumulatedSeconds > 0.0) {

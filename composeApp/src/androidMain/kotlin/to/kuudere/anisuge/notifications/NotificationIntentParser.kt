@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.notifications
 
+import androidx.core.net.toUri
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -335,6 +336,7 @@ object NotificationIntentParser {
         return coerceExtraString(extras, key)
     }
 
+    @Suppress("DEPRECATION") // OEM extras can be String, CharSequence, or Number; typed getters lose that coercion.
     private fun coerceExtraString(extras: Bundle, key: String): String? {
         return when (val value = extras.get(key)) {
             null -> null
@@ -348,7 +350,7 @@ object NotificationIntentParser {
     private fun messageIdFromActionUrl(actionUrl: String?): String? {
         if (actionUrl.isNullOrBlank()) return null
         return runCatching {
-            val uri = Uri.parse(actionUrl)
+            val uri = (actionUrl).toUri()
             uri.getQueryParameter("messageId")
                 ?: uri.getQueryParameter("message_id")
         }.getOrNull()?.takeIf { it.isNotBlank() }
@@ -356,7 +358,7 @@ object NotificationIntentParser {
 
     private fun typeFromActionUrl(actionUrl: String?): String? {
         if (actionUrl.isNullOrBlank()) return null
-        val uri = runCatching { Uri.parse(actionUrl) }.getOrNull() ?: return null
+        val uri = runCatching { (actionUrl).toUri() }.getOrNull() ?: return null
         val scheme = uri.scheme?.lowercase() ?: return null
         if (scheme !in APP_SCHEMES) return null
         return when (uri.host?.lowercase()) {

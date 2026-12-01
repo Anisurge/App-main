@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import com.r3ap3redit.anisurgex.data.models.ScheduleAnime
 import com.r3ap3redit.anisurgex.data.services.ScheduleService
 import com.r3ap3redit.anisurgex.data.services.WatchlistService

@@ -1,8 +1,9 @@
 package com.r3ap3redit.anisurgex.data.services
 
+import kotlinx.datetime.number
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
@@ -18,8 +19,8 @@ class SyncManager(
 
     private fun currentYmd(): String {
         val d = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-        val m = d.monthNumber.toString().padStart(2, '0')
-        val day = d.dayOfMonth.toString().padStart(2, '0')
+        val m = d.month.number.toString().padStart(2, '0')
+        val day = d.day.toString().padStart(2, '0')
         return "${d.year}-$m-$day"
     }
 

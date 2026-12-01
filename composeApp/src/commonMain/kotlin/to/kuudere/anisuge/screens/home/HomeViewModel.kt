@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.home
 
+import kotlinx.datetime.number
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.*
 import com.r3ap3redit.anisurgex.data.services.*
@@ -9,7 +10,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
@@ -175,8 +176,8 @@ class HomeViewModel(
     catch (_: Exception) { null }
     private fun currentSeasonAndYear(): Pair<String, Int> {
         val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
-        val season = when (now.monthNumber) { 12, 1, 2 -> "WINTER"; 3, 4, 5 -> "SPRING"; 6, 7, 8 -> "SUMMER"; else -> "FALL" }
-        return season to if (now.monthNumber == 12) now.year + 1 else now.year
+        val season = when (now.month.number) { 12, 1, 2 -> "WINTER"; 3, 4, 5 -> "SPRING"; 6, 7, 8 -> "SUMMER"; else -> "FALL" }
+        return season to if (now.month.number == 12) now.year + 1 else now.year
     }
     companion object { private const val HIDDEN_GEM_MAX_POPULARITY = 50_000 }
 }

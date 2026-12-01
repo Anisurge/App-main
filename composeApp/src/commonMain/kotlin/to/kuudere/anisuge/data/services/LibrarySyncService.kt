@@ -4,7 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.post
 import io.ktor.client.request.parameter
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import com.r3ap3redit.anisurgex.data.models.BffLibrarySyncResponse
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 

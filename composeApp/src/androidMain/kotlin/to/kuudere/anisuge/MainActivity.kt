@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex
 
+import androidx.core.net.toUri
 import android.Manifest
 import android.app.AlertDialog
 import android.content.Intent
@@ -228,13 +229,9 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun openAppNotificationSettings() {
-        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val intent = run {
             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
                 putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-            }
-        } else {
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.parse("package:$packageName")
             }
         }
 

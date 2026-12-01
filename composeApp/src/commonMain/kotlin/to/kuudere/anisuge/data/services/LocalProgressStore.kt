@@ -72,7 +72,7 @@ object LocalProgressStore {
                     duration = duration,
                     server = server,
                     language = language,
-                    savedAtMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds(),
+                    savedAtMs = kotlin.time.Clock.System.now().toEpochMilliseconds(),
                     ownerKey = ownerKey,
                 )
             )

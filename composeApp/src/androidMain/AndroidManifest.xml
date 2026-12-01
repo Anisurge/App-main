@@ -8,6 +8,7 @@
     />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28"
@@ -45,6 +46,8 @@
         android:banner="@drawable/tv_banner"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:requestLegacyExternalStorage="true"
         android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.Material.NoActionBar"
@@ -74,14 +77,14 @@
         </provider>
 
         <service
-            android:name=".services.DownloadService"
+            android:name="com.r3ap3redit.anisurgex.services.DownloadService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="dataSync"
         />
 
         <service
-            android:name=".services.SyncService"
+            android:name="com.r3ap3redit.anisurgex.services.SyncService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="dataSync"
@@ -167,26 +170,12 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="https"
-                    android:host="www.anisurge.lol"
-                    android:pathPrefix="/anime"
-                />
-                <data
-                    android:scheme="https"
-                    android:host="anisurge.lol"
-                    android:pathPrefix="/anime"
-                />
-                <data
-                    android:scheme="https"
-                    android:host="mizuki.to"
-                    android:pathPrefix="/anime"
-                />
-                <data
-                    android:scheme="https"
-                    android:host="www.mizuki.to"
-                    android:pathPrefix="/anime"
-                />
+                <data android:scheme="https" />
+                <data android:pathPrefix="/anime" />
+                <data android:host="www.anisurge.lol" />
+                <data android:host="anisurge.lol" />
+                <data android:host="mizuki.to" />
+                <data android:host="www.mizuki.to" />
             </intent-filter>
         </activity>
         <activity

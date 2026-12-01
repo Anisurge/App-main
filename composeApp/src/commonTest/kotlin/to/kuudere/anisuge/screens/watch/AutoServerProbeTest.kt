@@ -9,25 +9,25 @@ import kotlin.test.assertNull
 
 class AutoServerProbeTest {
     @Test
-    fun homeIsCheckedBeforeFasterAlternatives() = runBlocking {
+    fun home2IsCheckedBeforeFasterAlternatives() = runBlocking {
         val checked = mutableListOf<String>()
         val selected = firstAvailableServerBase(listOf("other", "anikoto-m3", "flix"), HOME_SERVER_BASES) {
             checked.add(it)
             true
         }
-        assertEquals("flix", selected)
-        assertEquals(listOf("flix"), checked)
+        assertEquals("anikoto-m3", selected)
+        assertEquals(listOf("anikoto-m3"), checked)
     }
 
     @Test
-    fun home2IsNextWhenHomeHasNoRequestedStream() = runBlocking {
+    fun homeIsNextWhenHome2HasNoRequestedStream() = runBlocking {
         val checked = mutableListOf<String>()
         val selected = firstAvailableServerBase(listOf("other", "flix", "anikoto-m3"), HOME_SERVER_BASES) {
             checked.add(it)
-            it != "flix"
+            it != "anikoto-m3"
         }
-        assertEquals("anikoto-m3", selected)
-        assertEquals(listOf("flix", "anikoto-m3"), checked)
+        assertEquals("flix", selected)
+        assertEquals(listOf("anikoto-m3", "flix"), checked)
     }
 
     @Test
@@ -40,7 +40,7 @@ class AutoServerProbeTest {
     @Test
     fun priorityPreservesLanguageVariantsAndRemainingOrder() {
         assertEquals(
-            listOf("flix", "flix-dub", "anikoto-m3-dub", "other", "hd1"),
+            listOf("anikoto-m3-dub", "flix", "flix-dub", "other", "hd1"),
             homeFirstServerPriority(listOf("other", "anikoto-m3-dub", "flix", "hd1", "flix-dub")),
         )
         // Hidden or content-filtered providers are never reintroduced.

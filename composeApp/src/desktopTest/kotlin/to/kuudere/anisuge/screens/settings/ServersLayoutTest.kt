@@ -13,7 +13,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.InternalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.DesktopComposeTestRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -27,7 +27,7 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class, InternalTestApi::class)
 class ServersLayoutTest {
-    @get:Rule val compose = DesktopComposeTestRule()
+    @get:Rule val compose = createComposeRule()
 
     @Test fun statusBadgesStayHorizontalOnCompactAndExpandedScreens() {
         val width = mutableStateOf(360)

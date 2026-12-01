@@ -773,7 +773,7 @@ internal class MpvPlayer(
             var lastSentSubtitleSize: Int? = null
             while (isActive && ctx != null) {
                 val event = mpv.mpv_wait_event(handle, 0.05)
-                if (event != null) {
+                run { // libmpv always returns an event, including MPV_EVENT_NONE on timeout.
                     when (event.mpvEventId()) {
                         LibMpv.MPV_EVENT_END_FILE -> {
                             // Why did the file end? reason 4 = ERROR carries an mpv error code
@@ -824,6 +824,10 @@ internal class MpvPlayer(
                                             "[MpvPlayer] END_FILE failed start before metadata $endDetail " +
                                                 "(pos=$pos dur=$dur)",
                                         )
+                                        com.r3ap3redit.anisurgex.data.services.SentryReporter.captureMessage(
+                                            "player failed to start (no metadata)",
+                                            context = mapOf("detail" to endDetail, "url" to currentUrl.orEmpty()),
+                                        )
                                     }
                                     dur >= 90.0 && pos < 1.0 && state.peakPlaybackPosition < 1.0 -> {
                                         state.isBuffering = false
@@ -831,6 +835,10 @@ internal class MpvPlayer(
                                         println(
                                             "[MpvPlayer] END_FILE failed start $endDetail " +
                                                 "(pos=$pos dur=$dur)",
+                                        )
+                                        com.r3ap3redit.anisurgex.data.services.SentryReporter.captureMessage(
+                                            "player failed to start (long duration, no playback)",
+                                            context = mapOf("detail" to endDetail, "url" to currentUrl.orEmpty()),
                                         )
                                     }
                                     else -> {
@@ -961,7 +969,7 @@ internal class MpvPlayer(
                 // Handle seek
                 state.seekTarget?.let { target ->
                     withContext(Dispatchers.Main) {
-                        state.lastUserSeekAtMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+                        state.lastUserSeekAtMs = kotlin.time.Clock.System.now().toEpochMilliseconds()
                     }
                     seekTo(target)
                     withContext(Dispatchers.Main) { state.seekTarget = null }
@@ -986,7 +994,7 @@ internal class MpvPlayer(
                 }
 
                 if (state.cycleAudio) {
-                    lib?.mpv_command(handle, arrayOf("cycle", "audio", null))
+                    lib.mpv_command(handle, arrayOf("cycle", "audio", null))
                     withContext(Dispatchers.Main) { state.cycleAudio = false }
                     lastSentAudioTrack = null
                     val activeAid = mpv.mpv_get_property_string(handle, "aid")?.let { ptr ->

@@ -249,6 +249,7 @@ fun ExtensionSource.isAnisurgePack(): Boolean = engine == ExtensionEngine.ANISUR
 
 fun ExtensionSource.uninstallKey(): String = pkgName?.takeIf { it.isNotBlank() } ?: id
 
+@Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
 fun ExtensionSource.artifactExtension(): String {
     val url = downloadUrl?.substringBefore('?').orEmpty().lowercase()
     return when {
@@ -266,6 +267,7 @@ fun ExtensionSource.artifactExtension(): String {
 }
 
 /** Bridge `exts/` vs `exts_manga/` — Mangayomi scripts are always manga-side (AnymeX parity). */
+@Suppress("DEPRECATION") // Interpret legacy engine IDs without changing saved configs.
 fun ExtensionSource.installUsesAnimeDir(): Boolean = when (engine) {
     ExtensionEngine.MANGAYOMI -> artifactExtension() == "apk" && isAnime
     else -> isAnime

@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.utils
 
+import androidx.core.net.toUri
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
@@ -25,7 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
-@UnstableApi
+@androidx.annotation.OptIn(UnstableApi::class)
 internal suspend fun exportHlsPlaylistToFile(
     context: Context,
     playlistUrl: String,
@@ -98,6 +99,7 @@ internal suspend fun exportHlsPlaylistToFile(
     }
 }
 
+@androidx.annotation.OptIn(UnstableApi::class)
 internal suspend fun exportLocalMediaToFile(
     context: Context,
     inputPath: String,
@@ -352,7 +354,7 @@ internal fun resolveContentUriToFilePath(path: String): String {
             .find { tree -> path.startsWith(tree) }
             ?: return path // can't resolve without the base tree URI
 
-        val treeUri = Uri.parse(persistedUri)
+        val treeUri = (persistedUri).toUri()
         val treeDocId = DocumentsContract.getTreeDocumentId(treeUri)
         val colonIdx = treeDocId.indexOf(':')
         if (colonIdx <= 0) return path

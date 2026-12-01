@@ -13,6 +13,9 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
+import com.r3ap3redit.anisurgex.data.services.hasUsableStreams
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
@@ -76,27 +79,27 @@ class MegaPlayStreamResolver(
         val now = currentTimeMillis()
         cacheLock.withLock {
             cache[cacheKey]
-                ?.takeIf { now - it.storedAtMs <= CACHE_TTL_MS }
+                ?.takeIf { now - it.storedAtMs <= CACHE_TTL_MS && it.response.hasUsableStreams(null, now) }
                 ?.response
         }?.let { return it }
 
         return try {
             coroutineScope {
                 val subDeferred = async {
-                    resolveSlot(
+                    withTimeoutOrNull(3_000L) { resolveSlot(
                         anilistId = anilistId,
                         episode = episode,
                         lang = "sub",
                         malId = malId,
-                    )
+                    ) }
                 }
                 val dubDeferred = async {
-                    resolveSlot(
+                    withTimeoutOrNull(3_000L) { resolveSlot(
                         anilistId = anilistId,
                         episode = episode,
                         lang = "dub",
                         malId = malId,
-                    )
+                    ) }
                 }
                 val sub = subDeferred.await()
                 val dub = dubDeferred.await()
@@ -114,7 +117,9 @@ class MegaPlayStreamResolver(
                 }
                 response
             }
-        } catch (e: Exception) {
+        } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
             println("[MegaPlayStreamResolver] resolveBatch error: ${e.message}")
             null
         }
@@ -214,6 +219,8 @@ class MegaPlayStreamResolver(
         } else {
             response.bodyAsText()
         }
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         println("[MegaPlayStreamResolver] fetch error: ${e.message}")
         null

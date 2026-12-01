@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.platform.discord
 
+import androidx.core.net.toUri
 import android.app.Activity
 import android.net.Uri
 import android.util.Log
@@ -57,7 +58,7 @@ class DiscordAuth {
                 append("&code_challenge=").append(encode(challenge))
             }
             Log.i("DiscordOAuth", "Launching Discord OAuth")
-            CustomTabsIntent.Builder().build().launchUrl(activity, android.net.Uri.parse(url))
+            CustomTabsIntent.Builder().build().launchUrl(activity, (url).toUri())
             val callbackUri = withTimeout(CALLBACK_TIMEOUT_MS) { callback.await() }
             val returnedState = callbackUri.getQueryParameter("state")
             val error = callbackUri.getQueryParameter("error")

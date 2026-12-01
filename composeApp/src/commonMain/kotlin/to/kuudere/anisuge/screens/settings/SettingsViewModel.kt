@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
+import kotlinx.datetime.number
 import com.r3ap3redit.anisurgex.AppComponent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -16,7 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import com.r3ap3redit.anisurgex.data.models.Comment
@@ -3825,8 +3826,8 @@ class SettingsViewModel(
 
     private fun currentYmdForTracker(): String {
         val d = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-        val m = d.monthNumber.toString().padStart(2, '0')
-        val day = d.dayOfMonth.toString().padStart(2, '0')
+        val m = d.month.number.toString().padStart(2, '0')
+        val day = d.day.toString().padStart(2, '0')
         return "${d.year}-$m-$day"
     }
 
@@ -4334,7 +4335,7 @@ class SettingsViewModel(
             _uiState.update { it.copy(isBackupBusy = true, errorMessage = null, successMessage = null) }
             runCatching { AppComponent.backupService.exportJson() }
                 .onSuccess { content ->
-                    val stamp = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+                    val stamp = kotlin.time.Clock.System.now().toEpochMilliseconds()
                     onReady("Anisurge-backup-$stamp.anisurge-backup.json", content)
                     _uiState.update {
                         it.copy(isBackupBusy = false, successMessage = "Backup created")

@@ -5,6 +5,12 @@ import org.gradle.api.tasks.bundling.Zip
 import java.io.File
 import java.util.Properties
 
+abstract class BuildProcessServices {
+    @get:javax.inject.Inject
+    abstract val execOperations: org.gradle.process.ExecOperations
+}
+val buildProcesses = objects.newInstance<BuildProcessServices>().execOperations
+
 val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties = Properties()
 if (keystorePropertiesFile.exists()) {
@@ -32,6 +38,11 @@ val appBuildNum = project.findProperty("appBuildNumber")?.toString()?.toIntOrNul
 val crashReporterUrl = envOrProperty("CRASH_REPORTER_URL")
 val crashReporterAppName = envOrProperty("CRASH_REPORTER_APP_NAME", "Mizuki")
 val crashReporterApiKey = envOrProperty("CRASH_REPORTER_API_KEY")
+// Hardcoded default: the app is closed-source, so the DSN ships in the binary.
+// Env/gradle property still overrides (e.g. to point a test build elsewhere).
+val sentryDsn = envOrProperty("SENTRY_DSN",
+    "https://abd71d64b2a3de3321937516053c37c4@o4512331115528192.ingest.us.sentry.io/4512526417920000")
+val sentryEnvironment = envOrProperty("SENTRY_ENVIRONMENT", "production")
 val discordClientId = envOrProperty("DISCORD_CLIENT_ID")
 val discordLargeImageKey = envOrProperty("DISCORD_LARGE_IMAGE_KEY", "logo")
 val discordSmallImageKey = envOrProperty("DISCORD_SMALL_IMAGE_KEY", "play")
@@ -107,13 +118,13 @@ kotlin {
         val desktopMain by getting
 
         commonMain.dependencies {
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.materialIconsExtended)
-            implementation(compose.ui)
-            implementation(compose.components.resources)
-            implementation(compose.components.uiToolingPreview)
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.icons)
+            implementation(libs.compose.ui)
+            implementation(libs.compose.resources)
+            implementation(libs.compose.preview)
             implementation(libs.androidx.lifecycle.viewmodel)
             implementation(libs.androidx.lifecycle.runtime.compose)
             implementation(libs.navigation.compose)
@@ -140,7 +151,9 @@ kotlin {
             // Okio (path support for DataStore)
             implementation(libs.okio)
             // Lightweight HTML parsing (ASX pipelines / scrapers)
-            implementation("org.jsoup:jsoup:1.19.1")
+            implementation(libs.jsoup)
+            // Sentry error reporting (crashes + in-app errors)
+            implementation(libs.sentry.kmp)
             // NOTE: CloudStream/Aniyomi extension runtimes and their heavy transitive
             // deps (Rhino, Jackson, NewPipeExtractor, TMDB, cryptography, …) were removed
             // to cut desktop package size. Only Anisurge `.asx` packs remain.
@@ -152,16 +165,16 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.biometric)
             implementation(libs.androidx.lifecycle.process)
-            implementation("androidx.fragment:fragment:1.8.9")
+            implementation(libs.androidx.fragment)
             implementation(libs.backdrop)
             implementation(libs.kyant.shapes)
             implementation(libs.okhttp.core)
             implementation(libs.okhttp.sse)
             implementation(libs.kotlinx.coroutines.android)
-            implementation("androidx.browser:browser:1.8.0")
+            implementation(libs.androidx.browser)
             // Native libmpv for Android (has ASS support via libass)
-            implementation("dev.jdtech.mpv:libmpv:0.5.1")
-            implementation("net.java.dev.jna:jna:5.14.0@aar")
+            implementation(libs.android.mpv)
+            implementation("${libs.jna.get()}@aar")
 
             // MediaSession for earphone/headphone media button support
             implementation(libs.androidx.media3.session)
@@ -176,10 +189,10 @@ kotlin {
             implementation(libs.play.services.cast.framework)
             implementation(libs.androidx.mediarouter)
             // MediaRouteChooserDialog extends AppCompatDialog
-            implementation("androidx.appcompat:appcompat:1.7.0")
+            implementation(libs.androidx.appcompat)
 
             // SAF Document access
-            implementation("androidx.documentfile:documentfile:1.0.1")
+            implementation(libs.androidx.documentfile)
 
             // QR generation and scanning for Android TV pairing
             implementation(libs.zxing.core)
@@ -190,8 +203,8 @@ kotlin {
         desktopMain.dependencies {
             implementation(libs.apng.core)
             implementation(compose.desktop.currentOs)
-            implementation("org.jetbrains.compose.ui:ui-backhandler:${libs.versions.compose.plugin.get()}")
-            implementation("androidx.navigationevent:navigationevent:1.0.2")
+            implementation(libs.compose.backhandler)
+            implementation(libs.androidx.navigationevent)
             implementation(libs.kotlinx.coroutines.swing)
             // QR generation (2FA setup + pairing)
             implementation(libs.zxing.core)
@@ -208,7 +221,7 @@ kotlin {
             }
             // JAVE: only ship FFmpeg native for the *target* OS (jave-all-deps pulls
             // win32+win64+linux*+osx ≈ 190MB into every package).
-            implementation("ws.schild:jave-core:3.5.0")
+            implementation(libs.jave.core)
             val osName = System.getProperty("os.name").lowercase()
             val osArch = System.getProperty("os.arch").lowercase()
             val packagingWindows = gradle.startParameter.taskNames.any {
@@ -218,15 +231,15 @@ kotlin {
             }
             when {
                 packagingWindows || osName.contains("win") ->
-                    implementation("ws.schild:jave-nativebin-win64:3.5.0")
+                    implementation(libs.jave.windows)
                 osName.contains("mac") || osName.contains("darwin") -> {
                     if (osArch.contains("aarch64") || osArch.contains("arm")) {
-                        implementation("ws.schild:jave-nativebin-osxm1:3.5.0")
+                        implementation(libs.jave.macos.arm64)
                     } else {
-                        implementation("ws.schild:jave-nativebin-osx64:3.5.0")
+                        implementation(libs.jave.macos.x64)
                     }
                 }
-                else -> implementation("ws.schild:jave-nativebin-linux64:3.5.0")
+                else -> implementation(libs.jave.linux)
             }
         }
 
@@ -266,9 +279,17 @@ buildConfig {
     buildConfigField("DISCORD_CLIENT_ID", discordClientId)
     buildConfigField("DISCORD_LARGE_IMAGE_KEY", discordLargeImageKey)
     buildConfigField("DISCORD_SMALL_IMAGE_KEY", discordSmallImageKey)
+    buildConfigField("SENTRY_DSN", sentryDsn)
+    buildConfigField("SENTRY_ENVIRONMENT", sentryEnvironment)
 }
 
 android {
+    lint {
+        lintConfig = file("lint.xml")
+        abortOnError = true
+        warningsAsErrors = true
+        checkReleaseBuilds = true
+    }
     namespace = "com.r3ap3redit.anisurgex"
     base.archivesName.set("mizuki")
     compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -730,8 +751,8 @@ tasks.register("createWindowsPortableZip") {
             from(zipTree(jreZip))
             into(jreUnpacked)
             // Ensure we can re-copy/delete on subsequent builds
-            fileMode = "0644".toInt(8)
-            dirMode = "0755".toInt(8)
+            filePermissions { unix("0644") }
+            dirPermissions { unix("0755") }
         }
         // Force user write on everything (CDS .jsa comes read-only from the zip)
         jreUnpacked.walkTopDown().forEach { it.setWritable(true) }
@@ -742,8 +763,8 @@ tasks.register("createWindowsPortableZip") {
         copy {
             from(unpackedRoot)
             into(runtimeDir)
-            fileMode = "0644".toInt(8)
-            dirMode = "0755".toInt(8)
+            filePermissions { unix("0644") }
+            dirPermissions { unix("0755") }
         }
         runtimeDir.walkTopDown().forEach { it.setWritable(true) }
 
@@ -834,7 +855,7 @@ tasks.register("createWindowsPortableZip") {
         val zig = zigCandidates.firstOrNull { it.canExecute() }
         if (launcherSrc.exists() && zig != null) {
             println("[createWindowsPortableZip] building Mizuki.exe with ${zig.absolutePath}")
-            exec {
+            buildProcesses.exec {
                 commandLine(
                     zig.absolutePath, "cc",
                     "-target", "x86_64-windows-gnu",
@@ -847,7 +868,7 @@ tasks.register("createWindowsPortableZip") {
             // Zig often emits CONSOLE subsystem even with WinMain — force GUI (no cmd window).
             val pePatch = project.file("native-windows/pe_set_gui_subsystem.py")
             if (pePatch.exists() && launcherExe.exists()) {
-                exec {
+                buildProcesses.exec {
                     commandLine("python3", pePatch.absolutePath, launcherExe.absolutePath)
                 }
             }
@@ -925,7 +946,7 @@ tasks.register("createWindowsPortableZip") {
         // Prefer system zip — Ant Zip chokes on large native jars / CDS archives
         val zipBin = listOf("/usr/bin/zip", "/bin/zip").firstOrNull { File(it).canExecute() }
         if (zipBin != null) {
-            exec {
+            buildProcesses.exec {
                 workingDir = stage.parentFile
                 commandLine(zipBin, "-r", "-q", outZip.absolutePath, "Mizuki")
             }
@@ -1099,7 +1120,7 @@ fun Project.injectLinuxNativeLibs(appImageRoot: File) {
         }
         into(dest)
         // Shared objects must be readable/executable for the dynamic linker
-        fileMode = 0b111101101 // 0755
+        filePermissions { unix("0755") }
     }
     dest.walkTopDown().filter { it.isFile }.forEach { f ->
         f.setReadable(true, false)
@@ -1115,7 +1136,7 @@ fun Project.injectLinuxNativeLibs(appImageRoot: File) {
                 exclude("README.txt")
             }
             into(res)
-            fileMode = 0b111101101
+            filePermissions { unix("0755") }
         }
         res.walkTopDown().filter { it.isFile }.forEach { f ->
             f.setReadable(true, false)
@@ -1371,7 +1392,7 @@ tasks.register("prepareLinuxAppResources") {
                         "running scripts/bundle-linux-libmpv.sh (requires system libmpv) …",
                 )
                 // Script may apt-get install libmpv2 via passwordless sudo on GHA when missing.
-                val result = exec {
+                val result = buildProcesses.exec {
                     commandLine("bash", script.absolutePath, srcLinux.absolutePath)
                     isIgnoreExitValue = true
                 }
@@ -1621,7 +1642,7 @@ if (linux) {
         }
 
         doLast {
-            exec {
+            buildProcesses.exec {
                 workingDir = outDir.resolve("Mizuki")
                 commandLine("appimagetool", ".", outputFile.absolutePath)
             }

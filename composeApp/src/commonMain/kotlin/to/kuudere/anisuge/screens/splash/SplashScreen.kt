@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +48,8 @@ import anisurge.composeapp.generated.resources.Res
 import anisurge.composeapp.generated.resources.logo
 import com.r3ap3redit.anisurgex.platform.DraggableWindowArea
 import com.r3ap3redit.anisurgex.theme.AppleTheme
+import com.r3ap3redit.anisurgex.ui.SantaHat
+import com.r3ap3redit.anisurgex.ui.SnowfallOverlay
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 
@@ -143,21 +146,30 @@ fun SplashScreen(
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier.padding(horizontal = 24.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .scale(logoScale)
-                        .size(108.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(Color.White.copy(alpha = 0.06f))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
-                        .padding(18.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(Res.drawable.logo),
-                        contentDescription = "Anisurge",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit,
+                Box(modifier = Modifier.scale(logoScale).size(108.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(Color.White.copy(alpha = 0.06f))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
+                            .padding(18.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            painter = painterResource(Res.drawable.logo),
+                            contentDescription = "Anisurge",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit,
+                        )
+                    }
+                    // Seasonal dressing: Santa hat perched on the logo (no-op after Dec 31).
+                    // Drawn outside the clipped logo tile so the brim is not cut off.
+                    SantaHat(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 6.dp, y = (-10).dp)
+                            .size(width = 54.dp, height = 38.dp),
                     )
                 }
 
@@ -218,6 +230,10 @@ fun SplashScreen(
 
             // Video layer plays fullscreen over the brand visual if available
             SplashVideoBackground(onVideoFinished = { videoFinished = true })
+
+            // Seasonal dressing: snow over the launch screen (no-op after Dec 31).
+            // Sits above the video layer so it stays visible while the intro plays.
+            SnowfallOverlay(Modifier.fillMaxSize(), flakeCount = 45)
         }
     }
 }
