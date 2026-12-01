@@ -38,6 +38,10 @@ actual object ExternalPlayer {
         }
     }
 
+    actual fun playbackEnded() {
+        com.r3ap3redit.anisurgex.services.ExternalPlaybackService.stop(androidAppContext)
+    }
+
     actual fun open(request: ExternalPlayRequest): Boolean {
         val preferred = request.preferredAppId?.trim().orEmpty()
         if (!request.allowFallback && preferred.isBlank()) return false
@@ -77,7 +81,9 @@ actual object ExternalPlayer {
                 putExtra("http-header-fields", headers.entries.joinToString("\r\n") { "${it.key}: ${it.value}" })
             }
         }
-        return try {
+        // Streams through our local proxy need Mizuki to stay alive in the background.
+        val keepAlive = !request.isLocalFile && uri.host == "127.0.0.1"
+        val launched = try {
             if (preferred.isNotBlank()) {
                 applyPreferredPackage(intent, preferred)
                 contentUris.forEach { contentUri ->
@@ -93,7 +99,7 @@ actual object ExternalPlayer {
         } catch (e: Exception) {
             println("[ExternalPlayer] start failed pkg=${preferred.ifBlank { "chooser" }}: ${e.message}")
             if (request.allowFallback && preferred.isNotBlank()) {
-                return try {
+                try {
                     intent.component = null
                     intent.setPackage(null)
                     context.startActivity(chooser(intent))
@@ -102,9 +108,14 @@ actual object ExternalPlayer {
                     println("[ExternalPlayer] chooser fallback failed: ${e2.message}")
                     false
                 }
+            } else {
+                false
             }
-            false
         }
+        if (launched && keepAlive) {
+            com.r3ap3redit.anisurgex.services.ExternalPlaybackService.start(context, request.title)
+        }
+        return launched
     }
 
     /** Started from the application context, so the chooser itself needs NEW_TASK. */

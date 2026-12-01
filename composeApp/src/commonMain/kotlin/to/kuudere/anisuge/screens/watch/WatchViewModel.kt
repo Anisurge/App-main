@@ -843,6 +843,7 @@ class WatchViewModel(
     }
 
     fun resumeBuiltInPlayer() {
+        com.r3ap3redit.anisurgex.player.ExternalPlayer.playbackEnded()
         _uiState.update { it.copy(externalPlayerActive = false, externalPlayerLaunchAttempted = true) }
     }
 

@@ -24,4 +24,6 @@ expect object ExternalPlayer {
     /** Reports launch dispatch only; external media playback cannot be confirmed. */
     fun open(request: ExternalPlayRequest): Boolean
     fun supportedApps(): List<ExternalPlayerApp>
+    /** External playback is over (user is back in the built-in player): release background keep-alive. */
+    fun playbackEnded()
 }

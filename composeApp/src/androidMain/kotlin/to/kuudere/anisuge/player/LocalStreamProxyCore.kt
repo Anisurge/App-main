@@ -54,6 +54,10 @@ internal class LocalStreamProxy {
     private val segmentBuffer = HlsSegmentBuffer()
     private val pendingReleases = ConcurrentHashMap<String, ScheduledFuture<*>>()
 
+    /** elapsedRealtime of the last client request (0 = never); read by ExternalPlaybackService. */
+    @Volatile
+    var lastActivityElapsedMs: Long = 0L
+
     @Volatile
     private var serverSocket: ServerSocket? = null
 
@@ -217,6 +221,7 @@ internal class LocalStreamProxy {
     }
 
     private fun handleClient(client: java.net.Socket, rewriteHost: String, rewritePort: Int) {
+        lastActivityElapsedMs = android.os.SystemClock.elapsedRealtime()
         client.use { socket ->
             val input = BufferedInputStream(socket.getInputStream())
             val output = BufferedOutputStream(socket.getOutputStream())

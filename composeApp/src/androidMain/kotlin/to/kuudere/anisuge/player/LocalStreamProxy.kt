@@ -15,6 +15,13 @@ actual object StreamProxy {
         proxy.release(url)
     }
 
+    /** elapsedRealtime of the last request served by the proxy (0 = none yet). */
+    fun lastActivityElapsedMs(): Long = proxy.lastActivityElapsedMs
+
+    fun markActivity() {
+        proxy.lastActivityElapsedMs = android.os.SystemClock.elapsedRealtime()
+    }
+
     /** Chromecast-reachable proxy URL (phone LAN IP). Null if no Wi‑Fi IPv4. */
     fun castProxyUrl(url: String, headers: Map<String, String>?): String? {
         return proxy.castProxyUrl(url, headers)
