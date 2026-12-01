@@ -2,6 +2,7 @@ package com.r3ap3redit.anisurgex.screens.settings
 
 import kotlinx.datetime.number
 import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.ui.seasonalEffectsEnabled
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -115,6 +116,7 @@ data class SettingsUiState(
     // Dantotsu / extra UI design tweaks
     val compactCards: Boolean = false,
     val showScoreBadges: Boolean = true,
+    val seasonalEffects: Boolean = true,
     val homeDesign: String = "classic",
     val appLocale: AppLocale = AppLocale.default,
     val preferRomajiAnimeTitles: Boolean = false,
@@ -643,6 +645,12 @@ class SettingsViewModel(
         viewModelScope.launch {
             settingsStore.showScoreBadgesFlow.collect { v ->
                 _uiState.update { it.copy(showScoreBadges = v) }
+            }
+        }
+        viewModelScope.launch {
+            settingsStore.seasonalEffectsFlow.collect { v ->
+                _uiState.update { it.copy(seasonalEffects = v) }
+                seasonalEffectsEnabled = v
             }
         }
         viewModelScope.launch {
@@ -1539,6 +1547,10 @@ class SettingsViewModel(
 
     fun setFloatingBottomNav(enabled: Boolean) {
         viewModelScope.launch { settingsStore.setFloatingBottomNav(enabled) }
+    }
+
+    fun setSeasonalEffects(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setSeasonalEffects(enabled) }
     }
 
     fun setLiquidGlassBottomNav(enabled: Boolean) {

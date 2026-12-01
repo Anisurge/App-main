@@ -42,8 +42,15 @@ import kotlin.random.Random
 // Seasonal Christmas dressing (snowfall, tree, Santa hat).
 // Everything renders nothing outside the season window, so call sites need no gating.
 
+/**
+ * User preference (Settings > Appearance). Persisted by SettingsStore and pushed here by
+ * SettingsViewModel, so the overlays can read it without threading it through every call site.
+ */
+var seasonalEffectsEnabled by mutableStateOf(true)
+
 /** Active for all of December, so it expires at 00:00 on January 1st. */
 fun isChristmasSeason(): Boolean {
+    if (!seasonalEffectsEnabled) return false
     val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
     return today.month.number == 12
 }

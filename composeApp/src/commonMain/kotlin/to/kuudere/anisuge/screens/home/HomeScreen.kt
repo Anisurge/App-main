@@ -605,16 +605,9 @@ fun HomeScreen(
                         )
                     }
 
-                    // Seasonal dressing: snow drifting over the brand wordmark (no-op after Dec 31)
+                    // Seasonal dressing: snow falling across the whole home screen (no-op after Dec 31)
                     if (currentTab != AnisugTab.Settings) {
-                        SnowfallOverlay(
-                            Modifier
-                                .align(Alignment.TopStart)
-                                .windowInsetsPadding(WindowInsets.statusBars)
-                                .padding(start = 4.dp)
-                                .size(width = 260.dp, height = 56.dp),
-                            flakeCount = 28,
-                        )
+                        SnowfallOverlay(Modifier.align(Alignment.TopCenter).fillMaxSize(), flakeCount = 55)
                     }
 
                     if (!showDesktopLiveChat) {
@@ -765,16 +758,9 @@ fun HomeScreen(
                         )
                     }
 
-                    // Seasonal dressing: snow drifting over the brand wordmark (no-op after Dec 31)
+                    // Seasonal dressing: snow falling across the whole home screen (no-op after Dec 31)
                     if (currentTab != AnisugTab.Settings) {
-                        SnowfallOverlay(
-                            Modifier
-                                .align(Alignment.TopStart)
-                                .windowInsetsPadding(WindowInsets.statusBars)
-                                .padding(start = 4.dp)
-                                .size(width = 260.dp, height = 56.dp),
-                            flakeCount = 28,
-                        )
+                        SnowfallOverlay(Modifier.align(Alignment.TopCenter).fillMaxSize(), flakeCount = 55)
                     }
 
                     // Bottom Bar — measured so content knows how tall it is.

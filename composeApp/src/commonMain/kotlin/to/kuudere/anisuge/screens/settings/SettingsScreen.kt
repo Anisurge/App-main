@@ -3342,6 +3342,7 @@ private fun MobileSettingsDetail(
                         onOpenHomeLayout = onOpenHomeLayout,
                         onCompactCardsChange = viewModel::setCompactCards,
                         onShowScoreBadgesChange = viewModel::setShowScoreBadges,
+                        onSeasonalEffectsChange = viewModel::setSeasonalEffects,
                         onHomeDesignChange = viewModel::setHomeDesign,
                         showPageHeader = false,
                     )
@@ -3646,6 +3647,7 @@ private fun SettingsContent(
                 onOpenHomeLayout = onOpenHomeLayout,
                 onCompactCardsChange = viewModel::setCompactCards,
                 onShowScoreBadgesChange = viewModel::setShowScoreBadges,
+                onSeasonalEffectsChange = viewModel::setSeasonalEffects,
                 onHomeDesignChange = viewModel::setHomeDesign,
             )
 
@@ -3939,6 +3941,7 @@ private fun AppearanceTab(
     onOpenHomeLayout: () -> Unit,
     onCompactCardsChange: (Boolean) -> Unit,
     onShowScoreBadgesChange: (Boolean) -> Unit,
+    onSeasonalEffectsChange: (Boolean) -> Unit,
     onHomeDesignChange: (String) -> Unit,
     showPageHeader: Boolean = false,
 ) {
@@ -4111,6 +4114,13 @@ private fun AppearanceTab(
                     checked = uiState.showScoreBadges,
                     onCheckedChange = onShowScoreBadgesChange,
                     caption = "Show score on anime cards",
+                )
+                SettingsRowDivider()
+                SettingsToggleRow(
+                    title = "Seasonal effects",
+                    checked = uiState.seasonalEffects,
+                    onCheckedChange = onSeasonalEffectsChange,
+                    caption = "Snow and holiday decorations in December",
                 )
             }
         }

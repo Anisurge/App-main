@@ -82,6 +82,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         // Extra Dantotsu-inspired UI design toggles
         val COMPACT_CARDS_KEY = booleanPreferencesKey("compact_cards")
         val SHOW_SCORE_BADGES_KEY = booleanPreferencesKey("show_score_badges")
+        val SEASONAL_EFFECTS_KEY = booleanPreferencesKey("seasonal_effects")
         val AI_CHAT_HISTORY_KEY = stringPreferencesKey("ai_chat_history")
         val PLAYER_ENHANCEMENTS_KEY = stringPreferencesKey("player_enhancements_v1")
         val PLAYER_UTILITIES_KEY = stringPreferencesKey("player_utilities_v1")
@@ -208,6 +209,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     val homeDesignFlow: Flow<String> = prefsData.map { it[HOME_DESIGN_KEY] ?: "classic" }
     val compactCardsFlow: Flow<Boolean> = prefsData.map { it[COMPACT_CARDS_KEY] ?: false }
     val showScoreBadgesFlow: Flow<Boolean> = prefsData.map { it[SHOW_SCORE_BADGES_KEY] ?: true }
+    val seasonalEffectsFlow: Flow<Boolean> = prefsData.map { it[SEASONAL_EFFECTS_KEY] ?: true }
     val appLocaleFlow: Flow<String> = prefsData.map { it[APP_LOCALE_KEY] ?: "en" }
     val preferRomajiAnimeTitlesFlow: Flow<Boolean> = prefsData.map { it[PREFER_ROMAJI_ANIME_TITLES_KEY] ?: false }
     val showFullAnimeTitlesFlow: Flow<Boolean> = prefsData.map { it[SHOW_FULL_ANIME_TITLES_KEY] ?: false }
@@ -641,6 +643,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setShowScoreBadges(enabled: Boolean) {
         dataStore.edit { it[SHOW_SCORE_BADGES_KEY] = enabled }
+    }
+
+    suspend fun setSeasonalEffects(enabled: Boolean) {
+        dataStore.edit { it[SEASONAL_EFFECTS_KEY] = enabled }
     }
 
     suspend fun setAppLocale(localeCode: String) {
