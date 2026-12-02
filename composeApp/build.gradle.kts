@@ -27,10 +27,13 @@ fun envOrProperty(name: String, defaultValue: String = ""): String {
     val gradleKey = name.lowercase().split('_').let { parts ->
         parts.first() + parts.drop(1).joinToString("") { it.replaceFirstChar(Char::uppercaseChar) }
     }
-    return project.findProperty(gradleKey)?.toString()
-        ?: System.getenv(name)
-        ?: localEnvProperties.getProperty(name)
-        ?: defaultValue
+    // Blank values are treated as absent: CI passes -PsentryDsn="$SECRET", which is an
+    // empty string when the secret is unset and would otherwise beat the hardcoded default.
+    return listOfNotNull(
+        project.findProperty(gradleKey)?.toString(),
+        System.getenv(name),
+        localEnvProperties.getProperty(name),
+    ).firstOrNull { it.isNotBlank() } ?: defaultValue
 }
 
 val appVersionName = project.findProperty("appVersion")?.toString() ?: libs.versions.app.version.get()

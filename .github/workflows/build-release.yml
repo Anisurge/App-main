@@ -208,7 +208,6 @@ jobs:
           DISCORD_CLIENT_ID: ${{ vars.DISCORD_CLIENT_ID }}
           DISCORD_LARGE_IMAGE_KEY: ${{ vars.DISCORD_LARGE_IMAGE_KEY }}
           DISCORD_SMALL_IMAGE_KEY: ${{ vars.DISCORD_SMALL_IMAGE_KEY }}
-          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           SENTRY_ENVIRONMENT: production
         run: |
           chmod +x gradlew
@@ -218,7 +217,6 @@ jobs:
             -PcrashReporterUrl="$CRASH_REPORTER_URL" \
             -PcrashReporterAppName="$CRASH_REPORTER_APP_NAME" \
             -PcrashReporterApiKey="$CRASH_REPORTER_API_KEY" \
-            -PsentryDsn="$SENTRY_DSN" \
             -PfullAbi=true \
             -PuniversalApk=true
 
@@ -317,7 +315,6 @@ jobs:
           DISCORD_CLIENT_ID: ${{ vars.DISCORD_CLIENT_ID }}
           DISCORD_LARGE_IMAGE_KEY: ${{ vars.DISCORD_LARGE_IMAGE_KEY }}
           DISCORD_SMALL_IMAGE_KEY: ${{ vars.DISCORD_SMALL_IMAGE_KEY }}
-          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           SENTRY_ENVIRONMENT: production
         run: |
           set -euo pipefail
@@ -327,8 +324,7 @@ jobs:
           ./gradlew :composeApp:prepareLinuxAppResources \
             :composeApp:packageDeb :composeApp:packageRpm :composeApp:buildLinuxAppImage :composeApp:createPortableZip --no-daemon \
             -PappVersion="${{ needs.resolve-version.outputs.version_name }}" \
-            -PappBuildNumber="${{ needs.resolve-version.outputs.build_num }}" \
-            -PsentryDsn="$SENTRY_DSN"
+            -PappBuildNumber="${{ needs.resolve-version.outputs.build_num }}"
           # Fail the job if packages lack bundled libmpv (portable zip is easiest to inspect)
           ZIP=$(find composeApp/build/distributions -name '*linux*portable*.zip' -o -name '*.zip' | head -1)
           if [[ -z "$ZIP" ]]; then
@@ -475,15 +471,13 @@ jobs:
           DISCORD_CLIENT_ID: ${{ vars.DISCORD_CLIENT_ID }}
           DISCORD_LARGE_IMAGE_KEY: ${{ vars.DISCORD_LARGE_IMAGE_KEY }}
           DISCORD_SMALL_IMAGE_KEY: ${{ vars.DISCORD_SMALL_IMAGE_KEY }}
-          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           SENTRY_ENVIRONMENT: production
         run: |
           $gradleCommon = @(
             "--no-daemon",
             "--no-parallel",
             "-PappVersion=${{ needs.resolve-version.outputs.version_name }}",
-            "-PappBuildNumber=${{ needs.resolve-version.outputs.build_num }}",
-            "-PsentryDsn=$env:SENTRY_DSN"
+            "-PappBuildNumber=${{ needs.resolve-version.outputs.build_num }}"
           )
           # Stage mpv into app-resources (jpackage MSI/EXE) then package
           ./gradlew @gradleCommon :composeApp:prepareWindowsAppResources
@@ -619,7 +613,6 @@ jobs:
           DISCORD_CLIENT_ID: ${{ vars.DISCORD_CLIENT_ID }}
           DISCORD_LARGE_IMAGE_KEY: ${{ vars.DISCORD_LARGE_IMAGE_KEY }}
           DISCORD_SMALL_IMAGE_KEY: ${{ vars.DISCORD_SMALL_IMAGE_KEY }}
-          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           SENTRY_ENVIRONMENT: production
         run: |
           set -euo pipefail
@@ -633,7 +626,6 @@ jobs:
             --no-daemon
             -PappVersion="${{ needs.resolve-version.outputs.version_name }}"
             -PappBuildNumber="${{ needs.resolve-version.outputs.build_num }}"
-            -PsentryDsn="$SENTRY_DSN"
           )
           if [[ "${{ matrix.use_rosetta }}" == "true" ]]; then
             # Force x86_64 process so skiko/jpackage match the x64 Temurin JDK
