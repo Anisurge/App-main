@@ -26,6 +26,45 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
+/**
+ * RxFFmpeg wraps a single native FFmpeg context whose option state is process-global,
+ * so overlapping runCommand calls corrupt it and crash inside ffmpeg_parse_options.
+ * Two downloads finishing at once used to do exactly that; serialise every invocation.
+ */
+private val rxFfmpegLock = Any()
+
+/**
+ * Runs FFmpeg with its arguments validated first: native FFmpeg aborts the process on
+ * a malformed option instead of returning an error code, so nothing questionable reaches it.
+ */
+private fun runRxFfmpeg(cmd: List<String>): Int {
+    val inputCount = cmd.count { it == "-i" }
+    val safe = ArrayList<String>(cmd.size)
+    var i = 0
+    while (i < cmd.size) {
+        val arg = cmd[i]
+        if (arg.isBlank()) {
+            i++
+            continue
+        }
+        // Drop "-map N:..." together with its flag when input N does not exist,
+        // otherwise FFmpeg aborts the process instead of returning an error.
+        if (arg == "-map" && i + 1 < cmd.size) {
+            val inputIndex = cmd[i + 1].substringBefore(':').toIntOrNull()
+            if (inputIndex != null && inputIndex >= inputCount) {
+                i += 2
+                continue
+            }
+        }
+        safe += arg
+        i++
+    }
+    if (safe.size < 3) return -1
+    return synchronized(rxFfmpegLock) {
+        RxFFmpegInvoke.getInstance().runCommand(safe.toTypedArray(), null)
+    }
+}
+
 @androidx.annotation.OptIn(UnstableApi::class)
 internal suspend fun exportHlsPlaylistToFile(
     context: Context,
@@ -229,7 +268,7 @@ internal fun remuxToMkvWithRxFfmpeg(
     cmd.add(tempFile.absolutePath)
 
     return try {
-        val rc = RxFFmpegInvoke.getInstance().runCommand(cmd.toTypedArray(), null)
+        val rc = runRxFfmpeg(cmd)
         val muxOk = rc == 0 && tempFile.exists() && tempFile.length() > 1024L
         if (!muxOk) {
             println("[RxFFmpeg] remux failed rc=$rc inputBytes=${inputFile.length()} subs=${validSubs.size} tempBytes=${tempFile.length()}")
@@ -319,7 +358,7 @@ internal fun remuxRemoteHlsToMkvWithRxFfmpeg(
 
     return try {
         println("[RxFFmpeg] remote HLS remux start url=${playlistUrl.substringAfter("://").substringBefore('/')} headers=${headers?.keys?.joinToString(",").orEmpty()}")
-        val rc = RxFFmpegInvoke.getInstance().runCommand(cmd.toTypedArray(), null)
+        val rc = runRxFfmpeg(cmd)
         val muxOk = rc == 0 && tempFile.exists() && tempFile.length() > 1024L
         if (!muxOk) {
             println("[RxFFmpeg] remote HLS remux failed rc=$rc url=${playlistUrl.substringAfter("://").substringBefore('/')} tempBytes=${tempFile.length()}")

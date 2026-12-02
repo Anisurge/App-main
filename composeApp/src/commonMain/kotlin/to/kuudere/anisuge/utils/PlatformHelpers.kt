@@ -1,6 +1,10 @@
 package com.r3ap3redit.anisurgex.utils
 
+import com.r3ap3redit.anisurgex.BuildConfig
 import kotlin.time.Clock
+
+/** True when developer-only UI should be shown; always false in shipped release builds. */
+fun isDebugBuild(): Boolean = BuildConfig.IS_DEBUG_BUILD
 
 /** Cross-platform epoch millis. */
 fun currentTimeMillis(): Long = Clock.System.now().toEpochMilliseconds()

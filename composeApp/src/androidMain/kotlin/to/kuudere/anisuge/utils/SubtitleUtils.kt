@@ -130,19 +130,42 @@ object SubtitleUtils {
         }
     }
 
+    /**
+     * Text subtitle files are a few hundred KB at most. Reading without a cap let a
+     * non-subtitle URL (or a video) balloon into a 250 MB String and kill the process
+     * with OutOfMemoryError, so anything past this limit is treated as "not a subtitle".
+     */
+    private const val MAX_SUBTITLE_BYTES = 8 * 1024 * 1024
+
     private fun readSubtitleText(url: String, headers: Map<String, String>?): String? {
         return try {
             when {
-                url.startsWith("file://") -> fileFromFileUri(url).readText()
+                url.startsWith("file://") -> readBounded(fileFromFileUri(url).inputStream())
                 url.startsWith("content://") -> KmpFileSystem.source(url).buffer().use { it.readUtf8() }
-                url.startsWith("/") && java.io.File(url).isFile -> java.io.File(url).readText()
-                else -> openUrlConnection(url, headers).getInputStream().bufferedReader().readText()
+                url.startsWith("/") && java.io.File(url).isFile -> readBounded(java.io.File(url).inputStream())
+                else -> openUrlConnection(url, headers).getInputStream().use { readBounded(it) }
             }
         } catch (e: Exception) {
             println("[SubtitleUtils] read failed: ${e.message}")
             null
         }
     }
+
+    private fun readBounded(input: java.io.InputStream): String? =
+        input.use { stream ->
+            val buffer = java.io.ByteArrayOutputStream()
+            val chunk = ByteArray(16 * 1024)
+            while (true) {
+                val read = stream.read(chunk)
+                if (read < 0) break
+                if (buffer.size() + read > MAX_SUBTITLE_BYTES) {
+                    println("[SubtitleUtils] subtitle exceeds $MAX_SUBTITLE_BYTES bytes, ignoring")
+                    return@use null
+                }
+                buffer.write(chunk, 0, read)
+            }
+            buffer.toByteArray().toString(Charsets.UTF_8)
+        }
 
     /**
      * `file://` URI → File. Tolerates unencoded URIs (legacy persisted paths with

@@ -84,13 +84,19 @@ actual fun cropSquareBitmap(
 actual fun encodeJpeg(bitmap: ImageBitmap, quality: Int): ByteArray? {
     val pixels = IntArray(bitmap.width * bitmap.height)
     bitmap.readPixels(pixels)
-    val buffered = BufferedImage(
-        bitmap.width,
-        bitmap.height,
-        BufferedImage.TYPE_INT_ARGB,
-    )
-    buffered.setRGB(0, 0, bitmap.width, bitmap.height, pixels, 0, bitmap.width)
-    val rgb = toArgbBufferedImage(buffered)
+    // JPEG has no alpha channel and the JDK writer rejects ARGB rasters with
+    // "IIOException: Bogus input colorspace", so flatten onto RGB first.
+    val source = BufferedImage(bitmap.width, bitmap.height, BufferedImage.TYPE_INT_ARGB)
+    source.setRGB(0, 0, bitmap.width, bitmap.height, pixels, 0, bitmap.width)
+    val rgb = BufferedImage(bitmap.width, bitmap.height, BufferedImage.TYPE_INT_RGB)
+    val g = rgb.createGraphics()
+    try {
+        g.color = java.awt.Color.WHITE
+        g.fillRect(0, 0, bitmap.width, bitmap.height)
+        g.drawImage(source, 0, 0, null)
+    } finally {
+        g.dispose()
+    }
     return ByteArrayOutputStream().use { stream ->
         val writers = ImageIO.getImageWritersByFormatName("jpeg")
         if (!writers.hasNext()) return null

@@ -240,6 +240,7 @@ import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.screens.settings.SettingsTab
 import com.r3ap3redit.anisurgex.platform.DiscordLoginDialog
 import com.r3ap3redit.anisurgex.platform.openUrl
+import com.r3ap3redit.anisurgex.utils.isDebugBuild
 import com.r3ap3redit.anisurgex.utils.rememberDownloadDirectoryPicker
 import com.r3ap3redit.anisurgex.theme.AppThemeId
 import com.r3ap3redit.anisurgex.theme.AppUiMetrics
@@ -5609,18 +5610,20 @@ private fun PreferencesTab(
             }
         }
 
-        // Trigger Test Crash button (only for debugging)
-        Spacer(modifier = Modifier.height(24.dp))
-        Button(
-            onClick = { throw RuntimeException("Test Crash triggered by user in Settings") },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFFF4444),
-                contentColor = AppColors.text
-            ),
-            shape = RoundedCornerShape(8.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Trigger Test Crash", fontWeight = FontWeight.Bold)
+        // Debug-only: shipping this crash trigger to production let real users kill the app.
+        if (isDebugBuild()) {
+            Spacer(modifier = Modifier.height(24.dp))
+            Button(
+                onClick = { throw RuntimeException("Test Crash triggered by user in Settings") },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFF4444),
+                    contentColor = AppColors.text
+                ),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Trigger Test Crash", fontWeight = FontWeight.Bold)
+            }
         }
 
         // Save Button
@@ -7118,18 +7121,20 @@ private fun MobilePreferencesContent(
             }
         }
 
-        // Trigger Test Crash button (only for debugging)
-        Spacer(modifier = Modifier.height(24.dp))
-        Button(
-            onClick = { throw RuntimeException("Test Crash triggered by user in Mobile Settings") },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFFF4444),
-                contentColor = AppColors.text
-            ),
-            shape = RoundedCornerShape(8.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Trigger Test Crash", fontWeight = FontWeight.Bold)
+        // Debug-only: shipping this crash trigger to production let real users kill the app.
+        if (isDebugBuild()) {
+            Spacer(modifier = Modifier.height(24.dp))
+            Button(
+                onClick = { throw RuntimeException("Test Crash triggered by user in Mobile Settings") },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFF4444),
+                    contentColor = AppColors.text
+                ),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Trigger Test Crash", fontWeight = FontWeight.Bold)
+            }
         }
 
         if (uiState.hasSettingsChanges) {

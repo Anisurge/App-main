@@ -27,18 +27,35 @@ import com.r3ap3redit.anisurgex.utils.DownloadManager
  * Android 15+ also enforces a dataSync FGS time quota; [onTimeout] must [stopSelf] quickly.
  */
 class DownloadService : Service() {
-    private companion object {
+    internal companion object {
         const val NOTIFICATION_ID = 1001
         const val CHANNEL_ID = "anisurge_downloads"
         const val TIMEOUT_NOTIF_ID = 1002
         const val WAKE_LOCK_TIMEOUT_MS = 6L * 60L * 60L * 1000L
+
+        /** How long to stop asking for a foreground service after the system refused one. */
+        const val PROMOTE_BACKOFF_MS = 15L * 60L * 1000L
+
+        /**
+         * True while the service is alive and therefore already promoted. Callers use this to
+         * avoid re-arming a fresh startForegroundService() contract on every progress tick,
+         * which is what produced ForegroundServiceDidNotStartInTimeException.
+         */
+        @Volatile var running = false
+
+        /** Wall-clock cutoff below which startForegroundService() must not be called. */
+        @Volatile var blockedUntilMs = 0L
     }
 
     private var wakeLock: PowerManager.WakeLock? = null
     @Volatile private var promoted = false
 
+    /** Set when the FGS contract cannot be honoured; cleared once the system allows it again. */
+    private var promoteBlockedUntilMs = 0L
+
     override fun onCreate() {
         super.onCreate()
+        running = true
         // MUST be first: system timer starts at startForegroundService(), not onStartCommand.
         createChannelIfNeeded()
         promoteToForeground(count = 0, progress = 0f, indeterminate = true)
@@ -53,6 +70,7 @@ class DownloadService : Service() {
 
     override fun onDestroy() {
         promoted = false
+        running = false
         releaseWakeLock()
         super.onDestroy()
     }
@@ -110,6 +128,9 @@ class DownloadService : Service() {
                 promoted = true
             } catch (e: Exception) {
                 e.printStackTrace()
+                // Promotion is impossible right now (quota / restriction). Block further
+                // startForegroundService() calls so the system deadline cannot expire on us.
+                blockedUntilMs = System.currentTimeMillis() + PROMOTE_BACKOFF_MS
                 // Last resort: post normal notification and exit — only after we tried startForeground.
                 runCatching {
                     (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
@@ -169,6 +190,8 @@ class DownloadService : Service() {
                 statusMessage = "Paused — system limit, tap Resume",
             )
         }
+        // The dataSync quota is exhausted; restarting the FGS would crash on the deadline.
+        blockedUntilMs = System.currentTimeMillis() + PROMOTE_BACKOFF_MS
         postTimeoutNotification()
         stopSelfSafely()
     }

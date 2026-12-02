@@ -1350,14 +1350,18 @@ class WatchViewModel(
         val all = mutableListOf<EpisodeItem>()
         var offset = 0
         val limit = 100
+        var page = 0
         while (true) {
-            val page = infoService.getEpisodes(slug, limit = limit, offset = offset) ?: break
-            if (page.episodes.isEmpty()) break
-            all.addAll(page.episodes)
-            val total = page.total
+            val response = infoService.getEpisodes(slug, limit = limit, offset = offset) ?: break
+            if (response.episodes.isEmpty()) break
+            all.addAll(response.episodes)
+            val total = response.total
             if (total != null && all.size >= total) break
-            if (page.episodes.size < limit) break
+            if (response.episodes.size < limit) break
             offset += limit
+            // A server that ignores `offset` (or reports a wrong `total`) would otherwise
+            // loop forever and grow this list until the heap is exhausted.
+            if (++page >= MAX_EPISODE_PAGES || all.size >= MAX_EPISODES) break
         }
         return all
     }
@@ -3791,6 +3795,10 @@ class WatchViewModel(
     }
 
     companion object {
+        /** Pagination guards so a misbehaving episodes endpoint cannot exhaust the heap. */
+        private const val MAX_EPISODE_PAGES = 50
+        private const val MAX_EPISODES = 5000
+
         /** True when URL looks like HLS/DASH/MP4 the native player can open. */
         fun isDirectPlayableMediaUrl(url: String?): Boolean {
             if (url.isNullOrBlank() || !url.startsWith("http", ignoreCase = true)) return false

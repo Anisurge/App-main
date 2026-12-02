@@ -281,6 +281,8 @@ buildConfig {
     buildConfigField("DISCORD_SMALL_IMAGE_KEY", discordSmallImageKey)
     buildConfigField("SENTRY_DSN", sentryDsn)
     buildConfigField("SENTRY_ENVIRONMENT", sentryEnvironment)
+    // Gates developer-only UI (e.g. the deliberate crash trigger) out of release builds.
+    buildConfigField("IS_DEBUG_BUILD", (envOrProperty("ANISURGE_DEBUG_UI", "false")).toBoolean())
 }
 
 android {

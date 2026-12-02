@@ -440,9 +440,14 @@ actual fun updateDownloadNotification(
                 putExtra("progress", totalProgress)
             }
             try {
-                // ContextCompat uses startForegroundService on O+; DownloadService calls
-                // startForeground() in onCreate immediately to beat the system deadline.
-                ContextCompat.startForegroundService(androidAppContext, serviceIntent)
+                // Only start when the service is not already promoted: each call re-arms the
+                // system's startForeground() deadline, and a progress tick that lands after a
+                // dataSync timeout used to trip ForegroundServiceDidNotStartInTimeException.
+                val canStart = !DownloadService.running &&
+                    System.currentTimeMillis() >= DownloadService.blockedUntilMs
+                if (canStart) {
+                    ContextCompat.startForegroundService(androidAppContext, serviceIntent)
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
             }
