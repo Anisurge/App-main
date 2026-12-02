@@ -268,7 +268,7 @@ fun SantaHat(modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        rotate(degrees = -16f, pivot = Offset(w / 2f, h / 2f)) {
+        rotate(degrees = 30f, pivot = Offset(w / 2f, h / 2f)) {
             val body = Path().apply {
                 moveTo(0.02f * w, 0.64f * h)
                 quadraticBezierTo(-0.02f * w, 0.26f * h, 0.40f * w, 0.20f * h)

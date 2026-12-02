@@ -168,8 +168,8 @@ fun SplashScreen(
                     SantaHat(
                         Modifier
                             .align(Alignment.TopEnd)
-                            .offset(x = 6.dp, y = (-10).dp)
-                            .size(width = 54.dp, height = 38.dp),
+                            .offset(x = 10.dp, y = (-14).dp)
+                            .size(width = 70.dp, height = 50.dp),
                     )
                 }
 
