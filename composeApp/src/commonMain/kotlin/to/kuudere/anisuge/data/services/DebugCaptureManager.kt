@@ -133,13 +133,15 @@ object DebugCaptureManager {
         _deviceInfo.clear()
     }
 
-    fun log(tag: String, message: String, level: String = "info") {
+    fun log(tag: String, message: String, level: String = "info", sentryMessage: String? = null) {
         // Mirror error-level logs to Sentry even when no capture session is active —
         // these are the in-app failures (stream errors, player init, sync) that never
         // crash the process but leave the user on a black/broken screen. Deduped per
         // message: server probes re-fire the same error many times per episode load.
+        // sentryMessage lets a caller collapse volatile detail (episode, server) into one
+        // stable report while keeping the full text in the local capture log.
         if (level == "error") {
-            val dedupeKey = "[$tag] $message"
+            val dedupeKey = "[$tag] ${sentryMessage ?: message}"
             if (shouldReportSentryError(dedupeKey)) {
                 SentryReporter.captureMessage(dedupeKey, context = mapOf("capture_tag" to tag))
             }

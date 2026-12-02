@@ -57,6 +57,9 @@ fun isChristmasSeason(): Boolean {
 
 // ── Snowfall ─────────────────────────────────────────────────────────────────
 
+/** ~30fps step for the decorative snow, regardless of the display refresh rate. */
+private const val SNOW_FRAME_INTERVAL_NS = 33_000_000L
+
 private class Flake(
     val radius: Float,
     val fallSpeed: Float,
@@ -118,8 +121,13 @@ fun SnowfallOverlay(
 
         var last = 0L
         var elapsed = 0f
+        var lastStep = 0L
         while (isActive) {
-            withFrameNanos { now ->
+            // Decorative, so step at ~30fps: a 120Hz display would otherwise re-record the
+            // whole window every frame for the entire season.
+            val advanced = withFrameNanos { now ->
+                if (lastStep != 0L && now - lastStep < SNOW_FRAME_INTERVAL_NS) return@withFrameNanos false
+                lastStep = now
                 val dt = if (last == 0L) 0f else ((now - last) * 1e-9f).coerceIn(0f, 0.064f)
                 last = now
                 elapsed += dt
@@ -134,8 +142,9 @@ fun SnowfallOverlay(
                     }
                     flake.x = flake.baseX + sin(elapsed * flake.swaySpeed + flake.swayPhase) * flake.swayAmp
                 }
+                true
             }
-            frame++
+            if (advanced) frame++
         }
     }
 

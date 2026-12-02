@@ -313,7 +313,17 @@ class InfoService(
             throw e
         } catch (e: Exception) {
             println("[InfoService] getVideoStream error: ${e.message}")
-            DebugCaptureManager.log("InfoService", "batch_scrape error anilistId=$anilistId ep=$episodeNumber server=$normalizedServer: ${e.message}", "error")
+            val detail = e.message.orEmpty()
+            // A host that will not resolve is the user's network, and each server probe
+            // reports it again: keep one report per host instead of one per episode/server.
+            val unresolvableHost = detail.contains("Unable to resolve host") ||
+                detail.contains("No address associated with hostname")
+            DebugCaptureManager.log(
+                "InfoService",
+                "batch_scrape error anilistId=$anilistId ep=$episodeNumber server=$normalizedServer: $detail",
+                "error",
+                sentryMessage = if (unresolvableHost) "batch_scrape network error: $detail" else null,
+            )
             null
         }
         val result = mergeStreamResponses(scraped, nativeFallback, currentTimeMillis())
