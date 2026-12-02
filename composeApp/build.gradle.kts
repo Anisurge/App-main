@@ -445,9 +445,27 @@ tasks.register("checkAndroidForegroundServicePermissions") {
 
     val manifestFile = layout.projectDirectory.file("src/androidMain/AndroidManifest.xml")
     inputs.file(manifestFile)
+    // Local values only: referencing the Project or a script property inside the action
+    // makes the task unserializable for the configuration cache.
+    val manifestPath = manifestFile.asFile.absolutePath
+    val permissionNamespace = androidPermissionNamespace
+    val permissionRequiredByType = mapOf(
+        "camera" to "android.permission.FOREGROUND_SERVICE_CAMERA",
+        "connectedDevice" to "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+        "dataSync" to "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+        "health" to "android.permission.FOREGROUND_SERVICE_HEALTH",
+        "location" to "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "mediaPlayback" to "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "mediaProjection" to "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+        "microphone" to "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+        "phoneCall" to "android.permission.FOREGROUND_SERVICE_PHONE_CALL",
+        "remoteMessaging" to "android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING",
+        "specialUse" to "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        "systemExempted" to "android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED",
+    )
 
     doLast {
-        val manifest = manifestFile.asFile
+        val manifest = File(manifestPath)
         val document = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
         }.newDocumentBuilder().parse(manifest)
@@ -456,30 +474,15 @@ tasks.register("checkAndroidForegroundServicePermissions") {
         val permissionNodes = document.getElementsByTagName("uses-permission")
         for (i in 0 until permissionNodes.length) {
             val node = permissionNodes.item(i) as org.w3c.dom.Element
-            val name = node.getAttributeNS(androidPermissionNamespace, "name")
+            val name = node.getAttributeNS(permissionNamespace, "name")
             if (name.isNotBlank()) declaredPermissions += name
         }
-
-        val typePermissions = mapOf(
-            "camera" to "android.permission.FOREGROUND_SERVICE_CAMERA",
-            "connectedDevice" to "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
-            "dataSync" to "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
-            "health" to "android.permission.FOREGROUND_SERVICE_HEALTH",
-            "location" to "android.permission.FOREGROUND_SERVICE_LOCATION",
-            "mediaPlayback" to "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-            "mediaProjection" to "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
-            "microphone" to "android.permission.FOREGROUND_SERVICE_MICROPHONE",
-            "phoneCall" to "android.permission.FOREGROUND_SERVICE_PHONE_CALL",
-            "remoteMessaging" to "android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING",
-            "specialUse" to "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
-            "systemExempted" to "android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED",
-        )
 
         val requiredPermissions = mutableSetOf<String>()
         val serviceNodes = document.getElementsByTagName("service")
         for (i in 0 until serviceNodes.length) {
             val service = serviceNodes.item(i) as org.w3c.dom.Element
-            val typeValue = service.getAttributeNS(androidPermissionNamespace, "foregroundServiceType")
+            val typeValue = service.getAttributeNS(permissionNamespace, "foregroundServiceType")
             if (typeValue.isBlank() || typeValue == "none") continue
 
             requiredPermissions += "android.permission.FOREGROUND_SERVICE"
@@ -487,8 +490,8 @@ tasks.register("checkAndroidForegroundServicePermissions") {
                 .map { it.trim() }
                 .filter { it.isNotBlank() && it != "none" && it != "shortService" }
                 .forEach { type ->
-                    val permission = typePermissions[type]
-                        ?: error("Unknown foregroundServiceType '$type' in ${manifest.relativeTo(projectDir)}. Update checkAndroidForegroundServicePermissions if this is a valid new Android type.")
+                    val permission = permissionRequiredByType[type]
+                        ?: error("Unknown foregroundServiceType '$type' in $manifestPath. Update checkAndroidForegroundServicePermissions if this is a valid new Android type.")
                     requiredPermissions += permission
                 }
         }

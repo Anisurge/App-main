@@ -148,7 +148,15 @@ internal fun desktopPlayerPaths(id: String, os: String, home: String): List<Stri
     else -> emptyList()
 }
 
-private fun desktopMediaTarget(request: ExternalPlayRequest): String =
-    if (request.url.startsWith("file://")) {
-        runCatching { File(URI(request.url)).path }.getOrElse { request.url.removePrefix("file://") }
-    } else request.url
+private fun desktopMediaTarget(request: ExternalPlayRequest): String {
+    // File.toURI() on Unix yields the one-slash form `file:/tmp/a%20b`, which URI rejects as
+    // non-absolute, so normalise it to `file:///` before decoding.
+    val fileUri = request.url.takeIf { it.startsWith("file:") } ?: return request.url
+    val absoluteUri = when {
+        fileUri.startsWith("file:///") -> fileUri
+        fileUri.startsWith("file:/") -> "file://" + fileUri.removePrefix("file:")
+        else -> fileUri
+    }
+    return runCatching { File(URI(absoluteUri)).path }
+        .getOrElse { absoluteUri.removePrefix("file://") }
+}

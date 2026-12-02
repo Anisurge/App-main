@@ -88,13 +88,18 @@ object SubtitleUtils {
         prepareSubtitleFile(url, headers)?.absolutePath
 
     /**
-     * `file://` URI → File. Tolerates unencoded URIs (legacy persisted paths with
-     * spaces / non-ASCII) that `java.net.URI` would reject with URISyntaxException.
+     * `file:` URI → File. Tolerates the one-slash form `File.toURI()` emits on Unix (URI
+     * rejects it as non-absolute) and unencoded URIs from legacy persisted paths.
      */
     private fun fileFromFileUri(url: String): java.io.File {
+        val absoluteUri = when {
+            url.startsWith("file:///") -> url
+            url.startsWith("file:/") -> "file://" + url.removePrefix("file:")
+            else -> url
+        }
         val rest = url.removePrefix("file://")
         return try {
-            java.io.File(java.net.URI(url))
+            java.io.File(java.net.URI(absoluteUri))
         } catch (_: Exception) {
             java.io.File(percentDecode(rest))
         }
