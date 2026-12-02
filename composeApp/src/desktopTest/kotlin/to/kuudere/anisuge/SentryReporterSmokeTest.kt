@@ -7,6 +7,12 @@ import kotlin.test.assertTrue
 class SentryReporterSmokeTest {
     @Test
     fun initCapturesAndFlushes() {
+        // Live-network smoke test. The DSN is hardcoded, so without this gate every test
+        // run would post an event into the production project. Opt in explicitly.
+        if (System.getenv("SENTRY_SMOKE_TEST") != "1") {
+            println("Sentry smoke test skipped — set SENTRY_SMOKE_TEST=1 to run")
+            return
+        }
         SentryReporter.init()
         if (!SentryReporter.enabled) {
             println("Sentry disabled (no DSN) — nothing to verify")
