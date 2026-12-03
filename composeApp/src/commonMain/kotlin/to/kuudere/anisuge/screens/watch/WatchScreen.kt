@@ -4833,7 +4833,9 @@ fun WatchVideoPlayer(
                     }
                 }
                 return CastMediaRequest(
-                    url = streamUrl,
+                    // Same local sub/dub audio selector the in-app player uses (fragment only,
+                    // never sent upstream) so the receiver gets the chosen audio rendition.
+                    url = HlsPngTsStrip.withHlsAudioPreference(streamUrl, uiState.targetLang),
                     headers = streamHeaders,
                     title = castTitle,
                     subtitle = "Episode ${uiState.currentEpisodeNumber}",
