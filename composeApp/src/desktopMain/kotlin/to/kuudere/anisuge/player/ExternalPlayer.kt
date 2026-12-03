@@ -151,6 +151,7 @@ internal fun desktopPlayerPaths(id: String, os: String, home: String): List<Stri
 }
 
 private fun desktopMediaTarget(request: ExternalPlayRequest): String =
-    if (request.url.startsWith("file://")) {
-        runCatching { File(URI(request.url)).path }.getOrElse { request.url.removePrefix("file://") }
+    // java.io.File.toURI() produces "file:/path" (single slash), not only "file:///path".
+    if (request.url.startsWith("file:", ignoreCase = true)) {
+        runCatching { File(URI(request.url)).path }.getOrElse { request.url.removePrefix("file://").removePrefix("file:") }
     } else request.url
