@@ -4813,6 +4813,71 @@ fun WatchVideoPlayer(
             val castManager = rememberCastManager()
             val castSession = castManager.state()
 
+            // The cast controller is re-created with the player UI (e.g. on every episode change)
+            // and briefly reports "not connected" until it re-binds the running session, so the
+            // effect below reads the latest state after its delay instead of a stale snapshot.
+            val latestCastSession by rememberUpdatedState(castSession)
+            val latestCastManager by rememberUpdatedState(castManager)
+
+
+            fun buildCastRequest(streamUrl: String, startSec: Double): CastMediaRequest {
+                val castTitle = title.ifBlank { uiState.offlineTitle ?: "Anime" }
+                val subs = playerState.allSubUrls.orEmpty().ifEmpty {
+                    uiState.availableSubtitles.mapNotNull { sub ->
+                        val u = sub.url?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                        Triple(
+                            u,
+                            sub.title ?: sub.resolvedLang ?: "Subtitle",
+                            u == uiState.currentSubtitleUrl || sub.is_default == true,
+                        )
+                    }
+                }
+                return CastMediaRequest(
+                    url = streamUrl,
+                    headers = streamHeaders,
+                    title = castTitle,
+                    subtitle = "Episode ${uiState.currentEpisodeNumber}",
+                    startPositionSec = startSec.coerceAtLeast(0.0),
+                    subtitles = subs,
+                    imageUrl = uiState.episodeData?.anime?.imageUrl
+                        ?: uiState.episodeData?.anime?.bannerUrl,
+                )
+            }
+
+            fun castNow(streamUrl: String, startSec: Double) {
+                viewModel.castedUrl = streamUrl
+                viewModel.castedEpisode = uiState.currentEpisodeNumber
+                latestCastManager.castMedia(buildCastRequest(streamUrl, startSec))
+            }
+
+            // Next episode / episode picker / quality or server switch while casting:
+            // load the new source on the receiver instead of continuing the old one.
+            LaunchedEffect(currentUrl, castSession.isConnected) {
+                val url = currentUrl
+                val casted = viewModel.castedUrl
+                if (!castSession.isConnected || casted == null || url.isNullOrBlank() || url == casted) {
+                    return@LaunchedEffect
+                }
+                val sameEpisode = viewModel.castedEpisode == uiState.currentEpisodeNumber
+                val start = if (sameEpisode) castSession.positionSec else 0.0
+                // Give the new source a moment to deliver its subtitle list.
+                delay(1500)
+                if (!latestCastSession.isConnected) return@LaunchedEffect
+                println("[WatchCast] follow ${if (sameEpisode) "source change" else "episode ${uiState.currentEpisodeNumber}"} start=$start")
+                castNow(url, start)
+            }
+
+            // Receiver reached the end of the episode: same auto-next rules as local playback.
+            LaunchedEffect(castSession.isFinished) {
+                if (!castSession.isFinished) return@LaunchedEffect
+                // The TV finished an older episode while the phone already moved on: the follow
+                // effect re-casts the current one, so do not advance a second time.
+                if (viewModel.castedEpisode != uiState.currentEpisodeNumber) return@LaunchedEffect
+                val dur = castSession.durationSec.takeIf { it > 0 } ?: playerState.duration
+                if (dur <= 0.0) return@LaunchedEffect
+                viewModel.tryAutoAdvanceToNextEpisode(dur, dur, dur, playerState.lastUserSeekAtMs, fromPlayerEof = true)
+            }
+
             LaunchedEffect(uiState.playbackGeneration, uiState.externalPlayerSettings, currentUrl, castSession.isCasting) {
                 if (castSession.isCasting) viewModel.resumeBuiltInPlayer()
                 else viewModel.tryDefaultExternalPlayer()
@@ -5306,32 +5371,7 @@ fun WatchVideoPlayer(
                                 if (streamUrl.isNullOrBlank()) {
                                     playerState.indicatorText = "Nothing to cast"
                                 } else {
-                                    val epLabel = "Episode ${uiState.currentEpisodeNumber}"
-                                    val castTitle = title.ifBlank {
-                                        uiState.offlineTitle ?: "Anime"
-                                    }
-                                    val subs = playerState.allSubUrls.orEmpty().ifEmpty {
-                                        uiState.availableSubtitles.mapNotNull { sub ->
-                                            val u = sub.url?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                                            Triple(
-                                                u,
-                                                sub.title ?: sub.resolvedLang ?: "Subtitle",
-                                                u == uiState.currentSubtitleUrl || sub.is_default == true,
-                                            )
-                                        }
-                                    }
-                                    castManager.castMedia(
-                                        CastMediaRequest(
-                                            url = streamUrl,
-                                            headers = streamHeaders,
-                                            title = castTitle,
-                                            subtitle = epLabel,
-                                            startPositionSec = playerState.position.coerceAtLeast(0.0),
-                                            subtitles = subs,
-                                            imageUrl = uiState.episodeData?.anime?.imageUrl
-                                                ?: uiState.episodeData?.anime?.bannerUrl,
-                                        )
-                                    )
+                                    castNow(streamUrl, playerState.position)
                                 }
                             }
                         }

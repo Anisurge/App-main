@@ -45,6 +45,8 @@ data class CastSessionState(
     val durationSec: Double = 0.0,
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
+    /** Receiver played the media to its natural end (idle reason FINISHED); media stays loaded. */
+    val isFinished: Boolean = false,
     val error: String? = null,
 )
 

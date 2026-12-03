@@ -3120,6 +3120,13 @@ class WatchViewModel(
     }
 
     /**
+     * Source / episode currently loaded on the Cast receiver. Lives here (not in the player
+     * composable) because the player UI is rebuilt on every episode change.
+     */
+    var castedUrl: String? = null
+    var castedEpisode: Int? = null
+
+    /**
      * Auto-next / natural EOF only — ignores mpv end-of-file from failed streams (Suzu token expiry, etc.).
      *
      * @param fromPlayerEof true when the player already confirmed natural end-of-file (onFinished).

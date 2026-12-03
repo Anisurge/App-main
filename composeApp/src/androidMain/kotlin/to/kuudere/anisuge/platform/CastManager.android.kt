@@ -264,9 +264,14 @@ private class AndroidCastController(private val appContext: Context) {
         val pos = (client.approximateStreamPosition / 1000.0).coerceAtLeast(0.0)
         val durMs = client.streamDuration
         val dur = if (durMs < 0) sessionState.durationSec else (durMs / 1000.0).coerceAtLeast(0.0)
+        // Natural end: keep the session in "casting" so the phone does not resume locally;
+        // the watch screen advances to the next episode and re-casts.
+        val finished = playerState == MediaStatus.PLAYER_STATE_IDLE &&
+                status?.idleReason == MediaStatus.IDLE_REASON_FINISHED
         sessionState = sessionState.copy(
             isConnected = true,
-            isCasting = hasMedia && playerState != MediaStatus.PLAYER_STATE_IDLE,
+            isCasting = hasMedia && (playerState != MediaStatus.PLAYER_STATE_IDLE || finished),
+            isFinished = finished,
             isPlaying = isPlaying,
             isBuffering = isBuffering,
             positionSec = pos,
