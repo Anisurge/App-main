@@ -1425,7 +1425,7 @@ class WatchViewModel(
         }
         // Scrape source: flix-if reuses the same batch_scrape `source=flix` payload, but the
         // *player* path must stay separate — flix = m3u8/MPV, flix-if = iframe only.
-        val apiSource = if (baseSource.equals("flix-if", ignoreCase = true)) "flix" else baseSource
+        var apiSource = if (baseSource.equals("flix-if", ignoreCase = true)) "flix" else baseSource
         val meta = serverRepository.getServerById(serverName)
             ?: serverRepository.getServerById(baseSource)
             ?: serverRepository.getServerById(apiSource)
@@ -1448,7 +1448,37 @@ class WatchViewModel(
         val isUserPinned = userPinnedStreamServer.equals(serverName, ignoreCase = true) ||
             userPinnedStreamServer.equals(apiSource, ignoreCase = true)
 
-        val useWebViewPath = !isNativeFlix && (
+        // Megaplay: resolve the stream natively (same MegaPlay backend as `anikoto-m3`) so it plays
+        // in the in-app player with captions, settings and Chromecast. The embed stays as fallback.
+        val nativeMegaplay = isMegaplay && run {
+            val lang = if (isDub) "dub" else "sub"
+            val probe = try {
+                withTimeoutOrNull(8_000L) {
+                    infoService.getVideoStream(
+                        anilistId,
+                        episodeNum,
+                        com.r3ap3redit.anisurgex.data.services.builtin.MegaPlayStreamResolver.SOURCE_ID,
+                        currState.episodeData?.malId,
+                        lang,
+                    )
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                println("[WatchVM] megaplay native probe error: ${e.message}")
+                null
+            }
+            val slot = if (isDub) probe?.dub else probe?.sub
+            val ok = slot?.streams.orEmpty().any { isDirectPlayableMediaUrl(it.url) }
+            println("[WatchVM] megaplay native=${ok} lang=$lang anilist=$anilistId ep=$episodeNum")
+            ok
+        }
+        if (nativeMegaplay) {
+            apiSource = com.r3ap3redit.anisurgex.data.services.builtin.MegaPlayStreamResolver.SOURCE_ID
+        }
+        if (!coroutineContext.isActive || !isCurrentStream(generation)) return
+
+        val useWebViewPath = !isNativeFlix && !nativeMegaplay && (
             isMegaplay ||
                 isFlixIframe ||
                 meta?.playerType == com.r3ap3redit.anisurgex.data.models.PlayerType.WEBVIEW
