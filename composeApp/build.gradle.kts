@@ -101,6 +101,7 @@ plugins {
     alias(libs.plugins.kmpAppIconGenerator)
     alias(libs.plugins.buildConfig)
     alias(libs.plugins.googleServices)
+    alias(libs.plugins.baselineprofile)
 }
 
 kotlin {
@@ -166,6 +167,8 @@ kotlin {
             implementation(libs.apng.core)
             implementation(libs.coil.gif)
             implementation(libs.androidx.activity.compose)
+            // Installs the shipped baseline profile on devices that do not dexopt it at install.
+            implementation(libs.profileinstaller)
             implementation(libs.androidx.biometric)
             implementation(libs.androidx.lifecycle.process)
             implementation(libs.androidx.fragment)
@@ -435,6 +438,18 @@ android {
             output.outputFileName = output.outputFileName.replace("composeApp-", "mizuki-")
         }
     }
+}
+
+// Phone startup profile only. Generation is manual (`generatePhoneReleaseBaselineProfile`);
+// a normal release build consumes the already generated file.
+baselineProfile {
+    warnings {
+        disabledVariants = false
+    }
+}
+
+dependencies {
+    baselineProfile(project(":baselineprofile"))
 }
 
 val androidPermissionNamespace = "http://schemas.android.com/apk/res/android"

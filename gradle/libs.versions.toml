@@ -39,6 +39,8 @@ google-services = "4.4.2"
 backdrop = "1.0.6"
 kyant-shapes = "1.2.0"
 sentry-kmp = "0.30.0"
+baselineprofile = "1.4.1"
+profileinstaller = "1.4.1"
 
 [libraries]
 jsoup = { module = "org.jsoup:jsoup", version = "1.19.1" }
@@ -128,6 +130,10 @@ firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "fir
 firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 # Sentry (errors + breadcrumbs, Android + JVM)
 sentry-kmp = { module = "io.sentry:sentry-kotlin-multiplatform", version.ref = "sentry-kmp" }
+profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
+benchmark-macro = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "baselineprofile" }
+androidx-junit = { module = "androidx.test.ext:junit", version = "1.2.1" }
+androidx-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version = "2.3.0" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }
@@ -139,3 +145,6 @@ kotlinSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", versio
 kmpAppIconGenerator = { id = "io.github.qamarelsafadi.kmp.app.icon.generator", version = "1.2.6" }
 buildConfig = { id = "com.github.gmazzo.buildconfig", version = "5.5.1" }
 googleServices = { id = "com.google.gms.google-services", version.ref = "google-services" }
+androidTest = { id = "com.android.test", version.ref = "agp" }
+kotlinAndroid = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+baselineprofile = { id = "androidx.baselineprofile", version.ref = "baselineprofile" }
