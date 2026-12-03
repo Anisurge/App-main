@@ -17,6 +17,8 @@ actual object ExternalPlayer {
         }
     }
 
+    actual fun playbackEnded() {}
+
     actual fun open(request: ExternalPlayRequest): Boolean {
         for (id in desktopPlayerCandidates(request)) {
             val executable = resolveExecutable(id) ?: continue

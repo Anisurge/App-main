@@ -264,9 +264,14 @@ private class AndroidCastController(private val appContext: Context) {
         val pos = (client.approximateStreamPosition / 1000.0).coerceAtLeast(0.0)
         val durMs = client.streamDuration
         val dur = if (durMs < 0) sessionState.durationSec else (durMs / 1000.0).coerceAtLeast(0.0)
+        // Natural end: keep the session in "casting" so the phone does not resume locally;
+        // the watch screen advances to the next episode and re-casts.
+        val finished = playerState == MediaStatus.PLAYER_STATE_IDLE &&
+                status?.idleReason == MediaStatus.IDLE_REASON_FINISHED
         sessionState = sessionState.copy(
             isConnected = true,
-            isCasting = hasMedia && playerState != MediaStatus.PLAYER_STATE_IDLE,
+            isCasting = hasMedia && (playerState != MediaStatus.PLAYER_STATE_IDLE || finished),
+            isFinished = finished,
             isPlaying = isPlaying,
             isBuffering = isBuffering,
             positionSec = pos,
@@ -311,7 +316,9 @@ private class AndroidCastController(private val appContext: Context) {
                 }
                 castLog("videoUrl=$videoUrl")
 
-                val preparedSubs = prepareCastSubtitles(request.subtitles, request.headers)
+                val subShiftMs = (request.subtitleDelaySec * 1000).toInt()
+                if (subShiftMs != 0) castLog("subtitle delay ${request.subtitleDelaySec}s")
+                val preparedSubs = prepareCastSubtitles(request.subtitles, request.headers, subShiftMs)
                 castLog("prepared ${preparedSubs.size}/${request.subtitles.size} subtitle track(s)")
 
                 val isHls = guessContentType(videoUrl, request.url).contains("mpegURL", ignoreCase = true) ||
@@ -503,6 +510,7 @@ private class AndroidCastController(private val appContext: Context) {
     private fun prepareCastSubtitles(
         subs: List<Triple<String, String, Boolean>>,
         headers: Map<String, String>?,
+        shiftMs: Int = 0,
     ): List<PreparedCastSub> {
         if (subs.isEmpty()) {
             castLog("No subtitle tracks passed to cast")
@@ -520,6 +528,7 @@ private class AndroidCastController(private val appContext: Context) {
                     castLog("SKIP convert failed: $label")
                     continue
                 }
+                if (shiftMs != 0) shiftVttFile(localVtt, shiftMs)
                 val vttLan = StreamProxy.castProxyUrl(localVtt, emptyMap())
                 if (vttLan.isNullOrBlank() ||
                     vttLan.contains("127.0.0.1") ||
@@ -562,6 +571,25 @@ private class AndroidCastController(private val appContext: Context) {
      * SUBTITLES into each variant instead of nesting master→master (that breaks Cast).
      * If it is a media playlist, we wrap it as a single variant.
      */
+    private val vttCueTime = Regex("(?:(\\d{1,2}):)?(\\d{2}):(\\d{2})[.,](\\d{3})")
+
+    /** Subtitle delay (mpv sub-delay semantics): shift every cue of the prepared WebVTT file. */
+    private fun shiftVttFile(path: String, ms: Int) {
+        runCatching {
+            val f = File(path)
+            val shifted = f.readText().lineSequence().joinToString("\n") { line ->
+                if (!line.contains("-->")) line
+                else vttCueTime.replace(line) { m ->
+                    val h = m.groupValues[1].toLongOrNull() ?: 0L
+                    val t = ((h * 3600 + m.groupValues[2].toLong() * 60 + m.groupValues[3].toLong()) * 1000 +
+                        m.groupValues[4].toLong() + ms).coerceAtLeast(0L)
+                    "%02d:%02d:%02d.%03d".format(t / 3_600_000, t / 60_000 % 60, t / 1000 % 60, t % 1000)
+                }
+            }
+            f.writeText(shifted)
+        }.onFailure { castLog("vtt shift failed: ${it.message}") }
+    }
+
     private fun muxHlsMasterWithSubtitles(
         videoPlaylistUrl: String,
         subs: List<PreparedCastSub>,

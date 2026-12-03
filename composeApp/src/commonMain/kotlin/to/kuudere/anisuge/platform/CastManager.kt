@@ -35,6 +35,8 @@ data class CastMediaRequest(
     /** (url, language label, isDefault) — WebVTT/SRT preferred. */
     val subtitles: List<Triple<String, String, Boolean>> = emptyList(),
     val imageUrl: String? = null,
+    /** Same meaning as mpv sub-delay: positive = later. Applied to the WebVTT sent to the receiver. */
+    val subtitleDelaySec: Double = 0.0,
 )
 
 data class CastSessionState(
@@ -45,6 +47,8 @@ data class CastSessionState(
     val durationSec: Double = 0.0,
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
+    /** Receiver played the media to its natural end (idle reason FINISHED); media stays loaded. */
+    val isFinished: Boolean = false,
     val error: String? = null,
 )
 
