@@ -1088,8 +1088,15 @@ internal class LocalStreamProxy {
             writeStatus(output, 502, "Bad Gateway")
             return
         }
-        val audio = audioUrls.mapNotNull { url -> fetchSegmentBytes(session, url)?.let(::plainTs) }
-            .fold(ByteArray(0)) { acc, b -> acc + b }
+        val audioParts = audioUrls.map { url -> fetchSegmentBytes(session, url)?.let(::plainTs) }
+        if (audioParts.any { it == null }) {
+            // A video-only segment would make the receiver drop the whole stream; let it retry.
+            println("[LocalStreamProxy] mux: audio segment unavailable -> 503")
+            writeHeaders(output, 503, "Service Unavailable", "text/plain", 0, listOf("Retry-After" to "1"))
+            output.flush()
+            return
+        }
+        val audio = audioParts.filterNotNull().fold(ByteArray(0)) { acc, b -> acc + b }
         val muxed = if (audio.isNotEmpty()) TsMux.mux(video, audio) else video
         session.segmentFetched(videoUrl)
         writeHeaders(output, 200, "OK", "video/mp2t", muxed.size.toLong())
@@ -1109,24 +1116,33 @@ internal class LocalStreamProxy {
         return b
     }
 
+    /** GET with session headers; retries rate limits (429) / server errors with a short backoff. */
     private fun fetchSegmentBytes(session: Session, url: String): ByteArray? {
-        val c = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            instanceFollowRedirects = true
-            applySessionHeaders(session)
+        val backoffMs = longArrayOf(0L, 700L, 1_500L)
+        for ((attempt, wait) in backoffMs.withIndex()) {
+            if (wait > 0) Thread.sleep(wait)
+            val c = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                instanceFollowRedirects = true
+                applySessionHeaders(session)
+            }
+            try {
+                val code = c.responseCode
+                if (code in 200..299) {
+                    return c.inputStream.use {
+                        readBytesCapped(it, com.r3ap3redit.anisurgex.utils.CappedByteRead.MAX_PROXY_SEGMENT_BYTES)
+                    }.takeIf { it.isNotEmpty() }
+                }
+                println("[LocalStreamProxy] mux fetch status=$code try=${attempt + 1} ${url.substringBefore('?').takeLast(60)}")
+                if (code != 429 && code < 500) return null
+            } catch (e: Exception) {
+                println("[LocalStreamProxy] mux fetch failed try=${attempt + 1} ${url.substringBefore('?').takeLast(60)}: ${e.message}")
+            } finally {
+                c.disconnect()
+            }
         }
-        return try {
-            if (c.responseCode !in 200..299) return null
-            c.inputStream.use {
-                readBytesCapped(it, com.r3ap3redit.anisurgex.utils.CappedByteRead.MAX_PROXY_SEGMENT_BYTES)
-            }.takeIf { it.isNotEmpty() }
-        } catch (e: Exception) {
-            println("[LocalStreamProxy] mux fetch failed ${url.substringBefore('?').takeLast(60)}: ${e.message}")
-            null
-        } finally {
-            c.disconnect()
-        }
+        return null
     }
 
     private fun fetchPlaylistText(session: Session, url: String): String? {
