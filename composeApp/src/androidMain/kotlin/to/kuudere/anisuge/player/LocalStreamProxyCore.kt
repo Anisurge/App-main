@@ -29,6 +29,12 @@ internal class LocalStreamProxy {
         const val DEFAULT_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
         const val RELEASE_GRACE_SECONDS = 60L
+
+        /** Internal targets for Cast clients: demuxed HLS audio merged into the video segments. */
+        const val MUX_PLAYLIST = "anisurge-mux-pl:"
+        const val MUX_SEGMENT = "anisurge-mux-seg:"
+        const val MUX_SEP = "\u0001"
+        const val MUX_AUDIO_SEP = "\u0002"
     }
 
     private class Session(
@@ -224,7 +230,9 @@ internal class LocalStreamProxy {
         lastActivityElapsedMs = android.os.SystemClock.elapsedRealtime()
         client.use { socket ->
             val input = BufferedInputStream(socket.getInputStream())
-            val output = BufferedOutputStream(socket.getOutputStream())
+            // LAN clients are Cast receivers: patch H.264 level / CODECS for older Chromecasts.
+            val rawOut = if (rewriteHost != "127.0.0.1") CastCompatOutputStream(socket.getOutputStream()) else socket.getOutputStream()
+            val output = BufferedOutputStream(rawOut)
             val requestLine = readLine(input) ?: return
             val parts = requestLine.split(' ')
             val method = parts.getOrNull(0).orEmpty()
@@ -320,6 +328,15 @@ internal class LocalStreamProxy {
         rewriteHost: String = "127.0.0.1",
         rewritePort: Int = serverPort,
     ) {
+        if (targetUrl.startsWith(MUX_PLAYLIST)) {
+            serveMuxedPlaylist(output, targetUrl.removePrefix(MUX_PLAYLIST), sessionId, session, rewriteHost, rewritePort)
+            return
+        }
+        if (targetUrl.startsWith(MUX_SEGMENT)) {
+            serveMuxedSegment(output, targetUrl.removePrefix(MUX_SEGMENT), session)
+            return
+        }
+
         // Local files (offline downloads) — serve from disk for Chromecast LAN clients.
         if (serveLocalFileIfApplicable(output, targetUrl, range)) return
 
@@ -875,6 +892,12 @@ internal class LocalStreamProxy {
         val playlistBody = selection?.first ?: body
         val playlistBaseUrl = selection?.second ?: baseUrl.substringBefore('#')
 
+        // Cast receivers (LAN clients) cannot play HLS with separate MPEG-TS audio renditions:
+        // serve a master whose variants point at muxed (video + audio) playlists instead.
+        if (rewriteHost != "127.0.0.1") {
+            castMuxedMaster(playlistBody, playlistBaseUrl, sessionId, rewriteHost, rewritePort)?.let { return it }
+        }
+
         // Zen/flix encrypted playlists (fetch9.flixcloud.cc): segments must stay on their image
         // extension so the CDN returns the AES ciphertext the declared EXT-X-KEY expects; its
         // .ts twin is plain MPEG-TS and decrypting it yields garbage.
@@ -929,6 +952,194 @@ internal class LocalStreamProxy {
         return if (HlsPngTsStrip.isMewstreamHlsHost(playlistBaseUrl) &&
             !rewritten.lines().any { it.trim().equals("#EXT-X-ENDLIST", ignoreCase = true) }
         ) rewritten.trimEnd() + "\n#EXT-X-ENDLIST\n" else rewritten
+    }
+
+    // ------------------------------------------------------------------ Cast: demuxed audio -> muxed TS
+
+    private data class MuxSeg(val url: String, val start: Double, val duration: Double)
+
+    private fun hlsAttr(line: String, key: String): String? =
+        Regex("$key=\"([^\"]*)\"").find(line)?.groupValues?.get(1)
+
+    /** TS media playlist we can mux: not encrypted, no fMP4 / byte ranges / packed audio. */
+    private fun isMuxableTsPlaylist(text: String): Boolean {
+        val lines = text.lines().map { it.trim() }
+        if (lines.none { it.startsWith("#EXTINF:") }) return false
+        if (lines.any { it.startsWith("#EXT-X-MAP") || it.startsWith("#EXT-X-BYTERANGE") }) return false
+        if (lines.any { it.startsWith("#EXT-X-KEY") && !it.contains("METHOD=NONE") }) return false
+        val firstSeg = lines.firstOrNull { it.isNotEmpty() && !it.startsWith("#") } ?: return false
+        val ext = firstSeg.substringBefore('?').substringAfterLast('.', "").lowercase()
+        return ext !in setOf("aac", "m4s", "mp4", "m4a", "m4v", "mp3", "ac3", "ec3", "vtt")
+    }
+
+    private fun castMuxedMaster(
+        body: String,
+        baseUrl: String,
+        sessionId: String,
+        rewriteHost: String,
+        rewritePort: Int,
+    ): String? {
+        val lines = body.lines()
+        val audio = lines.filter {
+            val t = it.trim()
+            t.startsWith("#EXT-X-MEDIA", ignoreCase = true) && t.contains("TYPE=AUDIO") && t.contains("URI=\"")
+        }
+        if (audio.isEmpty() || lines.none { it.trim().startsWith("#EXT-X-STREAM-INF") }) return null
+        val session = sessions[sessionId] ?: return null
+        val chosen = audio.firstOrNull { it.contains("DEFAULT=YES") } ?: audio.first()
+        val audioUrl = runCatching { URI(baseUrl).resolve(hlsAttr(chosen, "URI")!!).toString() }.getOrNull() ?: return null
+        val firstVariant = lines.dropWhile { !it.trim().startsWith("#EXT-X-STREAM-INF") }
+            .firstOrNull { it.isNotBlank() && !it.trim().startsWith("#") }?.trim() ?: return null
+        val videoProbe = runCatching { URI(baseUrl).resolve(firstVariant).toString() }.getOrNull() ?: return null
+        val audioText = fetchPlaylistText(session, audioUrl) ?: return null
+        val videoText = fetchPlaylistText(session, videoProbe) ?: return null
+        if (!isMuxableTsPlaylist(audioText) || !isMuxableTsPlaylist(videoText)) {
+            println("[LocalStreamProxy] cast mux skipped (not plain TS)")
+            return null
+        }
+        println("[LocalStreamProxy] cast mux: audio ${hlsAttr(chosen, "LANGUAGE") ?: hlsAttr(chosen, "NAME")}")
+        return lines.filter { it !in audio && !it.trim().startsWith("#EXT-X-I-FRAME-STREAM-INF") }.joinToString("\n") { raw ->
+            val t = raw.trim()
+            when {
+                t.isEmpty() -> raw
+                t.startsWith("#EXT-X-STREAM-INF") -> t.replace(Regex(",?AUDIO=\"[^\"]*\""), "")
+                t.startsWith("#") && t.contains("URI=\"") ->
+                    rewriteUriAttribute(raw, baseUrl, sessionId, rewriteHost, rewritePort)
+                t.startsWith("#") -> raw
+                else -> {
+                    val video = runCatching { URI(baseUrl).resolve(t).toString() }.getOrDefault(t)
+                    registerTarget(sessionId, MUX_PLAYLIST + video + MUX_SEP + audioUrl, rewriteHost, rewritePort, "/playlist.m3u8")
+                }
+            }
+        }
+    }
+
+    private fun muxSegments(text: String, base: String): List<MuxSeg> {
+        val out = mutableListOf<MuxSeg>()
+        var t = 0.0
+        var d = 0.0
+        text.lines().forEach { raw ->
+            val l = raw.trim()
+            when {
+                l.startsWith("#EXTINF:") -> d = l.substringAfter(':').substringBefore(',').toDoubleOrNull() ?: 0.0
+                l.isNotEmpty() && !l.startsWith("#") -> {
+                    out += MuxSeg(runCatching { URI(base).resolve(l).toString() }.getOrDefault(l), t, d)
+                    t += d
+                }
+            }
+        }
+        return out
+    }
+
+    /** Video media playlist where every segment carries its time-matching audio segment(s). */
+    private fun serveMuxedPlaylist(
+        output: BufferedOutputStream,
+        payload: String,
+        sessionId: String,
+        session: Session,
+        rewriteHost: String,
+        rewritePort: Int,
+    ) {
+        val videoUrl = payload.substringBefore(MUX_SEP)
+        val audioUrl = payload.substringAfter(MUX_SEP)
+        val videoText = fetchPlaylistText(session, videoUrl)
+        val audioText = fetchPlaylistText(session, audioUrl)
+        if (videoText == null || audioText == null) {
+            writeStatus(output, 502, "Bad Gateway")
+            return
+        }
+        val audioSegs = muxSegments(audioText, audioUrl)
+        var t = 0.0
+        var d = 0.0
+        val sb = StringBuilder()
+        videoText.lines().forEach { raw ->
+            val l = raw.trim()
+            when {
+                l.isEmpty() -> Unit
+                l.startsWith("#EXTINF:") -> {
+                    d = l.substringAfter(':').substringBefore(',').toDoubleOrNull() ?: 0.0
+                    sb.append(l).append('\n')
+                }
+                l.startsWith("#") -> sb.append(l).append('\n')
+                else -> {
+                    val end = t + d
+                    val match = audioSegs.filter { it.start < end - 0.05 && it.start + it.duration > t + 0.05 }
+                        .ifEmpty { listOfNotNull(audioSegs.minByOrNull { kotlin.math.abs(it.start - t) }) }
+                    val video = HlsPngTsStrip.zenDisguisedSegmentToTs(
+                        runCatching { URI(videoUrl).resolve(l).toString() }.getOrDefault(l)
+                    )
+                    val target = MUX_SEGMENT + video + MUX_SEP + match.joinToString(MUX_AUDIO_SEP) { it.url }
+                    sb.append(registerTarget(sessionId, target, rewriteHost, rewritePort, "/segment.ts")).append('\n')
+                    t = end
+                }
+            }
+        }
+        val bytes = sb.toString().toByteArray(StandardCharsets.UTF_8)
+        writeHeaders(output, 200, "OK", "application/vnd.apple.mpegurl", bytes.size.toLong())
+        output.write(bytes)
+        output.flush()
+    }
+
+    private fun serveMuxedSegment(output: BufferedOutputStream, payload: String, session: Session) {
+        val videoUrl = payload.substringBefore(MUX_SEP)
+        val audioUrls = payload.substringAfter(MUX_SEP).split(MUX_AUDIO_SEP).filter { it.isNotBlank() }
+        val video = fetchSegmentBytes(session, videoUrl)?.let(::plainTs)
+        if (video == null) {
+            writeStatus(output, 502, "Bad Gateway")
+            return
+        }
+        val audio = audioUrls.mapNotNull { url -> fetchSegmentBytes(session, url)?.let(::plainTs) }
+            .fold(ByteArray(0)) { acc, b -> acc + b }
+        val muxed = if (audio.isNotEmpty()) TsMux.mux(video, audio) else video
+        session.segmentFetched(videoUrl)
+        writeHeaders(output, 200, "OK", "video/mp2t", muxed.size.toLong())
+        output.write(muxed)
+        output.flush()
+    }
+
+    /** Drops any fake image/HTML prefix in front of the MPEG-TS payload. */
+    private fun plainTs(b: ByteArray): ByteArray {
+        if (b.size > 376 && b[0] == 0x47.toByte() && b[188] == 0x47.toByte()) return b
+        val limit = minOf(b.size - 377, 65_536)
+        for (o in 0 until maxOf(limit, 0)) {
+            if (b[o] == 0x47.toByte() && b[o + 188] == 0x47.toByte() && b[o + 376] == 0x47.toByte()) {
+                return b.copyOfRange(o, b.size)
+            }
+        }
+        return b
+    }
+
+    private fun fetchSegmentBytes(session: Session, url: String): ByteArray? {
+        val c = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000
+            readTimeout = 30_000
+            instanceFollowRedirects = true
+            applySessionHeaders(session)
+        }
+        return try {
+            if (c.responseCode !in 200..299) return null
+            c.inputStream.use {
+                readBytesCapped(it, com.r3ap3redit.anisurgex.utils.CappedByteRead.MAX_PROXY_SEGMENT_BYTES)
+            }.takeIf { it.isNotEmpty() }
+        } catch (e: Exception) {
+            println("[LocalStreamProxy] mux fetch failed ${url.substringBefore('?').takeLast(60)}: ${e.message}")
+            null
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private fun fetchPlaylistText(session: Session, url: String): String? {
+        val bytes = fetchSegmentBytes(session, url) ?: return null
+        val body = String(bytes, StandardCharsets.UTF_8)
+        val plain = HlsPngTsStrip.flixMaskedPlaylistToPlain(body) ?: body
+        return plain.takeIf { it.trimStart().startsWith("#EXTM3U", ignoreCase = true) }
+    }
+
+    private fun registerTarget(sessionId: String, target: String, host: String, port: Int, suffix: String): String {
+        val targetId = UUID.randomUUID().toString()
+        targets["$sessionId:$targetId"] = target
+        return "http://$host:$port/proxy/$sessionId/$targetId$suffix"
     }
 
     private fun rewriteUriAttribute(
