@@ -4841,14 +4841,33 @@ fun WatchVideoPlayer(
                     subtitles = subs,
                     imageUrl = uiState.episodeData?.anime?.imageUrl
                         ?: uiState.episodeData?.anime?.bannerUrl,
+                    subtitleDelaySec = uiState.playerUtilities.subtitleDelaySeconds,
                 )
             }
 
             fun castNow(streamUrl: String, startSec: Double) {
                 viewModel.castedUrl = streamUrl
                 viewModel.castedEpisode = uiState.currentEpisodeNumber
+                viewModel.castedSubtitleDelaySec = uiState.playerUtilities.subtitleDelaySeconds
                 latestCastManager.castMedia(buildCastRequest(streamUrl, startSec))
             }
+
+            // Subtitle delay changed in the player settings while casting: the receiver loads
+            // subtitles once, so reload at the current position. (Audio delay cannot be applied to
+            // the receiver: it re-aligns audio and video per segment; the slider is disabled.)
+            LaunchedEffect(uiState.playerUtilities.subtitleDelaySeconds) {
+                val sub = uiState.playerUtilities.subtitleDelaySeconds
+                if (sub == viewModel.castedSubtitleDelaySec) return@LaunchedEffect
+                // Wait until the slider settles.
+                delay(1200)
+                val url = currentUrl
+                val session = latestCastSession
+                if (!session.isCasting || url.isNullOrBlank() || url != viewModel.castedUrl) return@LaunchedEffect
+                println("[WatchCast] subtitle delay ${sub}s -> reload at ${session.positionSec}")
+                castNow(url, session.positionSec)
+            }
+
+            LaunchedEffect(castSession.isCasting) { viewModel.setCasting(castSession.isCasting) }
 
             // Next episode / episode picker / quality or server switch while casting:
             // load the new source on the receiver instead of continuing the old one.

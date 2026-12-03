@@ -117,6 +117,8 @@ data class WatchUiState(
     val isUpdatingWatchlist: Boolean = false,
     val autoPlay: Boolean = true,
     val autoNext: Boolean = true,
+    /** A Chromecast session is playing this screen's media (settings that cannot apply are disabled). */
+    val isCasting: Boolean = false,
     val autoSkipIntro: Boolean = false,
     val autoSkipOutro: Boolean = false,
     val defaultLang: Boolean = false,
@@ -3125,6 +3127,11 @@ class WatchViewModel(
      */
     var castedUrl: String? = null
     var castedEpisode: Int? = null
+    var castedSubtitleDelaySec: Double = 0.0
+
+    fun setCasting(casting: Boolean) {
+        if (_uiState.value.isCasting != casting) _uiState.update { it.copy(isCasting = casting) }
+    }
 
     /**
      * Auto-next / natural EOF only — ignores mpv end-of-file from failed streams (Suzu token expiry, etc.).

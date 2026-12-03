@@ -1215,7 +1215,12 @@ fun SettingsOverlay(
                                 UtilityDelaySlider("Subtitle delay", value.subtitleDelaySeconds) {
                                     onPlayerUtilitiesChanged(value.copy(subtitleDelaySeconds = it))
                                 }
-                                UtilityDelaySlider("Audio delay", value.audioDelaySeconds) {
+                                UtilityDelaySlider(
+                                    "Audio delay",
+                                    value.audioDelaySeconds,
+                                    enabled = !uiState.isCasting,
+                                    disabledNote = "Not available while casting",
+                                ) {
                                     onPlayerUtilitiesChanged(value.copy(audioDelaySeconds = it))
                                 }
                                 Text(
@@ -1993,14 +1998,24 @@ private fun Double.formatOneDecimal(): String =
     ((this * 10).toInt() / 10.0).toString()
 
 @Composable
-private fun UtilityDelaySlider(label: String, value: Double, onValueChange: (Double) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+private fun UtilityDelaySlider(
+    label: String,
+    value: Double,
+    enabled: Boolean = true,
+    disabledNote: String? = null,
+    onValueChange: (Double) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).alpha(if (enabled) 1f else 0.4f)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, color = SettingsLabel, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Text("${signedDelay(value)}s", color = SettingsSecondary, fontSize = 13.sp)
         }
+        if (!enabled && disabledNote != null) {
+            Text(disabledNote, color = SettingsSecondary, fontSize = 12.sp)
+        }
         Slider(
             value = value.toFloat(),
+            enabled = enabled,
             onValueChange = { onValueChange((it * 10).toInt() / 10.0) },
             valueRange = -10f..10f,
             steps = 199,

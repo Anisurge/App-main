@@ -35,6 +35,8 @@ data class CastMediaRequest(
     /** (url, language label, isDefault) — WebVTT/SRT preferred. */
     val subtitles: List<Triple<String, String, Boolean>> = emptyList(),
     val imageUrl: String? = null,
+    /** Same meaning as mpv sub-delay: positive = later. Applied to the WebVTT sent to the receiver. */
+    val subtitleDelaySec: Double = 0.0,
 )
 
 data class CastSessionState(
