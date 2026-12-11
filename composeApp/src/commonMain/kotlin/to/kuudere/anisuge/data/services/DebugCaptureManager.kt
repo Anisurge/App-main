@@ -22,6 +22,7 @@ import com.r3ap3redit.anisurgex.platform.AppVersion
 import com.r3ap3redit.anisurgex.platform.AppBuildNumber
 import com.r3ap3redit.anisurgex.platform.PlatformName
 import com.r3ap3redit.anisurgex.platform.deviceSessionMeta
+import com.r3ap3redit.anisurgex.utils.looksLikeClientNetworkFailure
 
 @Serializable
 data class DebugLogEntry(
@@ -140,7 +141,9 @@ object DebugCaptureManager {
         // message: server probes re-fire the same error many times per episode load.
         // sentryMessage lets a caller collapse volatile detail (episode, server) into one
         // stable report while keeping the full text in the local capture log.
-        if (level == "error") {
+        if (level == "error" && !message.looksLikeClientNetworkFailure() &&
+            sentryMessage?.looksLikeClientNetworkFailure() != true
+        ) {
             val dedupeKey = "[$tag] ${sentryMessage ?: message}"
             if (shouldReportSentryError(dedupeKey)) {
                 SentryReporter.captureMessage(dedupeKey, context = mapOf("capture_tag" to tag))

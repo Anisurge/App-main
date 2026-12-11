@@ -373,11 +373,67 @@ private fun ensureMpvAudioTrackSelected(state: VideoPlayerState): Int? {
     }
 }
 
+/** Surface mpv is drawing into. Used to notice a black picture while audio plays. */
+private var activeVideoSurface: SurfaceView? = null
+
 /**
- * Center crop of the SurfaceView. True when almost every sample is near-black.
- * Returns false if the surface is not ready or PixelCopy fails, so a good device
- * is never forced off MediaCodec by a failed sample.
+ * True when a center sample of the SurfaceView is almost all near-black.
+ * False when the surface is missing or PixelCopy fails, so a good frame is
+ * never reported as blank.
  */
+private suspend fun surfaceLooksBlank(surfaceView: SurfaceView): Boolean {
+    if (surfaceView.width < 32 || surfaceView.height < 32) return false
+    val sample = 48
+    val bitmap = androidx.core.graphics.createBitmap(sample, sample, android.graphics.Bitmap.Config.ARGB_8888)
+    val copied = kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
+        val src = android.graphics.Rect(
+            surfaceView.width / 2 - sample / 2,
+            surfaceView.height / 2 - sample / 2,
+            surfaceView.width / 2 + sample / 2,
+            surfaceView.height / 2 + sample / 2,
+        )
+        android.view.PixelCopy.request(
+            surfaceView,
+            src,
+            bitmap,
+            { result -> continuation.resume(result == android.view.PixelCopy.SUCCESS) },
+            Handler(Looper.getMainLooper()),
+        )
+    }
+    if (!copied) {
+        bitmap.recycle()
+        return false
+    }
+    var dark = 0
+    var total = 0
+    var y = 0
+    while (y < sample) {
+        var x = 0
+        while (x < sample) {
+            val pixel = bitmap.getPixel(x, y)
+            val r = (pixel shr 16) and 0xFF
+            val g = (pixel shr 8) and 0xFF
+            val b = pixel and 0xFF
+            if (r < 12 && g < 12 && b < 12) dark++
+            total++
+            x += 4
+        }
+        y += 4
+    }
+    bitmap.recycle()
+    return total > 0 && dark * 100 / total >= 96
+}
+
+private fun reportBlankVideo(kind: String, detail: String) {
+    // Stable message so one black-picture bug groups, instead of one issue per position.
+    DebugCaptureManager.log(
+        "VideoPlayer",
+        "blank video while audio advances ($kind) $detail",
+        "error",
+        sentryMessage = "blank video while audio advances ($kind)",
+    )
+}
+
 private fun snapshotMpvDiagnostics(state: VideoPlayerState) {
     fun prop(name: String): String =
         runCatching { MPVLib.getPropertyString(name) }.getOrNull()?.takeIf { it.isNotBlank() } ?: "-"
@@ -560,6 +616,7 @@ actual fun VideoPlayerSurface(
             )
             holder.addCallback(object : SurfaceHolder.Callback {
                 override fun surfaceCreated(holder: SurfaceHolder) {
+                    activeVideoSurface = this@apply
                     // Cancel any pending delayed detach (from surfaceDestroyed or onDispose)
                     // so it does not detach the surface we are about to attach.
                     pendingDetachRunnable?.let {
@@ -658,6 +715,7 @@ actual fun VideoPlayerSurface(
                 }
 
                 override fun surfaceDestroyed(holder: SurfaceHolder) {
+                    if (activeVideoSurface === this@apply) activeVideoSurface = null
                     MPVLib.setPropertyString("vo", "null")
                     // Defer to avoid races. See the longer explanation in the DisposableEffect onDispose.
                     // Uses the same 50 ms delay + reattachment recovery model.
@@ -1130,12 +1188,15 @@ actual fun VideoPlayerSurface(
                                             } else {
                                                 rawResume
                                             }
+                                            val detail =
+                                                "h=$videoHeight codec=$videoCodec vid=$vid vo=$voConfigured " +
+                                                    "hwdec=$hwdecCurrent sticky=$stickyHwdecMismatch " +
+                                                    "sdk=${Build.VERSION.SDK_INT}"
                                             println(
                                                 "[VideoPlayerSurface] Blank video while audio advances " +
-                                                    "(h=$videoHeight codec=$videoCodec vid=$vid vo=$voConfigured " +
-                                                    "hwdec-cur=$hwdecCurrent sticky=$stickyHwdecMismatch) " +
-                                                    "→ software recovery",
+                                                    "($detail) → software recovery",
                                             )
+                                            reportBlankVideo("no video output", detail)
                                             DebugCaptureManager.log(
                                                 "VideoPlayer",
                                                 "blank_video_recovery pos=$resumeAt hwdec=$hwdecCurrent vid=$vid",
@@ -1146,6 +1207,22 @@ actual fun VideoPlayerSurface(
                                                 resumeAt = resumeAt,
                                                 forceSoftware = true,
                                             )
+                                        } else if (playbackAdvanced && hasAudio && videoHeight > 0 && videoWidth > 0) {
+                                            // Decode produced a picture, but Android 12-style surfaces
+                                            // can still stay black. Two dark samples avoid one dark frame.
+                                            val view = activeVideoSurface
+                                            if (view != null && surfaceLooksBlank(view)) {
+                                                delay(1200)
+                                                if (isActive && surfaceLooksBlank(view)) {
+                                                    reportBlankVideo(
+                                                        "surface stayed black",
+                                                        "h=$videoHeight w=$videoWidth codec=$videoCodec " +
+                                                            "vo=$voConfigured hwdec=$hwdecCurrent " +
+                                                            "sdk=${Build.VERSION.SDK_INT} " +
+                                                            "surface=${if (opaqueSurfaceForSession) "opaque" else "rgba"}",
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }

@@ -45,3 +45,22 @@ fun Throwable.isNetworkError(): Boolean {
             msg.matches(Regex("""(?i)^([a-z0-9-]+\.)+[a-z]{2,}$"""))
     }
 }
+
+/**
+ * Client DNS, TLS, and socket failures. These are the device's network, and a
+ * stream probe repeats them once per server. They stay in local logs and do not
+ * become Sentry issues.
+ */
+fun String.looksLikeClientNetworkFailure(): Boolean {
+    return contains("Unable to resolve host", ignoreCase = true) ||
+        contains("No address associated with hostname", ignoreCase = true) ||
+        contains("UnknownHost", ignoreCase = true) ||
+        contains("UnresolvedAddress", ignoreCase = true) ||
+        contains("handshake_failure", ignoreCase = true) ||
+        contains("Software caused connection abort", ignoreCase = true) ||
+        contains("Connection reset", ignoreCase = true) ||
+        contains("Connection refused", ignoreCase = true) ||
+        contains("Network is unreachable", ignoreCase = true) ||
+        contains("No route to host", ignoreCase = true) ||
+        contains("Failed to connect", ignoreCase = true)
+}
