@@ -21,6 +21,7 @@ import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyProjectRAuth
 import com.r3ap3redit.anisurgex.data.services.DebugCaptureManager
 import com.r3ap3redit.anisurgex.data.models.AnimeDetails
 import com.r3ap3redit.anisurgex.utils.HlsPngTsStrip
+import com.r3ap3redit.anisurgex.utils.readBoundedText
 import com.r3ap3redit.anisurgex.data.models.BatchScrapeResponse
 import com.r3ap3redit.anisurgex.data.models.EpisodeListResponse
 import com.r3ap3redit.anisurgex.data.models.RecommendationsResponse
@@ -511,13 +512,13 @@ class InfoService(
                 )
             }
             // flixcloud may serve the master XOR-masked (embed-flow tokens); decode before parsing.
-            val rawBody = response.bodyAsText()
+            val rawBody = response.readBoundedText()
             val body = HlsPngTsStrip.flixMaskedPlaylistToPlain(rawBody) ?: rawBody
             if (!body.trimStart().startsWith("#EXTM3U", ignoreCase = true)) return emptyList()
             HlsPngTsStrip.parseHlsVariantQualities(body, masterUrl)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             println("[InfoService] fetchHlsVariantQualities error for $masterUrl: ${e.message}")
             emptyList()
         }

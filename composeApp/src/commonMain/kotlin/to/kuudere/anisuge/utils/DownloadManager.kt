@@ -7,14 +7,15 @@ import io.ktor.client.request.head
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
-import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -30,6 +31,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.buffer
+import okio.use
+import com.r3ap3redit.anisurgex.data.services.SentryReporter
+import com.r3ap3redit.anisurgex.platform.isLowMemoryDevice
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.extensions.pickExtensionDownloadVideo
 import com.r3ap3redit.anisurgex.extensions.resolveBridgeProxyStreamUrl
@@ -40,6 +44,8 @@ import com.r3ap3redit.anisurgex.data.models.asHttpHeaderMap
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.coroutineContext
 
 @Serializable
@@ -87,6 +93,11 @@ data class DownloadTask(
     @kotlinx.serialization.Transient internal var job: Job? = null
 )
 
+/** Tags a download job's coroutine so the scope's exception handler knows which task failed. */
+private class DownloadTaskContext(val taskId: String) : AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<DownloadTaskContext>
+}
+
 data class BatchEpisodeDownload(
     val animeId: String,
     val anilistId: Int,
@@ -97,7 +108,23 @@ data class BatchEpisodeDownload(
 
 object DownloadManager {
     val tasks = MutableStateFlow<List<DownloadTask>>(emptyList())
-    private val scope = CoroutineScope(Dispatchers.Default)
+    /**
+     * Last line of defence: anything a download job fails to catch marks that task Failed and is
+     * reported to Sentry as handled instead of crashing the process. SupervisorJob keeps one
+     * failed job from cancelling the whole scope.
+     */
+    private val downloadExceptionHandler = CoroutineExceptionHandler { context, throwable ->
+        val taskId = context[DownloadTaskContext]?.taskId
+        println("[Download] uncaught error task=$taskId: $throwable")
+        SentryReporter.captureException(
+            throwable,
+            mapOf("component" to "DownloadManager", "taskId" to (taskId ?: "none")),
+        )
+        if (taskId != null) {
+            runCatching { abortDownload(taskId, "unexpected error (${throwable::class.simpleName})") }
+        }
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + downloadExceptionHandler)
     private val httpClient = AppComponent.httpClient
     private val infoService = AppComponent.infoService
 
@@ -122,10 +149,21 @@ object DownloadManager {
     /** CDNs known to serve many tiny segments (ibyteimg, ipstatp) can handle higher parallelism. */
     private const val HIGH_SEGMENT_PARALLELISM = 8
     private const val SEASON_BATCH_DOWNLOAD_CONCURRENCY = 3
+    /** Low-RAM devices ([isLowMemoryDevice]): fewer in-flight segments and one episode at a time. */
+    private const val LOW_MEMORY_HLS_PARALLELISM = 2
+    private const val LOW_MEMORY_HIGH_SEGMENT_PARALLELISM = 3
+    private const val LOW_MEMORY_SEASON_BATCH_CONCURRENCY = 1
     const val MAX_SEASON_BATCH_EPISODES = 1000
 
     private fun downloadLog(taskId: String, message: String) {
         println("[Download][$taskId] $message")
+    }
+
+    /** Ordinary exceptions are expected download failures; Errors (e.g. OOM) also go to Sentry. */
+    private fun reportIfUnexpected(taskId: String, error: Throwable) {
+        if (error is Exception) return
+        downloadLog(taskId, "unexpected error: $error")
+        SentryReporter.captureException(error, mapOf("component" to "DownloadManager", "taskId" to taskId))
     }
 
     private fun isJobActive(taskId: String): Boolean =
@@ -386,7 +424,7 @@ object DownloadManager {
             if (list.any { it.id == taskId }) list.map { if (it.id == taskId) task else it } else list + task
         }
         saveTasks()
-        val job = scope.launch {
+        val job = scope.launch(DownloadTaskContext(taskId)) {
             executeSubtitleOnlyDownload(
                 taskId = taskId,
                 animeId = animeId,
@@ -446,7 +484,7 @@ object DownloadManager {
                 runCatching {
                     httpClient.get(playlistUrl) {
                         requestHeaders.forEach { (k, v) -> header(k, v) }
-                    }.bodyAsText()
+                    }.readBoundedText()
                 }.getOrDefault("")
             } else {
                 ""
@@ -520,7 +558,8 @@ object DownloadManager {
             downloadLog(taskId, "subtitle-only saved ${published.size} file(s)")
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            reportIfUnexpected(taskId, e)
             abortDownload(taskId, e.message ?: "subtitle download failed")
         }
     }
@@ -569,7 +608,9 @@ object DownloadManager {
                 saveTasks()
             }
 
-            batch.chunked(SEASON_BATCH_DOWNLOAD_CONCURRENCY).forEach { window ->
+            val episodeConcurrency =
+                if (isLowMemoryDevice()) LOW_MEMORY_SEASON_BATCH_CONCURRENCY else SEASON_BATCH_DOWNLOAD_CONCURRENCY
+            batch.chunked(episodeConcurrency).forEach { window ->
                 coroutineScope {
                     window.map { episode ->
                         async {
@@ -731,7 +772,7 @@ object DownloadManager {
         val taskId = task.id
         clearCancelled(taskId)
         val hdrs = directMp4Headers(task.headers ?: emptyMap())
-        val job = scope.launch {
+        val job = scope.launch(DownloadTaskContext(taskId)) {
             try {
                 assertTaskActive(taskId)
                 val workDir = prepareTaskWorkDir(taskId, task.workDir, resetPublishedPaths = true)
@@ -766,7 +807,8 @@ object DownloadManager {
             } catch (e: CancellationException) {
                 downloadLog(taskId, "mp4 cancelled")
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                reportIfUnexpected(taskId, e)
                 if (!isTaskCancelled(taskId)) {
                     abortDownload(taskId, e.message ?: "unknown error")
                 }
@@ -790,7 +832,7 @@ object DownloadManager {
         val taskHeaders = task.headers
         val resumeVideoSegments = task.completedVideoSegments.coerceAtLeast(0)
         val resumeAudioSegments = task.completedAudioSegments.coerceAtLeast(0)
-        val job = scope.launch {
+        val job = scope.launch(DownloadTaskContext(taskId)) {
             try {
                 assertTaskActive(taskId)
                 updateTask(taskId) {
@@ -1047,7 +1089,7 @@ object DownloadManager {
                 // flixcloud may serve the master XOR-masked (embed-flow tokens); decode to plain m3u8.
                 val fetchedMaster = httpClient.get(m3u8Url) {
                     currentHeaders.forEach { (k, v) -> header(k, v) }
-                }.bodyAsText()
+                }.readBoundedText()
                 val decodedMaster = HlsPngTsStrip.flixMaskedPlaylistToPlain(fetchedMaster) ?: fetchedMaster
                 val selectedMaster = HlsPngTsStrip.selectHlsMasterVariant(decodedMaster, m3u8Url)
                 val masterPlaylistUrl = selectedMaster?.second ?: m3u8Url.substringBefore('#')
@@ -1090,7 +1132,7 @@ object DownloadManager {
 
                 val videoPlaylistText = httpClient.get(videoPlaylistUrl) {
                     currentHeaders.forEach { (k, v) -> header(k, v) }
-                }.bodyAsText()
+                }.readBoundedText()
                 // A masked (base64 XOR) variant playlist would hide its #EXT-X-KEY/MAP tags; decode first.
                 val videoPlaylistPlain = HlsPngTsStrip.flixMaskedPlaylistToPlain(videoPlaylistText) ?: videoPlaylistText
 
@@ -1100,7 +1142,7 @@ object DownloadManager {
                         currentHeaders.forEach { (k, v) -> header(k, v) }
                     }
                     check(response.status.isSuccess()) { "Audio playlist HTTP ${response.status.value}" }
-                    val body = response.bodyAsText()
+                    val body = response.readBoundedText()
                     (HlsPngTsStrip.flixMaskedPlaylistToPlain(body) ?: body).also {
                         require(it.trimStart().startsWith("#EXTM3U")) { "Invalid audio playlist" }
                     }
@@ -1121,7 +1163,7 @@ object DownloadManager {
                         )
 
                 val parsedVideoSegments = parseSegments(videoPlaylistUrl, videoPlaylistPlain)
-                val videoSegments = if (isEncrypted || useHlsUrlRemux) emptyList<String>()
+                val videoSegments = if (isEncrypted || useHlsUrlRemux) emptyList<HlsSegmentRef>()
                 else parsedVideoSegments
 
                 val audioSegments = if (audioPlaylistUrl != null && audioPlaylistPlain != null) {
@@ -1155,7 +1197,7 @@ object DownloadManager {
                     // Check if segments are on a CDN that can handle high parallelism.
                     val useParallel = task.useParallelSegments ||
                             videoSegments.size > 50 ||
-                            videoSegments.any { HlsPngTsStrip.isDisguisedTsCdnHost(it) } ||
+                            videoSegments.any { HlsPngTsStrip.isDisguisedTsCdnHost(it.url) } ||
                             apiServerForRemux.equals("anitaku", ignoreCase = true)
                     if (useParallel != task.useParallelSegments) {
                         downloadLog(taskId, "auto-parallel: segments=${videoSegments.size} force=true")
@@ -1270,7 +1312,7 @@ object DownloadManager {
 
                 val preferLocalTsRemux = HlsPngTsStrip.prefersLocalSegmentMux(
                     masterUrl = m3u8Url,
-                    segmentUrls = videoSegments,
+                    segmentUrls = videoSegments.map { it.url },
                     apiServer = apiServerForRemux,
                 )
                 downloadLog(
@@ -1340,7 +1382,8 @@ object DownloadManager {
                     }
                 }
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                reportIfUnexpected(taskId, e)
                 if (isTaskCancelled(taskId)) return@launch
                 val message = e.message ?: "Unknown error"
                 val reason = if (message.contains("EPERM") || message.contains("Permission denied")) {
@@ -1672,7 +1715,8 @@ object DownloadManager {
             true
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            reportIfUnexpected(taskId, e)
             if (!isTaskCancelled(taskId)) {
                 abortDownload(taskId, e.message ?: "unknown error")
             }
@@ -1711,30 +1755,56 @@ object DownloadManager {
         return baseUrl
     }
 
-    private suspend fun fetchHlsSegmentBytes(
-        segmentUrl: String,
+    /**
+     * Streams one HLS segment to [destPath] in 64 KB chunks — the segment is never held in RAM
+     * (ANISURGE-APP-29) and a PNG wrapper is stripped from the head only. #EXT-X-BYTERANGE
+     * segments send a Range header; a server that ignores it (200) is windowed client-side.
+     * Returns the bytes written.
+     */
+    private suspend fun fetchHlsSegmentToFile(
+        segment: HlsSegmentRef,
         headers: Map<String, String>,
-    ): ByteArray {
+        destPath: String,
+    ): Long {
         val requestHeaders = headers.toMutableMap()
         if (!requestHeaders.containsKey("Origin")) {
             requestHeaders["Referer"]?.let { requestHeaders["Origin"] = it }
         }
+        val range = segment.byteRange
+        if (range != null) {
+            requestHeaders["Range"] = range.rangeHeader()
+        }
         var lastError: Exception? = null
         repeat(SEGMENT_MAX_RETRIES) { attempt ->
             try {
-                val raw = withTimeout(SEGMENT_FETCH_TIMEOUT_MS) {
-                    httpClient.get(segmentUrl) {
+                val written = withTimeout(SEGMENT_FETCH_TIMEOUT_MS) {
+                    httpClient.prepareGet(segment.url) {
                         timeout {
                             requestTimeoutMillis = SEGMENT_FETCH_TIMEOUT_MS
                             socketTimeoutMillis = SEGMENT_FETCH_TIMEOUT_MS
                         }
                         requestHeaders.forEach { (k, v) -> header(k, v) }
-                    }.readRawBytes()
+                    }.execute { response ->
+                        val status = response.status.value
+                        check(response.status.isSuccess()) { "segment HTTP $status" }
+                        // 206 = Range honoured; 200 = full resource, so skip to the sub-range ourselves.
+                        val skip = if (range != null && status != 206) range.offset else 0L
+                        val sink = KmpFileSystem.sink(destPath, append = false).buffer()
+                        try {
+                            HlsSegmentStreamer.copy(
+                                channel = response.bodyAsChannel(),
+                                skipBytes = skip,
+                                limitBytes = range?.length ?: Long.MAX_VALUE,
+                            ) { bytes, offset, length -> sink.write(bytes, offset, length) }
+                        } finally {
+                            sink.close()
+                        }
+                    }
                 }
-                if (raw.isEmpty()) {
+                if (written <= 0L) {
                     throw IllegalStateException("empty segment body")
                 }
-                return HlsPngTsStrip.stripSegmentPayloadIfNeeded(segmentUrl, raw)
+                return written
             } catch (e: TimeoutCancellationException) {
                 // Segment timeout is retriable — do not treat as job cancellation.
                 lastError = e
@@ -1765,7 +1835,7 @@ object DownloadManager {
 
     private suspend fun downloadHlsSegmentsToFile(
         taskId: String,
-        segments: List<String>,
+        segments: List<HlsSegmentRef>,
         headers: Map<String, String>,
         outputPath: String,
         statusPrefix: String,
@@ -1779,9 +1849,11 @@ object DownloadManager {
         if (segments.isEmpty()) return
         // Use higher concurrency for CDNs with 80+ tiny 5-15s segments (anitaku ibyteimg, aniko-sc ipstatp).
         // These CDNs serve static files behind Cloudflare, so many parallel connections are fine.
-        val highSegmentCount = segments.size > 80 || segments.any { HlsPngTsStrip.isDisguisedTsCdnHost(it) }
+        val highSegmentCount = segments.size > 80 || segments.any { HlsPngTsStrip.isDisguisedTsCdnHost(it.url) }
         val concurrency = when {
             !parallel -> 1
+            isLowMemoryDevice() ->
+                if (highSegmentCount) LOW_MEMORY_HIGH_SEGMENT_PARALLELISM else LOW_MEMORY_HLS_PARALLELISM
             highSegmentCount -> HIGH_SEGMENT_PARALLELISM
             isAndroidPlatform -> ANDROID_HLS_PARALLELISM
             else -> DESKTOP_HLS_PARALLELISM
@@ -1828,46 +1900,55 @@ object DownloadManager {
 
                 // Fetch up to [concurrency] segments as children of this coroutine so cancel
                 // propagates (previously scope.async orphans kept running after pause/cancel).
-                val window = segments.drop(index).take(concurrency)
-                val fetched = coroutineScope {
-                    window.mapIndexed { windowIndex, segmentUrl ->
-                        async {
-                            waitWhilePaused(taskId)
-                            val segmentIndex = index + windowIndex
-                            segmentIndex to fetchHlsSegmentBytes(segmentUrl, headers)
-                        }
-                    }.awaitAll()
-                }.sortedBy { it.first }
+                // Each segment streams to its own temp file; only paths and sizes stay in memory.
+                val window = segments.subList(index, minOf(index + concurrency, segments.size))
+                val windowStart = index
+                val tempPaths = window.indices.map { "$outputPath.seg${windowStart + it}.part" }
+                try {
+                    val sizes = coroutineScope {
+                        window.mapIndexed { windowIndex, segment ->
+                            async {
+                                waitWhilePaused(taskId)
+                                fetchHlsSegmentToFile(segment, headers, tempPaths[windowIndex])
+                            }
+                        }.awaitAll()
+                    }
 
-                for ((segmentIndex, bytes) in fetched) {
-                    waitWhilePaused(taskId)
-                    sink.write(bytes)
-                    // Flush periodically so a crash mid-batch keeps resumeable bytes on disk.
-                    if ((segmentIndex + 1) % 8 == 0 || segmentIndex + 1 >= segments.size) {
-                        sink.flush()
-                    }
-                    bytesSinceLastMeasure += bytes.size
-
-                    val completed = progressOffset + segmentIndex + 1
-                    val progress = completed.toFloat() / totalSegments.coerceAtLeast(1)
-                    val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
-                    val diff = now - lastMeasureTime
-                    val speed = if (diff >= 1000) {
-                        (bytesSinceLastMeasure.toDouble() / (diff / 1000.0)).also {
-                            lastMeasureTime = now
-                            bytesSinceLastMeasure = 0
+                    for (windowIndex in window.indices) {
+                        val segmentIndex = windowStart + windowIndex
+                        val segmentBytes = sizes[windowIndex]
+                        waitWhilePaused(taskId)
+                        KmpFileSystem.source(tempPaths[windowIndex]).buffer().use { source -> sink.writeAll(source) }
+                        KmpFileSystem.delete(tempPaths[windowIndex])
+                        // Flush periodically so a crash mid-batch keeps resumeable bytes on disk.
+                        if ((segmentIndex + 1) % 8 == 0 || segmentIndex + 1 >= segments.size) {
+                            sink.flush()
                         }
-                    } else {
-                        0.0
+                        bytesSinceLastMeasure += segmentBytes
+
+                        val completed = progressOffset + segmentIndex + 1
+                        val progress = completed.toFloat() / totalSegments.coerceAtLeast(1)
+                        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+                        val diff = now - lastMeasureTime
+                        val speed = if (diff >= 1000) {
+                            (bytesSinceLastMeasure.toDouble() / (diff / 1000.0)).also {
+                                lastMeasureTime = now
+                                bytesSinceLastMeasure = 0
+                            }
+                        } else {
+                            0.0
+                        }
+                        updateTask(taskId, persist = false) {
+                            it.copy(
+                                status = "$statusPrefix: ${(progress * 100).toInt()}%",
+                                progress = progress.coerceAtMost(0.99f),
+                            )
+                        }
+                        onCompletedCount(segmentIndex + 1)
+                        onSegmentWritten(segmentIndex, segmentBytes, speed)
                     }
-                    updateTask(taskId, persist = false) {
-                        it.copy(
-                            status = "$statusPrefix: ${(progress * 100).toInt()}%",
-                            progress = progress.coerceAtMost(0.99f),
-                        )
-                    }
-                    onCompletedCount(segmentIndex + 1)
-                    onSegmentWritten(segmentIndex, bytes.size.toLong(), speed)
+                } finally {
+                    tempPaths.forEach { path -> runCatching { KmpFileSystem.delete(path) } }
                 }
                 index += window.size
             }
@@ -1880,23 +1961,8 @@ object DownloadManager {
         }
     }
 
-    private fun parseSegments(playlistUrl: String, content: String): List<String> {
-        val segments = mutableListOf<String>()
-        content.lines().forEach { line ->
-            if (line.startsWith("#EXT-X-MAP", ignoreCase = true)) {
-                val uri = Regex("URI=\"([^\"]+)\"").find(line)?.groupValues?.getOrNull(1)
-                if (uri != null) {
-                    segments.add(HlsPngTsStrip.resolvePlaylistUrl(playlistUrl, uri))
-                }
-            }
-        }
-        content.lines()
-            .filter { it.isNotBlank() && !it.startsWith("#") }
-            .forEach { line ->
-                segments.add(HlsPngTsStrip.resolvePlaylistUrl(playlistUrl, line))
-            }
-        return segments
-    }
+    private fun parseSegments(playlistUrl: String, content: String): List<HlsSegmentRef> =
+        HlsSegmentParser.parse(playlistUrl, content)
 
     private fun parseSubtitlePlaylistUrls(baseUrl: String, content: String): List<Pair<String, String>> {
         val results = mutableListOf<Pair<String, String>>()
@@ -2050,10 +2116,11 @@ object DownloadManager {
                 val segments = parseSegments(url, bodyText)
                 if (segments.isEmpty()) return null
                 val merged = buildString {
-                    segments.forEach { segmentUrl ->
-                        val part = httpClient.get(segmentUrl) {
+                    segments.forEach { segment ->
+                        val part = httpClient.get(segment.url) {
                             requestHeaders.forEach { (k, v) -> header(k, v) }
-                        }.bodyAsText()
+                            segment.byteRange?.let { header("Range", it.rangeHeader()) }
+                        }.readBoundedText()
                         append(part.trim())
                         append('\n')
                     }

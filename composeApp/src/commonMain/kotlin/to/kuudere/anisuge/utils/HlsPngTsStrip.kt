@@ -272,6 +272,82 @@ object HlsPngTsStrip {
         return "$base/$ref"
     }
 
+    /**
+     * Streaming form of [stripPngTsWrapper]: only the PNG head (until the TS start is known)
+     * is buffered, the rest of the segment is passed straight through. Produces exactly the
+     * bytes [stripPngTsWrapper] would for the full payload, as long as the head fits in
+     * [maxHeadBytes] (past that the head is resolved as if it were the whole payload).
+     */
+    class StreamingPngTsStripper(private val maxHeadBytes: Int = 1024 * 1024) {
+        private var head = ByteArray(0)
+        private var headSize = 0
+        private var passthrough = false
+
+        fun write(chunk: ByteArray, offset: Int, length: Int, out: (ByteArray, Int, Int) -> Unit) {
+            if (length <= 0) return
+            if (passthrough) {
+                out(chunk, offset, length)
+                return
+            }
+            if (headSize + length > head.size) {
+                head = head.copyOf(maxOf(head.size * 2, headSize + length, 64 * 1024))
+            }
+            chunk.copyInto(head, headSize, offset, offset + length)
+            headSize += length
+            val start = resolvePngTsOffset(head, headSize, complete = headSize >= maxHeadBytes) ?: return
+            release(start, out)
+        }
+
+        fun finish(out: (ByteArray, Int, Int) -> Unit) {
+            if (passthrough) return
+            release(resolvePngTsOffset(head, headSize, complete = true) ?: 0, out)
+        }
+
+        private fun release(start: Int, out: (ByteArray, Int, Int) -> Unit) {
+            if (headSize > start) out(head, start, headSize - start)
+            head = ByteArray(0)
+            headSize = 0
+            passthrough = true
+        }
+    }
+
+    /**
+     * TS start offset for a possibly partial PNG-wrapped payload, or null when more bytes are
+     * needed to decide. With [complete] = true this is [findTsStartOffset] (0 = keep as is).
+     */
+    internal fun resolvePngTsOffset(raw: ByteArray, size: Int, complete: Boolean): Int? {
+        if (complete) {
+            return if (size >= 12 && raw.hasPngSignatureIn(size)) findTsStartOffset(raw, size) else 0
+        }
+        if (size < PNG_SIGNATURE.size) return null
+        if (!raw.hasPngSignatureIn(size)) return 0
+        var pos = 8
+        var afterIend = -1
+        while (pos + 12 <= size) {
+            val chunkLen = readUInt32Be(raw, pos)
+            if (chunkLen < 0) return 0
+            if (pos + 12L + chunkLen > size) return null
+            val chunkType = raw.decodeToString(pos + 4, pos + 8)
+            pos += 12 + chunkLen
+            if (chunkType == "IEND") {
+                afterIend = pos
+                break
+            }
+        }
+        if (afterIend < 0) return null
+        var i = afterIend
+        while (i + 188 * 3 <= size) {
+            if (raw[i] == 0x47.toByte() && isTsAligned(raw, i, size, 3)) return i
+            i++
+        }
+        return null
+    }
+
+    private fun ByteArray.hasPngSignatureIn(size: Int): Boolean {
+        if (size < PNG_SIGNATURE.size) return false
+        return PNG_SIGNATURE.indices.all { this[it] == PNG_SIGNATURE[it] }
+    }
+
     fun stripSegmentPayloadIfNeeded(segmentUrl: String, raw: ByteArray): ByteArray {
         if (isDisguisedTsCdnHost(segmentUrl) || raw.hasPngSignature()) {
             return stripPngTsWrapper(raw)

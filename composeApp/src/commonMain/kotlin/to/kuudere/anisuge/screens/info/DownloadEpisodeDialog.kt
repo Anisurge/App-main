@@ -46,7 +46,7 @@ import com.r3ap3redit.anisurgex.data.services.StorageService
 import com.r3ap3redit.anisurgex.data.models.asHttpHeaderMap
 import com.r3ap3redit.anisurgex.extensions.preferredDownloadQualityIndex as extensionPreferredDownloadQualityIndex
 import com.r3ap3redit.anisurgex.extensions.resolvedForDownload
-import io.ktor.client.statement.bodyAsText
+import com.r3ap3redit.anisurgex.utils.readBoundedText
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
@@ -465,7 +465,7 @@ fun DownloadEpisodeDialog(
         try {
             val fetchedMaster = com.r3ap3redit.anisurgex.AppComponent.httpClient.get(m3u8Url) {
                 streamHeaders.forEach { (k, v) -> header(k, v) }
-            }.bodyAsText()
+            }.readBoundedText()
             val masterContent = com.r3ap3redit.anisurgex.utils.HlsPngTsStrip.flixMaskedPlaylistToPlain(fetchedMaster)
                 ?: fetchedMaster
             val tracks = mutableListOf<Pair<String, String>>()
@@ -498,7 +498,9 @@ fun DownloadEpisodeDialog(
                         ?: availableAudioTracks.first().first
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Throwable) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            // Size estimate is best-effort: never let a bad playlist response crash the dialog.
             estimatedSizeBytes = 0L
             availableAudioTracks = emptyList()
         }
