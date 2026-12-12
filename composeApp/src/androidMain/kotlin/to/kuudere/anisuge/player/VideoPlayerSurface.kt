@@ -232,19 +232,19 @@ private fun applyMpvRuntimeString(name: String, value: String) {
 private val opaqueSurfaceForSession = Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2
 
 /**
- * `format=yuv420p` lets software-decoded anikoto TS paint. Leaving it on while
- * MediaCodec is active drops frames on some GPUs (audio keeps going, surface stays black).
+ * `format=yuv420p` lets software-decoded frames paint (anikoto TS, and phones
+ * whose MediaCodec reports a size but never fills the SurfaceView — moto e40 /
+ * Android 11). Leaving that filter on while MediaCodec is active drops frames
+ * on some GPUs, so it is applied only for software decode.
  */
 private fun applyMpvVideoFilter(hwdecMode: String) {
-    if (opaqueSurfaceForSession) {
-        applyMpvRuntimeString("vf", "")
-        applyMpvRuntimeString("gpu-dumb-mode", "yes")
-        return
-    }
     if (hwdecMode.equals("no", ignoreCase = true)) {
         applyMpvRuntimeString("vf", "format=yuv420p")
     } else {
         applyMpvRuntimeString("vf", "")
+    }
+    if (opaqueSurfaceForSession) {
+        applyMpvRuntimeString("gpu-dumb-mode", "yes")
     }
 }
 
@@ -1208,20 +1208,38 @@ actual fun VideoPlayerSurface(
                                                 forceSoftware = true,
                                             )
                                         } else if (playbackAdvanced && hasAudio && videoHeight > 0 && videoWidth > 0) {
-                                            // Decode produced a picture, but Android 12-style surfaces
-                                            // can still stay black. Two dark samples avoid one dark frame.
+                                            // Decode produced a size, but the SurfaceView stayed black
+                                            // (ANISURGE-APP-1Z, moto e40 / Android 11, opaque surface
+                                            // already on). Two dark samples avoid one dark frame.
+                                            // Reload once with software + yuv420p so frames paint.
                                             val view = activeVideoSurface
                                             if (view != null && surfaceLooksBlank(view)) {
                                                 delay(1200)
-                                                if (isActive && surfaceLooksBlank(view)) {
-                                                    reportBlankVideo(
-                                                        "surface stayed black",
-                                                        "h=$videoHeight w=$videoWidth codec=$videoCodec " +
-                                                            "vo=$voConfigured hwdec=$hwdecCurrent " +
-                                                            "sdk=${Build.VERSION.SDK_INT} " +
-                                                            "surface=${if (opaqueSurfaceForSession) "opaque" else "rgba"}",
-                                                    )
+                                                if (!isActive || !surfaceLooksBlank(view)) return@launch
+                                                retriedWithSoftwareDecode.value = true
+                                                val duration = runCatching { MPVLib.getPropertyDouble("duration") }
+                                                    .getOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                                                val rawResume = after.coerceAtLeast(state.position).coerceAtLeast(0.0)
+                                                val resumeAt = if (duration > 5.0 && rawResume >= duration - 2.0) {
+                                                    val intended = state.config.startPosition
+                                                    if (intended > 1.0 && intended < duration - 5.0) intended else 0.0
+                                                } else {
+                                                    rawResume
                                                 }
+                                                val detail =
+                                                    "h=$videoHeight w=$videoWidth codec=$videoCodec " +
+                                                        "vo=$voConfigured hwdec=$hwdecCurrent " +
+                                                        "sdk=${Build.VERSION.SDK_INT} " +
+                                                        "surface=${if (opaqueSurfaceForSession) "opaque" else "rgba"}"
+                                                println(
+                                                    "[VideoPlayerSurface] Surface stayed black ($detail) → software recovery",
+                                                )
+                                                reportBlankVideo("surface stayed black", detail)
+                                                reloadMpvForVideoRecovery(
+                                                    url = resolvedUrl,
+                                                    resumeAt = resumeAt,
+                                                    forceSoftware = true,
+                                                )
                                             }
                                         }
                                     }

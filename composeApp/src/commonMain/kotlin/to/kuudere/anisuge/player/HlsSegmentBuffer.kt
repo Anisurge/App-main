@@ -11,7 +11,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
-/** Demand-driven, five-segment look-ahead shared by the Android and desktop proxies. */
+/**
+ * Demand-driven look-ahead shared by the Android and desktop proxies.
+ * Size comes from [PlaybackLoadBudget] so a small heap prefetches less.
+ */
 internal class HlsSegmentBuffer {
     data class Segment(val bytes: ByteArray, val contentType: String)
 
@@ -29,7 +32,7 @@ internal class HlsSegmentBuffer {
 
     private val lock = Any()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val permits = Semaphore(5)
+    private val permits = Semaphore(PlaybackLoadBudget.maxInFlight.coerceAtLeast(1))
     private val tracks = mutableListOf<Track>()
     private val entries = linkedMapOf<Pair<String, String>, Entry>()
 
@@ -42,7 +45,7 @@ internal class HlsSegmentBuffer {
         }
     }
 
-    /** Start the first five segments as soon as this media playlist is chosen. */
+    /** Start the first segment as soon as this media playlist is chosen. */
     fun prime(session: String, playlist: String, fetch: suspend (url: String, encrypted: Boolean) -> Segment?) {
         val first = synchronized(lock) {
             tracks.lastOrNull { it.session == session && it.playlist == playlist }?.urls?.firstOrNull()
@@ -66,7 +69,7 @@ internal class HlsSegmentBuffer {
         val entry = synchronized(lock) {
             val track = tracks.lastOrNull { it.session == session && url in it.urls } ?: return null
             val index = track.urls.indexOf(url)
-            val window = track.urls.drop(index).take(5).toSet()
+            val window = track.urls.drop(index).take(PlaybackLoadBudget.windowSegments.coerceAtLeast(1)).toSet()
             // A seek drops speculative work at the old position; audio has its own window.
             entries.keys.filter { candidate ->
                 val value = entries.getValue(candidate)
@@ -122,7 +125,9 @@ internal class HlsSegmentBuffer {
 
     /** Bound retained segments as well as concurrent network requests on low-memory phones. */
     private fun trim(protectedKey: Pair<String, String>) {
-        while (entries.size > 8 || entries.values.sumOf { it.bytes.toLong() } > 24L * 1024 * 1024) {
+        while (entries.size > PlaybackLoadBudget.maxEntries ||
+            entries.values.sumOf { it.bytes.toLong() } > PlaybackLoadBudget.maxBytes
+        ) {
             val oldest = entries.entries.firstOrNull { it.key != protectedKey && it.value.readers == 0 }
                 ?: break
             entries.remove(oldest.key)?.result?.cancel()

@@ -47,9 +47,16 @@ internal class LocalStreamProxy {
     @Volatile
     private var serverPort: Int = 0
 
-    /** Shared pool for parallel byte-range prefetch on slow progressive-MP4 CDNs. */
-    private val rangeFetchPool = Executors.newCachedThreadPool { runnable ->
+    /** Fixed pool so a progressive MP4 cannot spawn a thread per chunk. */
+    private val rangeFetchPool = Executors.newFixedThreadPool(
+        PlaybackLoadBudget.rangeThreads.coerceAtLeast(1),
+    ) { runnable ->
         thread(start = false, name = "anisurge-stream-range", isDaemon = true) { runnable.run() }
+    }
+    private val clientPool = Executors.newFixedThreadPool(
+        PlaybackLoadBudget.clientThreads.coerceAtLeast(2),
+    ) { runnable ->
+        thread(start = false, name = "anisurge-stream-proxy-client", isDaemon = true) { runnable.run() }
     }
 
     fun proxyUrl(url: String, headers: Map<String, String>?): String {
@@ -73,7 +80,7 @@ internal class LocalStreamProxy {
 
     private fun ensureStarted() {
         System.setProperty("http.keepAlive", "true")
-        System.setProperty("http.maxConnections", "30")
+        System.setProperty("http.maxConnections", "12")
         if (serverSocket != null) return
         synchronized(this) {
             if (serverSocket != null) return
@@ -84,7 +91,7 @@ internal class LocalStreamProxy {
                 while (!socket.isClosed) {
                     try {
                         val client = socket.accept()
-                        thread(name = "anisurge-stream-proxy-client", isDaemon = true) {
+                        clientPool.execute {
                             try {
                                 handleClient(client)
                             } catch (_: SocketException) {
@@ -537,7 +544,9 @@ internal class LocalStreamProxy {
             if (status != 206) return null
             val contentRange = connection.getHeaderField("Content-Range") ?: return null
             val total = contentRange.substringAfterLast('/', "").trim().toLongOrNull() ?: return null
-            runCatching { connection.inputStream.use { it.readBytes() } }
+            // Headers already proved the range. Some CDNs still stream the whole
+            // file after bytes=0-0; reading that here fills the heap (ANISURGE-APP-20).
+            runCatching { connection.inputStream.use { readBytesCapped(it, 4096) } }
             ProbeResult(total, connection.contentType.orEmpty())
         } catch (_: Exception) {
             null
@@ -563,7 +572,8 @@ internal class LocalStreamProxy {
         try {
             val status = connection.responseCode
             if (status !in 200..299) throw IOException("range chunk HTTP $status")
-            return connection.inputStream.use { it.readBytes() }
+            val expected = (endInclusive - start + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            return connection.inputStream.use { readBytesCapped(it, expected) }
         } finally {
             connection.disconnect()
         }
@@ -765,18 +775,37 @@ internal class LocalStreamProxy {
         }
     }
 
+    /**
+     * Read at most [maxBytes]. Chunks stay exact-sized so a large body does not
+     * double through [java.io.ByteArrayOutputStream.grow].
+     */
     private fun readBytesCapped(source: java.io.InputStream, maxBytes: Int): ByteArray {
-        val out = java.io.ByteArrayOutputStream(minOf(maxBytes, 64 * 1024).coerceAtLeast(4096))
-        val buf = ByteArray(16 * 1024)
+        if (maxBytes <= 0) return ByteArray(0)
+        val chunkSize = 16 * 1024
+        val chunks = ArrayList<ByteArray>(4)
         var total = 0
         while (total < maxBytes) {
-            val toRead = minOf(buf.size, maxBytes - total)
-            val r = source.read(buf, 0, toRead)
-            if (r < 0) break
-            out.write(buf, 0, r)
-            total += r
+            val toRead = minOf(chunkSize, maxBytes - total)
+            val buf = ByteArray(toRead)
+            var filled = 0
+            while (filled < toRead) {
+                val r = source.read(buf, filled, toRead - filled)
+                if (r < 0) break
+                filled += r
+            }
+            if (filled == 0) break
+            chunks.add(if (filled == toRead) buf else buf.copyOf(filled))
+            total += filled
+            if (filled < toRead) break
         }
-        return out.toByteArray()
+        if (chunks.size == 1) return chunks[0]
+        val out = ByteArray(total)
+        var offset = 0
+        for (chunk in chunks) {
+            chunk.copyInto(out, offset)
+            offset += chunk.size
+        }
+        return out
     }
 
     private data class SegmentResponseHeaders(

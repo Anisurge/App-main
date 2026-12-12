@@ -47,6 +47,7 @@ class AnisurgeApplication : Application() {
         val activityManager = getSystemService(ActivityManager::class.java)
         val isLowRamDevice = activityManager?.isLowRamDevice ?: false
         val memoryClassMb = activityManager?.memoryClass ?: 256
+        com.r3ap3redit.anisurgex.player.PlaybackLoadBudget.applyForHeapMb(memoryClassMb, isLowRamDevice)
         val memoryCachePercent = when {
             isLowRamDevice || memoryClassMb <= 192 -> 0.10
             memoryClassMb <= 256 -> 0.14

@@ -50,8 +50,32 @@ private fun forceLocaleC() {
     } catch (_: Exception) {}
 }
 
+fun main() {
+    // Two processes sharing session.preferences_pb corrupt each other's DataStore
+    // writes and crash on the .tmp rename (ANISURGE-APP-J), so only the first runs.
+    if (!acquireSingleInstanceLock()) {
+        System.err.println("[main] Mizuki is already running — exiting")
+        return
+    }
+    runApp()
+}
+
+private var instanceLock: java.nio.channels.FileLock? = null
+
+/** Returns false when another instance already holds the lock. */
+private fun acquireSingleInstanceLock(): Boolean = try {
+    val dir = java.io.File(System.getProperty("user.home"), ".local/share/anisuge")
+    dir.mkdirs()
+    val channel = java.io.RandomAccessFile(java.io.File(dir, "app.lock"), "rw").channel
+    instanceLock = channel.tryLock()
+    instanceLock != null
+} catch (_: Exception) {
+    // Locking unavailable (read-only home, exotic FS) — never block startup on it.
+    true
+}
+
 @OptIn(coil3.annotation.DelicateCoilApi::class)
-fun main() = application {
+private fun runApp() = application {
     // CRITICAL: mpv requires LC_NUMERIC=C. Set it at the very start,
     // before any native libraries are loaded. If this isn't set before
     // LibMpv.load() or mpv_create(), mpv fails with "Non-C locale detected".

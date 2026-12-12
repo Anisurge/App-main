@@ -12,8 +12,8 @@ package com.r3ap3redit.anisurgex.utils
  */
 object ProgressiveStreamAccel {
 
-    /** Max parallel range requests per accelerated stream. Mirrors the HLS download parallelism. */
-    const val PARALLELISM = 4
+    /** Max parallel range requests per accelerated stream. */
+    const val PARALLELISM = 3
 
     /** Size of each byte-range chunk requested upstream (1 MiB). */
     const val CHUNK_SIZE = 1L * 1024 * 1024
