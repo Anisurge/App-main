@@ -506,7 +506,7 @@ fun HomeScreen(
                             .fillMaxSize()
                             .hazeSource(state = hazeState)
                             .padding(
-                                top = if (isHomeTab || currentTab == AnisugTab.Settings || currentTab == AnisugTab.Chat) 0.dp else topBarHeight,
+                                top = if (isHomeTab || currentTab == AnisugTab.Settings || currentTab == AnisugTab.Chat || currentTab == AnisugTab.Reels) 0.dp else topBarHeight,
                                 bottom = 0.dp,
                             )
                     ) {
@@ -559,7 +559,7 @@ fun HomeScreen(
                     }
 
                     // Desktop Top Bar: Brand, Notifications, Live Chat, Quick Menu, Profile Avatar
-                    if (currentTab != AnisugTab.Settings && currentTab != AnisugTab.Chat) {
+                    if (currentTab != AnisugTab.Settings && currentTab != AnisugTab.Chat && currentTab != AnisugTab.Reels) {
                         MobileTopBar(
                             avatarUrl = homeState.userProfile?.effectiveAvatar,
                             avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
@@ -646,7 +646,7 @@ fun HomeScreen(
                             .fillMaxSize()
                             .hazeSource(state = hazeState)
                             .padding(
-                                top = if (isHomeTab || currentTab == AnisugTab.Settings || currentTab == AnisugTab.Chat) 0.dp else topBarHeight,
+                                top = if (isHomeTab || currentTab == AnisugTab.Settings || currentTab == AnisugTab.Chat || currentTab == AnisugTab.Reels) 0.dp else topBarHeight,
                                 // Full-height bar only: reserve space. Floating dock and chat: 0.
                                 // Chat hides the nav so the composer sits on the screen bottom.
                                 bottom = if (useFloatingBottomBar || hideBottomNavOnDetail || currentTab == AnisugTab.Chat) 0.dp else bottomBarHeight,
@@ -703,7 +703,7 @@ fun HomeScreen(
 
                     // Top Bar — measured so non-home tabs know how tall it is.
                     // Chat has its own header. Keeping this bar too left a second status-bar gap.
-                    if (currentTab != AnisugTab.Settings && currentTab != AnisugTab.Chat) {
+                    if (currentTab != AnisugTab.Settings && currentTab != AnisugTab.Chat && currentTab != AnisugTab.Reels) {
                         MobileTopBar(
                             avatarUrl = homeState.userProfile?.effectiveAvatar,
                             avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
