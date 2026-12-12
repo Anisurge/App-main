@@ -506,7 +506,7 @@ fun HomeScreen(
                             .fillMaxSize()
                             .hazeSource(state = hazeState)
                             .padding(
-                                top = if (isHomeTab || currentTab == AnisugTab.Settings) 0.dp else topBarHeight,
+                                top = if (isHomeTab || currentTab == AnisugTab.Settings || currentTab == AnisugTab.Chat) 0.dp else topBarHeight,
                                 bottom = 0.dp,
                             )
                     ) {
@@ -559,7 +559,7 @@ fun HomeScreen(
                     }
 
                     // Desktop Top Bar: Brand, Notifications, Live Chat, Quick Menu, Profile Avatar
-                    if (currentTab != AnisugTab.Settings) {
+                    if (currentTab != AnisugTab.Settings && currentTab != AnisugTab.Chat) {
                         MobileTopBar(
                             avatarUrl = homeState.userProfile?.effectiveAvatar,
                             avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
@@ -598,14 +598,15 @@ fun HomeScreen(
                         SnowfallOverlay(Modifier.align(Alignment.TopCenter).fillMaxSize(), flakeCount = 55)
                     }
 
-                    // Shown on every tab now, including Chat (which renders inline).
-                    AnisugeNavBar(
-                        selectedTab = currentTab,
-                        onTabSelect = { newTab -> switchTab(newTab, null) },
-                        hazeState = hazeState,
-                        floating = settingsState.floatingBottomNav,
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
+                    if (currentTab != AnisugTab.Chat) {
+                        AnisugeNavBar(
+                            selectedTab = currentTab,
+                            onTabSelect = { newTab -> switchTab(newTab, null) },
+                            hazeState = hazeState,
+                            floating = settingsState.floatingBottomNav,
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    }
                 }
             } else {
                 // Mobile: Glass layout with overlapping bars
@@ -645,9 +646,10 @@ fun HomeScreen(
                             .fillMaxSize()
                             .hazeSource(state = hazeState)
                             .padding(
-                                top = if (isHomeTab || currentTab == AnisugTab.Settings) 0.dp else topBarHeight,
-                                // Full-height bar only: reserve space. Floating liquid dock: 0.
-                                bottom = if (useFloatingBottomBar || hideBottomNavOnDetail) 0.dp else bottomBarHeight,
+                                top = if (isHomeTab || currentTab == AnisugTab.Settings || currentTab == AnisugTab.Chat) 0.dp else topBarHeight,
+                                // Full-height bar only: reserve space. Floating dock and chat: 0.
+                                // Chat hides the nav so the composer sits on the screen bottom.
+                                bottom = if (useFloatingBottomBar || hideBottomNavOnDetail || currentTab == AnisugTab.Chat) 0.dp else bottomBarHeight,
                             )
                     ) {
                         // Smooth fluid tab switch
@@ -699,8 +701,9 @@ fun HomeScreen(
                         }
                     }
 
-                    // Top Bar — measured so non-home tabs know how tall it is
-                    if (currentTab != AnisugTab.Settings) {
+                    // Top Bar — measured so non-home tabs know how tall it is.
+                    // Chat has its own header. Keeping this bar too left a second status-bar gap.
+                    if (currentTab != AnisugTab.Settings && currentTab != AnisugTab.Chat) {
                         MobileTopBar(
                             avatarUrl = homeState.userProfile?.effectiveAvatar,
                             avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
@@ -742,7 +745,7 @@ fun HomeScreen(
                     // Bottom Bar — measured so content knows how tall it is.
                     // Automatically hidden when inside settings sub-detail screens to avoid overlapping controls.
                     androidx.compose.animation.AnimatedVisibility(
-                        visible = !hideBottomNavOnDetail,
+                        visible = !hideBottomNavOnDetail && currentTab != AnisugTab.Chat,
                         enter = fadeIn(tween(180)) + slideInVertically(tween(180)) { it },
                         exit = fadeOut(tween(150)) + slideOutVertically(tween(150)) { it },
                         modifier = Modifier.align(Alignment.BottomCenter),
