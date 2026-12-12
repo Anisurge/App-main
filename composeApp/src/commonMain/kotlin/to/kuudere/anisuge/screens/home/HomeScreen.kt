@@ -473,6 +473,13 @@ fun HomeScreen(
         }
     }
 
+    // Warm the Reels feed (one small JSON page) shortly after Home opens, so the tab shows
+    // posters immediately instead of a spinner. No video is fetched until Reels is opened.
+    LaunchedEffect(reelsViewModel) {
+        kotlinx.coroutines.delay(1_500)
+        reelsViewModel.ensureLoaded()
+    }
+
     // Share Home's blur source with Mizuki glass surfaces (tabs, sheets, cards) so mizukiGlass
     // gets real background blur instead of the flat-gradient fallback.
     CompositionLocalProvider(LocalMizukiHazeState provides hazeState) {
@@ -498,6 +505,12 @@ fun HomeScreen(
                     targetValue = targetScrim,
                     animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
                     label = "desktop_top_scrim",
+                )
+                var desktopBottomBarHeightPx by remember { mutableIntStateOf(with(density) { 84.dp.roundToPx() }) }
+                // Desktop content never reserves space for the bar, so reels clear it themselves.
+                val desktopReelsBarInset = reelsOverlayBarInset(
+                    barDrawnOverContent = true,
+                    barHeight = with(density) { desktopBottomBarHeightPx.toDp() },
                 )
 
                 Box(Modifier.fillMaxSize()) {
@@ -529,6 +542,7 @@ fun HomeScreen(
                                     settingsViewModel = settingsViewModel,
                                     liveChatViewModel = liveChatViewModel,
                                     reelsViewModel = reelsViewModel,
+                                    reelsBarInset = desktopReelsBarInset,
                                     onAnimeClick = onAnimeClick,
                                     onWatchClick = onWatchClick,
                                     onWatchOffline = onWatchOffline,
@@ -593,8 +607,9 @@ fun HomeScreen(
                         )
                     }
 
-                    // Seasonal dressing: snow falling across the whole home screen (no-op after Dec 31)
-                    if (currentTab != AnisugTab.Settings) {
+                    // Seasonal dressing: snow falling across the home screen (no-op after Dec 31).
+                    // Reels are full-bleed video, so the flakes stay off that tab.
+                    if (seasonalEffectsVisibleOn(currentTab)) {
                         SnowfallOverlay(Modifier.align(Alignment.TopCenter).fillMaxSize(), flakeCount = 55)
                     }
 
@@ -604,7 +619,9 @@ fun HomeScreen(
                             onTabSelect = { newTab -> switchTab(newTab, null) },
                             hazeState = hazeState,
                             floating = settingsState.floatingBottomNav,
-                            modifier = Modifier.align(Alignment.BottomCenter),
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .onGloballyPositioned { desktopBottomBarHeightPx = it.size.height },
                         )
                     }
                 }
@@ -616,6 +633,12 @@ fun HomeScreen(
                 val topBarHeight = with(density) { topBarHeightPx.toDp() }
                 val bottomBarHeight = with(density) { bottomBarHeightPx.toDp() }
                 val useFloatingBottomBar = settingsState.floatingBottomNav
+                // Docked bar: content is already padded above it, so reels add nothing.
+                // Floating dock: reels draw under it and lift their overlay by its measured height.
+                val mobileReelsBarInset = reelsOverlayBarInset(
+                    barDrawnOverContent = useFloatingBottomBar,
+                    barHeight = bottomBarHeight,
+                )
                 // Home hero draws under the top chrome; black→transparent scrim only after scroll.
                 var homeScrollPx by remember { mutableIntStateOf(0) }
                 val isHomeTab = currentTab == AnisugTab.Home
@@ -672,6 +695,7 @@ fun HomeScreen(
                                     settingsViewModel = settingsViewModel,
                                     liveChatViewModel = liveChatViewModel,
                                     reelsViewModel = reelsViewModel,
+                                    reelsBarInset = mobileReelsBarInset,
                                     onAnimeClick = onAnimeClick,
                                     onWatchClick = onWatchClick,
                                     onWatchOffline = onWatchOffline,
@@ -737,8 +761,9 @@ fun HomeScreen(
                         )
                     }
 
-                    // Seasonal dressing: snow falling across the whole home screen (no-op after Dec 31)
-                    if (currentTab != AnisugTab.Settings) {
+                    // Seasonal dressing: snow falling across the home screen (no-op after Dec 31).
+                    // Reels are full-bleed video, so the flakes stay off that tab.
+                    if (seasonalEffectsVisibleOn(currentTab)) {
                         SnowfallOverlay(Modifier.align(Alignment.TopCenter).fillMaxSize(), flakeCount = 55)
                     }
 
@@ -808,6 +833,7 @@ private fun TabContent(
     settingsViewModel: SettingsViewModel,
     liveChatViewModel: LiveChatViewModel,
     reelsViewModel: ReelsViewModel,
+    reelsBarInset: Dp = 0.dp,
     onAnimeClick: (String) -> Unit,
     onWatchClick: (String, String, Int, String?, Double?) -> Unit,
     onWatchOffline: (String, Int, String, String) -> Unit,
@@ -893,7 +919,7 @@ private fun TabContent(
                 }
             }
 
-            AnisugTab.Reels -> ReelsScreen(viewModel = reelsViewModel, onExit = onExit)
+            AnisugTab.Reels -> ReelsScreen(viewModel = reelsViewModel, onExit = onExit, barInset = reelsBarInset)
             AnisugTab.Chat -> LiveChatScreen(
                 viewModel = liveChatViewModel,
                 onBack = onChatBack,

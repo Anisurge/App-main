@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,6 +38,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -62,9 +62,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
 import com.r3ap3redit.anisurgex.data.models.ReelItem
-import com.r3ap3redit.anisurgex.player.VideoPlayerSurface
+import com.r3ap3redit.anisurgex.platform.isLowMemoryDevice
 import com.r3ap3redit.anisurgex.player.rememberVideoPlayerState
 import com.r3ap3redit.anisurgex.theme.AppColors
 import kotlinx.coroutines.delay
@@ -83,8 +86,11 @@ private val Scrim = Color.Black
 fun ReelsScreen(
     viewModel: ReelsViewModel,
     onExit: () -> Unit = {},
-    /** Space the nav bar occupies; the overlay must clear it. */
-    barInset: Dp = 96.dp,
+    /**
+     * Height of nav chrome drawn over the reel (floating dock, desktop bar). Zero when the
+     * host already ends the reel above a docked bar, so the overlay is never padded twice.
+     */
+    barInset: Dp = 0.dp,
 ) {
     val state by viewModel.uiState.collectAsState()
 
@@ -129,12 +135,26 @@ fun ReelsScreen(
         else -> {
             val pagerState = rememberPagerState(pageCount = { state.items.size })
             var soundOn by remember { mutableStateOf(true) }
+            val lowMemory = remember { isLowMemoryDevice() }
             val dragAway = abs(pagerState.currentPageOffsetFraction)
             val chromeAlpha by animateFloatAsState(
                 targetValue = (1f - dragAway * 3.2f).coerceIn(0f, 1f),
                 animationSpec = tween(90),
                 label = "reelChrome",
             )
+
+            // Posters for the next few reels go into Coil's bounded caches ahead of the swipe.
+            val imageContext = LocalPlatformContext.current
+            val settled = pagerState.settledPage
+            DisposableEffect(settled, state.items.size) {
+                val loader = SingletonImageLoader.get(imageContext)
+                val requests = state.items
+                    .drop(settled + 1)
+                    .take(ReelPlaybackTuning.posterPrefetchCount(lowMemory))
+                    .filter { it.thumbUrl.isNotBlank() }
+                    .map { loader.enqueue(ImageRequest.Builder(imageContext).data(it.thumbUrl).build()) }
+                onDispose { requests.forEach { it.dispose() } }
+            }
 
             LaunchedEffect(pagerState, state.items.size) {
                 snapshotFlow { pagerState.settledPage }
@@ -151,9 +171,13 @@ fun ReelsScreen(
                 ) { page ->
                     val item = state.items.getOrNull(page) ?: return@VerticalPager
                     val isActive = page == pagerState.settledPage
+                    val upcoming = remember(page, state.items.size, lowMemory) {
+                        ReelPlaybackTuning.upcomingTargets(state.items, page, lowMemory)
+                    }
                     ReelPage(
                         item = item,
                         isActive = isActive,
+                        upcoming = upcoming,
                         soundOn = soundOn,
                         barInset = barInset,
                         chromeAlpha = if (isActive) chromeAlpha else 0.35f,
@@ -187,6 +211,7 @@ fun ReelsScreen(
 private fun ReelPage(
     item: ReelItem,
     isActive: Boolean,
+    upcoming: List<ReelPrefetchTarget>,
     soundOn: Boolean,
     barInset: Dp,
     chromeAlpha: Float,
@@ -219,6 +244,7 @@ private fun ReelPage(
         if (isActive) {
             ReelVideo(
                 item = item,
+                upcoming = upcoming,
                 soundOn = soundOn,
                 onWatched = onWatched,
                 onPlayer = { playerHolder.value = it },
@@ -281,6 +307,7 @@ private fun ReelPage(
 @Composable
 private fun ReelVideo(
     item: ReelItem,
+    upcoming: List<ReelPrefetchTarget>,
     soundOn: Boolean,
     onWatched: (Long, Long) -> Unit,
     onPlayer: (com.r3ap3redit.anisurgex.player.VideoPlayerState) -> Unit,
@@ -291,6 +318,7 @@ private fun ReelVideo(
         muted = !soundOn,
         showControls = false,
         enableSubs = false,
+        shortClip = true,
     )
     val currentOnWatched by rememberUpdatedState(onWatched)
     val durationMs = remember(item.duration) { (item.duration * 1000).toLong() }
@@ -304,7 +332,7 @@ private fun ReelVideo(
     }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        VideoPlayerSurface(state = playerState, modifier = Modifier.fillMaxSize())
+        ReelVideoSurface(state = playerState, modifier = Modifier.fillMaxSize(), upcoming = upcoming)
         if (playerState.isBuffering && !playerState.hasLoadedMedia) {
             CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
         }
@@ -345,7 +373,7 @@ private fun ReelChrome(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 14.dp, end = 84.dp, bottom = barInset + 14.dp)
+                .padding(start = 14.dp, end = 84.dp, bottom = barInset + 12.dp)
                 .fillMaxWidth(),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -391,7 +419,7 @@ private fun ReelChrome(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 10.dp, bottom = barInset + 18.dp),
+                .padding(end = 10.dp, bottom = barInset + 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -454,8 +482,8 @@ private fun ReelChrome(
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
+                // Sits directly on top of the nav chrome; barInset already includes system insets.
                 .padding(bottom = barInset)
-                .navigationBarsPadding()
                 .fillMaxWidth()
                 .height(2.dp)
                 .background(Color.White.copy(alpha = 0.22f)),

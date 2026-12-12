@@ -164,6 +164,7 @@ class ReelsViewModel(
 
     private companion object {
         const val PAGE_SIZE = 10
-        const val PREFETCH_DISTANCE = 3
+        /** Fetch the next page while 5 clips remain so a fast swiper never hits the end. */
+        const val PREFETCH_DISTANCE = 5
     }
 }

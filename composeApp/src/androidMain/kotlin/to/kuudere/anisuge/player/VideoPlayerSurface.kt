@@ -1393,6 +1393,11 @@ actual fun VideoPlayerSurface(
                     e.printStackTrace()
                 }
             }
+            // surfaceDestroyed() usually runs first and posts its own bare detach. Overwriting
+            // the tracked runnable would orphan it: the next surfaceCreated() could no longer
+            // cancel it, and 50 ms later it detached the NEW surface (black picture, audio on).
+            // The guard below performs the same detach, so drop the bare one.
+            pendingDetachRunnable?.let { Handler(Looper.getMainLooper()).removeCallbacks(it) }
             pendingDetachRunnable = detachGuardRunnable
             Handler(Looper.getMainLooper()).postDelayed(detachGuardRunnable, 50L)
             // We NO LONGER call MPVLib.destroy() here.
