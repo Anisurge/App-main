@@ -126,6 +126,10 @@ object AppComponent {
         com.r3ap3redit.anisurgex.data.services.AnnouncementService(sessionStore, httpClient)
     }
 
+    val reelsService: com.r3ap3redit.anisurgex.data.services.ReelsService by lazy {
+        com.r3ap3redit.anisurgex.data.services.ReelsService(sessionStore, httpClient)
+    }
+
     val dataStore: androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> by lazy {
         // SafePreferencesDataStore: swallow missing/corrupt preferences_pb IO errors so a
         // first-launch / clear-data race cannot crash the app (FileNotFoundException ENOENT).

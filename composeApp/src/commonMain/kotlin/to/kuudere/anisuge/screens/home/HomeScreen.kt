@@ -227,6 +227,8 @@ import com.r3ap3redit.anisurgex.utils.formatFloat
 import com.r3ap3redit.anisurgex.utils.padTwo
 import com.r3ap3redit.anisurgex.platform.DraggableWindowArea
 import com.r3ap3redit.anisurgex.platform.WindowManagementButtons
+import com.r3ap3redit.anisurgex.screens.reels.ReelsScreen
+import com.r3ap3redit.anisurgex.screens.reels.ReelsViewModel
 import com.r3ap3redit.anisurgex.screens.search.SearchScreen
 import com.r3ap3redit.anisurgex.screens.search.SearchViewModel
 import com.r3ap3redit.anisurgex.screens.watchlist.WatchlistScreen
@@ -242,7 +244,6 @@ import com.r3ap3redit.anisurgex.ui.ConfirmDialog
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.i18n.AppStrings
 import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
-import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import androidx.compose.runtime.SideEffect
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
@@ -259,7 +260,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
 
-enum class AnisugTab { Home, Search, Calendar, Bookmarks, Downloads, Settings }
+enum class AnisugTab { Home, Reels, Search, Chat, Calendar, Bookmarks, Downloads, Settings }
 
 data class NotificationPreview(
     val category: String,
@@ -287,7 +288,7 @@ fun HomeScreen(
     onViewLatestEpisodesMore: () -> Unit = {},
     onViewNewOnAppMore: () -> Unit = {},
     liveChatViewModel: LiveChatViewModel,
-    onLiveChatClick: () -> Unit = {},
+    reelsViewModel: ReelsViewModel,
     onAnnouncementsClick: () -> Unit = {},
     onGamesClick: () -> Unit = {},
     onAiChatClick: () -> Unit = {},
@@ -379,7 +380,6 @@ fun HomeScreen(
     }
     var showWatchlistFor by remember { mutableStateOf<AnimeItem?>(null) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
-    var showDesktopLiveChat by rememberSaveable { mutableStateOf(false) }
     var showDesktopNotifications by rememberSaveable { mutableStateOf(false) }
     val hazeState = remember { HazeState() }
 
@@ -410,8 +410,7 @@ fun HomeScreen(
     val canGoBack = remember(tabHistoryVersion) { tabHistory.canGoBack }
     val canGoForward = remember(tabHistoryVersion) { tabHistory.canGoForward }
     val interceptsAppExitBack =
-        showDesktopLiveChat ||
-                showLogoutConfirm ||
+        showLogoutConfirm ||
                 showWatchlistFor != null ||
                 settingsState.mobileSettingsDetailTab != null ||
                 settingsState.showProfileAccount ||
@@ -428,10 +427,6 @@ fun HomeScreen(
                         }
                         showWatchlistFor != null -> {
                             showWatchlistFor = null
-                            true
-                        }
-                        showDesktopLiveChat -> {
-                            showDesktopLiveChat = false
                             true
                         }
                         settingsViewModel.handleSettingsBack() -> true
@@ -452,7 +447,7 @@ fun HomeScreen(
             },
         )
         onHomeForwardActionChange(
-            if (canGoForward && !showDesktopLiveChat && !showLogoutConfirm &&
+            if (canGoForward && !showLogoutConfirm &&
                 showWatchlistFor == null && settingsState.mobileSettingsDetailTab == null &&
                 !settingsState.showProfileAccount
             ) {
@@ -515,61 +510,56 @@ fun HomeScreen(
                                 bottom = 0.dp,
                             )
                     ) {
-                        if (showDesktopLiveChat) {
-                            LiveChatScreen(
-                                viewModel = liveChatViewModel,
-                                onBack = { showDesktopLiveChat = false },
-                                onSignIn = onLiveChatSignIn,
-                                onAction = onChatAction,
-                                announcementUnreadCount = announcementUnreadCount,
-                                onAnnouncementsClick = onAnnouncementsClick,
-                                onExit = onExit,
-                            )
-                        } else {
-                            AnimatedContent(
-                                targetState = currentTab,
-                                transitionSpec = {
-                                    (fadeIn(tween(180, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.99f, animationSpec = tween(180, easing = FastOutSlowInEasing)))
-                                        .togetherWith(fadeOut(tween(110)))
-                                },
-                                label = "desktop_tab",
-                            ) { tab ->
-                                tabStateHolder.SaveableStateProvider(tab.name) {
-                                    TabContent(
-                                        tab = tab,
-                                        homeState = homeState,
-                                        homeViewModel = homeViewModel,
-                                        searchViewModel = searchViewModel,
-                                        watchlistViewModel = watchlistViewModel,
-                                        scheduleViewModel = scheduleViewModel,
-                                        settingsViewModel = settingsViewModel,
-                                        onAnimeClick = onAnimeClick,
-                                        onWatchClick = onWatchClick,
-                                        onWatchOffline = onWatchOffline,
-                                        onLogout = { showLogoutConfirm = true },
-                                        onViewContinueWatchingMore = onViewContinueWatchingMore,
-                                        onWatchlistClick = { showWatchlistFor = it },
-                                        onViewLatestEpisodesMore = onViewLatestEpisodesMore,
-                                        onViewNewOnAppMore = onViewNewOnAppMore,
-                                        onSearchLatest = {
-                                            searchViewModel.onSortChange("Latest")
-                                            searchViewModel.search()
-                                            selectTab(AnisugTab.Search)
-                                        },
-                                        onExit = onExit,
-                                        onOpenLayoutEditor = onOpenLayoutEditor,
-                                        initialSettingsTab = initialSettingsTab,
-                                        onHomeScrollOffsetChange = { homeScrollPx = it },
-                                        insightsEntryEnabled = insightsEntryEnabled,
-                                        onOpenInsights = onOpenInsights,
-                                    )
-                                }
+                        AnimatedContent(
+                            targetState = currentTab,
+                            transitionSpec = {
+                                (fadeIn(tween(180, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.99f, animationSpec = tween(180, easing = FastOutSlowInEasing)))
+                                    .togetherWith(fadeOut(tween(110)))
+                            },
+                            label = "desktop_tab",
+                        ) { tab ->
+                            tabStateHolder.SaveableStateProvider(tab.name) {
+                                TabContent(
+                                    tab = tab,
+                                    homeState = homeState,
+                                    homeViewModel = homeViewModel,
+                                    searchViewModel = searchViewModel,
+                                    watchlistViewModel = watchlistViewModel,
+                                    scheduleViewModel = scheduleViewModel,
+                                    settingsViewModel = settingsViewModel,
+                                    liveChatViewModel = liveChatViewModel,
+                                    reelsViewModel = reelsViewModel,
+                                    onAnimeClick = onAnimeClick,
+                                    onWatchClick = onWatchClick,
+                                    onWatchOffline = onWatchOffline,
+                                    onLogout = { showLogoutConfirm = true },
+                                    onViewContinueWatchingMore = onViewContinueWatchingMore,
+                                    onWatchlistClick = { showWatchlistFor = it },
+                                    onViewLatestEpisodesMore = onViewLatestEpisodesMore,
+                                    onViewNewOnAppMore = onViewNewOnAppMore,
+                                    onSearchLatest = {
+                                        searchViewModel.onSortChange("Latest")
+                                        searchViewModel.search()
+                                        selectTab(AnisugTab.Search)
+                                    },
+                                    onLiveChatSignIn = onLiveChatSignIn,
+                                    onChatAction = onChatAction,
+                                    onChatBack = { switchTab(AnisugTab.Home, null) },
+                                    announcementUnreadCount = announcementUnreadCount,
+                                    onAnnouncementsClick = onAnnouncementsClick,
+                                    onExit = onExit,
+                                    onOpenLayoutEditor = onOpenLayoutEditor,
+                                    initialSettingsTab = initialSettingsTab,
+                                    onHomeScrollOffsetChange = { homeScrollPx = it },
+                                    insightsEntryEnabled = insightsEntryEnabled,
+                                    onOpenInsights = onOpenInsights,
+                                )
                             }
                         }
                     }
 
                     // Desktop Top Bar: Brand, Notifications, Live Chat, Quick Menu, Profile Avatar
-                    if (!showDesktopLiveChat && currentTab != AnisugTab.Settings) {
+                    if (currentTab != AnisugTab.Settings) {
                         MobileTopBar(
                             avatarUrl = homeState.userProfile?.effectiveAvatar,
                             avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
@@ -579,15 +569,14 @@ fun HomeScreen(
                             onDownloadClick = {
                                 selectTab(AnisugTab.Downloads)
                             },
-                            onSearchClick = {
-                                selectTab(AnisugTab.Search)
+                            onScheduleClick = {
+                                selectTab(AnisugTab.Calendar)
                             },
                             onProfileClick = {
                                 settingsViewModel.openMobileSettingsDetail(SettingsTab.Profile)
                                 settingsViewModel.onTabSelected(SettingsTab.Profile)
                                 switchTab(AnisugTab.Settings, SettingsTab.Profile)
                             },
-                            onLiveChatClick = { showDesktopLiveChat = true },
                             onAnnouncementsClick = onAnnouncementsClick,
                             onGamesClick = onGamesClick,
                             onAiChatClick = onAiChatClick,
@@ -595,7 +584,6 @@ fun HomeScreen(
                             chatUnreadCount = chatUnreadCount,
                             announcementUnreadCount = announcementUnreadCount,
                             notificationItems = notificationItems,
-                            useQuickActionMenu = true,
                             hazeState = hazeState,
                             scrimProgress = topScrimProgress,
                             onExit = onExit,
@@ -610,31 +598,14 @@ fun HomeScreen(
                         SnowfallOverlay(Modifier.align(Alignment.TopCenter).fillMaxSize(), flakeCount = 55)
                     }
 
-                    if (!showDesktopLiveChat) {
-                        val useFloatingBottomBar = settingsState.floatingBottomNav
-                        if (useFloatingBottomBar) {
-                            AnisugBottomBar(
-                                selectedTab = currentTab,
-                                onTabSelect = { newTab ->
-                                    showDesktopLiveChat = false
-                                    switchTab(newTab, null)
-                                },
-                                hazeState = hazeState,
-                                liquidGlass = settingsState.liquidGlassBottomNav,
-                                modifier = Modifier.align(Alignment.BottomCenter),
-                            )
-                        } else {
-                            NormalAnisugBottomBar(
-                                selectedTab = currentTab,
-                                onTabSelect = { newTab ->
-                                    showDesktopLiveChat = false
-                                    switchTab(newTab, null)
-                                },
-                                hazeState = hazeState,
-                                modifier = Modifier.align(Alignment.BottomCenter),
-                            )
-                        }
-                    }
+                    // Shown on every tab now, including Chat (which renders inline).
+                    AnisugeNavBar(
+                        selectedTab = currentTab,
+                        onTabSelect = { newTab -> switchTab(newTab, null) },
+                        hazeState = hazeState,
+                        floating = settingsState.floatingBottomNav,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
                 }
             } else {
                 // Mobile: Glass layout with overlapping bars
@@ -697,6 +668,8 @@ fun HomeScreen(
                                     watchlistViewModel = watchlistViewModel,
                                     scheduleViewModel = scheduleViewModel,
                                     settingsViewModel = settingsViewModel,
+                                    liveChatViewModel = liveChatViewModel,
+                                    reelsViewModel = reelsViewModel,
                                     onAnimeClick = onAnimeClick,
                                     onWatchClick = onWatchClick,
                                     onWatchOffline = onWatchOffline,
@@ -710,6 +683,11 @@ fun HomeScreen(
                                         searchViewModel.search()
                                         selectTab(AnisugTab.Search)
                                     },
+                                    onLiveChatSignIn = onLiveChatSignIn,
+                                    onChatAction = onChatAction,
+                                    onChatBack = { switchTab(AnisugTab.Home, null) },
+                                    announcementUnreadCount = announcementUnreadCount,
+                                    onAnnouncementsClick = onAnnouncementsClick,
                                     onExit = onExit,
                                     onOpenLayoutEditor = onOpenLayoutEditor,
                                     initialSettingsTab = initialSettingsTab,
@@ -732,15 +710,14 @@ fun HomeScreen(
                             onDownloadClick = {
                                 selectTab(AnisugTab.Downloads)
                             },
-                            onSearchClick = {
-                                selectTab(AnisugTab.Search)
+                            onScheduleClick = {
+                                selectTab(AnisugTab.Calendar)
                             },
                             onProfileClick = {
                                 settingsViewModel.openMobileSettingsDetail(SettingsTab.Profile)
                                 settingsViewModel.onTabSelected(SettingsTab.Profile)
                                 switchTab(AnisugTab.Settings, SettingsTab.Profile)
                             },
-                            onLiveChatClick = onLiveChatClick,
                             onAnnouncementsClick = onAnnouncementsClick,
                             onGamesClick = onGamesClick,
                             onAiChatClick = onAiChatClick,
@@ -748,7 +725,6 @@ fun HomeScreen(
                             chatUnreadCount = chatUnreadCount,
                             announcementUnreadCount = announcementUnreadCount,
                             notificationItems = notificationItems,
-                            useQuickActionMenu = settingsState.quickActionMenu,
                             hazeState = hazeState,
                             scrimProgress = topScrimProgress,
                             onExit = onExit,
@@ -771,24 +747,14 @@ fun HomeScreen(
                         exit = fadeOut(tween(150)) + slideOutVertically(tween(150)) { it },
                         modifier = Modifier.align(Alignment.BottomCenter),
                     ) {
-                        if (useFloatingBottomBar) {
-                            AnisugBottomBar(
-                                selectedTab = currentTab,
-                                onTabSelect = { newTab -> switchTab(newTab, null) },
-                                hazeState = hazeState,
-                                liquidGlass = settingsState.liquidGlassBottomNav,
-                                modifier = Modifier
-                                    .onGloballyPositioned { bottomBarHeightPx = it.size.height }
-                            )
-                        } else {
-                            NormalAnisugBottomBar(
-                                selectedTab = currentTab,
-                                onTabSelect = { newTab -> switchTab(newTab, null) },
-                                hazeState = hazeState,
-                                modifier = Modifier
-                                    .onGloballyPositioned { bottomBarHeightPx = it.size.height }
-                            )
-                        }
+                        AnisugeNavBar(
+                            selectedTab = currentTab,
+                            onTabSelect = { newTab -> switchTab(newTab, null) },
+                            hazeState = hazeState,
+                            floating = useFloatingBottomBar,
+                            modifier = Modifier
+                                .onGloballyPositioned { bottomBarHeightPx = it.size.height }
+                        )
                     }
                 }
             }
@@ -837,6 +803,8 @@ private fun TabContent(
     watchlistViewModel: WatchlistViewModel,
     scheduleViewModel: ScheduleViewModel,
     settingsViewModel: SettingsViewModel,
+    liveChatViewModel: LiveChatViewModel,
+    reelsViewModel: ReelsViewModel,
     onAnimeClick: (String) -> Unit,
     onWatchClick: (String, String, Int, String?, Double?) -> Unit,
     onWatchOffline: (String, Int, String, String) -> Unit,
@@ -846,6 +814,11 @@ private fun TabContent(
     onViewLatestEpisodesMore: () -> Unit,
     onViewNewOnAppMore: () -> Unit,
     onSearchLatest: () -> Unit,
+    onLiveChatSignIn: () -> Unit,
+    onChatAction: (String) -> Unit,
+    onChatBack: () -> Unit,
+    announcementUnreadCount: Int,
+    onAnnouncementsClick: () -> Unit,
     onExit: () -> Unit,
     onOpenLayoutEditor: () -> Unit,
     initialSettingsTab: SettingsTab?,
@@ -917,6 +890,16 @@ private fun TabContent(
                 }
             }
 
+            AnisugTab.Reels -> ReelsScreen(viewModel = reelsViewModel, onExit = onExit)
+            AnisugTab.Chat -> LiveChatScreen(
+                viewModel = liveChatViewModel,
+                onBack = onChatBack,
+                onSignIn = onLiveChatSignIn,
+                onAction = onChatAction,
+                announcementUnreadCount = announcementUnreadCount,
+                onAnnouncementsClick = onAnnouncementsClick,
+                onExit = onExit,
+            )
             AnisugTab.Search -> SearchScreen(searchViewModel, onAnimeClick, onExit = onExit)
             AnisugTab.Bookmarks -> WatchlistScreen(
                 watchlistViewModel,
@@ -3757,7 +3740,7 @@ private fun LogoutButton(isLoggingOut: Boolean, onLogout: () -> Unit) {
 }
 
 @Composable
-private fun DownloadCountBadge(
+internal fun DownloadCountBadge(
     count: Int,
     modifier: Modifier = Modifier,
     badgeColor: Color = MizukiPlayerTokens.Amber,
@@ -3875,8 +3858,7 @@ internal fun MobileTopBar(
     onOpenInsights: () -> Unit = {},
     onDownloadClick: () -> Unit,
     onProfileClick: () -> Unit,
-    onLiveChatClick: () -> Unit,
-    onSearchClick: () -> Unit = {},
+    onScheduleClick: () -> Unit = {},
     onAnnouncementsClick: () -> Unit = {},
     onGamesClick: () -> Unit = {},
     onAiChatClick: () -> Unit = {},
@@ -3884,7 +3866,6 @@ internal fun MobileTopBar(
     chatUnreadCount: Int = 0,
     announcementUnreadCount: Int = 0,
     notificationItems: List<NotificationPreview> = emptyList(),
-    useQuickActionMenu: Boolean = true,
     hazeState: HazeState,
     /** 0 = fully clear over hero (no black strip); 1 = fully opaque frosted chrome. */
     scrimProgress: Float = 1f,
@@ -3897,6 +3878,7 @@ internal fun MobileTopBar(
     val notificationCategories = listOf("Community", "Anime", "Team")
     var selectedNotificationCategory by rememberSaveable { mutableStateOf("Community") }
     val downloadTasks by DownloadManager.tasks.collectAsState()
+    // Badge on the top-bar Downloads icon.
     val finishedDownloadCount = remember(downloadTasks) {
         DownloadManager.countFinishedDownloads(downloadTasks)
     }
@@ -3953,13 +3935,6 @@ internal fun MobileTopBar(
                     )
                 }
 
-                // Search
-                AppleNavIcon(
-                    icon = Icons.Default.Search,
-                    contentDescription = "Search",
-                    onClick = onSearchClick,
-                )
-
                 // Notifications
                 Box(contentAlignment = Alignment.TopEnd) {
                     AppleNavIcon(
@@ -4014,27 +3989,26 @@ internal fun MobileTopBar(
                     )
                 }
 
-                // Live Chat
+                // Downloads (chat moved into the bottom bar) — badge mirrors finished jobs.
                 Box(contentAlignment = Alignment.TopEnd) {
                     AppleNavIcon(
-                        icon = Icons.Default.ChatBubbleOutline,
-                        contentDescription = "Community chat",
-                        onClick = onLiveChatClick,
+                        icon = Icons.Outlined.Download,
+                        contentDescription = "Downloads",
+                        onClick = onDownloadClick,
                     )
-                    if (chatUnreadCount > 0) {
+                    if (finishedDownloadCount > 0) {
                         Box(
                             modifier = Modifier
                                 .padding(top = 8.dp, end = 8.dp)
                                 .size(6.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFFF453A)),
+                                .background(MizukiPlayerTokens.Amber),
                         )
                     }
                 }
 
-                // Quick Actions / Downloads trigger
-                if (useQuickActionMenu) {
-                    Box(modifier = Modifier.zIndex(2f)) {
+                // Quick Actions trigger (hamburger menu)
+                Box(modifier = Modifier.zIndex(2f)) {
                         AppleNavIcon(
                             icon = if (quickMenuExpanded) Icons.Default.Close else Icons.Default.Menu,
                             contentDescription = if (quickMenuExpanded) "Close" else "Quick menu",
@@ -4083,13 +4057,11 @@ internal fun MobileTopBar(
                                     onClick = { quickMenuExpanded = false; onGamesClick() },
                                 )
                                 QuickMenuRow(
-                                    text = "Downloads",
-                                    icon = Icons.Outlined.Download,
-                                    iconColor = Color(0xFF30D158),
-                                    badgeCount = finishedDownloadCount,
-                                    badgeColor = MizukiPlayerTokens.Amber,
+                                    text = "Schedule",
+                                    icon = Icons.Outlined.CalendarToday,
+                                    iconColor = Color(0xFFBF5AF2),
                                     showDivider = true,
-                                    onClick = { quickMenuExpanded = false; onDownloadClick() },
+                                    onClick = { quickMenuExpanded = false; onScheduleClick() },
                                 )
                                 QuickMenuRow(
                                     text = "Announcements",
@@ -4102,46 +4074,27 @@ internal fun MobileTopBar(
                                 )
                             }
                         }
-                    }
-                } else {
-                    // No quick menu: bare download icon
-                    Box(contentAlignment = Alignment.TopEnd) {
-                        AppleNavIcon(
-                            icon = Icons.Outlined.Download,
-                            contentDescription = "Downloads",
-                            onClick = onDownloadClick,
-                        )
-                        if (finishedDownloadCount > 0) {
-                            Box(
-                                modifier = Modifier
-                                    .padding(top = 8.dp, end = 8.dp)
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(MizukiPlayerTokens.Amber),
-                            )
-                        }
-                    }
                 }
 
                 Spacer(Modifier.width(4.dp))
 
-                    // Profile Avatar
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .border(0.8.dp, Color.White.copy(alpha = 0.18f + 0.12f * p), CircleShape)
-                            .clickable(onClick = onProfileClick),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        ProfileAvatar(
-                            url = avatarUrl,
-                            frameUrl = avatarFrameUrl,
-                            outerFrameUrl = avatarOuterFrameUrl,
-                            avatarSize = 32.dp,
-                            contentDescription = "Profile",
-                        )
-                    }
+                // Profile Avatar
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .border(0.8.dp, Color.White.copy(alpha = 0.18f + 0.12f * p), CircleShape)
+                        .clickable(onClick = onProfileClick),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ProfileAvatar(
+                        url = avatarUrl,
+                        frameUrl = avatarFrameUrl,
+                        outerFrameUrl = avatarOuterFrameUrl,
+                        avatarSize = 32.dp,
+                        contentDescription = "Profile",
+                    )
+                }
             }
         }
 
@@ -4536,218 +4489,6 @@ private fun QuickMenuItem(
         }
     }
 }
-
-@Composable
-private fun AnisugBottomBar(
-    selectedTab: AnisugTab,
-    onTabSelect: (AnisugTab) -> Unit,
-    hazeState: HazeState,
-    liquidGlass: Boolean,
-    modifier: Modifier = Modifier
-) {
-    if (liquidGlass && !isAndroidTvPlatform) {
-        LiquidGlassBottomBar(
-            selectedTab = selectedTab,
-            onTabSelect = onTabSelect,
-            hazeState = hazeState,
-            modifier = modifier
-        )
-        return
-    }
-
-    // Mizuki-spec floating dock (previously built but never wired in — see FloatingDock.kt).
-    val downloadTasks by DownloadManager.tasks.collectAsState()
-    val activeDownloadCount = remember(downloadTasks) {
-        downloadTasks.count { it.status != "Finished" && it.status != "Failed" }
-    }
-    val dockItems = remember(selectedTab, activeDownloadCount) {
-        listOf(
-            FloatingDockItem(
-                key = "home",
-                label = "Home",
-                icon = Icons.Outlined.Home,
-                selected = selectedTab == AnisugTab.Home,
-                onClick = { onTabSelect(AnisugTab.Home) },
-            ),
-            FloatingDockItem(
-                key = "search",
-                label = "Search",
-                icon = Icons.Default.Search,
-                selected = selectedTab == AnisugTab.Search,
-                onClick = { onTabSelect(AnisugTab.Search) },
-            ),
-            FloatingDockItem(
-                key = "watchlist",
-                label = "Watchlist",
-                icon = Icons.Outlined.Bookmarks,
-                selected = selectedTab == AnisugTab.Bookmarks,
-                onClick = { onTabSelect(AnisugTab.Bookmarks) },
-            ),
-            FloatingDockItem(
-                key = "schedule",
-                label = "Schedule",
-                icon = Icons.Outlined.CalendarToday,
-                selected = selectedTab == AnisugTab.Calendar,
-                onClick = { onTabSelect(AnisugTab.Calendar) },
-            ),
-            FloatingDockItem(
-                key = "downloads",
-                label = "Downloads",
-                icon = Icons.Outlined.Download,
-                selected = selectedTab == AnisugTab.Downloads,
-                badgeCount = activeDownloadCount,
-                onClick = { onTabSelect(AnisugTab.Downloads) },
-            ),
-            FloatingDockItem(
-                key = "settings",
-                label = "Settings",
-                icon = Icons.Outlined.Settings,
-                selected = selectedTab == AnisugTab.Settings,
-                onClick = { onTabSelect(AnisugTab.Settings) },
-            ),
-        )
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .pointerInput(Unit) { /* Consume clicks to prevent pass-through */ }
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        FloatingDock(
-            items = dockItems,
-            hazeState = hazeState,
-        )
-    }
-}
-
-@Composable
-private fun NormalAnisugBottomBar(
-    selectedTab: AnisugTab,
-    onTabSelect: (AnisugTab) -> Unit,
-    hazeState: HazeState,
-    modifier: Modifier = Modifier
-) {
-    val downloadTasks by DownloadManager.tasks.collectAsState()
-    val activeDownloadCount = remember(downloadTasks) {
-        downloadTasks.count { it.status != "Finished" && it.status != "Failed" }
-    }
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(MizukiPlayerTokens.OledBlack)
-            .hazeEffect(
-                state = hazeState,
-                style = HazeStyle(
-                    tints = listOf(HazeTint(AppColors.surface.copy(alpha = 0.75f))),
-                    blurRadius = 40.dp,
-                    noiseFactor = 0.02f,
-                )
-            )
-            .pointerInput(Unit) { /* Consume clicks to prevent pass-through */ }
-            .windowInsetsPadding(WindowInsets.navigationBars)
-    ) {
-        // Gradient top divider — fades in from edges
-        Box(
-            Modifier.fillMaxWidth().height(1.dp).background(
-                Brush.horizontalGradient(
-                    0f to Color.Transparent,
-                    0.15f to AppColors.text.copy(alpha = 0.08f),
-                    0.85f to AppColors.text.copy(alpha = 0.08f),
-                    1f to Color.Transparent
-                )
-            )
-        )
-        val barTabs = remember {
-            listOf(
-                Triple(AnisugTab.Home, Icons.Outlined.Home, "Home"),
-                Triple(AnisugTab.Search, Icons.Default.Search, "Search"),
-                Triple(AnisugTab.Bookmarks, Icons.Outlined.Bookmarks, "Watchlist"),
-                Triple(AnisugTab.Calendar, Icons.Outlined.CalendarToday, "Schedule"),
-                Triple(AnisugTab.Downloads, Icons.Outlined.Download, "Downloads"),
-                Triple(AnisugTab.Settings, Icons.Outlined.Settings, "Settings"),
-            )
-        }
-        val focusRequesters = remember { List(barTabs.size) { FocusRequester() } }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp)
-                .height(60.dp)
-                .focusGroup(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            barTabs.forEachIndexed { index, (tab, icon, label) ->
-                BottomNavItem(
-                    icon = icon,
-                    label = label,
-                    isSelected = selectedTab == tab,
-                    badgeCount = if (tab == AnisugTab.Downloads) activeDownloadCount else 0,
-                    modifier = Modifier.navFocusChain(index, focusRequesters, horizontal = true),
-                    onClick = { onTabSelect(tab) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RowScope.BottomNavItem(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    isSelected: Boolean,
-    badgeCount: Int = 0,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val tint by animateColorAsState(
-        targetValue = if (isSelected) MizukiPlayerTokens.Amber else AppColors.textMuted,
-        animationSpec = tween(220)
-    )
-    val bgColor by animateColorAsState(
-        targetValue = if (isSelected) MizukiPlayerTokens.Amber.copy(alpha = 0.14f) else Color.Transparent,
-        animationSpec = tween(220)
-    )
-
-    Column(
-        modifier = modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .clip(RoundedCornerShape(14.dp))
-            .background(bgColor)
-            .tvFocusableClick(shape = RoundedCornerShape(14.dp), onClick = onClick)
-            .padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Box {
-            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
-            if (badgeCount > 0) {
-                DownloadCountBadge(
-                    count = badgeCount,
-                    badgeColor = Color(0xFFE50914),
-                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp),
-                )
-            }
-        }
-        Spacer(Modifier.height(3.dp))
-        Text(
-            text = label,
-            color = tint,
-            fontSize = 10.sp,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
-            textAlign = TextAlign.Center,
-            letterSpacing = 0.sp
-        )
-    }
-}
-
 
 // ── Utility ────────────────────────────────────────────────────────────────
 

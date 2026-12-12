@@ -414,6 +414,9 @@ fun App(
                 AppComponent.stickerService,
             )
         }
+        val reelsVm = remember {
+            com.r3ap3redit.anisurgex.screens.reels.ReelsViewModel(AppComponent.reelsService)
+        }
         val announcementsVm = remember {
             AnnouncementsViewModel(
                 AppComponent.announcementService,
@@ -942,7 +945,7 @@ fun App(
                                 onViewNewOnAppMore = { navController.navigate(Screen.NewOnApp.route) },
                                 onOpenLayoutEditor = { navController.navigate(Screen.HomeLayout.route) },
                                 liveChatViewModel = liveChatVm,
-                                onLiveChatClick = { navController.navigate(Screen.LiveChat.route) },
+                                reelsViewModel = reelsVm,
                                 onAnnouncementsClick = { navController.navigate(Screen.Announcements.route) },
                                 onW2gClick = { navController.navigate(Screen.W2gRoomList.route) },
                                 onGamesClick = { navController.navigate(Screen.Games.route) },

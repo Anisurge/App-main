@@ -59,6 +59,11 @@ class VideoPlayerState(config: VideoPlayerConfig) {
     var hasNextEpisode  by mutableStateOf(false)
     var hasPrevEpisode  by mutableStateOf(false)
 
+    /** Surface double-tap (controls hidden). UI reads [surfaceDoubleTapX]/[surfaceDoubleTapY] in view pixels. */
+    var surfaceDoubleTap by mutableStateOf(0)
+    var surfaceDoubleTapX by mutableStateOf(0f)
+    var surfaceDoubleTapY by mutableStateOf(0f)
+
     /** Bumped by desktop global media keys / MPRIS; observe in watch UI to change episode. */
     var mediaNextEpisodeCount by mutableStateOf(0)
     var mediaPrevEpisodeCount by mutableStateOf(0)
@@ -121,6 +126,7 @@ fun rememberVideoPlayerState(
     screenshotAnimeTitle: String = "Anime",
     screenshotEpisodeNumber: Int = 1,
     prefetchStart: Boolean = false,
+    shortClip: Boolean = false,
 ): VideoPlayerState = remember(url, mediaKey) {
     VideoPlayerState(
         VideoPlayerConfig(
@@ -142,6 +148,7 @@ fun rememberVideoPlayerState(
             screenshotAnimeTitle = screenshotAnimeTitle,
             screenshotEpisodeNumber = screenshotEpisodeNumber,
             prefetchStart = prefetchStart,
+            shortClip = shortClip,
         )
     ).apply {
         pauseRequested = !autoPlay

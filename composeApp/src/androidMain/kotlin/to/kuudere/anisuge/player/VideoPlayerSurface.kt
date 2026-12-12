@@ -725,15 +725,42 @@ actual fun VideoPlayerSurface(
                 }
             })
 
-            setOnTouchListener { _, event ->
-                val x = event.x.toInt().toString()
-                val y = event.y.toInt().toString()
-                when (event.action) {
-                    android.view.MotionEvent.ACTION_DOWN -> MPVLib.command(arrayOf("mouse", x, y, "0", "down"))
-                    android.view.MotionEvent.ACTION_MOVE -> MPVLib.command(arrayOf("mouse", x, y))
-                    android.view.MotionEvent.ACTION_UP -> MPVLib.command(arrayOf("mouse", x, y, "0", "up"))
+            if (state.config.showControls) {
+                setOnTouchListener { _, event ->
+                    val x = event.x.toInt().toString()
+                    val y = event.y.toInt().toString()
+                    when (event.action) {
+                        android.view.MotionEvent.ACTION_DOWN -> MPVLib.command(arrayOf("mouse", x, y, "0", "down"))
+                        android.view.MotionEvent.ACTION_MOVE -> MPVLib.command(arrayOf("mouse", x, y))
+                        android.view.MotionEvent.ACTION_UP -> MPVLib.command(arrayOf("mouse", x, y, "0", "up"))
+                    }
+                    true
                 }
-                true
+            } else {
+                // SurfaceView sits above Compose, so a reel tap never reaches pointerInput.
+                // One tap toggles pause. Two taps inside the window are a like, not a pause.
+                val tapHandler = Handler(Looper.getMainLooper())
+                var pendingTap: Runnable? = null
+                var lastUpMs = 0L
+                setOnTouchListener { _, event ->
+                    if (event.action == android.view.MotionEvent.ACTION_UP) {
+                        val now = android.os.SystemClock.uptimeMillis()
+                        if (now - lastUpMs < 280L) {
+                            pendingTap?.let { tapHandler.removeCallbacks(it) }
+                            pendingTap = null
+                            lastUpMs = 0L
+                            state.surfaceDoubleTapX = event.x
+                            state.surfaceDoubleTapY = event.y
+                            state.surfaceDoubleTap += 1
+                        } else {
+                            lastUpMs = now
+                            val job = Runnable { state.pauseRequested = !state.pauseRequested }
+                            pendingTap = job
+                            tapHandler.postDelayed(job, 280L)
+                        }
+                    }
+                    true
+                }
             }
         }
         // Block focus so AndroidView dispose cannot crash Compose with
@@ -950,6 +977,8 @@ actual fun VideoPlayerSurface(
         runCatching { MPVLib.setPropertyString("sub-ass", "yes") }
         applyAndroidEnhancements(context, state.enhancements)
         applyAndroidUtilities(state.utilities)
+        // A previous reel open may have left the loop filter in skip mode.
+        applyMpvRuntimeString("vd-lavc-skiploopfilter", "default")
 
         var isPausedForCache = false
         val mainHandler = Handler(Looper.getMainLooper())

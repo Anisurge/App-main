@@ -43,4 +43,9 @@ data class VideoPlayerConfig(
     val screenshotEpisodeNumber: Int = 1,
     /** Buffer a short direct file before the first frame so theme previews do not stutter. */
     val prefetchStart: Boolean = false,
+    /**
+     * Progressive short clips (reels). Skips the watch-player cache, probe, and shader
+     * path so the first frame shows quickly and the decoder is not doing extra work.
+     */
+    val shortClip: Boolean = false,
 )

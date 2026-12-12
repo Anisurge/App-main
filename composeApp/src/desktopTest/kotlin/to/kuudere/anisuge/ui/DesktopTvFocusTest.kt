@@ -45,10 +45,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.r3ap3redit.anisurgex.screens.home.AnisugTab
-import com.r3ap3redit.anisurgex.screens.home.FloatingDock
-import com.r3ap3redit.anisurgex.screens.home.FloatingDockItem
-import com.r3ap3redit.anisurgex.screens.home.LiquidGlassBottomBar
-import dev.chrisbanes.haze.HazeState
+import com.r3ap3redit.anisurgex.screens.home.AnisugeNavBar
 import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -179,63 +176,22 @@ class DesktopTvFocusTest {
     }
 
     @Test
-    fun floatingDockHasOneTabStopPerItemIncludingAcrossDividers() {
-        val labels = listOf("Home", "Search", "Settings")
+    fun navBarExposesEveryDestinationAsOneTabStop() {
+        val labels = listOf("Home", "Reels", "Search", "Chat", "Watchlist", "Settings")
         compose.setContent {
-            DockFixture { FloatingDock(items = dockItems(labels, selected = "Search")) }
+            DockFixture { NavBar(selected = AnisugTab.Search) }
         }
         assertTabSemantics(labels, selected = "Search")
         assertSingleTabStopPerItem(labels)
     }
 
     @Test
-    fun floatingDockKeepsFocusedKeyAndUpdatesArrowChainAfterReordering() {
-        var labels by mutableStateOf(listOf("Home", "Search", "Settings"))
-        var selected by mutableStateOf("Home")
+    fun navBarArrowChainWalksEveryDestinationAndActivationSelects() {
+        val labels = listOf("Home", "Reels", "Search", "Chat", "Watchlist", "Settings")
+        var selected by mutableStateOf(AnisugTab.Home)
         compose.setContent {
-            DockFixture {
-                FloatingDock(items = dockItems(labels, selected) { selected = it })
-            }
+            DockFixture { NavBar(selected, onSelect = { selected = it }) }
         }
-        compose.onNodeWithContentDescription("Home").requestFocus()
-        press(Key.DirectionRight)
-        compose.onNodeWithContentDescription("Search").assertIsFocused().assertIsNotSelected()
-
-        compose.runOnIdle {
-            labels = listOf("Search", "Settings", "Home")
-            selected = "Settings"
-        }
-        compose.onNodeWithContentDescription("Search").assertIsFocused()
-        press(Key.DirectionRight)
-        compose.onNodeWithContentDescription("Settings").assertIsFocused()
-        press(Key.DirectionRight)
-        compose.onNodeWithContentDescription("Home").assertIsFocused()
-        press(Key.DirectionLeft)
-        compose.onNodeWithContentDescription("Settings").assertIsFocused()
-        press(Key.DirectionLeft)
-        compose.onNodeWithContentDescription("Search").assertIsFocused()
-        press(Key.Enter)
-        compose.onNodeWithContentDescription("Search").assertIsSelected()
-        compose.onNodeWithContentDescription("Settings").assertIsNotSelected()
-        press(Key.DirectionDown)
-        compose.onNodeWithTag("after").assertIsFocused()
-    }
-
-    @Test
-    fun liquidCanvasTabsExposeLabelsSelectionAndOneFocusStopEach() {
-        val labels = listOf("Home", "Schedule", "Search", "Watchlist", "Settings")
-        var selected by mutableStateOf(AnisugTab.Bookmarks)
-        compose.setContent {
-            DockFixture {
-                LiquidGlassBottomBar(
-                    selectedTab = selected,
-                    onTabSelect = { selected = it },
-                    hazeState = remember { HazeState() },
-                )
-            }
-        }
-        assertTabSemantics(labels, selected = "Watchlist")
-        assertSingleTabStopPerItem(labels)
 
         compose.onNodeWithContentDescription(labels.first()).requestFocus()
         for (label in labels.drop(1)) {
@@ -246,10 +202,23 @@ class DesktopTvFocusTest {
             press(Key.DirectionLeft)
             compose.onNodeWithContentDescription(label).assertIsFocused()
         }
-        compose.onNodeWithContentDescription("Watchlist").assertIsSelected()
+
+        compose.onNodeWithContentDescription("Watchlist").requestFocus()
         press(Key.NumPadEnter)
-        compose.onNodeWithContentDescription("Home").assertIsSelected().assertIsFocused()
-        compose.onNodeWithContentDescription("Watchlist").assertIsNotSelected()
+        compose.onNodeWithContentDescription("Watchlist").assertIsSelected().assertIsFocused()
+        compose.onNodeWithContentDescription("Home").assertIsNotSelected()
+    }
+
+    @Test
+    fun navBarSurvivesASelectionOutsideTheBar() {
+        // Downloads and Schedule left the bar but remain reachable tabs; the bar
+        // must fall back to a valid index instead of crashing or showing a gap.
+        val labels = listOf("Home", "Reels", "Search", "Chat", "Watchlist", "Settings")
+        compose.setContent {
+            DockFixture { NavBar(selected = AnisugTab.Downloads) }
+        }
+        assertTabSemantics(labels, selected = null)
+        assertSingleTabStopPerItem(labels)
     }
 
     @Test
@@ -265,18 +234,12 @@ class DesktopTvFocusTest {
                         onValueChange = { text = it },
                         modifier = Modifier.width(140.dp).testTag("editor").focusRequester(requester),
                     )
-                    FloatingDock(
-                        items = dockItems(
-                            labels = listOf("Home", "Search"),
-                            selected = selected.name,
-                        ),
+                    NavBar(
+                        selected = selected,
+                        modifier = Modifier.width(140.dp),
                     )
                 }
-                LiquidGlassBottomBar(
-                    selectedTab = selected,
-                    onTabSelect = { selected = it },
-                    hazeState = remember { HazeState() },
-                )
+                NavBar(selected = selected, onSelect = { selected = it })
             }
         }
         compose.runOnIdle { requester.requestFocus() }
@@ -291,7 +254,7 @@ class DesktopTvFocusTest {
         compose.runOnIdle { assertEquals(TextRange(2), text.selection) }
     }
 
-    private fun assertTabSemantics(labels: List<String>, selected: String) {
+    private fun assertTabSemantics(labels: List<String>, selected: String?) {
         val tabRole = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
         compose.onAllNodes(tabRole).assertCountEquals(labels.size)
         for (label in labels) {
@@ -360,17 +323,17 @@ class DesktopTvFocusTest {
         }
     }
 
-    private fun dockItems(
-        labels: List<String>,
-        selected: String,
-        onSelect: (String) -> Unit = {},
-    ): List<FloatingDockItem> = labels.map { label ->
-        FloatingDockItem(
-            key = label,
-            label = label,
-            selected = label == selected,
-            isDividerBefore = label == "Settings",
-            onClick = { onSelect(label) },
+    @Composable
+    private fun NavBar(
+        selected: AnisugTab,
+        onSelect: (AnisugTab) -> Unit = {},
+        modifier: Modifier = Modifier,
+    ) {
+        AnisugeNavBar(
+            selectedTab = selected,
+            onTabSelect = onSelect,
+            hazeState = null,
+            modifier = modifier,
         )
     }
 

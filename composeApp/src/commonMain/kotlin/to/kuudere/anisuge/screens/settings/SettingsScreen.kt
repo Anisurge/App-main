@@ -3334,7 +3334,6 @@ private fun MobileSettingsDetail(
                     is SettingsTab.Appearance -> AppearanceTab(
                         uiState = uiState,
                         onFloatingBottomNavChange = viewModel::setFloatingBottomNav,
-                        onLiquidGlassBottomNavChange = viewModel::setLiquidGlassBottomNav,
                         onQuickActionMenuChange = viewModel::setQuickActionMenu,
                         onPreferRomajiAnimeTitlesChange = viewModel::setPreferRomajiAnimeTitles,
                         onShowFullAnimeTitlesChange = viewModel::setShowFullAnimeTitles,
@@ -3639,7 +3638,6 @@ private fun SettingsContent(
             is SettingsTab.Appearance -> AppearanceTab(
                 uiState = uiState,
                 onFloatingBottomNavChange = viewModel::setFloatingBottomNav,
-                onLiquidGlassBottomNavChange = viewModel::setLiquidGlassBottomNav,
                 onQuickActionMenuChange = viewModel::setQuickActionMenu,
                 onPreferRomajiAnimeTitlesChange = viewModel::setPreferRomajiAnimeTitles,
                 onShowFullAnimeTitlesChange = viewModel::setShowFullAnimeTitles,
@@ -3933,7 +3931,6 @@ private fun StatusTab(
 private fun AppearanceTab(
     uiState: SettingsUiState,
     onFloatingBottomNavChange: (Boolean) -> Unit,
-    onLiquidGlassBottomNavChange: (Boolean) -> Unit,
     onQuickActionMenuChange: (Boolean) -> Unit,
     onPreferRomajiAnimeTitlesChange: (Boolean) -> Unit,
     onShowFullAnimeTitlesChange: (Boolean) -> Unit,
@@ -4136,19 +4133,11 @@ private fun AppearanceTab(
                     title = strings.floatingBottomNavigation,
                     checked = uiState.floatingBottomNav,
                     onCheckedChange = onFloatingBottomNavChange,
-                    caption = when {
-                        !uiState.floatingBottomNav -> strings.currentStyleNormalBar
-                        uiState.liquidGlassBottomNav -> strings.currentStyleLiquidGlass
-                        else -> strings.currentStyleFloatingPill
+                    caption = if (uiState.floatingBottomNav) {
+                        strings.currentStyleFloatingPill
+                    } else {
+                        strings.currentStyleNormalBar
                     },
-                )
-                SettingsRowDivider()
-                SettingsToggleRow(
-                    title = strings.liquidGlassFloatingStyle,
-                    checked = uiState.floatingBottomNav && uiState.liquidGlassBottomNav,
-                    onCheckedChange = onLiquidGlassBottomNavChange,
-                    enabled = uiState.floatingBottomNav,
-                    caption = "Frosted floating pill style on mobile",
                 )
             }
         }
