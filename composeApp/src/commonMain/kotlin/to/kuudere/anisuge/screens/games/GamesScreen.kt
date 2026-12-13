@@ -2311,10 +2311,12 @@ private fun CrashGame(viewModel: GamesViewModel, state: GamesUiState) {
             )
         }
     } else {
-        var now by remember(game.gameId) { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
+        // The server judges the cashout by ITS clock; the live rocket must tick on the
+        // same clock or a skewed device shows a safe multiplier the server already crashed.
+        var now by remember(game.gameId) { mutableLongStateOf(Clock.System.now().toEpochMilliseconds() + game.clockOffsetMs) }
         LaunchedEffect(game.gameId, game.state) {
             while (game.state == "playing") {
-                now = Clock.System.now().toEpochMilliseconds()
+                now = Clock.System.now().toEpochMilliseconds() + game.clockOffsetMs
                 delay(60)
             }
         }
@@ -3263,7 +3265,8 @@ private fun crashMultiplier(startedAt: String, growthPerSecond: Double, nowMs: L
     val startedMs = runCatching { Instant.parse(startedAt).toEpochMilliseconds() }
         .getOrDefault(nowMs)
     val elapsed = ((nowMs - startedMs).coerceAtLeast(0)).toDouble() / 1000.0
-    return (1.0 + elapsed * growthPerSecond).coerceAtMost(50.0)
+    // 10 matches the server's cap; past it the server has always crashed.
+    return (1.0 + elapsed * growthPerSecond).coerceAtMost(10.0)
 }
 
 private fun formatMultiplier(value: Double): String {

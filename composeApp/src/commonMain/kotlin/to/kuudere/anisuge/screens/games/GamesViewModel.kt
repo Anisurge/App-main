@@ -10,6 +10,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
+import kotlin.time.Instant
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.BffAnimeGameItem
 import com.r3ap3redit.anisurgex.data.models.BffAnimeGuessAnswerResponse
@@ -271,6 +273,12 @@ class GamesViewModel(
         viewModelScope.launch {
             bffGamesService.startCrash(bet).fold(
                 onSuccess = { result ->
+                    val serverOffsetMs = result.serverNow?.let { serverIso ->
+                        runCatching {
+                            (Instant.parse(serverIso).toEpochMilliseconds() - Clock.System.now().toEpochMilliseconds())
+                                .coerceIn(-3_600_000L, 3_600_000L)
+                        }.getOrDefault(0L)
+                    } ?: 0L
                     state = state.copy(
                         busyAction = null,
                         crashState = CrashGameState(
@@ -280,6 +288,7 @@ class GamesViewModel(
                             growthPerSecond = result.growthPerSecond,
                             currentMultiplier = result.currentMultiplier,
                             state = result.state,
+                            clockOffsetMs = serverOffsetMs,
                         ),
                         status = state.status?.copy(coins = result.coins),
                     )
@@ -591,6 +600,8 @@ data class CrashGameState(
     val growthPerSecond: Double,
     val currentMultiplier: Double,
     val state: String,
+    /** serverClock - deviceClock at start; the live multiplier must use the server's time. */
+    val clockOffsetMs: Long = 0L,
 )
 
 data class HigherLowerGameState(

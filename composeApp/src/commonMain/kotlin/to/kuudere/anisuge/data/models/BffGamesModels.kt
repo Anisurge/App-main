@@ -162,6 +162,8 @@ data class BffCrashStartResponse(
     val bet: Int = 0,
     val state: String = "",
     val startedAt: String = "",
+    /** Server clock at start; the client offsets its live multiplier so device skew never fakes a safe cashout. */
+    val serverNow: String? = null,
     val currentMultiplier: Double = 1.0,
     val growthPerSecond: Double = 0.42,
     val coins: Int = 0,
