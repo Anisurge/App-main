@@ -4111,9 +4111,17 @@ fun WatchVideoPlayer(
                     isWithinUserSeekCooldown(playerState.lastUserSeekAtMs, now) && (dur <= 0.0 || pos < dur - 15.0)
                 }
                 val isNormalPlaybackStep = playerState.isPlaying && !playerState.isBuffering && (pos - peak <= 15.0)
+                // A single skipped update used to freeze peak for the rest of the episode
+                // (every later position was "too far"). At the credits that looked like a
+                // broken file jumping to the end, so Auto reloaded this episode on the next server.
+                val watchedPastOpen = peak >= 45.0
+                val jump = pos - peak
+                val snappedToEndFromOpen = dur >= 45.0 && pos >= dur - 5.0 && peak < 45.0
 
                 if (pos > peak) {
-                    if (isUserSeekingToThisPos || isNormalPlaybackStep || (peak == 0.0 && pos <= 10.0)) {
+                    if (!snappedToEndFromOpen &&
+                        (isUserSeekingToThisPos || isNormalPlaybackStep || jump <= 40.0 || watchedPastOpen)
+                    ) {
                         playerState.peakPlaybackPosition = pos
                     } else {
                         println(
@@ -4123,10 +4131,10 @@ fun WatchVideoPlayer(
                     }
                 }
 
-                // Detect fatal demuxer EOF jump (e.g. broken Anikage index.txt stream jumping from 0/19s to 428s):
-                // If pos is near duration, but peak playback position never reached near duration and user didn't seek to end,
-                // this is a broken stream error — do not save progress as completed, auto-switch to next server instead.
-                if (dur >= 45.0 && pos >= dur - 5.0 && peak < dur - 30.0 && !isUserSeekingToThisPos &&
+                // Broken open only: position hits the end while playback never left the first minute
+                // (Anikage index.txt jumping from ~0s to the duration). A real ending has peak past that.
+                val peakNow = playerState.peakPlaybackPosition
+                if (dur >= 45.0 && pos >= dur - 5.0 && peakNow < 45.0 && !isUserSeekingToThisPos &&
                     uiState.offlinePath == null && uiState.autoServerMode
                 ) {
                     println(
