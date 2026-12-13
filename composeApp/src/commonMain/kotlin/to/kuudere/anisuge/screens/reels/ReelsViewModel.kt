@@ -34,6 +34,8 @@ data class ReelCommentsState(
     val submitting: Boolean = false,
     val nextCursor: String? = null,
     val error: String? = null,
+    /** Id of the comment the last successful post created; the sheet clears its draft on it. */
+    val lastPostedId: String? = null,
 )
 
 class ReelsViewModel(
@@ -81,7 +83,7 @@ class ReelsViewModel(
                 }
                 .onFailure { err ->
                     _uiState.update {
-                        it.copy(isLoading = false, error = err.message ?: "Could not load reels")
+                        it.copy(isLoading = false, error = err.message ?: "Could not load Tsuki")
                     }
                 }
         }
@@ -239,6 +241,8 @@ class ReelsViewModel(
                             comments = listOf(result.comment) + current.comments,
                             commentCount = result.commentCount,
                             submitting = false,
+                            error = null,
+                            lastPostedId = result.comment.id,
                         )
                     }
                     applyOptimistic(state.shortcode) { it.copy(commentCount = result.commentCount.toInt()) }

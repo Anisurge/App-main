@@ -19,11 +19,16 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Reels feed client. Feed reads work anonymously; reactions, views and events
@@ -50,7 +55,7 @@ class ReelsService(
             category?.takeIf { it.isNotBlank() }?.let { parameter("category", it) }
             header(HttpHeaders.Accept, ContentType.Application.Json.toString())
         }
-        if (!response.status.isSuccess()) error("Reels feed failed (${response.status.value})")
+        if (!response.status.isSuccess()) error("Tsuki failed to load (${response.status.value})")
         response.body<ReelsFeedResponse>()
     }
 
@@ -130,7 +135,7 @@ class ReelsService(
             contentType(ContentType.Application.Json)
             setBody(json.encodeToString(ReelCommentAddRequest.serializer(), ReelCommentAddRequest(content)))
         }
-        if (!response.status.isSuccess()) error("Comment failed (${response.status.value})")
+        if (!response.status.isSuccess()) error(apiError(response, "Comment failed"))
         response.body<ReelCommentAddResponse>()
     }
 
@@ -139,7 +144,15 @@ class ReelsService(
         val response = httpClient.delete("$baseUrl/$shortcode/comments/$commentId") {
             applyAnisurgeAuth(stored)
         }
-        if (!response.status.isSuccess()) error("Delete failed (${response.status.value})")
+        if (!response.status.isSuccess()) error(apiError(response, "Delete failed"))
         response.body<ReelCommentDeleteResponse>()
+    }
+
+    /** Surfaces the BFF's `{"error": "..."}` text (e.g. the staff-only-links rule) over a bare status. */
+    private suspend fun apiError(response: HttpResponse, fallback: String): String {
+        val message = runCatching {
+            json.parseToJsonElement(response.bodyAsText()).jsonObject["error"]?.jsonPrimitive?.contentOrNull
+        }.getOrNull()
+        return message?.takeIf { it.isNotBlank() } ?: "$fallback (${response.status.value})"
     }
 }

@@ -1,13 +1,19 @@
 package com.r3ap3redit.anisurgex.screens.reels
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -15,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -23,14 +30,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,22 +45,36 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.data.models.ReelComment
+import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 
-private val SheetBg = Color(0xFF111114)
+private val SheetBg = Color(0xFF16161A)
 private val Muted = Color.White.copy(alpha = 0.55f)
 
-/** Bottom sheet listing a reel's comments with a composer; newest first, cursor paged. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Instagram-style comments panel: a tall sheet that rises from the bottom of the
+ * reel screen. Lives in the normal composition (not a dialog window) so the
+ * keyboard insets reach it — the list scrolls while the composer stays visible
+ * directly above the keyboard.
+ */
 @Composable
 fun ReelCommentsSheet(
     state: ReelCommentsState,
@@ -65,23 +83,57 @@ fun ReelCommentsSheet(
     onSubmit: (String) -> Unit,
     onDelete: (String) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    PlatformBackHandler(enabled = true, onBack = onDismiss)
     var draft by remember { mutableStateOf("") }
+    val listState = rememberLazyListState()
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = SheetBg,
-        contentColor = Color.White,
-    ) {
+    // Rise from below the screen instead of popping in.
+    val rise = remember { Animatable(1f) }
+    LaunchedEffect(Unit) { rise.animateTo(0f, tween(durationMillis = 240, easing = FastOutSlowInEasing)) }
+
+    // A posted comment is prepended, so pull it into view.
+    LaunchedEffect(state.comments.firstOrNull()?.id) {
+        if (state.comments.isNotEmpty()) listState.animateScrollToItem(0)
+    }
+
+    // Keep the draft when the post is rejected (e.g. a link from a non-staff account).
+    LaunchedEffect(state.lastPostedId) {
+        if (state.lastPostedId != null) draft = ""
+    }
+
+    Box(Modifier.fillMaxSize().imePadding()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.45f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+        )
+
         Column(
             Modifier
+                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding(),
+                .fillMaxHeight(0.92f)
+                .graphicsLayer { translationY = rise.value * size.height }
+                .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                .background(SheetBg),
         ) {
+            // Grabber
+            Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .size(width = 36.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.3f)),
+                )
+            }
+
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -95,14 +147,14 @@ fun ReelCommentsSheet(
 
             when {
                 state.loading -> Box(
-                    Modifier.fillMaxWidth().padding(vertical = 42.dp),
+                    Modifier.fillMaxWidth().weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(26.dp))
                 }
 
                 state.comments.isEmpty() -> Box(
-                    Modifier.fillMaxWidth().padding(vertical = 42.dp),
+                    Modifier.fillMaxWidth().weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -112,7 +164,11 @@ fun ReelCommentsSheet(
                     )
                 }
 
-                else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 430.dp)) {
+                else -> LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                ) {
                     items(state.comments, key = { it.id }) { comment ->
                         ReelCommentRow(comment = comment, onDelete = onDelete)
                     }
@@ -130,7 +186,7 @@ fun ReelCommentsSheet(
                                 )
                             }
                         } else {
-                            Spacer(Modifier.size(6.dp))
+                            Spacer(Modifier.size(8.dp))
                         }
                     }
                 }
@@ -146,23 +202,23 @@ fun ReelCommentsSheet(
             }
 
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it.take(1000) },
                     placeholder = { Text("Add a comment…", color = Muted, fontSize = 14.sp) },
-                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp),
+                    textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
                     singleLine = true,
                     shape = RoundedCornerShape(22.dp),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = {
                         val text = draft.trim()
-                        if (text.isNotEmpty() && !state.submitting) {
-                            onSubmit(text)
-                            draft = ""
-                        }
+                        if (text.isNotEmpty() && !state.submitting) onSubmit(text)
                     }),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color.White.copy(alpha = 0.35f),
@@ -179,10 +235,7 @@ fun ReelCommentsSheet(
                         .background(if (state.submitting) Color.White.copy(alpha = 0.2f) else Color.White)
                         .clickable(enabled = !state.submitting) {
                             val text = draft.trim()
-                            if (text.isNotEmpty()) {
-                                onSubmit(text)
-                                draft = ""
-                            }
+                            if (text.isNotEmpty()) onSubmit(text)
                         },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -239,7 +292,12 @@ private fun ReelCommentRow(comment: ReelComment, onDelete: (String) -> Unit) {
                 Text(timeAgo(comment.createdAt), color = Muted, fontSize = 11.sp)
             }
             Spacer(Modifier.size(2.dp))
-            Text(comment.content, color = Color.White.copy(alpha = 0.92f), fontSize = 13.5.sp, lineHeight = 18.sp)
+            Text(
+                linkedCommentText(comment.content),
+                color = Color.White.copy(alpha = 0.92f),
+                fontSize = 13.5.sp,
+                lineHeight = 18.sp,
+            )
         }
         if (comment.isMine) {
             IconButton(onClick = { onDelete(comment.id) }, modifier = Modifier.size(28.dp)) {
@@ -252,6 +310,38 @@ private fun ReelCommentRow(comment: ReelComment, onDelete: (String) -> Unit) {
             }
         }
     }
+}
+
+private val LinkBlue = Color(0xFF6CB8FF)
+
+/**
+ * Detects the same shapes the server accepts as links (scheme, www., or a bare
+ * domain with a known TLD). Only staff comments can contain them, so every match
+ * here is safe to open in the browser.
+ */
+private val commentLinkRe = Regex(
+    """(?i)(https?://\S+|www\.\S+|\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|to|me|gg|tv|co|xyz|link|site|online|app|dev|lol|ru|in|uk|de|fr|jp|cn|info|biz|shop|store|live|cloud|space|pro|club|fun|top|cc|pw|icu|buzz|monster|quest|rest|fit|life|world|today|website|blog|page|news|art|wiki|money|cash|kim|cyou|bar|market|ly|gd|gl|be|fm|run|zone|works|tools|team|press|host)(?:/\S*)?)""",
+)
+
+private fun linkedCommentText(text: String): AnnotatedString = buildAnnotatedString {
+    var last = 0
+    commentLinkRe.findAll(text).forEach { match ->
+        append(text.substring(last, match.range.first))
+        val shown = match.value.trimEnd('.', ',', ')', '!', '?')
+        val trailing = match.value.substring(shown.length)
+        val url = if (shown.startsWith("http", ignoreCase = true)) shown else "https://$shown"
+        withLink(
+            LinkAnnotation.Url(
+                url,
+                TextLinkStyles(style = SpanStyle(color = LinkBlue, textDecoration = TextDecoration.Underline)),
+            ),
+        ) {
+            append(shown)
+        }
+        append(trailing)
+        last = match.range.last + 1
+    }
+    append(text.substring(last))
 }
 
 private fun timeAgo(iso: String): String = runCatching {
