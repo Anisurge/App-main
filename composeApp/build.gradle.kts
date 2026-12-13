@@ -49,6 +49,8 @@ val sentryEnvironment = envOrProperty("SENTRY_ENVIRONMENT", "production")
 val discordClientId = envOrProperty("DISCORD_CLIENT_ID")
 val discordLargeImageKey = envOrProperty("DISCORD_LARGE_IMAGE_KEY", "logo")
 val discordSmallImageKey = envOrProperty("DISCORD_SMALL_IMAGE_KEY", "play")
+val reelsUploadUrl = envOrProperty("REELS_UPLOAD_URL")
+val reelsUploadSecret = envOrProperty("REELS_UPLOAD_SECRET")
 val releaseStoreFile = keystoreProperties.getProperty("storeFile")?.takeIf { it.isNotBlank() }?.let { file(it) }
 val hasReleaseSigningConfig = listOf("keyAlias", "keyPassword", "storePassword")
     .all { !keystoreProperties.getProperty(it).isNullOrBlank() } && releaseStoreFile?.exists() == true
@@ -289,6 +291,8 @@ buildConfig {
     buildConfigField("SENTRY_ENVIRONMENT", sentryEnvironment)
     // Gates developer-only UI (e.g. the deliberate crash trigger) out of release builds.
     buildConfigField("IS_DEBUG_BUILD", (envOrProperty("ANISURGE_DEBUG_UI", "false")).toBoolean())
+    buildConfigField("REELS_UPLOAD_URL", reelsUploadUrl)
+    buildConfigField("REELS_UPLOAD_SECRET", reelsUploadSecret)
 }
 
 android {

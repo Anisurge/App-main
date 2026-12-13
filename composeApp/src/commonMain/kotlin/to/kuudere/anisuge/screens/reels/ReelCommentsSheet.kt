@@ -14,7 +14,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,8 +59,11 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.max
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.data.models.ReelComment
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
@@ -83,6 +87,8 @@ fun ReelCommentsSheet(
     onLoadMore: () -> Unit,
     onSubmit: (String) -> Unit,
     onDelete: (String) -> Unit,
+    /** Floating dock drawn over the reel. The sheet stops above it. */
+    bottomInset: Dp = 0.dp,
 ) {
     PlatformBackHandler(enabled = true, onBack = onDismiss)
     var draft by remember { mutableStateOf("") }
@@ -102,7 +108,13 @@ fun ReelCommentsSheet(
         if (state.lastPostedId != null) draft = ""
     }
 
-    Box(Modifier.fillMaxSize().imePadding()) {
+    val density = LocalDensity.current
+    val imePx = WindowInsets.ime.getBottom(density)
+    val dockPx = with(density) { bottomInset.roundToPx() }
+    // Keyboard replaces the dock. The larger of the two keeps the composer clear of both.
+    val lift = with(density) { max(imePx, dockPx).toDp() }
+
+    Box(Modifier.fillMaxSize().padding(bottom = lift)) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -205,7 +217,7 @@ fun ReelCommentsSheet(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
+                    .then(if (bottomInset == 0.dp) Modifier.navigationBarsPadding() else Modifier)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

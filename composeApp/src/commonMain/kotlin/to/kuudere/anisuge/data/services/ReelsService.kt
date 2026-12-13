@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.data.services
 
+import com.r3ap3redit.anisurgex.BuildConfig
 import com.r3ap3redit.anisurgex.data.models.ReelCommentAddRequest
 import com.r3ap3redit.anisurgex.data.models.ReelCommentAddResponse
 import com.r3ap3redit.anisurgex.data.models.ReelCommentDeleteResponse
@@ -18,6 +19,7 @@ import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.put
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -25,10 +27,22 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+
+@Serializable
+private data class FetchUrlBody(val url: String)
+
+@Serializable
+data class SubmittedReel(
+    val ok: Boolean = false,
+    @kotlinx.serialization.SerialName("thumb_url") val thumbUrl: String? = null,
+    @kotlinx.serialization.SerialName("video_url") val videoUrl: String? = null,
+    val shortcode: String? = null,
+)
 
 /**
  * Reels feed client. Feed reads work anonymously; reactions, views and events
@@ -40,6 +54,33 @@ class ReelsService(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val baseUrl = "${AnisurgeApi.v1Base}/reels"
+
+    /**
+     * Sends a public Instagram link to the reels uploader. The call blocks until
+     * download, the frame check, bucket upload, and ingest finish.
+     */
+    suspend fun submitLink(url: String): Result<SubmittedReel> = runCatching {
+        val endpoint = BuildConfig.REELS_UPLOAD_URL.trim().trimEnd('/')
+        val secret = BuildConfig.REELS_UPLOAD_SECRET.trim()
+        if (endpoint.isEmpty() || secret.isEmpty()) error("Uploader is not configured")
+        val response = httpClient.post("$endpoint/fetch-url") {
+            timeout {
+                requestTimeoutMillis = 240_000
+                socketTimeoutMillis = 240_000
+            }
+            contentType(ContentType.Application.Json)
+            header("x-upload-secret", secret)
+            setBody(json.encodeToString(FetchUrlBody.serializer(), FetchUrlBody(url)))
+        }
+        val text = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            val message = runCatching {
+                json.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.contentOrNull
+            }.getOrNull()
+            error(message?.take(180) ?: "Didn't upload (${response.status.value})")
+        }
+        json.decodeFromString(SubmittedReel.serializer(), text)
+    }
 
     suspend fun feed(
         cursor: String? = null,

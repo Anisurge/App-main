@@ -54,6 +54,43 @@ class ReelsViewModel(
     private val _downloadMessage = MutableStateFlow<String?>(null)
     val downloadMessage: StateFlow<String?> = _downloadMessage.asStateFlow()
 
+    private val _uploads = MutableStateFlow<List<ReelUploadEntry>>(emptyList())
+    val uploads: StateFlow<List<ReelUploadEntry>> = _uploads.asStateFlow()
+
+    /** Starts a real upload. The row stays on Uploading until the uploader answers. */
+    fun submitUpload(url: String) {
+        val id = System.currentTimeMillis()
+        _uploads.update { listOf(ReelUploadEntry(id, url, ReelUploadStatus.Uploading, "Uploading")) + it }
+        viewModelScope.launch {
+            reelsService.submitLink(url).fold(
+                onSuccess = { reel ->
+                    _uploads.update { rows ->
+                        rows.map { row ->
+                            if (row.id != id) row
+                            else row.copy(
+                                status = ReelUploadStatus.Done,
+                                detail = "Uploaded",
+                                thumbUrl = reel.thumbUrl,
+                            )
+                        }
+                    }
+                    pullLatest(0)
+                },
+                onFailure = { err ->
+                    _uploads.update { rows ->
+                        rows.map { row ->
+                            if (row.id != id) row
+                            else row.copy(
+                                status = ReelUploadStatus.Failed,
+                                detail = err.message?.ifBlank { null } ?: "Didn't upload",
+                            )
+                        }
+                    }
+                },
+            )
+        }
+    }
+
     private var loadJob: kotlinx.coroutines.Job? = null
     private var loaded = false
 

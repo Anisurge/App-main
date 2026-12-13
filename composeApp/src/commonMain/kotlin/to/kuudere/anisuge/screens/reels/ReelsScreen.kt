@@ -26,6 +26,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
@@ -98,10 +99,12 @@ fun ReelsScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val commentsState by viewModel.commentsState.collectAsState()
+    val uploads by viewModel.uploads.collectAsState()
     val downloading by viewModel.downloading.collectAsState()
     val downloadMessage by viewModel.downloadMessage.collectAsState()
 
     LaunchedEffect(Unit) { viewModel.ensureLoaded() }
+    var addOpen by remember { mutableStateOf(false) }
 
     when {
         state.isLoading && state.items.isEmpty() -> ReelsCentered {
@@ -227,6 +230,21 @@ fun ReelsScreen(
                         .graphicsLayer { alpha = chromeAlpha },
                 )
 
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(end = 12.dp, top = 6.dp)
+                        .size(36.dp)
+                        .graphicsLayer { alpha = chromeAlpha }
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.38f))
+                        .clickable { addOpen = true },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Filled.FileUpload, "Upload a reel", tint = Color.White, modifier = Modifier.size(20.dp))
+                }
+
                 downloadMessage?.let { message ->
                     Text(
                         message,
@@ -242,6 +260,16 @@ fun ReelsScreen(
                     )
                 }
 
+                if (addOpen) {
+                    AddReelPage(
+                        entries = uploads,
+                        onSubmit = { viewModel.submitUpload(it) },
+                        onDismiss = { addOpen = false },
+                        bottomInset = barInset,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
                 commentsState?.let { comments ->
                     ReelCommentsSheet(
                         state = comments,
@@ -249,6 +277,7 @@ fun ReelsScreen(
                         onLoadMore = { viewModel.loadMoreComments() },
                         onSubmit = { viewModel.submitComment(it) },
                         onDelete = { viewModel.deleteComment(it) },
+                        bottomInset = barInset,
                     )
                 }
             }
