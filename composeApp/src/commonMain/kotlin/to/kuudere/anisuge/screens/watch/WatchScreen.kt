@@ -355,10 +355,14 @@ fun WatchScreen(
             )
         }
     ) { paddingValues ->
+        // Scaffold's default content insets are system bars UNION display cutout. In landscape
+        // fullscreen the bars are hidden, but the cutout inset stays on the camera side, which
+        // left a black strip beside the video and controls. Fullscreen is full-bleed; the
+        // controls overlay keeps its own safeDrawing padding so buttons clear the cutout.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .padding(if (uiState.isFullscreen) PaddingValues(0.dp) else paddingValues)
                 .hazeSource(state = mizukiHazeState)
         ) {
             if (isLoading && !useAndroidWatchPage) {
