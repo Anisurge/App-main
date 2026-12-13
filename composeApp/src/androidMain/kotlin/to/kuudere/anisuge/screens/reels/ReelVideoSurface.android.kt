@@ -3,10 +3,8 @@
 package com.r3ap3redit.anisurgex.screens.reels
 
 import android.content.Context
-import android.view.Gravity
 import android.view.TextureView
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -37,7 +35,6 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.ui.AspectRatioFrameLayout
 import com.r3ap3redit.anisurgex.platform.isLowMemoryDevice
 import com.r3ap3redit.anisurgex.player.VideoPlayerState
 import com.r3ap3redit.anisurgex.ui.clearFocusQuietly
@@ -129,7 +126,11 @@ actual fun ReelVideoSurface(
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 if (videoSize.width > 0 && videoSize.height > 0) {
-                    videoAspect = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
+                    val w = videoSize.width * videoSize.pixelWidthHeightRatio
+                    val h = videoSize.height.toFloat()
+                    // A TextureView does not rotate frames itself; use the displayed orientation.
+                    val rotated = videoSize.unappliedRotationDegrees % 180 != 0
+                    videoAspect = if (rotated) h / w else w / h
                 }
             }
 
@@ -185,8 +186,7 @@ actual fun ReelVideoSurface(
 
     AndroidView(
         factory = { ctx ->
-            val frame = AspectRatioFrameLayout(ctx).apply {
-                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            val frame = ReelVideoLayout(ctx).apply {
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -196,11 +196,6 @@ actual fun ReelVideoSurface(
                 isFocusable = false
                 isFocusableInTouchMode = false
                 isClickable = false
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    Gravity.CENTER,
-                )
             }
             frame.addView(texture)
             wrapNonFocusableForCompose(ctx, frame).apply {
@@ -211,27 +206,17 @@ actual fun ReelVideoSurface(
             }
         },
         update = { host ->
-            val frame = host.getChildAt(0) as? AspectRatioFrameLayout ?: return@AndroidView
+            val frame = host.getChildAt(0) as? ReelVideoLayout ?: return@AndroidView
             val texture = frame.getChildAt(0) as? TextureView ?: return@AndroidView
             if (frame.tag !== player) {
                 frame.tag = player
                 player.setVideoTextureView(texture)
             }
-            if (videoAspect > 0f) {
-                frame.setAspectRatio(videoAspect)
-                // Portrait clips fill the screen like Instagram; landscape ones letterbox.
-                frame.resizeMode = if (videoAspect < 0.8f) {
-                    AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                } else {
-                    AspectRatioFrameLayout.RESIZE_MODE_FIT
-                }
-            }
+            frame.videoAspect = videoAspect
             // Thumbnail underneath stays visible until a real frame is drawn.
             host.alpha = if (firstFrame) 1f else 0f
             host.keepScreenOn = state.isPlaying || state.isBuffering
         },
-        onRelease = { host -> clearFocusQuietly(view = host) },
-        modifier = modifier,
     )
 }
 
@@ -323,5 +308,54 @@ private object ReelPrefetcher {
                 }
             }
         }
+    }
+}
+
+/**
+ * Keeps the TextureView always centred and cropped/letterboxed per [reelVideoPlacement].
+ *
+ * Media3's AspectRatioFrameLayout resizes *itself* in ZOOM mode (on a 20:9 phone a 9:16 clip
+ * becomes ~25% wider than the screen). The Compose AndroidView holder cannot lay out a child
+ * larger than itself, so that extra width all spilled off the right edge. This layout always
+ * measures to the viewport and places the TextureView centred, overflowing evenly.
+ */
+private class ReelVideoLayout(context: Context) : ViewGroup(context) {
+    var videoAspect: Float = 0f
+        set(value) {
+            if (field != value) {
+                field = value
+                requestLayout()
+            }
+        }
+
+    init {
+        clipChildren = true
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        val h = MeasureSpec.getSize(heightMeasureSpec)
+        setMeasuredDimension(w, h)
+        val p = reelVideoPlacement(w, h, videoAspect, crop = videoAspect > 0f && videoAspect < PORTRAIT_CROP_MAX_ASPECT)
+        for (i in 0 until childCount) {
+            getChildAt(i).measure(
+                MeasureSpec.makeMeasureSpec(p.width, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(p.height, MeasureSpec.EXACTLY),
+            )
+        }
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val w = r - l
+        val h = b - t
+        val p = reelVideoPlacement(w, h, videoAspect, crop = videoAspect > 0f && videoAspect < PORTRAIT_CROP_MAX_ASPECT)
+        for (i in 0 until childCount) {
+            getChildAt(i).layout(p.left, p.top, p.left + p.width, p.top + p.height)
+        }
+    }
+
+    private companion object {
+        /** Portrait clips fill the screen like Instagram; landscape and square ones letterbox. */
+        const val PORTRAIT_CROP_MAX_ASPECT = 0.8f
     }
 }

@@ -99,3 +99,44 @@ expect fun ReelVideoSurface(
     modifier: Modifier,
     upcoming: List<ReelPrefetchTarget>,
 )
+
+/** Where the video view sits inside its reel viewport, in pixels. May extend past the viewport when cropping. */
+data class ReelVideoPlacement(val left: Int, val top: Int, val width: Int, val height: Int)
+
+/**
+ * Places a video of [videoAspect] (display width / height) inside a [viewWidth] x [viewHeight] viewport,
+ * always centred on both axes.
+ *
+ * [crop] scales until the viewport is covered (portrait reels, like Instagram), so the overflow is split
+ * evenly between left/right or top/bottom. Otherwise the whole frame is letterboxed, centred.
+ */
+fun reelVideoPlacement(
+    viewWidth: Int,
+    viewHeight: Int,
+    videoAspect: Float,
+    crop: Boolean,
+): ReelVideoPlacement {
+    if (viewWidth <= 0 || viewHeight <= 0) return ReelVideoPlacement(0, 0, viewWidth.coerceAtLeast(0), viewHeight.coerceAtLeast(0))
+    if (videoAspect <= 0f || videoAspect.isNaN() || videoAspect.isInfinite()) {
+        return ReelVideoPlacement(0, 0, viewWidth, viewHeight)
+    }
+    val viewAspect = viewWidth.toFloat() / viewHeight
+    val videoWiderThanView = videoAspect > viewAspect
+    // Cover: grow along the axis where the video overflows. Contain: shrink along the other axis.
+    val fitWidth = if (crop) !videoWiderThanView else videoWiderThanView
+    val w: Int
+    val h: Int
+    if (fitWidth) {
+        w = viewWidth
+        h = Math.round(viewWidth / videoAspect)
+    } else {
+        h = viewHeight
+        w = Math.round(viewHeight * videoAspect)
+    }
+    return ReelVideoPlacement(
+        left = Math.floorDiv(viewWidth - w, 2),
+        top = Math.floorDiv(viewHeight - h, 2),
+        width = w,
+        height = h,
+    )
+}
