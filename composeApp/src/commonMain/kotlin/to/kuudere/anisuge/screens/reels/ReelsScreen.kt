@@ -67,6 +67,9 @@ import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.r3ap3redit.anisurgex.data.models.ReelItem
 import com.r3ap3redit.anisurgex.platform.isLowMemoryDevice
 import com.r3ap3redit.anisurgex.player.rememberVideoPlayerState
@@ -108,7 +111,7 @@ fun ReelsScreen(
         state.items.isEmpty() -> ReelsCentered {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    if (state.error != null) "Couldn't load reels" else "No reels yet",
+                    if (state.error != null) "Couldn't load Tsuki" else "Nothing in Tsuki yet",
                     color = Color.White,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -198,7 +201,7 @@ fun ReelsScreen(
                 }
 
                 Text(
-                    "Reels",
+                    "Tsuki",
                     color = Color.White.copy(alpha = chromeAlpha),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
@@ -360,6 +363,27 @@ private fun ReelVideo(
     )
     val currentOnWatched by rememberUpdatedState(onWatched)
     val durationMs = remember(item.duration) { (item.duration * 1000).toLong() }
+
+    // Backgrounding the app must stop the clip instead of leaving it playing behind
+    // the launcher. Resume on return only when the viewer had not paused it by hand.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, playerState) {
+        var resumeOnStart = false
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    resumeOnStart = !playerState.pauseRequested
+                    playerState.pauseRequested = true
+                }
+                Lifecycle.Event.ON_START -> {
+                    if (resumeOnStart) playerState.pauseRequested = false
+                }
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(playerState) { onPlayer(playerState) }
     LaunchedEffect(soundOn) { playerState.isMuted = !soundOn }
