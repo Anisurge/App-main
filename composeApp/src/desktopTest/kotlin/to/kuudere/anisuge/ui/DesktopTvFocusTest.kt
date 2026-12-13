@@ -177,7 +177,7 @@ class DesktopTvFocusTest {
 
     @Test
     fun navBarExposesEveryDestinationAsOneTabStop() {
-        val labels = listOf("Home", "Reels", "Search", "Chat", "Watchlist", "Settings")
+        val labels = listOf("Home", "Tsuki", "Search", "Chat", "Watchlist", "Settings")
         compose.setContent {
             DockFixture { NavBar(selected = AnisugTab.Search) }
         }
@@ -187,7 +187,7 @@ class DesktopTvFocusTest {
 
     @Test
     fun navBarArrowChainWalksEveryDestinationAndActivationSelects() {
-        val labels = listOf("Home", "Reels", "Search", "Chat", "Watchlist", "Settings")
+        val labels = listOf("Home", "Tsuki", "Search", "Chat", "Watchlist", "Settings")
         var selected by mutableStateOf(AnisugTab.Home)
         compose.setContent {
             DockFixture { NavBar(selected, onSelect = { selected = it }) }
@@ -213,7 +213,7 @@ class DesktopTvFocusTest {
     fun navBarSurvivesASelectionOutsideTheBar() {
         // Downloads and Schedule left the bar but remain reachable tabs; the bar
         // must fall back to a valid index instead of crashing or showing a gap.
-        val labels = listOf("Home", "Reels", "Search", "Chat", "Watchlist", "Settings")
+        val labels = listOf("Home", "Tsuki", "Search", "Chat", "Watchlist", "Settings")
         compose.setContent {
             DockFixture { NavBar(selected = AnisugTab.Downloads) }
         }

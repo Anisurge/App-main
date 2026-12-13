@@ -82,7 +82,7 @@ internal data class NavDestination(
  */
 internal val NAV_DESTINATIONS = listOf(
     NavDestination(AnisugTab.Home, "Home", Icons.Outlined.Home),
-    NavDestination(AnisugTab.Reels, "Reels", Icons.Outlined.SmartDisplay),
+    NavDestination(AnisugTab.Reels, "Tsuki", Icons.Outlined.SmartDisplay),
     NavDestination(AnisugTab.Search, "Search", Icons.Filled.Search),
     NavDestination(AnisugTab.Chat, "Chat", Icons.Outlined.Forum),
     NavDestination(AnisugTab.Bookmarks, "Watchlist", Icons.Outlined.Bookmarks),
