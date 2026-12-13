@@ -141,6 +141,20 @@ fun ReelsScreen(
 
         else -> {
             val pagerState = rememberPagerState(pageCount = { state.items.size })
+            val lifecycle = LocalLifecycleOwner.current.lifecycle
+            DisposableEffect(lifecycle) {
+                val obs = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) viewModel.pullLatest(pagerState.currentPage)
+                }
+                lifecycle.addObserver(obs)
+                onDispose { lifecycle.removeObserver(obs) }
+            }
+            LaunchedEffect(pagerState) {
+                while (true) {
+                    delay(20_000)
+                    viewModel.pullLatest(pagerState.currentPage)
+                }
+            }
             var soundOn by remember { mutableStateOf(true) }
             val lowMemory = remember { isLowMemoryDevice() }
             val dragAway = abs(pagerState.currentPageOffsetFraction)

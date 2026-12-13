@@ -89,6 +89,27 @@ class ReelsViewModel(
         }
     }
 
+    /**
+     * Pulls the first page and inserts clips that were not in the list, just after
+     * [afterIndex], so the clip on screen stays put and the new one is the next swipe.
+     */
+    fun pullLatest(afterIndex: Int = 0) {
+        if (_uiState.value.items.isEmpty()) return
+        viewModelScope.launch {
+            reelsService.feed(limit = PAGE_SIZE)
+                .onSuccess { page ->
+                    _uiState.update { current ->
+                        if (current.items.isEmpty()) return@update current
+                        val known = current.items.mapTo(HashSet()) { it.shortcode }
+                        val fresh = page.items.filter { it.shortcode !in known }
+                        if (fresh.isEmpty()) return@update current
+                        val at = (afterIndex + 1).coerceIn(0, current.items.size)
+                        current.copy(items = current.items.toMutableList().apply { addAll(at, fresh) })
+                    }
+                }
+        }
+    }
+
     /** Fetches the next page when the pager nears the end of what is loaded. */
     fun loadMoreIfNeeded(index: Int) {
         val state = _uiState.value
