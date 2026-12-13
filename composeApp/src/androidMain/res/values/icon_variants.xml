@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backgrounds for the alternate launcher icons; the logo foreground is shared. -->
+<resources>
+    <color name="icon_bg_midnight">#0B0B10</color>
+    <color name="icon_bg_sakura">#FF6B9D</color>
+    <color name="icon_bg_ocean">#3B82F6</color>
+</resources>

@@ -187,6 +187,9 @@ import com.r3ap3redit.anisurgex.player.ShaderCost
 import com.r3ap3redit.anisurgex.player.ShaderPreset
 import com.r3ap3redit.anisurgex.player.PlayerUtilitySettings
 import com.r3ap3redit.anisurgex.platform.isAndroidPlatform
+import com.r3ap3redit.anisurgex.platform.AppIconOption
+import com.r3ap3redit.anisurgex.platform.AppIconOptions
+import com.r3ap3redit.anisurgex.platform.AppIconVariant
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -218,6 +221,7 @@ import androidx.compose.ui.window.DialogProperties
 import anisurge.composeapp.generated.resources.Res
 import anisurge.composeapp.generated.resources.ic_discord
 import anisurge.composeapp.generated.resources.ic_telegram
+import anisurge.composeapp.generated.resources.logo_txt
 import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.graphics.painter.Painter
@@ -3967,6 +3971,31 @@ private fun AppearanceTab(
             ThemeDropdown(current = uiState.themeId, onSelect = onThemeSelected)
         }
 
+        if (AppIconVariant.isSupported()) {
+            SettingCard(
+                title = "App icon",
+                description = "Applies to the launcher within a few seconds",
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                var iconChoice by remember { mutableStateOf(AppIconVariant.current()) }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    AppIconOptions.all.forEach { option ->
+                        AppIconSwatch(
+                            option = option,
+                            selected = iconChoice == option.id,
+                            onClick = {
+                                AppIconVariant.apply(option.id)
+                                iconChoice = option.id
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
         SettingCard(
             title = strings.animeTitlesDisplay,
             description = strings.animeTitlesDisplayDescription,
@@ -4191,6 +4220,41 @@ private fun themePreviewColor(theme: AppThemeId): Color = when (theme) {
     AppThemeId.HighContrast -> Color(0xFFFFFF00)
     AppThemeId.Dantotsu -> Color(0xFF91A6FF)
     AppThemeId.ReDantotsu -> Color(0xFF0091FF)
+}
+
+@Composable
+private fun AppIconSwatch(option: AppIconOption, selected: Boolean, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(option.swatch ?: AppColors.surface)
+                .border(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) AppColors.accent else AppColors.text.copy(alpha = 0.15f),
+                    shape = RoundedCornerShape(12.dp),
+                )
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (option.swatch == null) {
+                Image(
+                    painterResource(Res.drawable.logo_txt),
+                    contentDescription = option.label,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            option.label,
+            color = if (selected) AppColors.text else AppColors.text.copy(alpha = 0.65f),
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
