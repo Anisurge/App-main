@@ -45,6 +45,9 @@ class ReelsViewModel(
     private val _uiState = MutableStateFlow(ReelsUiState())
     val uiState: StateFlow<ReelsUiState> = _uiState.asStateFlow()
 
+    /** One reaction request per reel. A second tap waits until this one finishes. */
+    private val likeBusy = mutableSetOf<String>()
+
     private val _commentsState = MutableStateFlow<ReelCommentsState?>(null)
     val commentsState: StateFlow<ReelCommentsState?> = _commentsState.asStateFlow()
 
@@ -173,7 +176,11 @@ class ReelsViewModel(
     }
 
     fun toggleLike(item: ReelItem) {
-        val liking = item.userReaction != "like"
+        // Read the row as it is now. A double-tap handler can hold an older copy
+        // whose reaction is still empty, and each tap would add another like.
+        if (!likeBusy.add(item.shortcode)) return
+        val live = _uiState.value.items.find { it.shortcode == item.shortcode } ?: item
+        val liking = live.userReaction != "like"
         applyOptimistic(item.shortcode) { current ->
             current.copy(
                 userReaction = if (liking) "like" else null,
@@ -188,16 +195,20 @@ class ReelsViewModel(
             )
         }
         viewModelScope.launch {
-            reelsService.like(item.shortcode, liking).onSuccess { result ->
-                applyOptimistic(item.shortcode) { current ->
-                    current.copy(
-                        userReaction = result.userReaction,
-                        isLiked = result.userReaction == "like",
-                        isDisliked = result.userReaction == "dislike",
-                        likeCount = result.likeCount,
-                        dislikeCount = result.dislikeCount,
-                    )
+            try {
+                reelsService.like(item.shortcode, liking).onSuccess { result ->
+                    applyOptimistic(item.shortcode) { current ->
+                        current.copy(
+                            userReaction = result.userReaction,
+                            isLiked = result.userReaction == "like",
+                            isDisliked = result.userReaction == "dislike",
+                            likeCount = result.likeCount,
+                            dislikeCount = result.dislikeCount,
+                        )
+                    }
                 }
+            } finally {
+                likeBusy.remove(item.shortcode)
             }
         }
     }

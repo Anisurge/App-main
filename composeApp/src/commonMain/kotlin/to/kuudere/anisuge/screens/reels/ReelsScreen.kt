@@ -7,7 +7,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,6 +57,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -68,6 +71,8 @@ import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -99,7 +104,6 @@ fun ReelsScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val commentsState by viewModel.commentsState.collectAsState()
-    val uploads by viewModel.uploads.collectAsState()
     val downloading by viewModel.downloading.collectAsState()
     val downloadMessage by viewModel.downloadMessage.collectAsState()
 
@@ -262,7 +266,6 @@ fun ReelsScreen(
 
                 if (addOpen) {
                     AddReelPage(
-                        entries = uploads,
                         onSubmit = { viewModel.submitUpload(it) },
                         onDismiss = { addOpen = false },
                         bottomInset = barInset,
@@ -315,11 +318,13 @@ private fun ReelPage(
             )
         }
         val player = playerHolder.value
+        val reaction by rememberUpdatedState(item.userReaction)
+        val likeAction by rememberUpdatedState(onLike)
         LaunchedEffect(player?.surfaceDoubleTap) {
             val p = player ?: return@LaunchedEffect
             if (p.surfaceDoubleTap == 0) return@LaunchedEffect
             heartBurst = Offset(p.surfaceDoubleTapX, p.surfaceDoubleTapY)
-            if (item.userReaction != "like") onLike()
+            if (reaction != "like") likeAction()
         }
 
         if (isActive) {
@@ -338,16 +343,55 @@ private fun ReelPage(
                 .fillMaxSize()
                 .padding(end = 72.dp, bottom = barInset + 88.dp, top = 72.dp)
                 .pointerInput(item.shortcode) {
-                    detectTapGestures(
-                        onDoubleTap = { offset ->
-                            heartBurst = offset
-                            if (item.userReaction != "like") onLike()
-                        },
-                        onTap = {
-                            val player = playerHolder.value ?: return@detectTapGestures
-                            player.pauseRequested = !player.pauseRequested
-                        },
-                    )
+                    // Do not consume the pointer. detectTapGestures ate the drag, so the
+                    // pager stopped scrolling until the process restarted.
+                    coroutineScope {
+                        var lastUpMs = 0L
+                        var pendingPause: kotlinx.coroutines.Job? = null
+                        awaitEachGesture {
+                            val down = awaitFirstDown(
+                                requireUnconsumed = false,
+                                pass = PointerEventPass.Initial,
+                            )
+                            val origin = down.position
+                            val pointerId = down.id
+                            var dragged = false
+                            var up: Offset? = null
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                                val delta = change.position - origin
+                                if (abs(delta.x) > viewConfiguration.touchSlop || abs(delta.y) > viewConfiguration.touchSlop) {
+                                    dragged = true
+                                }
+                                if (change.changedToUp()) {
+                                    up = change.position
+                                    break
+                                }
+                                if (!event.changes.any { it.pressed }) break
+                            }
+                            if (dragged || up == null) {
+                                pendingPause?.cancel()
+                                pendingPause = null
+                                return@awaitEachGesture
+                            }
+                            val now = System.currentTimeMillis()
+                            if (now - lastUpMs < 280L) {
+                                pendingPause?.cancel()
+                                pendingPause = null
+                                lastUpMs = 0L
+                                heartBurst = up
+                                if (reaction != "like") likeAction()
+                            } else {
+                                lastUpMs = now
+                                pendingPause?.cancel()
+                                pendingPause = launch {
+                                    delay(280)
+                                    playerHolder.value?.let { it.pauseRequested = !it.pauseRequested }
+                                }
+                            }
+                        }
+                    }
                 },
         )
 

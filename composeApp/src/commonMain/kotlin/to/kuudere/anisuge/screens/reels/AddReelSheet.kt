@@ -65,7 +65,6 @@ data class ReelUploadEntry(
  */
 @Composable
 fun AddReelPage(
-    entries: List<ReelUploadEntry>,
     onSubmit: (String) -> Unit,
     onDismiss: () -> Unit,
     bottomInset: Dp = 0.dp,
@@ -105,7 +104,10 @@ fun AddReelPage(
 
         OutlinedTextField(
             value = raw,
-            onValueChange = { raw = it },
+            onValueChange = { next ->
+                // Share links carry tracking queries (?lqvp=, ?dmpr=). Keep the clean URL in the field.
+                raw = cleanInstagramLink(next)?.url ?: next
+            },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
             placeholder = { Text("instagram.com/reel/…", color = Muted, fontSize = 14.sp) },
             singleLine = true,
@@ -147,21 +149,10 @@ fun AddReelPage(
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
 
-        if (entries.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(bottom = bottomInset), contentAlignment = Alignment.Center) {
-                Text("No uploads yet.", color = Muted, fontSize = 13.sp)
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = bottomInset + 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                items(entries, key = { it.id }) { entry ->
-                    UploadRow(entry)
-                }
-            }
-        }
+        SharedQueueView(
+            url = "https://uploader.n92app.me/queue",
+            modifier = Modifier.fillMaxSize().padding(bottom = bottomInset),
+        )
     }
 }
 
