@@ -144,14 +144,18 @@ private fun ViewingInsightsSession(
     var year by remember { mutableStateOf(currentYear) }
     var refresh by remember { mutableStateOf(0) }
     var profileName by remember { mutableStateOf("") }
+    var avatarUrl by remember { mutableStateOf<String?>(null) }
+    var frameUrl by remember { mutableStateOf<String?>(null) }
+    var outerFrameUrl by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         runCatching {
             val user = AppComponent.bffMeService.fetchMe().getOrNull()
             val name = user?.username?.trim().orEmpty()
-            if (name.isNotBlank()) {
-                profileName = name
-            }
+            if (name.isNotBlank()) profileName = name
+            avatarUrl = user?.pfp?.takeIf { it.isNotBlank() } ?: user?.avatar
+            frameUrl = user?.equippedFrameUrl
+            outerFrameUrl = user?.equippedOuterFrameUrl
         }
     }
 
@@ -252,6 +256,9 @@ private fun ViewingInsightsSession(
         WrappedStoryDialog(
             data = recapData,
             profileName = profileName,
+            avatarUrl = avatarUrl,
+            frameUrl = frameUrl,
+            outerFrameUrl = outerFrameUrl,
             onDismiss = onDismiss,
             onSaveCard = { bitmap ->
                 currentCoroutineContext().ensureActive()

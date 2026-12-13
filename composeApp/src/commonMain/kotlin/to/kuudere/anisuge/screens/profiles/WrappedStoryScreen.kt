@@ -4,9 +4,12 @@ import anisurge.composeapp.generated.resources.Res
 import anisurge.composeapp.generated.resources.logo_txt
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.*
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -74,6 +77,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.r3ap3redit.anisurgex.data.models.ViewingInsights
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
+import com.r3ap3redit.anisurgex.platform.WrappedThemeAudio
+import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 import com.r3ap3redit.anisurgex.platform.RecapCardExportResult
 import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.theme.AppColors
@@ -92,6 +97,9 @@ private val StoryBorder = Color(0xFF242330)
 internal fun WrappedStoryDialog(
     data: ViewingInsights,
     profileName: String,
+    avatarUrl: String? = null,
+    frameUrl: String? = null,
+    outerFrameUrl: String? = null,
     onDismiss: () -> Unit,
     onSaveCard: suspend (ImageBitmap) -> RecapCardExportResult,
     isAuthorized: () -> Boolean,
@@ -107,6 +115,9 @@ internal fun WrappedStoryDialog(
         WrappedStoryContent(
             data = data,
             profileName = profileName,
+            avatarUrl = avatarUrl,
+            frameUrl = frameUrl,
+            outerFrameUrl = outerFrameUrl,
             onDismiss = onDismiss,
             onSaveCard = onSaveCard,
             isAuthorized = isAuthorized,
@@ -137,6 +148,9 @@ internal fun WrappedStoryDialog(
 internal fun WrappedStoryContent(
     data: ViewingInsights,
     profileName: String,
+    avatarUrl: String? = null,
+    frameUrl: String? = null,
+    outerFrameUrl: String? = null,
     onDismiss: () -> Unit,
     onSaveCard: suspend (ImageBitmap) -> RecapCardExportResult,
     isAuthorized: () -> Boolean,
@@ -162,6 +176,7 @@ internal fun WrappedStoryContent(
     val canAdvance = index < slides.lastIndex
     val manual = paused || reduceMotion
     val accent = AppColors.accent
+    WrappedThemeAudio(play = playbackActive && !manual && !holding && !saving && hasWrappedPlayback(data))
 
     fun allowed(): Boolean {
         if (invalidated) return false
@@ -266,7 +281,7 @@ internal fun WrappedStoryContent(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 slides.forEachIndexed { i, _ ->
-                    Box(Modifier.weight(1f).height(2.5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f))) {
+                    Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f))) {
                         val fraction = when {
                             i < index -> 1f
                             i == index && slide == WrappedSlide.Outro -> 1f
@@ -283,8 +298,17 @@ internal fun WrappedStoryContent(
                 targetState = index,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 transitionSpec = {
-                    if (reduceMotion) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                    else (fadeIn(tween(220)) + slideInVertically(tween(300)) { it / 24 }) togetherWith fadeOut(tween(160))
+                    if (reduceMotion) {
+                        fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                    } else {
+                        val forward = targetState >= initialState
+                        val travel: (Int) -> Int = { full -> (full * 0.22f).toInt() * if (forward) 1 else -1 }
+                        val leave: (Int) -> Int = { full -> (full * 0.16f).toInt() * if (forward) -1 else 1 }
+                        (fadeIn(tween(280, easing = EaseOutCubic)) +
+                            slideInHorizontally(tween(460, easing = EaseOutCubic), travel) +
+                            scaleIn(tween(460, easing = EaseOutCubic), initialScale = 0.94f)) togetherWith
+                            (fadeOut(tween(200)) + slideOutHorizontally(tween(320), leave))
+                    }
                 },
                 label = "wrapped-slide",
             ) { page ->
@@ -316,9 +340,9 @@ internal fun WrappedStoryContent(
                         },
                 ) {
                     if (slides[page] == WrappedSlide.Outro) {
-                        StoryOutro(data, profileName, onSaveCard, ::allowed, saving, { saving = it }, ::restart)
+                        StoryOutro(data, profileName, avatarUrl, frameUrl, outerFrameUrl, onSaveCard, ::allowed, saving, { saving = it }, ::restart)
                     } else {
-                        StorySlideBody(slides[page], data, profileName, compact, reduceMotion, accent)
+                        StorySlideBody(slides[page], data, profileName, avatarUrl, frameUrl, outerFrameUrl, compact, reduceMotion, accent)
                     }
                 }
             }
@@ -438,30 +462,36 @@ private fun StoryEyebrow(
 private fun WrappedStoryBackground(slide: WrappedSlide, accent: Color, reduceMotion: Boolean = false) {
     val infiniteTransition = rememberInfiniteTransition(label = "wrapped-ambient")
     val pulse by if (reduceMotion) remember { mutableStateOf(1f) } else infiniteTransition.animateFloat(
-        initialValue = 0.95f,
-        targetValue = 1.05f,
-        animationSpec = infiniteRepeatable(tween(4200, easing = EaseInOutQuad), RepeatMode.Reverse),
+        initialValue = 0.82f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(5200, easing = EaseInOutSine), RepeatMode.Reverse),
         label = "ambient-pulse",
     )
+    val drift by if (reduceMotion) remember { mutableStateOf(0f) } else infiniteTransition.animateFloat(
+        initialValue = -0.04f,
+        targetValue = 0.04f,
+        animationSpec = infiniteRepeatable(tween(9000, easing = EaseInOutSine), RepeatMode.Reverse),
+        label = "ambient-drift",
+    )
+    val (targetPrimary, targetSecondary) = when (slide) {
+        WrappedSlide.Intro -> Color(0xFF4F46E5) to Color(0xFF7C3AED)
+        WrappedSlide.Time -> Color(0xFFD97706) to Color(0xFF7C3AED)
+        WrappedSlide.Completed -> Color(0xFF059669) to Color(0xFF0D9488)
+        WrappedSlide.Titles -> Color(0xFF0284C7) to Color(0xFF4F46E5)
+        WrappedSlide.Months -> Color(0xFF059669) to Color(0xFF0284C7)
+        WrappedSlide.Genres -> Color(0xFF7C3AED) to Color(0xFFDB2777)
+        WrappedSlide.Top -> Color(0xFFD97706) to Color(0xFFE11D48)
+        WrappedSlide.Outro -> Color(0xFF6366F1) to Color(0xFFD97706)
+    }
+    val paletteSpec = tween<Color>(if (reduceMotion) 0 else 700, easing = EaseInOutCubic)
+    val primaryAura by animateColorAsState(targetPrimary, paletteSpec, label = "aura-primary")
+    val secondaryAura by animateColorAsState(targetSecondary, paletteSpec, label = "aura-secondary")
 
     Canvas(Modifier.fillMaxSize()) {
-        // Pure deep dark OLED base
         drawRect(StoryBackground)
 
-        // Subtle, elegant ambient auras per slide (minimal soft diffused glow)
-        val (primaryAura, secondaryAura) = when (slide) {
-            WrappedSlide.Intro -> Color(0xFF4F46E5) to Color(0xFF7C3AED)
-            WrappedSlide.Time -> Color(0xFFD97706) to Color(0xFF7C3AED)
-            WrappedSlide.Completed -> Color(0xFF059669) to Color(0xFF0D9488)
-            WrappedSlide.Titles -> Color(0xFF0284C7) to Color(0xFF4F46E5)
-            WrappedSlide.Months -> Color(0xFF059669) to Color(0xFF0284C7)
-            WrappedSlide.Genres -> Color(0xFF7C3AED) to Color(0xFFDB2777)
-            WrappedSlide.Top -> Color(0xFFD97706) to Color(0xFFE11D48)
-            WrappedSlide.Outro -> Color(0xFF6366F1) to Color(0xFFD97706)
-        }
-
-        val topAuraCenter = Offset(size.width * 0.75f, size.height * 0.20f)
-        val bottomAuraCenter = Offset(size.width * 0.25f, size.height * 0.80f)
+        val topAuraCenter = Offset(size.width * (0.72f + drift), size.height * 0.18f)
+        val bottomAuraCenter = Offset(size.width * (0.28f - drift), size.height * 0.82f)
 
         // Soft, diffused top glow
         drawRect(
@@ -492,13 +522,28 @@ private fun WrappedStoryBackground(slide: WrappedSlide, accent: Color, reduceMot
 }
 
 @Composable
-private fun StorySlideBody(slide: WrappedSlide, data: ViewingInsights, profileName: String, compact: Boolean, reduceMotion: Boolean, accent: Color) {
+private fun StorySlideBody(
+    slide: WrappedSlide,
+    data: ViewingInsights,
+    profileName: String,
+    avatarUrl: String?,
+    frameUrl: String?,
+    outerFrameUrl: String?,
+    compact: Boolean,
+    reduceMotion: Boolean,
+    accent: Color,
+) {
     val strings = LocalAppStrings.current.viewing
     var revealed by remember(slide) { mutableStateOf(reduceMotion) }
     LaunchedEffect(slide) { revealed = true }
 
-    val contentAlpha by animateFloatAsState(if (revealed) 1f else 0f, tween(if (reduceMotion) 0 else 350), label = "body-a")
-    val contentY by animateFloatAsState(if (revealed) 0f else 24f, tween(if (reduceMotion) 0 else 400, easing = EaseOutCubic), label = "body-y")
+    val contentAlpha by animateFloatAsState(if (revealed) 1f else 0f, tween(if (reduceMotion) 0 else 280), label = "body-a")
+    val contentY by animateFloatAsState(if (revealed) 0f else 18f, spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow), label = "body-y")
+    val heroPop by animateFloatAsState(
+        if (revealed || reduceMotion) 1f else 0.86f,
+        if (reduceMotion) tween(0) else spring(dampingRatio = 0.62f, stiffness = 420f),
+        label = "hero-pop",
+    )
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -511,48 +556,41 @@ private fun StorySlideBody(slide: WrappedSlide, data: ViewingInsights, profileNa
         when (slide) {
             WrappedSlide.Intro -> {
                 StoryEyebrow("${data.year} WRAPPED", AppColors.accent)
-                StoryTitle(strings.wrappedYourYear(profileName), if (compact) 32.sp else 40.sp)
-                Spacer(Modifier.height(20.dp))
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = StorySurface,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, StoryBorder),
-                    modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Box(
-                            Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.10f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                profileName.take(1).uppercase().ifBlank { "M" },
-                                color = StoryInk,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
-                            )
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = profileName.ifBlank { "Viewer" },
-                                color = StoryInk,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 16.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "Mizuki Streaming Archive · ${data.year}",
-                                color = StoryMuted,
-                                fontSize = 12.sp,
-                            )
-                        }
+                Spacer(Modifier.height(8.dp))
+                Box(contentAlignment = Alignment.Center) {
+                    val ring by if (reduceMotion) remember { mutableStateOf(0f) } else rememberInfiniteTransition(label = "pfp-ring").animateFloat(
+                        0f, 360f, infiniteRepeatable(tween(14000, easing = LinearEasing)), label = "pfp-spin",
+                    )
+                    Canvas(Modifier.size(168.dp).graphicsLayer { rotationZ = ring }) {
+                        drawArc(
+                            brush = Brush.sweepGradient(listOf(accent, Color.White, accent.copy(alpha = 0.15f), accent)),
+                            startAngle = 0f,
+                            sweepAngle = 280f,
+                            useCenter = false,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()),
+                        )
                     }
+                    ProfileAvatar(
+                        url = avatarUrl,
+                        avatarSize = 96.dp,
+                        frameUrl = frameUrl,
+                        outerFrameUrl = outerFrameUrl,
+                        contentDescription = profileName.ifBlank { "Profile photo" },
+                        playVideo = true,
+                        animateFrames = !reduceMotion,
+                    )
                 }
+                Spacer(Modifier.height(16.dp))
+                StoryTitle(strings.wrappedYourYear(profileName), if (compact) 32.sp else 40.sp)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    profileName.ifBlank { "Mizuki" },
+                    color = StoryInk,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Spacer(Modifier.height(18.dp))
                 data.coverageStartedAt?.let {
                     Surface(
@@ -583,18 +621,39 @@ private fun StorySlideBody(slide: WrappedSlide, data: ViewingInsights, profileNa
 
                 StoryEyebrow("TOTAL TIME", AppColors.accent)
                 StoryTitle(strings.wrappedTimeHeadline, if (compact) 24.sp else 30.sp)
-                Spacer(Modifier.height(20.dp))
-
-                // Hero Stat: viewingDuration e.g. "13:30" (checked by tests)
-                Text(
-                    formattedTime,
-                    color = Color.White,
-                    fontSize = (if (compact) 72f else 88f).sp,
-                    lineHeight = (if (compact) 72f else 88f).sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-2).sp,
-                    textAlign = TextAlign.Center,
-                )
+                Spacer(Modifier.height(12.dp))
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.graphicsLayer { scaleX = heroPop; scaleY = heroPop }) {
+                    val sweep by animateFloatAsState(
+                        if (revealed) ((data.watchSeconds / 3600.0) % 12.0 / 12.0).toFloat().coerceIn(0.08f, 1f) else 0f,
+                        tween(if (reduceMotion) 0 else 1100, easing = EaseOutCubic),
+                        label = "time-ring",
+                    )
+                    Canvas(Modifier.size(if (compact) 220.dp else 260.dp)) {
+                        drawArc(
+                            color = Color.White.copy(alpha = 0.08f),
+                            startAngle = -90f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 10.dp.toPx()),
+                        )
+                        drawArc(
+                            brush = Brush.sweepGradient(listOf(accent, Color.White)),
+                            startAngle = -90f,
+                            sweepAngle = 360f * sweep,
+                            useCenter = false,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 10.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                        )
+                    }
+                    Text(
+                        formattedTime,
+                        color = Color.White,
+                        fontSize = (if (compact) 56f else 68f).sp,
+                        lineHeight = (if (compact) 56f else 68f).sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-2).sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
                 Spacer(Modifier.height(6.dp))
                 Text(
                     strings.wrappedTimeUnit.uppercase(),
@@ -644,16 +703,16 @@ private fun StorySlideBody(slide: WrappedSlide, data: ViewingInsights, profileNa
 
                 StoryEyebrow("COMPLETED SERIES", AppColors.accent)
                 StoryTitle(strings.wrappedCompletedHeadline, if (compact) 24.sp else 30.sp)
-                Spacer(Modifier.height(20.dp))
-
+                Spacer(Modifier.height(8.dp))
                 Text(
                     animatedCount.toString(),
-                    color = Color.White,
-                    fontSize = (if (compact) 84f else 100f).sp,
-                    lineHeight = (if (compact) 84f else 100f).sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-3).sp,
+                    color = accent,
+                    fontSize = (if (compact) 120f else 148f).sp,
+                    lineHeight = (if (compact) 116f else 140f).sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = (-6).sp,
                     textAlign = TextAlign.Center,
+                    modifier = Modifier.graphicsLayer { scaleX = heroPop; scaleY = heroPop },
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -682,64 +741,12 @@ private fun StorySlideBody(slide: WrappedSlide, data: ViewingInsights, profileNa
                 StoryTitle(strings.wrappedTitlesHeadline, if (compact) 24.sp else 30.sp)
                 Spacer(Modifier.height(24.dp))
 
-                Row(
-                    Modifier.fillMaxWidth().widthIn(max = 420.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = StorySurface,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, StoryBorder),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Column(
-                            Modifier.padding(horizontal = 14.dp, vertical = 22.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(
-                                animatedAnime.toString(),
-                                color = Color.White,
-                                fontSize = 48.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-1.5).sp,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                "ANIME TITLES",
-                                color = StoryMuted,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.4.sp,
-                            )
-                        }
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = StorySurface,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, StoryBorder),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Column(
-                            Modifier.padding(horizontal = 14.dp, vertical = 22.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(
-                                animatedEps.toString(),
-                                color = Color.White,
-                                fontSize = 48.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-1.5).sp,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                "EPISODES",
-                                color = StoryMuted,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.4.sp,
-                            )
-                        }
-                    }
+                Column(Modifier.fillMaxWidth().widthIn(max = 420.dp), horizontalAlignment = Alignment.Start) {
+                    Text(animatedAnime.toString(), color = Color.White, fontSize = 72.sp, fontWeight = FontWeight.Black, letterSpacing = (-3).sp, lineHeight = 72.sp)
+                    Text("ANIME TITLES", color = accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Spacer(Modifier.height(18.dp))
+                    Text(animatedEps.toString(), color = Color.White, fontSize = 72.sp, fontWeight = FontWeight.Black, letterSpacing = (-3).sp, lineHeight = 72.sp)
+                    Text("EPISODES", color = StoryMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 }
                 Spacer(Modifier.height(18.dp))
                 Text(
@@ -829,19 +836,28 @@ private fun StorySlideBody(slide: WrappedSlide, data: ViewingInsights, profileNa
                                     )
                                 }
                             }
+                            Spacer(Modifier.height(12.dp))
+                            GenreMeter(1f, revealed, reduceMotion, 0, accent)
                             if (genres.size > 1) {
                                 Spacer(Modifier.height(16.dp))
                                 HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
                                 Spacer(Modifier.height(12.dp))
                                 genres.drop(1).forEachIndexed { i, genre ->
-                                    Row(
-                                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text("0${i + 2}", color = StoryMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                        Spacer(Modifier.width(10.dp))
-                                        Text(genre.name, color = StoryInk.copy(alpha = 0.85f), fontSize = 14.sp, modifier = Modifier.weight(1f))
-                                        Text(viewingDuration(genre.watchSeconds), color = StoryMuted, fontSize = 12.sp)
+                                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("0${i + 2}", color = StoryMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                            Spacer(Modifier.width(10.dp))
+                                            Text(genre.name, color = StoryInk.copy(alpha = 0.85f), fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                            Text(viewingDuration(genre.watchSeconds), color = StoryMuted, fontSize = 12.sp)
+                                        }
+                                        Spacer(Modifier.height(6.dp))
+                                        GenreMeter(
+                                            (genre.watchSeconds / topGenre.watchSeconds).toFloat().coerceIn(0f, 1f),
+                                            revealed,
+                                            reduceMotion,
+                                            i + 1,
+                                            accent,
+                                        )
                                     }
                                 }
                             }
@@ -939,6 +955,20 @@ private fun StorySlideBody(slide: WrappedSlide, data: ViewingInsights, profileNa
 }
 
 @Composable
+private fun GenreMeter(fraction: Float, revealed: Boolean, reduceMotion: Boolean, order: Int, accent: Color) {
+    val fill by animateFloatAsState(
+        if (revealed) fraction.coerceIn(0f, 1f) else 0f,
+        tween(if (reduceMotion) 0 else 640, delayMillis = if (reduceMotion) 0 else 80 + order * 90, easing = EaseOutCubic),
+        label = "genre-$order",
+    )
+    Box(
+        Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)),
+    ) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(fill).background(Brush.horizontalGradient(listOf(accent, Color.White))))
+    }
+}
+
+@Composable
 private fun StoryMonthBars(data: ViewingInsights, compact: Boolean, revealed: Boolean, reduceMotion: Boolean, accent: Color) {
     val strings = LocalAppStrings.current.viewing
     val months = wrappedMonths(data)
@@ -953,7 +983,7 @@ private fun StoryMonthBars(data: ViewingInsights, compact: Boolean, revealed: Bo
         months.forEachIndexed { i, seconds ->
             val fraction by animateFloatAsState(
                 if (revealed) (seconds / maximum).toFloat() else 0f,
-                tween(if (reduceMotion) 0 else 600, delayMillis = if (reduceMotion) 0 else i * 30),
+                if (reduceMotion) tween(0) else spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow),
                 label = "month-$i",
             )
             val isPeak = seconds > 0 && i == peakIndex
@@ -966,15 +996,19 @@ private fun StoryMonthBars(data: ViewingInsights, compact: Boolean, revealed: Bo
             ) {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
                     Box(
-                        Modifier.fillMaxSize().clip(CircleShape)
+                        Modifier.fillMaxWidth(0.62f).fillMaxHeight()
+                            .clip(RoundedCornerShape(8.dp))
                             .background(Color.White.copy(alpha = 0.06f)),
                     )
                     if (seconds > 0) {
                         Box(
-                            Modifier.fillMaxWidth()
-                                .fillMaxHeight(fraction.coerceAtLeast(0.06f))
-                                .clip(CircleShape)
-                                .background(if (isPeak) accent else Color.White.copy(alpha = 0.35f)),
+                            Modifier.fillMaxWidth(0.62f)
+                                .fillMaxHeight(fraction.coerceAtLeast(0.05f))
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(
+                                    if (isPeak) Brush.verticalGradient(listOf(Color.White, accent))
+                                    else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.22f))),
+                                ),
                         )
                     }
                 }
@@ -995,6 +1029,9 @@ private fun StoryMonthBars(data: ViewingInsights, compact: Boolean, revealed: Bo
 private fun StoryOutro(
     data: ViewingInsights,
     profileName: String,
+    avatarUrl: String?,
+    frameUrl: String?,
+    outerFrameUrl: String?,
     onSaveCard: suspend (ImageBitmap) -> RecapCardExportResult,
     isAuthorized: () -> Boolean,
     saving: Boolean,
@@ -1005,12 +1042,18 @@ private fun StoryOutro(
 
     val scope = rememberCoroutineScope()
     var selectedTheme by remember { mutableStateOf(RecapCardTheme.Sunset) }
-    val card = rememberRecapCardBitmap(data, profileName, theme = selectedTheme)
+    var avatarStill by remember(avatarUrl) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(avatarUrl) {
+        val url = avatarUrl?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        avatarStill = com.r3ap3redit.anisurgex.platform.loadWrappedAvatarStill(url)
+    }
+    val previewCard = rememberRecapCardBitmap(data, profileName, theme = selectedTheme)
+    val card = rememberRecapCardBitmap(data, profileName, theme = selectedTheme, avatar = avatarStill)
     val latestSave by rememberUpdatedState(onSaveCard)
     val latestGuard by rememberUpdatedState(isAuthorized)
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf(false) }
-    var copied by remember { mutableStateOf(false) }
+
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 600.dp
@@ -1061,14 +1104,38 @@ private fun StoryOutro(
 
             Spacer(Modifier.height(12.dp))
             // Card Preview
-            Image(
-                bitmap = card,
-                contentDescription = strings.wrappedCardDescription,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.width(previewWidth).aspectRatio(2f / 3f)
+            Box(
+                Modifier.width(previewWidth).aspectRatio(2f / 3f)
                     .clip(RoundedCornerShape(16.dp))
                     .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp)),
-            )
+            ) {
+                Image(
+                    bitmap = previewCard,
+                    contentDescription = strings.wrappedCardDescription,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                if (!avatarUrl.isNullOrBlank()) {
+                    val face = previewWidth * (184f / 1080f)
+                    val hasFrame = !frameUrl.isNullOrBlank() || !outerFrameUrl.isNullOrBlank()
+                    val box = if (hasFrame) face * 1.55f else face
+                    val centerX = previewWidth * (900f / 1080f)
+                    val centerY = previewWidth * (1620f / 1080f) * (292f / 1620f)
+                    ProfileAvatar(
+                        url = avatarUrl,
+                        avatarSize = face,
+                        frameUrl = frameUrl,
+                        outerFrameUrl = outerFrameUrl,
+                        contentDescription = profileName.ifBlank { "Profile photo" },
+                        playVideo = true,
+                        animateFrames = true,
+                        modifier = Modifier.align(Alignment.TopStart).offset(
+                            x = centerX - box / 2,
+                            y = centerY - box / 2,
+                        ),
+                    )
+                }
+            }
 
             Spacer(Modifier.height(20.dp))
             FlowRow(
@@ -1108,23 +1175,6 @@ private fun StoryOutro(
                     Text(strings.wrappedSaveCard, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
 
-                OutlinedButton(
-                    onClick = {
-                        if (!latestGuard()) return@OutlinedButton
-                        runCatching { com.r3ap3redit.anisurgex.platform.copyToClipboard(wrappedRecapText(data, strings)) }
-                            .onSuccess { copied = true; message = strings.recapCopied; error = false }
-                            .onFailure { error = true; message = strings.insightsCopyFailed }
-                    },
-                    enabled = !saving,
-                    modifier = Modifier.heightIn(min = 44.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = StoryInk),
-                    shape = CircleShape,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
-                ) {
-                    Icon(if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy, null, Modifier.size(17.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(strings.shareRecap, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                }
             }
 
             Spacer(Modifier.height(10.dp))

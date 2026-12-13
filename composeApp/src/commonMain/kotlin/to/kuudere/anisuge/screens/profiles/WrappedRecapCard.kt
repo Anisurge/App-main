@@ -12,7 +12,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -132,14 +136,15 @@ internal fun rememberRecapCardBitmap(
     data: ViewingInsights,
     profileName: String,
     theme: RecapCardTheme = RecapCardTheme.Sunset,
+    avatar: ImageBitmap? = null,
 ): ImageBitmap {
     val strings = LocalAppStrings.current.viewing
     val direction = LocalLayoutDirection.current
     val textMeasurer = rememberTextMeasurer(cacheSize = 0)
     val logoPainter = painterResource(Res.drawable.logo_txt)
     val fontFamily = PlusJakartaSansFamily()
-    return remember(data, profileName, theme, textMeasurer, logoPainter, strings, fontFamily, direction) {
-        drawRecapCardBitmap(textMeasurer, data, profileName, logoPainter, strings, fontFamily, direction, theme = theme)
+    return remember(data, profileName, theme, avatar, textMeasurer, logoPainter, strings, fontFamily, direction) {
+        drawRecapCardBitmap(textMeasurer, data, profileName, logoPainter, strings, fontFamily, direction, theme = theme, avatar = avatar)
     }
 }
 
@@ -153,6 +158,7 @@ internal fun drawRecapCardBitmap(
     fontFamily: FontFamily,
     layoutDirection: LayoutDirection = LayoutDirection.Ltr,
     theme: RecapCardTheme = RecapCardTheme.Sunset,
+    avatar: ImageBitmap? = null,
     onLayout: ((RecapCardLayout) -> Unit)? = null,
 ): ImageBitmap {
     val layout = measureRecapCardLayout(textMeasurer, data, profileName, logoPainter, strings, fontFamily, layoutDirection)
@@ -162,7 +168,8 @@ internal fun drawRecapCardBitmap(
         CardDensity, layoutDirection, Canvas(bitmap),
         Size(RecapCardWidth.toFloat(), RecapCardHeight.toFloat()),
     ) {
-        drawRecapBackground(theme)
+        drawRecapBackground(theme, drawOrbit = avatar == null)
+        avatar?.let { drawRecapAvatar(it) }
         drawRecapPanels(layout, theme)
         translate(layout.logoBounds.left, layout.logoBounds.top) {
             // Keep the bundled wordmark's original colors and aspect ratio. Never replace it with text.
@@ -364,7 +371,20 @@ private class RecapTextLayout(
     )
 }
 
-private fun DrawScope.drawRecapBackground(theme: RecapCardTheme = RecapCardTheme.Sunset) {
+private fun DrawScope.drawRecapAvatar(avatar: ImageBitmap) {
+    val radius = 92f
+    val center = Offset(900f, 292f)
+    val side = min(avatar.width, avatar.height)
+    val src = IntOffset((avatar.width - side) / 2, (avatar.height - side) / 2)
+    val dst = IntOffset((center.x - radius).toInt(), (center.y - radius).toInt())
+    val oval = Rect(center.x - radius, center.y - radius, center.x + radius, center.y + radius)
+    clipPath(Path().apply { addOval(oval) }) {
+        drawImage(avatar, src, IntSize(side, side), dst, IntSize((radius * 2).toInt(), (radius * 2).toInt()))
+    }
+    drawCircle(Color.White.copy(alpha = 0.9f), radius, center, style = Stroke(6f))
+}
+
+private fun DrawScope.drawRecapBackground(theme: RecapCardTheme = RecapCardTheme.Sunset, drawOrbit: Boolean = true) {
     drawRect(Brush.verticalGradient(listOf(Color(0xFF090712), Color(0xFF040308))))
     // Cinematic atmospheric color blooms
     drawRect(Brush.radialGradient(listOf(theme.primaryAura.copy(alpha = 0.24f), Color.Transparent), Offset(980f, 130f), 720f))
@@ -392,14 +412,15 @@ private fun DrawScope.drawRecapBackground(theme: RecapCardTheme = RecapCardTheme
         drawLine(crosshairColor, Offset(center.x, center.y - crosshairSize), Offset(center.x, center.y + crosshairSize), 1.5f)
     }
 
-    // A compact celestial orbital motif, drawn directly on the final canvas
-    val pivot = Offset(873f, 226f)
-    rotate(-32f, pivot) {
-        drawOval(Brush.linearGradient(listOf(CardIndigo, Color(0xFFA5A7FF))), Offset(775f, 177f), Size(196f, 98f), style = Stroke(19f))
-        drawOval(Brush.linearGradient(listOf(Color(0xFFFCD58D), CardAmber)), Offset(816f, 136f), Size(114f, 180f), style = Stroke(16f))
+    if (drawOrbit) {
+        val pivot = Offset(873f, 226f)
+        rotate(-32f, pivot) {
+            drawOval(Brush.linearGradient(listOf(CardIndigo, Color(0xFFA5A7FF))), Offset(775f, 177f), Size(196f, 98f), style = Stroke(19f))
+            drawOval(Brush.linearGradient(listOf(Color(0xFFFCD58D), CardAmber)), Offset(816f, 136f), Size(114f, 180f), style = Stroke(16f))
+        }
+        drawCircle(CardText, 5f, Offset(973f, 157f))
+        drawCircle(CardAmber, 4f, Offset(773f, 287f))
     }
-    drawCircle(CardText, 5f, Offset(973f, 157f))
-    drawCircle(CardAmber, 4f, Offset(773f, 287f))
 }
 
 private fun DrawScope.drawRecapPanels(layout: RecapCardLayout, theme: RecapCardTheme = RecapCardTheme.Sunset) {
