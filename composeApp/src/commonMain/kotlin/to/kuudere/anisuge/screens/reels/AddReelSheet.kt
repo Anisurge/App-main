@@ -109,7 +109,7 @@ fun AddReelPage(
                 raw = cleanInstagramLink(next)?.url ?: next
             },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-            placeholder = { Text("instagram.com/reel/…", color = Muted, fontSize = 14.sp) },
+            placeholder = { Text("Instagram account or reel link", color = Muted, fontSize = 14.sp) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
             shape = RoundedCornerShape(14.dp),
@@ -121,6 +121,12 @@ fun AddReelPage(
                 cursorColor = Color.White,
             ),
         )
+        Text(
+            "Instagram only. Paste an account URL or a reel link to import.",
+            color = Muted,
+            fontSize = 12.5.sp,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+        )
         if (raw.isNotBlank() && cleaned == null) {
             Text(
                 "That is not an Instagram reel or profile link.",
@@ -131,7 +137,7 @@ fun AddReelPage(
         }
         val enabled = cleaned != null
         Text(
-            "Add to Tsuki",
+            "Import",
             color = if (enabled) Color.Black else Color.Black.copy(alpha = 0.35f),
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
