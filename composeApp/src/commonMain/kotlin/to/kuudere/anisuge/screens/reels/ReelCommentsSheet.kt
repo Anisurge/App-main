@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.data.models.ReelComment
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
+import com.r3ap3redit.anisurgex.utils.LinkDetection
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 
@@ -319,29 +320,25 @@ private val LinkBlue = Color(0xFF6CB8FF)
  * domain with a known TLD). Only staff comments can contain them, so every match
  * here is safe to open in the browser.
  */
-private val commentLinkRe = Regex(
-    """(?i)(https?://\S+|www\.\S+|\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|to|me|gg|tv|co|xyz|link|site|online|app|dev|lol|ru|in|uk|de|fr|jp|cn|info|biz|shop|store|live|cloud|space|pro|club|fun|top|cc|pw|icu|buzz|monster|quest|rest|fit|life|world|today|website|blog|page|news|art|wiki|money|cash|kim|cyou|bar|market|ly|gd|gl|be|fm|run|zone|works|tools|team|press|host)(?:/\S*)?)""",
-)
-
 private fun linkedCommentText(text: String): AnnotatedString = buildAnnotatedString {
-    var last = 0
-    commentLinkRe.findAll(text).forEach { match ->
-        append(text.substring(last, match.range.first))
-        val shown = match.value.trimEnd('.', ',', ')', '!', '?')
-        val trailing = match.value.substring(shown.length)
-        val url = if (shown.startsWith("http", ignoreCase = true)) shown else "https://$shown"
-        withLink(
-            LinkAnnotation.Url(
-                url,
-                TextLinkStyles(style = SpanStyle(color = LinkBlue, textDecoration = TextDecoration.Underline)),
-            ),
-        ) {
-            append(shown)
+    var i = 0
+    while (i < text.length) {
+        val link = LinkDetection.matchAt(text, i)
+        if (link != null) {
+            withLink(
+                LinkAnnotation.Url(
+                    link.url,
+                    TextLinkStyles(style = SpanStyle(color = LinkBlue, textDecoration = TextDecoration.Underline)),
+                ),
+            ) {
+                append(link.shown)
+            }
+            i += link.shown.length
+        } else {
+            append(text[i])
+            i++
         }
-        append(trailing)
-        last = match.range.last + 1
     }
-    append(text.substring(last))
 }
 
 private fun timeAgo(iso: String): String = runCatching {

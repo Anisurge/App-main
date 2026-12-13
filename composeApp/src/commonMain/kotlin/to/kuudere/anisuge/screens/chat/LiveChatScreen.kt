@@ -132,11 +132,15 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -182,6 +186,7 @@ import com.r3ap3redit.anisurgex.ui.ChatMediaPickerTab
 import com.r3ap3redit.anisurgex.ui.chatAccentColor
 import com.r3ap3redit.anisurgex.platform.copyToClipboard
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
+import com.r3ap3redit.anisurgex.utils.LinkDetection
 import com.r3ap3redit.anisurgex.platform.rememberChatImagePicker
 import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
 import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
@@ -4358,6 +4363,9 @@ private fun ChatActionButtons(
     }
 }
 
+/** Tappable links (staff-only in chat) stand out but stay on-palette. */
+private val ChatLinkColor = Color(0xFF6CB8FF)
+
 private fun markdownText(
     raw: String,
     knownStaff: Set<String> = emptySet(),
@@ -4387,6 +4395,19 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
 ) {
     var i = 0
     while (i < text.length) {
+        // Links in chat are staff-only server side, so any link that reaches
+        // rendering is trusted and opens in the browser on tap.
+        LinkDetection.matchAt(text, i)?.let { link ->
+            withLink(
+                LinkAnnotation.Url(
+                    link.url,
+                    TextLinkStyles(style = SpanStyle(color = ChatLinkColor, textDecoration = TextDecoration.Underline)),
+                ),
+            ) {
+                append(link.shown)
+            }
+            i += link.shown.length
+        }
         when {
             text.startsWith("||", i) -> {
                 val end = text.indexOf("||", startIndex = i + 2)
