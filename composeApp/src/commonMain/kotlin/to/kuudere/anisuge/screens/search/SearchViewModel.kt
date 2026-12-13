@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import com.r3ap3redit.anisurgex.data.models.AnimeItem
+import com.r3ap3redit.anisurgex.data.services.LatestService
 import com.r3ap3redit.anisurgex.data.services.SearchFiltersMapper
 import com.r3ap3redit.anisurgex.data.services.SearchService
 import com.r3ap3redit.anisurgex.data.services.SettingsStore
@@ -43,9 +44,13 @@ internal fun SearchUiState.browseQueryKey(): List<Any?> = listOf(
 class SearchViewModel(
     private val searchService: SearchService,
     private val settingsStore: SettingsStore,
+    private val latestService: LatestService,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
+
+    /** Cursor for `/home/latest-aired` while the Latest pill is showing episodes. */
+    private var latestAiredCursor: String? = null
 
     /** Debounce for keyword typing only. */
     private var debounceJob: Job? = null
@@ -185,6 +190,40 @@ class SearchViewModel(
         }
     }
 
+    private suspend fun performLatestAired(loadMore: Boolean) {
+        val cursor = if (loadMore) latestAiredCursor else null
+        if (!loadMore) latestAiredCursor = null
+        val response = latestService.getLatestAired(limit = 20, cursor = cursor)
+        if (response == null) {
+            _uiState.value = _uiState.value.copy(
+                isLoading = false,
+                isLoadingMore = false,
+                isOffline = false,
+                hasMore = false,
+            )
+            return
+        }
+        val newItems = response.episodes
+        val merged = if (loadMore) {
+            val existing = _uiState.value.results
+            val seen = existing.mapTo(HashSet()) { it.latestRowKey() }
+            existing + newItems.filter { seen.add(it.latestRowKey()) }
+        } else {
+            val seen = HashSet<String>()
+            newItems.filter { seen.add(it.latestRowKey()) }
+        }
+        latestAiredCursor = response.nextCursor
+        _uiState.value = _uiState.value.copy(
+            results = merged,
+            isLoading = false,
+            isLoadingMore = false,
+            isOffline = false,
+            total = merged.size,
+            hasMore = response.hasMore && !response.nextCursor.isNullOrBlank(),
+            currentOffset = merged.size,
+        )
+    }
+
     private suspend fun performSearch(loadMore: Boolean, offset: Int) {
         // Snapshot filters at request start so a late response never uses newer UI state.
         val currentState = _uiState.value
@@ -199,6 +238,12 @@ class SearchViewModel(
         val country = currentState.selectedCountry
 
         try {
+            // Catalog `sort=latest_desc` is ignored and returns the popularity list.
+            // The Latest pill is the latest-aired episode feed.
+            if (sort == "Latest" && keyword.isBlank()) {
+                performLatestAired(loadMore)
+                return
+            }
             val response = searchService.search(
                 q = keyword.ifBlank { null },
                 limit = pageLimit,
@@ -265,4 +310,10 @@ class SearchViewModel(
             )
         }
     }
+}
+
+private fun AnimeItem.latestRowKey(): String {
+    val id = animeId.ifBlank { activeSlug }
+    val ep = episode?.episodeNumber?.toString().orEmpty()
+    return "$id#$ep"
 }

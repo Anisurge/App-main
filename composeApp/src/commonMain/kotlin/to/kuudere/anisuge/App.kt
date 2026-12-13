@@ -351,7 +351,7 @@ fun App(
         }
         DisposableEffect(homeVm) { onDispose { homeVm.dispose() } }
         val searchVm = remember {
-            SearchViewModel(AppComponent.searchService, AppComponent.settingsStore)
+            SearchViewModel(AppComponent.searchService, AppComponent.settingsStore, AppComponent.latestService)
         }
         val infoVm = remember {
             AnimeInfoViewModel(
