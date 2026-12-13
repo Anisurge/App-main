@@ -26,6 +26,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -93,6 +94,9 @@ fun ReelsScreen(
     barInset: Dp = 0.dp,
 ) {
     val state by viewModel.uiState.collectAsState()
+    val commentsState by viewModel.commentsState.collectAsState()
+    val downloading by viewModel.downloading.collectAsState()
+    val downloadMessage by viewModel.downloadMessage.collectAsState()
 
     LaunchedEffect(Unit) { viewModel.ensureLoaded() }
 
@@ -183,6 +187,9 @@ fun ReelsScreen(
                         chromeAlpha = if (isActive) chromeAlpha else 0.35f,
                         onLike = { viewModel.toggleLike(item) },
                         onDislike = { viewModel.toggleDislike(item) },
+                        onComments = { viewModel.openComments(item) },
+                        onDownload = { viewModel.downloadReel(item) },
+                        downloading = item.shortcode in downloading,
                         onToggleSound = { soundOn = !soundOn },
                         onWatched = { watchMs, durationMs ->
                             viewModel.recordView(item.shortcode, watchMs, durationMs)
@@ -202,6 +209,31 @@ fun ReelsScreen(
                         .padding(start = 16.dp, top = 10.dp)
                         .graphicsLayer { alpha = chromeAlpha },
                 )
+
+                downloadMessage?.let { message ->
+                    Text(
+                        message,
+                        color = Color.White,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = barInset + 64.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color.Black.copy(alpha = 0.72f))
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                }
+
+                commentsState?.let { comments ->
+                    ReelCommentsSheet(
+                        state = comments,
+                        onDismiss = { viewModel.dismissComments() },
+                        onLoadMore = { viewModel.loadMoreComments() },
+                        onSubmit = { viewModel.submitComment(it) },
+                        onDelete = { viewModel.deleteComment(it) },
+                    )
+                }
             }
         }
     }
@@ -217,6 +249,9 @@ private fun ReelPage(
     chromeAlpha: Float,
     onLike: () -> Unit,
     onDislike: () -> Unit,
+    onComments: () -> Unit,
+    onDownload: () -> Unit,
+    downloading: Boolean,
     onToggleSound: () -> Unit,
     onWatched: (Long, Long) -> Unit,
 ) {
@@ -298,6 +333,9 @@ private fun ReelPage(
             barInset = barInset,
             onLike = onLike,
             onDislike = onDislike,
+            onComments = onComments,
+            onDownload = onDownload,
+            downloading = downloading,
             onToggleCaption = { captionOpen = !captionOpen },
             onToggleSound = onToggleSound,
         )
@@ -352,6 +390,9 @@ private fun ReelChrome(
     barInset: Dp,
     onLike: () -> Unit,
     onDislike: () -> Unit,
+    onComments: () -> Unit,
+    onDownload: () -> Unit,
+    downloading: Boolean,
     onToggleCaption: () -> Unit,
     onToggleSound: () -> Unit,
 ) {
@@ -436,19 +477,19 @@ private fun ReelChrome(
                 pop = item.userReaction == "like",
                 onClick = onLike,
             )
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    Icons.Outlined.ChatBubbleOutline,
-                    contentDescription = "Comments",
-                    tint = Color.White,
-                    modifier = Modifier.size(28.dp),
-                )
-                val comments = compactCount(item.commentCount)
-                if (comments.isNotEmpty()) {
-                    Spacer(Modifier.height(3.dp))
-                    Text(comments, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
+            RailButton(
+                icon = {
+                    Icon(
+                        Icons.Outlined.ChatBubbleOutline,
+                        "Comments",
+                        tint = Color.White,
+                        modifier = Modifier.size(28.dp),
+                    )
+                },
+                label = compactCount(item.commentCount),
+                pop = false,
+                onClick = onComments,
+            )
             RailButton(
                 icon = {
                     Icon(
@@ -461,6 +502,27 @@ private fun ReelChrome(
                 label = compactCount(item.dislikeCount),
                 pop = false,
                 onClick = onDislike,
+            )
+            RailButton(
+                icon = {
+                    if (downloading) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    } else {
+                        Icon(
+                            Icons.Filled.Download,
+                            "Download",
+                            tint = Color.White.copy(alpha = 0.9f),
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
+                },
+                label = "",
+                pop = false,
+                onClick = { if (!downloading) onDownload() },
             )
             Box(
                 Modifier

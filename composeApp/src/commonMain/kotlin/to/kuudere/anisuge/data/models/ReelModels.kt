@@ -64,3 +64,41 @@ data class ReelViewRequest(
 data class ReelReactionRequest(
     val reaction: String?,
 )
+
+/** One comment from `GET /v1/reels/{shortcode}/comments`. Field names mirror the Go API. */
+@Serializable
+data class ReelComment(
+    val id: String = "",
+    @SerialName("user_id") val userId: String = "",
+    val username: String? = null,
+    @SerialName("display_name") val displayName: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    val content: String = "",
+    @SerialName("created_at") val createdAt: String = "",
+    @SerialName("is_mine") val isMine: Boolean = false,
+)
+
+@Serializable
+data class ReelCommentsPage(
+    val comments: List<ReelComment> = emptyList(),
+    @SerialName("comment_count") val commentCount: Long = 0,
+    @SerialName("next_cursor") val nextCursor: String? = null,
+)
+
+@Serializable
+data class ReelCommentAddRequest(
+    val content: String,
+)
+
+/** Body of the 201 response from `POST /v1/reels/{shortcode}/comments`. */
+@Serializable
+data class ReelCommentAddResponse(
+    val comment: ReelComment = ReelComment(),
+    @SerialName("comment_count") val commentCount: Long = 0,
+)
+
+/** Body of the 200 response from `DELETE /v1/reels/{shortcode}/comments/{id}`. */
+@Serializable
+data class ReelCommentDeleteResponse(
+    @SerialName("comment_count") val commentCount: Long = 0,
+)

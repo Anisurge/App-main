@@ -793,3 +793,15 @@ actual fun notifyThemeDownloadComplete(title: String, filePath: String) {
         openDirectory(filePath)
     }
 }
+
+actual fun getReelsDownloadsDirectory(): String {
+    val base = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+    val dir = java.io.File(base, "miz-reels")
+    if (!dir.exists()) dir.mkdirs()
+    return dir.absolutePath
+}
+
+actual suspend fun saveReelVideo(tempPath: String, fileName: String): String? {
+    val dest = java.io.File(getReelsDownloadsDirectory(), fileName).absolutePath
+    return dest.takeIf { publishTempDownloadOutput(tempPath, dest) }
+}

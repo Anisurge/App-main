@@ -439,3 +439,23 @@ actual fun notifyThemeDownloadProgress(percentage: Int) { }
 actual fun notifyThemeDownloadComplete(title: String, filePath: String) {
     if (filePath.isNotBlank()) openDirectory(filePath)
 }
+
+actual fun getReelsDownloadsDirectory(): String {
+    val home = System.getProperty("user.home")
+    val dir = File(home, "Downloads/miz-reels")
+    if (!dir.exists()) dir.mkdirs()
+    return dir.absolutePath
+}
+
+actual suspend fun saveReelVideo(tempPath: String, fileName: String): String? {
+    return try {
+        val dir = File(getReelsDownloadsDirectory())
+        dir.mkdirs()
+        val dest = File(dir, fileName)
+        File(tempPath).copyTo(dest, overwrite = true)
+        dest.takeIf { it.exists() && it.length() > 0L }?.absolutePath
+    } catch (e: Exception) {
+        e.printStackTrace()
+        null
+    }
+}

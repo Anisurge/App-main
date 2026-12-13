@@ -1,5 +1,9 @@
 package com.r3ap3redit.anisurgex.data.services
 
+import com.r3ap3redit.anisurgex.data.models.ReelCommentAddRequest
+import com.r3ap3redit.anisurgex.data.models.ReelCommentAddResponse
+import com.r3ap3redit.anisurgex.data.models.ReelCommentDeleteResponse
+import com.r3ap3redit.anisurgex.data.models.ReelCommentsPage
 import com.r3ap3redit.anisurgex.data.models.ReelReactionRequest
 import com.r3ap3redit.anisurgex.data.models.ReelReactionResponse
 import com.r3ap3redit.anisurgex.data.models.ReelViewRequest
@@ -100,5 +104,42 @@ class ReelsService(
                 )
             }
         }
+    }
+
+    /** Comment reads work anonymously; the JWT only decides `is_mine`, so attach it when present. */
+    suspend fun comments(
+        shortcode: String,
+        cursor: String? = null,
+        limit: Int = 20,
+    ): Result<ReelCommentsPage> = runCatching {
+        val session = sessionStore.get()
+        val response = httpClient.get("$baseUrl/$shortcode/comments") {
+            if (!session?.anisurgeToken.isNullOrBlank()) applyAnisurgeAuth(session)
+            parameter("limit", limit)
+            cursor?.takeIf { it.isNotBlank() }?.let { parameter("cursor", it) }
+            header(HttpHeaders.Accept, ContentType.Application.Json.toString())
+        }
+        if (!response.status.isSuccess()) error("Reel comments failed (${response.status.value})")
+        response.body<ReelCommentsPage>()
+    }
+
+    suspend fun addComment(shortcode: String, content: String): Result<ReelCommentAddResponse> = runCatching {
+        val stored = sessionStore.get() ?: error("Not signed in")
+        val response = httpClient.post("$baseUrl/$shortcode/comments") {
+            applyAnisurgeAuth(stored)
+            contentType(ContentType.Application.Json)
+            setBody(json.encodeToString(ReelCommentAddRequest.serializer(), ReelCommentAddRequest(content)))
+        }
+        if (!response.status.isSuccess()) error("Comment failed (${response.status.value})")
+        response.body<ReelCommentAddResponse>()
+    }
+
+    suspend fun deleteComment(shortcode: String, commentId: String): Result<ReelCommentDeleteResponse> = runCatching {
+        val stored = sessionStore.get() ?: error("Not signed in")
+        val response = httpClient.delete("$baseUrl/$shortcode/comments/$commentId") {
+            applyAnisurgeAuth(stored)
+        }
+        if (!response.status.isSuccess()) error("Delete failed (${response.status.value})")
+        response.body<ReelCommentDeleteResponse>()
     }
 }

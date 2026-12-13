@@ -2,8 +2,12 @@ package com.r3ap3redit.anisurgex.screens.reels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.data.models.ReelComment
 import com.r3ap3redit.anisurgex.data.models.ReelItem
 import com.r3ap3redit.anisurgex.data.services.ReelsService
+import com.r3ap3redit.anisurgex.utils.ReelDownloads
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,12 +24,33 @@ data class ReelsUiState(
     val personalized: Boolean = false,
 )
 
+/** Comments of one reel, newest first (the API orders them that way). */
+data class ReelCommentsState(
+    val shortcode: String,
+    val commentCount: Long = 0,
+    val comments: List<ReelComment> = emptyList(),
+    val loading: Boolean = true,
+    val loadingMore: Boolean = false,
+    val submitting: Boolean = false,
+    val nextCursor: String? = null,
+    val error: String? = null,
+)
+
 class ReelsViewModel(
     private val reelsService: ReelsService,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ReelsUiState())
     val uiState: StateFlow<ReelsUiState> = _uiState.asStateFlow()
+
+    private val _commentsState = MutableStateFlow<ReelCommentsState?>(null)
+    val commentsState: StateFlow<ReelCommentsState?> = _commentsState.asStateFlow()
+
+    private val _downloading = MutableStateFlow<Set<String>>(emptySet())
+    val downloading: StateFlow<Set<String>> = _downloading.asStateFlow()
+
+    private val _downloadMessage = MutableStateFlow<String?>(null)
+    val downloadMessage: StateFlow<String?> = _downloadMessage.asStateFlow()
 
     private var loadJob: kotlinx.coroutines.Job? = null
     private var loaded = false
@@ -149,6 +174,121 @@ class ReelsViewModel(
 
     fun recordView(shortcode: String, watchMs: Long, durationMs: Long) {
         viewModelScope.launch { reelsService.view(shortcode, watchMs, durationMs) }
+    }
+
+    fun openComments(item: ReelItem) {
+        if (_commentsState.value?.shortcode == item.shortcode) return
+        _commentsState.value = ReelCommentsState(shortcode = item.shortcode, commentCount = item.commentCount.toLong())
+        viewModelScope.launch { loadComments(item.shortcode, cursor = null, replace = true) }
+    }
+
+    fun dismissComments() {
+        _commentsState.value = null
+    }
+
+    fun loadMoreComments() {
+        val state = _commentsState.value ?: return
+        if (state.loading || state.loadingMore) return
+        val cursor = state.nextCursor ?: return
+        viewModelScope.launch { loadComments(state.shortcode, cursor = cursor, replace = false) }
+    }
+
+    private suspend fun loadComments(shortcode: String, cursor: String?, replace: Boolean) {
+        _commentsState.update {
+            if (it?.shortcode != shortcode) return@update it
+            if (replace) it.copy(loading = true, error = null) else it.copy(loadingMore = true, error = null)
+        }
+        reelsService.comments(shortcode, cursor = cursor)
+            .onSuccess { page ->
+                _commentsState.update { current ->
+                    if (current?.shortcode != shortcode) return@update current
+                    val merged = if (replace) page.comments else current.comments + page.comments
+                    current.copy(
+                        comments = merged,
+                        commentCount = page.commentCount,
+                        loading = false,
+                        loadingMore = false,
+                        nextCursor = page.nextCursor,
+                    )
+                }
+                applyOptimistic(shortcode) { it.copy(commentCount = page.commentCount.toInt()) }
+            }
+            .onFailure { err ->
+                _commentsState.update { current ->
+                    if (current?.shortcode != shortcode) return@update current
+                    current.copy(
+                        loading = false,
+                        loadingMore = false,
+                        error = err.message ?: "Could not load comments",
+                    )
+                }
+            }
+    }
+
+    fun submitComment(text: String) {
+        val state = _commentsState.value ?: return
+        val content = text.trim()
+        if (content.isEmpty() || state.submitting) return
+        _commentsState.update { it?.copy(submitting = true, error = null) }
+        viewModelScope.launch {
+            reelsService.addComment(state.shortcode, content)
+                .onSuccess { result ->
+                    _commentsState.update { current ->
+                        if (current?.shortcode != state.shortcode) return@update current
+                        current.copy(
+                            comments = listOf(result.comment) + current.comments,
+                            commentCount = result.commentCount,
+                            submitting = false,
+                        )
+                    }
+                    applyOptimistic(state.shortcode) { it.copy(commentCount = result.commentCount.toInt()) }
+                }
+                .onFailure { err ->
+                    _commentsState.update {
+                        if (it?.shortcode != state.shortcode) return@update it
+                        it.copy(submitting = false, error = err.message ?: "Could not post comment")
+                    }
+                }
+        }
+    }
+
+    fun deleteComment(commentId: String) {
+        val state = _commentsState.value ?: return
+        viewModelScope.launch {
+            reelsService.deleteComment(state.shortcode, commentId)
+                .onSuccess { result ->
+                    _commentsState.update { current ->
+                        if (current?.shortcode != state.shortcode) return@update current
+                        current.copy(
+                            comments = current.comments.filterNot { it.id == commentId },
+                            commentCount = result.commentCount,
+                        )
+                    }
+                    applyOptimistic(state.shortcode) { it.copy(commentCount = result.commentCount.toInt()) }
+                }
+                .onFailure { err ->
+                    _commentsState.update {
+                        if (it?.shortcode != state.shortcode) return@update it
+                        it.copy(error = err.message ?: "Could not delete comment")
+                    }
+                }
+        }
+    }
+
+    fun downloadReel(item: ReelItem) {
+        if (item.shortcode in _downloading.value) return
+        _downloading.update { it + item.shortcode }
+        viewModelScope.launch {
+            val message = ReelDownloads.downloadReel(item, AppComponent.httpClient)
+                .fold(
+                    onSuccess = { "Saved to Downloads/miz-reels" },
+                    onFailure = { it.message?.take(80)?.ifBlank { null } ?: "Download failed" },
+                )
+            _downloading.update { it - item.shortcode }
+            _downloadMessage.value = message
+            delay(3_000)
+            if (_downloadMessage.value == message) _downloadMessage.value = null
+        }
     }
 
     private inline fun applyOptimistic(

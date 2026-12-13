@@ -3,6 +3,15 @@ package com.r3ap3redit.anisurgex.utils
 expect fun getDownloadsDirectory(): String
 expect fun getCacheDirectory(): String
 
+/** Per-platform folder for downloaded reels (`Downloads/miz-reels`); created when missing. */
+expect fun getReelsDownloadsDirectory(): String
+
+/**
+ * Publishes a finished reel temp file into `Downloads/miz-reels` as [fileName]
+ * (MediaStore on Android Q+, plain file elsewhere). Returns the final path or null.
+ */
+expect suspend fun saveReelVideo(tempPath: String, fileName: String): String?
+
 expect fun openDirectory(path: String)
 
 expect fun hasStoragePermission(): Boolean

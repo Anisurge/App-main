@@ -1,0 +1,266 @@
+package com.r3ap3redit.anisurgex.screens.reels
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import com.r3ap3redit.anisurgex.data.models.ReelComment
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
+
+private val SheetBg = Color(0xFF111114)
+private val Muted = Color.White.copy(alpha = 0.55f)
+
+/** Bottom sheet listing a reel's comments with a composer; newest first, cursor paged. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ReelCommentsSheet(
+    state: ReelCommentsState,
+    onDismiss: () -> Unit,
+    onLoadMore: () -> Unit,
+    onSubmit: (String) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var draft by remember { mutableStateOf("") }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = SheetBg,
+        contentColor = Color.White,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding(),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (state.commentCount > 0) "Comments · ${state.commentCount}" else "Comments",
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.2).sp,
+                )
+            }
+
+            when {
+                state.loading -> Box(
+                    Modifier.fillMaxWidth().padding(vertical = 42.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(26.dp))
+                }
+
+                state.comments.isEmpty() -> Box(
+                    Modifier.fillMaxWidth().padding(vertical = 42.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        state.error ?: "No comments yet. Say something.",
+                        color = Muted,
+                        fontSize = 13.sp,
+                    )
+                }
+
+                else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 430.dp)) {
+                    items(state.comments, key = { it.id }) { comment ->
+                        ReelCommentRow(comment = comment, onDelete = onDelete)
+                    }
+                    item(key = "more") {
+                        if (state.nextCursor != null) {
+                            LaunchedEffect(state.nextCursor) { onLoadMore() }
+                            Box(
+                                Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator(
+                                    color = Muted,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        } else {
+                            Spacer(Modifier.size(6.dp))
+                        }
+                    }
+                }
+            }
+
+            if (state.error != null && state.comments.isNotEmpty()) {
+                Text(
+                    state.error,
+                    color = Color(0xFFFF6B81),
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                )
+            }
+
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it.take(1000) },
+                    placeholder = { Text("Add a comment…", color = Muted, fontSize = 14.sp) },
+                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp),
+                    singleLine = true,
+                    shape = RoundedCornerShape(22.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = {
+                        val text = draft.trim()
+                        if (text.isNotEmpty() && !state.submitting) {
+                            onSubmit(text)
+                            draft = ""
+                        }
+                    }),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color.White.copy(alpha = 0.35f),
+                        unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
+                        cursorColor = Color.White,
+                    ),
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(if (state.submitting) Color.White.copy(alpha = 0.2f) else Color.White)
+                        .clickable(enabled = !state.submitting) {
+                            val text = draft.trim()
+                            if (text.isNotEmpty()) {
+                                onSubmit(text)
+                                draft = ""
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (state.submitting) {
+                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                    } else {
+                        Icon(
+                            Icons.AutoMirrored.Filled.Send,
+                            "Send",
+                            tint = Color.Black,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReelCommentRow(comment: ReelComment, onDelete: (String) -> Unit) {
+    val name = comment.displayName?.takeIf { it.isNotBlank() }
+        ?: comment.username?.takeIf { it.isNotBlank() }
+        ?: "user"
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp)) {
+        val avatar = comment.avatarUrl
+        if (!avatar.isNullOrBlank()) {
+            AsyncImage(
+                model = avatar,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(34.dp).clip(CircleShape),
+            )
+        } else {
+            Box(
+                Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(name.take(1).uppercase(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    name,
+                    color = Color.White,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(0.7f, fill = false),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(timeAgo(comment.createdAt), color = Muted, fontSize = 11.sp)
+            }
+            Spacer(Modifier.size(2.dp))
+            Text(comment.content, color = Color.White.copy(alpha = 0.92f), fontSize = 13.5.sp, lineHeight = 18.sp)
+        }
+        if (comment.isMine) {
+            IconButton(onClick = { onDelete(comment.id) }, modifier = Modifier.size(28.dp)) {
+                Icon(
+                    Icons.Filled.Delete,
+                    "Delete comment",
+                    tint = Muted,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+}
+
+private fun timeAgo(iso: String): String = runCatching {
+    val minutes = (Clock.System.now() - Instant.parse(iso)).inWholeMinutes
+    when {
+        minutes < 1 -> "now"
+        minutes < 60 -> "${minutes}m"
+        minutes < 1_440 -> "${minutes / 60}h"
+        minutes < 10_080 -> "${minutes / 1_440}d"
+        else -> "${minutes / 10_080}w"
+    }
+}.getOrDefault("")
