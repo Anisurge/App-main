@@ -12,9 +12,11 @@ actual object AppIconVariant {
 
     private val aliases = listOf(
         "default" to "IconDefault",
-        "midnight" to "IconMidnight",
         "sakura" to "IconSakura",
         "ocean" to "IconOcean",
+        "premium" to "IconPremium",
+        "neon" to "IconNeon",
+        "mythical" to "IconMythical",
     )
 
     private fun component(cls: String): ComponentName =

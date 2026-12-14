@@ -3978,8 +3978,9 @@ private fun AppearanceTab(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 var iconChoice by remember { mutableStateOf(AppIconVariant.current()) }
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     AppIconOptions.all.forEach { option ->
@@ -4238,8 +4239,14 @@ private fun AppIconSwatch(option: AppIconOption, selected: Boolean, onClick: () 
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            if (option.swatch == null) {
-                Image(
+            when {
+                option.preview != null -> Image(
+                    painterResource(option.preview),
+                    contentDescription = option.label,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                option.swatch == null -> Image(
                     painterResource(Res.drawable.logo_txt),
                     contentDescription = option.label,
                     contentScale = ContentScale.Fit,
