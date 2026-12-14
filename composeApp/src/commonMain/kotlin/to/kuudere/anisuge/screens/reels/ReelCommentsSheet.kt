@@ -47,7 +47,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -64,8 +63,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.max
-import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.data.models.ReelComment
+import com.r3ap3redit.anisurgex.ui.ProfileAvatar
+import com.r3ap3redit.anisurgex.ui.resolveProfileMediaUrl
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import com.r3ap3redit.anisurgex.utils.LinkDetection
 import kotlinx.datetime.Clock
@@ -273,23 +273,20 @@ private fun ReelCommentRow(comment: ReelComment, onDelete: (String) -> Unit) {
     val name = comment.displayName?.takeIf { it.isNotBlank() }
         ?: comment.username?.takeIf { it.isNotBlank() }
         ?: "user"
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp)) {
-        val avatar = comment.avatarUrl
-        if (!avatar.isNullOrBlank()) {
-            AsyncImage(
-                model = avatar,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(34.dp).clip(CircleShape),
-            )
-        } else {
-            Box(
-                Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(name.take(1).uppercase(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            }
-        }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        ProfileAvatar(
+            url = resolveProfileMediaUrl(comment.avatarUrl),
+            frameUrl = resolveProfileMediaUrl(comment.frameUrl),
+            outerFrameUrl = resolveProfileMediaUrl(comment.outerUrl),
+            frameCacheKey = null,
+            outerFrameCacheKey = null,
+            avatarSize = 34.dp,
+            contentDescription = name,
+            playVideo = false,
+        )
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

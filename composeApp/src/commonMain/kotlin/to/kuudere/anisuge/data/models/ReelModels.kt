@@ -73,6 +73,8 @@ data class ReelComment(
     val username: String? = null,
     @SerialName("display_name") val displayName: String? = null,
     @SerialName("avatar_url") val avatarUrl: String? = null,
+    @SerialName("frame_url") val frameUrl: String? = null,
+    @SerialName("outer_url") val outerUrl: String? = null,
     val content: String = "",
     @SerialName("created_at") val createdAt: String = "",
     @SerialName("is_mine") val isMine: Boolean = false,
