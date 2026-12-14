@@ -1,6 +1,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.gradle.api.file.DuplicatesStrategy
 import org.gradle.api.tasks.AbstractCopyTask
+import org.gradle.api.tasks.Sync
 import org.gradle.api.tasks.bundling.Zip
 import java.io.File
 import java.util.Properties
@@ -38,6 +39,7 @@ fun envOrProperty(name: String, defaultValue: String = ""): String {
 
 val appVersionName = project.findProperty("appVersion")?.toString() ?: libs.versions.app.version.get()
 val appBuildNum = project.findProperty("appBuildNumber")?.toString()?.toIntOrNull() ?: libs.versions.app.buildNumber.get().toInt()
+val launcherIconVariantsResDir = layout.buildDirectory.dir("generated/launcher-icon-variants")
 val crashReporterUrl = envOrProperty("CRASH_REPORTER_URL")
 val crashReporterAppName = envOrProperty("CRASH_REPORTER_APP_NAME", "Mizuki")
 val crashReporterApiKey = envOrProperty("CRASH_REPORTER_API_KEY")
@@ -346,6 +348,7 @@ android {
     sourceSets.getByName("phone").manifest.srcFile(
         "src/androidPhoneMain/AndroidManifest.xml"
     )
+    sourceSets.getByName("main").res.srcDir(launcherIconVariantsResDir)
 
     buildFeatures {
         compose = true
@@ -441,6 +444,20 @@ android {
             val output = this as com.android.build.gradle.internal.api.ApkVariantOutputImpl
             output.outputFileName = output.outputFileName.replace("composeApp-", "mizuki-")
         }
+    }
+}
+
+val prepareLauncherIconVariants = tasks.register<Sync>("prepareLauncherIconVariants") {
+    group = "build setup"
+    description = "Copies alternate launcher icons after the icon generator cleans its resource directory."
+    dependsOn("generateIcons")
+    from(layout.projectDirectory.dir("src/androidMain/launcherIconVariants"))
+    into(launcherIconVariantsResDir)
+}
+
+tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("Resources")) {
+        dependsOn(prepareLauncherIconVariants)
     }
 }
 
