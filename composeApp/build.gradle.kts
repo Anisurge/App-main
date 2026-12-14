@@ -1,10 +1,31 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.gradle.api.file.DuplicatesStrategy
-import org.gradle.api.tasks.AbstractCopyTask
-import org.gradle.api.tasks.Sync
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.bundling.Zip
 import java.io.File
 import java.util.Properties
+
+abstract class PrepareLauncherIconVariantsTask : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val source: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val dest = output.get().asFile
+        dest.deleteRecursively()
+        source.get().asFile.copyRecursively(dest)
+    }
+}
 
 abstract class BuildProcessServices {
     @get:javax.inject.Inject
@@ -348,7 +369,6 @@ android {
     sourceSets.getByName("phone").manifest.srcFile(
         "src/androidPhoneMain/AndroidManifest.xml"
     )
-    sourceSets.getByName("main").res.srcDir(launcherIconVariantsResDir)
 
     buildFeatures {
         compose = true
@@ -447,17 +467,24 @@ android {
     }
 }
 
-val prepareLauncherIconVariants = tasks.register<Sync>("prepareLauncherIconVariants") {
+val prepareLauncherIconVariants = tasks.register<PrepareLauncherIconVariantsTask>("prepareLauncherIconVariants") {
     group = "build setup"
     description = "Copies alternate launcher icons after the icon generator cleans its resource directory."
     dependsOn("generateIcons")
-    from(layout.projectDirectory.dir("src/androidMain/launcherIconVariants"))
-    into(launcherIconVariantsResDir)
+    source.set(layout.projectDirectory.dir("src/androidMain/launcherIconVariants"))
+    output.set(launcherIconVariantsResDir)
 }
 
-tasks.configureEach {
-    if (name.startsWith("merge") && name.endsWith("Resources")) {
-        dependsOn(prepareLauncherIconVariants)
+// Register the copy as a generated res source so AGP tasks (generate*Resources,
+// map*SourceSetPaths, process*NavigationResources, merge*Resources) depend on it.
+// A plain sourceSets.res.srcDir of a build output is an implicit dependency and
+// fails the release build.
+androidComponents {
+    onVariants { variant ->
+        variant.sources.res?.addGeneratedSourceDirectory(
+            prepareLauncherIconVariants,
+            PrepareLauncherIconVariantsTask::output,
+        )
     }
 }
 
