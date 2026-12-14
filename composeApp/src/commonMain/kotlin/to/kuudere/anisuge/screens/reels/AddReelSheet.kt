@@ -71,7 +71,7 @@ fun AddReelPage(
     modifier: Modifier = Modifier,
 ) {
     var raw by remember { mutableStateOf("") }
-    val cleaned = remember(raw) { cleanInstagramLink(raw) }
+    val cleaned = remember(raw) { cleanReelLink(raw) }
 
     Column(
         modifier
@@ -105,11 +105,11 @@ fun AddReelPage(
         OutlinedTextField(
             value = raw,
             onValueChange = { next ->
-                // Share links carry tracking queries (?lqvp=, ?dmpr=). Keep the clean URL in the field.
-                raw = cleanInstagramLink(next)?.url ?: next
+                // Share links carry tracking queries (?lqvp=, ?is_from_webapp=). Keep the clean URL in the field.
+                raw = cleanReelLink(next)?.url ?: next
             },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-            placeholder = { Text("Instagram account or reel link", color = Muted, fontSize = 14.sp) },
+            placeholder = { Text("Instagram or TikTok link", color = Muted, fontSize = 14.sp) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
             shape = RoundedCornerShape(14.dp),
@@ -122,14 +122,18 @@ fun AddReelPage(
             ),
         )
         Text(
-            "Instagram only. Paste an account URL or a reel link to import.",
+            "Paste an Instagram account or reel link, or a TikTok video link.",
             color = Muted,
             fontSize = 12.5.sp,
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
         )
         if (raw.isNotBlank() && cleaned == null) {
             Text(
-                "That is not an Instagram reel or profile link.",
+                if (isTikTokProfileLink(raw)) {
+                    "TikTok profiles don't work yet. Paste a video link."
+                } else {
+                    "That is not an Instagram account or reel link, or a TikTok video link."
+                },
                 color = FailedRed,
                 fontSize = 12.5.sp,
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
@@ -192,7 +196,7 @@ private fun UploadRow(entry: ReelUploadEntry) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                entry.url.substringAfter("instagram.com/").trim('/'),
+                reelLinkLabel(entry.url),
                 color = Color.White,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -213,16 +217,42 @@ private fun UploadRow(entry: ReelUploadEntry) {
     }
 }
 
-private data class CleanLink(val url: String, val kind: String)
+internal data class CleanLink(val url: String, val kind: String)
 
-private fun cleanInstagramLink(raw: String): CleanLink? {
+private val InstagramReelLink = Regex("""https?://(?:www\.)?instagram\.com/(?:reel|reels|p)/[A-Za-z0-9_-]{5,}/""", RegexOption.IGNORE_CASE)
+private val InstagramProfileLink = Regex("""https?://(?:www\.)?instagram\.com/(?!reel/|reels/|p/|tv/|stories/|explore/)[A-Za-z0-9._]+/(?:reels?/)?""", RegexOption.IGNORE_CASE)
+private val TikTokVideoLink = Regex(
+    """https?://(?:[a-z0-9-]+\.)?tiktok\.com/@[A-Za-z0-9._]+/(?:video|photo)/[A-Za-z0-9]{5,}/""",
+    RegexOption.IGNORE_CASE,
+)
+private val TikTokShareLink = Regex("""https?://(?:vm|vt)\.tiktok\.com/[A-Za-z0-9]+/""", RegexOption.IGNORE_CASE)
+private val TikTokProfileLink =
+    Regex("""https?://(?:[a-z0-9-]+\.)?tiktok\.com/@[A-Za-z0-9._]+/""", RegexOption.IGNORE_CASE)
+
+/** Cleans a pasted link and keeps it only when the uploader can import it. */
+internal fun cleanReelLink(raw: String): CleanLink? {
     val trimmed = raw.trim()
     if (trimmed.isEmpty()) return null
-    val noTrack = trimmed.substringBefore('?').substringBefore('#')
-    val withSlash = if (noTrack.endsWith("/")) noTrack else "$noTrack/"
-    val reel = Regex("""https?://(?:www\.)?instagram\.com/(?:reel|reels|p)/[A-Za-z0-9_-]{5,}/""", RegexOption.IGNORE_CASE)
-    if (reel.matches(withSlash)) return CleanLink(withSlash, "reel")
-    val profile = Regex("""https?://(?:www\.)?instagram\.com/(?!reel/|reels/|p/|tv/|stories/|explore/)[A-Za-z0-9._]+/(?:reels?/)?""", RegexOption.IGNORE_CASE)
-    if (profile.matches(withSlash)) return CleanLink(withSlash, "profile")
+    val withSlash = stripTracking(trimmed)
+    if (InstagramReelLink.matches(withSlash)) return CleanLink(withSlash, "reel")
+    if (InstagramProfileLink.matches(withSlash)) return CleanLink(withSlash, "profile")
+    if (TikTokVideoLink.matches(withSlash) || TikTokShareLink.matches(withSlash)) {
+        return CleanLink(withSlash, "tiktok")
+    }
     return null
 }
+
+/** The uploader imports single TikTok videos, so profile pages get their own hint. */
+internal fun isTikTokProfileLink(raw: String): Boolean {
+    val trimmed = raw.trim()
+    return trimmed.isNotEmpty() && TikTokProfileLink.matches(stripTracking(trimmed))
+}
+
+private fun stripTracking(raw: String): String {
+    val noTrack = raw.substringBefore('?').substringBefore('#')
+    return if (noTrack.endsWith("/")) noTrack else "$noTrack/"
+}
+
+/** Row label: the part of a link below its host, so rows stay short. */
+internal fun reelLinkLabel(url: String): String =
+    url.substringAfter("://").substringAfter('/', missingDelimiterValue = "").trim('/').ifBlank { url }
