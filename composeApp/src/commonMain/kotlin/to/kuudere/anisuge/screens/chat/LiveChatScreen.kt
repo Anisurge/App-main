@@ -4397,7 +4397,8 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
     while (i < text.length) {
         // Links in chat are staff-only server side, so any link that reaches
         // rendering is trusted and opens in the browser on tap.
-        LinkDetection.matchAt(text, i)?.let { link ->
+        val link = LinkDetection.matchAt(text, i)
+        if (link != null) {
             withLink(
                 LinkAnnotation.Url(
                     link.url,
@@ -4407,6 +4408,9 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
                 append(link.shown)
             }
             i += link.shown.length
+            // A link can consume the rest of the message. Falling into the
+            // markdown `when` would read text[i] past the end and crash.
+            continue
         }
         when {
             text.startsWith("||", i) -> {
