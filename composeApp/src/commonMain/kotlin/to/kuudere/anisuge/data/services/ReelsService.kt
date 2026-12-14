@@ -56,8 +56,8 @@ class ReelsService(
     private val baseUrl = "${AnisurgeApi.v1Base}/reels"
 
     /**
-     * Sends a public Instagram link to the reels uploader. The call blocks until
-     * download, the frame check, bucket upload, and ingest finish.
+     * Sends a public Instagram or TikTok link to the reels uploader. The call
+     * blocks until download, the frame check, bucket upload, and ingest finish.
      */
     suspend fun submitLink(url: String): Result<SubmittedReel> = runCatching {
         val endpoint = BuildConfig.REELS_UPLOAD_URL.trim().trimEnd('/')
