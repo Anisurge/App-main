@@ -228,10 +228,25 @@ actual fun isFolderWritable(path: String): Boolean {
 private var desktopTrayIcon: java.awt.TrayIcon? = null
 private var desktopTrayInitialized = false
 
+/*
+ * TrayIcon uses Swing's ToolTipManager, which lives on the *shared* AWT event queue
+ * (Sentry ANISURGE-APP-2Y). Its hover popup listens to the app's whole AWT event
+ * stream; once the hovered window is hidden/disposed (player going fullscreen) the
+ * popup's current Component stops showing, and an ENTER/MOUSE_MOVED that lands before
+ * MOUSE_EXITED reaches it makes LightweightDispatcher.eventDispatched dereference a
+ * null component inside the EDT -> process-fatal NullPointerException.
+ * macOS keeps its native notification centre; Linux/Windows use notify-send /
+ * PowerShell, so no Swing tray is needed at all.
+ */
+private val useJavaTray: Boolean
+    get() = System.getProperty("os.name").orEmpty().lowercase().let { "mac" in it || "darwin" in it }
+
+/** Returns the tray icon, or null after one failed attempt — never retried per notification. */
 private fun ensureDesktopTray(): java.awt.TrayIcon? {
     if (desktopTrayInitialized) return desktopTrayIcon
     desktopTrayInitialized = true
-    return try {
+    if (!useJavaTray) return null
+    desktopTrayIcon = try {
         if (!java.awt.GraphicsEnvironment.isHeadless() && java.awt.SystemTray.isSupported()) {
             val tray = java.awt.SystemTray.getSystemTray()
             val img = BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB).apply {
@@ -244,7 +259,6 @@ private fun ensureDesktopTray(): java.awt.TrayIcon? {
                 isImageAutoSize = true
             }
             tray.add(icon)
-            desktopTrayIcon = icon
             icon
         } else {
             null
@@ -253,6 +267,7 @@ private fun ensureDesktopTray(): java.awt.TrayIcon? {
         println("[DesktopNotif] Tray initialization error: ${e.message}")
         null
     }
+    return desktopTrayIcon
 }
 
 actual fun postLocalChatNotification(
@@ -284,6 +299,16 @@ actual fun postLocalChatNotification(
             "mac" in os -> {
                 val script = "display notification \"${safeBody.replace("\"", "\\\"")}\" with title \"${safeTitle.replace("\"", "\\\"")}\""
                 ProcessBuilder("osascript", "-e", script).start()
+            }
+            "win" in os -> {
+                fun escaped(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace("'", "''")
+                val script = """
+                    [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
+                    ${'$'}xml = New-Object Windows.Data.Xml.Dom.XmlDocument
+                    ${'$'}xml.LoadXml('<toast><visual><binding template="ToastGeneric"><text>${escaped(safeTitle)}</text><text>${escaped(safeBody)}</text></binding></visual></toast>')
+                    [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('${escaped("Mizuki")}').Show([Windows.UI.Notifications.ToastNotification]::new(${'$'}xml))
+                """.trimIndent()
+                ProcessBuilder("powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", script).start()
             }
         }
     } catch (e: Exception) {
