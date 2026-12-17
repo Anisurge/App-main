@@ -49,8 +49,8 @@ class ServerRepository(
         private const val REFRESH_INTERVAL_MS = 15 * 60 * 1000L
         private const val CACHE_VALIDITY_MS = 60 * 60 * 1000L
 
-        /** Default stream `source` order when the user has not saved a custom priority.
-         *  Home mirrors first (home2 → home), then fast native servers. */
+        /** Default stream `source` order for the offline fallback catalog only. The live
+         *  list keeps the catalog API order; this is used when that fetch has never succeeded. */
         val DEFAULT_STREAM_SOURCE_ORDER = listOf(
             "anikoto-m3",
             "flix",
@@ -94,26 +94,33 @@ class ServerRepository(
             "vidhawk",
         )
 
+        /** Older builds wrote [DEFAULT_STREAM_SOURCE_ORDER] into preferences on first run, so a
+         *  saved priority equal to it means "never customized" and the catalog order should win. */
+        fun isUncustomizedPriority(savedPriority: List<String>): Boolean =
+            savedPriority.isNotEmpty() && savedPriority.take(DEFAULT_STREAM_SOURCE_ORDER.size) == DEFAULT_STREAM_SOURCE_ORDER
+
         /**
          * Order for the Settings servers list — one row per provider (Sub/Dub chosen at playback).
          * Saved priority may contain legacy `-dub` ids; they collapse to the base id for display.
-         * Remaining or unsorted servers follow [DEFAULT_STREAM_SOURCE_ORDER].
+         * Without a saved priority, the catalog order from [servers] is kept as-is.
          */
         fun sortServersForSettingsDisplay(
             servers: List<ServerInfo>,
             savedPriority: List<String>,
         ): List<ServerInfo> {
             if (servers.isEmpty()) return emptyList()
-            val collapsedPriority = savedPriority.collapseToBaseServerPriority()
+            val collapsedPriority = if (isUncustomizedPriority(savedPriority)) {
+                emptyList()
+            } else {
+                savedPriority.collapseToBaseServerPriority()
+            }
             val serverIds = servers.map { it.id }.toSet()
-            val defaultOrderMap = DEFAULT_STREAM_SOURCE_ORDER.withIndex().associate { it.value.lowercase() to it.index }
             val order = if (collapsedPriority.isEmpty()) {
-                servers.map { it.id }.sortedBy { defaultOrderMap[it.lowercase()] ?: Int.MAX_VALUE }
+                servers.map { it.id }
             } else {
                 val result = collapsedPriority.filter { it in serverIds }.toMutableList()
-                val remaining = servers.map { it.id }.filter { it !in result }
-                    .sortedBy { defaultOrderMap[it.lowercase()] ?: Int.MAX_VALUE }
-                result.addAll(remaining)
+                // Servers missing from the saved priority keep their catalog order.
+                result.addAll(servers.map { it.id }.filter { it !in result })
                 result
             }
             val orderIndex = order.withIndex().associate { it.value to it.index }
@@ -245,26 +252,21 @@ class ServerRepository(
                 DEFAULT_STREAM_SOURCE_ORDER,
             )
         } else {
-            orderSelectableServerIds(catalog, _userPriority.value, DEFAULT_STREAM_SOURCE_ORDER)
+            // The catalog API already returns the intended order; keep it instead of
+            // re-ranking by the hardcoded offline order.
+            val priority = _userPriority.value.takeUnless { isUncustomizedPriority(it) }.orEmpty()
+            orderSelectableServerIds(catalog, priority, catalog.map { it.id })
         }
         val visible = ordered.filterNot { hidden.hidesServer(it) }
         val health = _serverHealth.value
         if (health.isEmpty()) return visible
 
-        // Dynamic server health prioritization:
-        // Rank 0: Up and verified working
-        // Rank 1: Unknown or recovering
-        // Rank 2: Confirmed dead with high fail streak (> 3 sweeps)
+        // Only demote confirmed-dead servers; everything else keeps the catalog order
+        // so the order set in the catalog API is what users actually get.
         return visible.sortedWith(
             compareBy { id ->
                 val base = id.removeSuffix("-dub").removeSuffix(":dub").lowercase()
-                val item = health[base]
-                when {
-                    item == null -> 1
-                    item.isUp -> 0
-                    item.failStreak > 3 -> 2
-                    else -> 1
-                }
+                if ((health[base]?.failStreak ?: 0) > 3) 1 else 0
             },
         )
     }

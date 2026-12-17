@@ -210,8 +210,13 @@ fun DownloadEpisodeDialog(
         val catalog = catalogServers.value
         val orderedIds = orderSelectableServerIds(
             catalog = catalog,
-            savedPriority = serverPriority.value,
-            defaultBaseOrder = ServerRepository.DEFAULT_STREAM_SOURCE_ORDER,
+            savedPriority = serverPriority.value
+                .takeUnless { ServerRepository.isUncustomizedPriority(it) }.orEmpty(),
+            defaultBaseOrder = if (catalog.isEmpty()) {
+                ServerRepository.DEFAULT_STREAM_SOURCE_ORDER
+            } else {
+                catalog.map { it.id }
+            },
         )
         catalog
             .expandForSelection()

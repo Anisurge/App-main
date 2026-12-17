@@ -395,10 +395,17 @@ class WatchViewModel(
                     .distinctBy { it.id.lowercase() }
                     .excludingUnsupportedPlatformServers()
                 val expanded = mergedList.expandForSelection().filterNot { hidden.hidesServer(it.id) }
+                // Catalog order first; local-only webview mirrors follow it.
+                val catalogIds = list.map { it.id.lowercase() }.toSet()
+                val baseOrder = if (list.isEmpty()) {
+                    ServerRepository.DEFAULT_STREAM_SOURCE_ORDER
+                } else {
+                    list.map { it.id } + mergedList.filter { it.id.lowercase() !in catalogIds }.map { it.id }
+                }
                 val order = orderSelectableServerIds(
                     mergedList,
-                    priority,
-                    ServerRepository.DEFAULT_STREAM_SOURCE_ORDER,
+                    priority.takeUnless { ServerRepository.isUncustomizedPriority(it) }.orEmpty(),
+                    baseOrder,
                 ).filterNot { hidden.hidesServer(it) }
                 expanded.sortedBy { s ->
                     val idx = order.indexOf(s.id)
