@@ -24,6 +24,8 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.PaddingValues
 import com.r3ap3redit.anisurgex.ui.OfflineState
 import com.r3ap3redit.anisurgex.ui.AppToastHost
@@ -117,6 +119,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -3978,20 +3981,38 @@ private fun AppearanceTab(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 var iconChoice by remember { mutableStateOf(AppIconVariant.current()) }
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    AppIconOptions.all.forEach { option ->
-                        AppIconSwatch(
-                            option = option,
-                            selected = iconChoice == option.id,
-                            onClick = {
-                                AppIconVariant.apply(option.id)
-                                iconChoice = option.id
-                            },
-                        )
+                val options = AppIconOptions.all
+                options.firstOrNull { it.id == iconChoice }?.let {
+                    Text(it.label, color = AppColors.text, fontSize = 13.sp)
+                }
+
+                BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
+                    val gap = 10.dp
+                    val columns = ((maxWidth + gap) / (80.dp + gap)).toInt().coerceIn(2, 5)
+                    val cellWidth = (maxWidth - gap * (columns - 1)) / columns
+                    val previewSize = cellWidth.coerceAtMost(104.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                        options.chunked(columns).forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(gap),
+                            ) {
+                                row.forEach { option ->
+                                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                        AppIconSwatch(
+                                            option = option,
+                                            selected = iconChoice == option.id,
+                                            previewSize = previewSize,
+                                            onClick = {
+                                                AppIconVariant.apply(option.id)
+                                                iconChoice = option.id
+                                            },
+                                        )
+                                    }
+                                }
+                                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
                     }
                 }
             }
@@ -4224,42 +4245,31 @@ private fun themePreviewColor(theme: AppThemeId): Color = when (theme) {
 }
 
 @Composable
-private fun AppIconSwatch(option: AppIconOption, selected: Boolean, onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = Modifier
-                .size(46.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(option.swatch ?: AppColors.surface)
-                .border(
-                    width = if (selected) 2.dp else 1.dp,
-                    color = if (selected) AppColors.accent else AppColors.text.copy(alpha = 0.15f),
-                    shape = RoundedCornerShape(12.dp),
-                )
-                .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            when {
-                option.preview != null -> Image(
-                    painterResource(option.preview),
-                    contentDescription = option.label,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                option.swatch == null -> Image(
-                    painterResource(Res.drawable.logo_txt),
-                    contentDescription = option.label,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(26.dp),
-                )
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            option.label,
-            color = if (selected) AppColors.text else AppColors.text.copy(alpha = 0.65f),
-            fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+private fun AppIconSwatch(
+    option: AppIconOption,
+    selected: Boolean,
+    previewSize: Dp,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        modifier = Modifier
+            .size(previewSize)
+            .clip(shape)
+            .background(option.swatch ?: AppColors.surface)
+            .border(
+                width = if (selected) 3.dp else 1.dp,
+                color = if (selected) AppColors.accent else AppColors.text.copy(alpha = 0.15f),
+                shape = shape,
+            )
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painterResource(option.preview ?: Res.drawable.logo_txt),
+            contentDescription = option.label,
+            contentScale = if (option.preview != null) ContentScale.Crop else ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(if (option.preview != null) 1f else 0.68f),
         )
     }
 }

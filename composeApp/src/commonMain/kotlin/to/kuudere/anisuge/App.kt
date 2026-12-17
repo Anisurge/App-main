@@ -1220,9 +1220,10 @@ fun App(
 
                     composable(route = "tsuki/{shortcode}") { entry ->
                         val shortcode = entry.arguments.str("shortcode") ?: return@composable
-                        val sharedReelVm = androidx.lifecycle.viewmodel.compose.viewModel {
+                        val sharedReelVm = remember(shortcode) {
                             com.r3ap3redit.anisurgex.screens.reels.ReelsViewModel(AppComponent.reelsService, shortcode)
                         }
+                        DisposableEffect(sharedReelVm) { onDispose { sharedReelVm.viewModelScope.cancel() } }
                         com.r3ap3redit.anisurgex.screens.reels.SharedReelScreen(
                             viewModel = sharedReelVm,
                             onBack = { popWithHistory() },

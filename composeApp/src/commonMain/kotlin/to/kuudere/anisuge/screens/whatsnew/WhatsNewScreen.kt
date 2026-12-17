@@ -19,9 +19,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -59,32 +59,25 @@ private data class WhatsNewHighlight(
 
 private val HIGHLIGHTS = listOf(
     WhatsNewHighlight(
-        icon = Icons.Filled.AutoAwesome,
-        tag = "DESIGN",
+        icon = Icons.Filled.VideoLibrary,
+        tag = "TSUKI",
         tagColor = Color(0xFFF59E0B),
-        title = "Unified Liquid Glass",
-        body = "Obsidian frosted glass styling now powers Home, the player, Watch Together, and Community Chat for a cohesive, cinematic feel.",
+        title = "Watch and upload reels",
+        body = "Open Tsuki to watch short videos, join the comments, or upload a reel by pasting an Instagram or TikTok link.",
     ),
     WhatsNewHighlight(
         icon = Icons.Filled.Dashboard,
-        tag = "NAVIGATION",
+        tag = "APP ICONS",
         tagColor = Color(0xFF38BDF8),
-        title = "Fluid Floating Dock",
-        body = "Instantly switch between Home, Search, Watchlist, Schedule, Downloads, and Settings with our tactile glass dock, always in reach.",
+        title = "New app logos",
+        body = "Pick a new Android launcher icon in Settings, including Doctor Doom, Dune: Part Three, and more.",
     ),
     WhatsNewHighlight(
-        icon = Icons.Filled.ChatBubbleOutline,
-        tag = "COMMUNITY",
-        tagColor = Color(0xFFA855F7),
-        title = "Community Chat, Rebuilt",
-        body = "Grouped chat bubbles, live connection status, online member count, message reporting, and per-user moderation tools.",
-    ),
-    WhatsNewHighlight(
-        icon = Icons.Filled.Groups,
-        tag = "PLAYBACK",
+        icon = Icons.Filled.Speed,
+        tag = "PERFORMANCE",
         tagColor = Color(0xFF10B981),
-        title = "Seamless Watch Together",
-        body = "Chat smoothly opens and toggles in fullscreen mode, synchronized playback stays locked, and room controls respond instantly.",
+        title = "Performance update",
+        body = "This update improves how Tsuki fits videos to the screen and makes episode player gestures easier to use near the screen edges.",
     ),
 )
 
@@ -216,7 +209,7 @@ fun WhatsNewScreen(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                "A unified liquid-glass design, faster navigation, and revamped social features crafted for you.",
+                "See what’s new in Tsuki, choose a new app logo, and explore the playback improvements.",
                 color = MizukiPlayerTokens.TextSecondary,
                 fontSize = if (isCompact) 13.5.sp else 15.sp,
                 lineHeight = if (isCompact) 20.sp else 22.sp,
@@ -226,34 +219,18 @@ fun WhatsNewScreen(
 
             Spacer(Modifier.height(32.dp))
 
-            // Highlights Grid (2x2 on desktop, single column on compact/mobile)
-            if (!isCompact) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(if (isCompact) 12.dp else 16.dp),
+            ) {
+                HIGHLIGHTS.chunked(if (isCompact) 1 else 2).forEach { row ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        HighlightCard(HIGHLIGHTS[0], Modifier.weight(1f))
-                        HighlightCard(HIGHLIGHTS[1], Modifier.weight(1f))
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        HighlightCard(HIGHLIGHTS[2], Modifier.weight(1f))
-                        HighlightCard(HIGHLIGHTS[3], Modifier.weight(1f))
-                    }
-                }
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    HIGHLIGHTS.forEach { highlight ->
-                        HighlightCard(highlight, Modifier.fillMaxWidth())
+                        row.forEach { highlight ->
+                            HighlightCard(highlight, Modifier.weight(1f))
+                        }
                     }
                 }
             }

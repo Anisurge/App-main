@@ -10,7 +10,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -47,6 +50,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,6 +83,7 @@ internal fun manualSkipPosition(position: Double, duration: Double): Double {
  * Renders on top of VideoPlayerSurface in the Compose layer.
  */
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun PlayerControls(
     playerState: VideoPlayerState,
     streamingData: StreamingData? = null,
@@ -332,6 +337,10 @@ fun PlayerControls(
 
     val deviceControls = com.r3ap3redit.anisurgex.platform.rememberDeviceControls()
 
+    val isDesktop = com.r3ap3redit.anisurgex.platform.isDesktopPlatform
+    val systemGestures = WindowInsets.systemGestures
+    val systemBars = WindowInsets.systemBars
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -443,63 +452,64 @@ fun PlayerControls(
                     }
                 )
             }
-            .pointerInput(playerState.isLocked) {
+            .pointerInput(playerState.isLocked, systemGestures, systemBars) {
                 if (playerState.isLocked) return@pointerInput
-                var startVolume = 100.0
-                var startBrightness = 0.0
-                var isVolumeDrag = false
 
-                detectVerticalDragGestures(
-                    onDragStart = { offset ->
-                        if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
-                            startVolume = playerState.volume
-                            startBrightness = playerState.brightness
-                        } else {
-                            startVolume = deviceControls.currentVolume.toDouble()
-                            startBrightness = deviceControls.currentBrightness.toDouble()
-                        }
-                        isVolumeDrag = offset.x > size.width / 2f
-                    },
-                    onDragEnd = {
-                        playerState.indicatorText = null
-                    },
-                    onDragCancel = {
-                        playerState.indicatorText = null
-                    },
-                    onVerticalDrag = { change, dragAmount ->
-                        change.consume()
-                        val delta = -(dragAmount / size.height)
-                        if (isVolumeDrag) {
-                            if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
-                                val deltaVol = delta * 150.0
-                                val newVol = (startVolume + deltaVol).coerceIn(0.0, 130.0)
-                                startVolume = newVol
-                                playerState.volume = newVol
-                                playerState.indicatorText = "Volume: ${newVol.toInt()}%"
-                            } else {
-                                val deltaVol = delta * 1.5
-                                val newVol = (startVolume + deltaVol).coerceIn(0.0, 1.0)
-                                startVolume = newVol
-                                deviceControls.setVolume(newVol.toFloat())
-                                playerState.indicatorText = "Volume: ${(newVol * 100).toInt()}%"
-                            }
-                        } else {
-                            if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
-                                val deltaBri = delta * 150.0
-                                val newBri = (startBrightness + deltaBri).coerceIn(-100.0, 100.0)
-                                startBrightness = newBri
-                                playerState.brightness = newBri
-                                playerState.indicatorText = "Brightness: ${((newBri + 100) / 2).toInt()}%"
-                            } else {
-                                val deltaBri = delta * 1.5
-                                val newBri = (startBrightness + deltaBri).coerceIn(0.0, 1.0)
-                                startBrightness = newBri
-                                deviceControls.setBrightness(newBri.toFloat())
-                                playerState.indicatorText = "Brightness: ${(newBri * 100).toInt()}%"
-                            }
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    if (!isDesktop) {
+                        val edge = 48.dp.roundToPx()
+                        val top = maxOf(edge, systemGestures.getTop(this@pointerInput), systemBars.getTop(this@pointerInput))
+                        val bottom = maxOf(edge, systemGestures.getBottom(this@pointerInput), systemBars.getBottom(this@pointerInput))
+                        // Decide from the original touch, before slop or consumption.
+                        if (down.position.y < top || down.position.y >= size.height - bottom) {
+                            return@awaitEachGesture
                         }
                     }
-                )
+
+                    var firstDrag = 0f
+                    val drag = awaitVerticalTouchSlopOrCancellation(down.id) { change, overSlop ->
+                        change.consume()
+                        firstDrag = overSlop
+                    } ?: return@awaitEachGesture
+
+                    val isVolumeDrag = down.position.x > size.width / 2f
+                    var volume = if (isDesktop) playerState.volume else deviceControls.currentVolume.toDouble()
+                    var brightness = if (isDesktop) playerState.brightness else deviceControls.currentBrightness.toDouble()
+
+                    fun adjust(dragAmount: Float) {
+                        val delta = -(dragAmount / size.height.coerceAtLeast(1))
+                        if (isVolumeDrag) {
+                            if (isDesktop) {
+                                volume = (volume + delta * 150.0).coerceIn(0.0, 130.0)
+                                playerState.volume = volume
+                                playerState.indicatorText = "Volume: ${volume.toInt()}%"
+                            } else {
+                                volume = (volume + delta * 1.5).coerceIn(0.0, 1.0)
+                                deviceControls.setVolume(volume.toFloat())
+                                playerState.indicatorText = "Volume: ${(volume * 100).toInt()}%"
+                            }
+                        } else if (isDesktop) {
+                            brightness = (brightness + delta * 150.0).coerceIn(-100.0, 100.0)
+                            playerState.brightness = brightness
+                            playerState.indicatorText = "Brightness: ${((brightness + 100) / 2).toInt()}%"
+                        } else {
+                            brightness = (brightness + delta * 1.5).coerceIn(0.0, 1.0)
+                            deviceControls.setBrightness(brightness.toFloat())
+                            playerState.indicatorText = "Brightness: ${(brightness * 100).toInt()}%"
+                        }
+                    }
+
+                    try {
+                        adjust(firstDrag)
+                        verticalDrag(drag.id) { change ->
+                            adjust(change.positionChange().y)
+                            change.consume()
+                        }
+                    } finally {
+                        playerState.indicatorText = null
+                    }
+                }
             }
     ) {
         // Desktop: never hide the OS cursor. Auto-hiding chrome is fine, but a

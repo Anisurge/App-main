@@ -38,6 +38,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -63,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.data.models.ReelComment
 import com.r3ap3redit.anisurgex.ui.ChatDecoratedAvatar
+import com.r3ap3redit.anisurgex.ui.isProfileVideoUrl
 import com.r3ap3redit.anisurgex.ui.resolveProfileMediaUrl
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import com.r3ap3redit.anisurgex.utils.LinkDetection
@@ -89,6 +92,16 @@ fun ReelCommentsSheet(
     PlatformBackHandler(enabled = true, onBack = onDismiss)
     var draft by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+    val playingVideoIds by remember(listState, state.comments) {
+        derivedStateOf {
+            listState.layoutInfo.visibleItemsInfo.asSequence()
+                .mapNotNull { item -> state.comments.getOrNull(item.index)?.takeIf { it.id == item.key } }
+                .filter { comment -> comment.avatarUrl?.let(::isProfileVideoUrl) == true }
+                .take(2)
+                .map { it.id }
+                .toSet()
+        }
+    }
 
     // Rise from below the screen instead of popping in.
     val rise = remember { Animatable(1f) }
@@ -127,7 +140,13 @@ fun ReelCommentsSheet(
                 .fillMaxHeight(0.92f)
                 .graphicsLayer { translationY = rise.value * size.height }
                 .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                .background(SheetBg),
+                .background(SheetBg)
+                // Keep the sheet in the hit path even over text and empty space.
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) awaitPointerEvent()
+                    }
+                },
         ) {
             // Grabber
             Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
@@ -177,7 +196,11 @@ fun ReelCommentsSheet(
                     contentPadding = PaddingValues(vertical = 4.dp),
                 ) {
                     items(state.comments, key = { it.id }) { comment ->
-                        ReelCommentRow(comment = comment, onDelete = onDelete)
+                        ReelCommentRow(
+                            comment = comment,
+                            playAvatarVideo = comment.id in playingVideoIds,
+                            onDelete = onDelete,
+                        )
                     }
                     item(key = "more") {
                         if (state.nextCursor != null) {
@@ -263,7 +286,7 @@ fun ReelCommentsSheet(
 }
 
 @Composable
-private fun ReelCommentRow(comment: ReelComment, onDelete: (String) -> Unit) {
+private fun ReelCommentRow(comment: ReelComment, playAvatarVideo: Boolean, onDelete: (String) -> Unit) {
     val name = comment.displayName?.takeIf { it.isNotBlank() }
         ?: comment.username?.takeIf { it.isNotBlank() }
         ?: "user"
@@ -278,6 +301,7 @@ private fun ReelCommentRow(comment: ReelComment, onDelete: (String) -> Unit) {
             avatarSize = 34.dp,
             contentDescription = name,
             animateFrames = true,
+            playVideo = playAvatarVideo,
         )
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
