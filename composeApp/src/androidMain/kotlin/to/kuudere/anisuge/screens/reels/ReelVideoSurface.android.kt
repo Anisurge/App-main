@@ -126,11 +126,12 @@ actual fun ReelVideoSurface(
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 if (videoSize.width > 0 && videoSize.height > 0) {
-                    val w = videoSize.width * videoSize.pixelWidthHeightRatio
-                    val h = videoSize.height.toFloat()
-                    // A TextureView does not rotate frames itself; use the displayed orientation.
-                    val rotated = videoSize.unappliedRotationDegrees % 180 != 0
-                    videoAspect = if (rotated) h / w else w / h
+                    reelDisplayAspect(
+                        width = videoSize.width,
+                        height = videoSize.height,
+                        pixelAspect = videoSize.pixelWidthHeightRatio,
+                        rotationDegrees = videoSize.unappliedRotationDegrees,
+                    )?.let { videoAspect = it }
                 }
             }
 
@@ -330,13 +331,14 @@ private class ReelVideoLayout(context: Context) : ViewGroup(context) {
 
     init {
         clipChildren = true
+        setBackgroundColor(android.graphics.Color.BLACK)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
         val h = MeasureSpec.getSize(heightMeasureSpec)
         setMeasuredDimension(w, h)
-        val p = reelVideoPlacement(w, h, videoAspect, crop = videoAspect > 0f && videoAspect < PORTRAIT_CROP_MAX_ASPECT)
+        val p = portraitReelPlacement(w, h, videoAspect)
         for (i in 0 until childCount) {
             getChildAt(i).measure(
                 MeasureSpec.makeMeasureSpec(p.width, MeasureSpec.EXACTLY),
@@ -348,14 +350,10 @@ private class ReelVideoLayout(context: Context) : ViewGroup(context) {
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val w = r - l
         val h = b - t
-        val p = reelVideoPlacement(w, h, videoAspect, crop = videoAspect > 0f && videoAspect < PORTRAIT_CROP_MAX_ASPECT)
+        val p = portraitReelPlacement(w, h, videoAspect)
         for (i in 0 until childCount) {
             getChildAt(i).layout(p.left, p.top, p.left + p.width, p.top + p.height)
         }
     }
 
-    private companion object {
-        /** Portrait clips fill the screen like Instagram; landscape and square ones letterbox. */
-        const val PORTRAIT_CROP_MAX_ASPECT = 0.8f
-    }
 }

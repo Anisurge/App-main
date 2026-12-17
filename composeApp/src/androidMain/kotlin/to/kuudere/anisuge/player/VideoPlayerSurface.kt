@@ -1461,9 +1461,10 @@ actual fun VideoPlayerSurface(
         }
     }
 
-    LaunchedEffect(state.aspectRatio) {
+    val wantAspectRatio = if (state.lockAspectFit) "Fit" else state.aspectRatio
+    LaunchedEffect(wantAspectRatio) {
         withContext(Dispatchers.IO) {
-            when (state.aspectRatio) {
+            when (wantAspectRatio) {
                 "Fit" -> {
                     MPVLib.setOptionString("video-aspect-override", "-1")
                     MPVLib.setOptionString("panscan", "0")

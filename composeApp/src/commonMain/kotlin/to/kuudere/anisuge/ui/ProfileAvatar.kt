@@ -77,6 +77,7 @@ fun ProfileAvatar(
                     placeholderTint = placeholderTint,
                     backgroundColor = backgroundColor,
                     playVideo = playVideo,
+                    animateFrames = animateFrames,
                 )
                 if (!frameUrl.isNullOrBlank()) {
                     AnimatedProfileOverlay(
@@ -96,6 +97,7 @@ fun ProfileAvatar(
                     placeholderTint = placeholderTint,
                     backgroundColor = backgroundColor,
                     playVideo = playVideo,
+                    animateFrames = animateFrames,
                 )
             }
         }
@@ -110,6 +112,7 @@ private fun ProfileAvatarContent(
     placeholderTint: Color,
     backgroundColor: Color,
     playVideo: Boolean,
+    animateFrames: Boolean,
 ) {
     val resolved = remember(url) { resolveProfileMediaUrl(url) }
     val shapeModifier = modifier.clip(CircleShape).background(backgroundColor)
@@ -138,6 +141,14 @@ private fun ProfileAvatarContent(
                     url = resolved,
                     modifier = Modifier.fillMaxSize(),
                     contentDescription = contentDescription,
+                )
+            }
+            isAnimatedFrameAssetUrl(resolved) -> {
+                AnimatedProfileOverlay(
+                    url = resolved,
+                    modifier = Modifier.fillMaxSize(),
+                    contentDescription = contentDescription,
+                    isPlaying = animateFrames,
                 )
             }
             else -> {

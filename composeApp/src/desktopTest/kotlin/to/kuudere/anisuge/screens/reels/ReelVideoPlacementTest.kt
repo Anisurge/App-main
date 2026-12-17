@@ -2,6 +2,7 @@ package com.r3ap3redit.anisurgex.screens.reels
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ReelVideoPlacementTest {
@@ -51,6 +52,21 @@ class ReelVideoPlacementTest {
         assertEquals(1920, p.width)
         assertTrue(p.top < 0)
         assertCentred(p, 1920, 1080)
+    }
+
+    @Test
+    fun displayAspectUsesDimensionsPixelAspectAndRotation() {
+        assertEquals(0.5625f, reelDisplayAspect(1080, 1920, 1f, 0))
+        assertEquals(0.5625f, reelDisplayAspect(1920, 1080, 1f, 90))
+        assertEquals(1f, reelDisplayAspect(720, 576, 0.8f, 0))
+        assertNull(reelDisplayAspect(0, 1920, 1f, 0))
+        assertNull(reelDisplayAspect(1080, 1920, Float.NaN, 0))
+    }
+
+    @Test
+    fun androidPlacementCoversPortraitAndFitsWideFrames() {
+        assertEquals(ReelVideoPlacement(-135, 0, 1350, 2400), portraitReelPlacement(1080, 2400, 9f / 16f))
+        assertEquals(ReelVideoPlacement(0, 896, 1080, 608), portraitReelPlacement(1080, 2400, 16f / 9f))
     }
 
     @Test

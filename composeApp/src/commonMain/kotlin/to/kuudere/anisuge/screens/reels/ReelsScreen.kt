@@ -265,7 +265,9 @@ fun ReelsScreen(
                 }
 
                 if (addOpen) {
+                    val uploads by viewModel.uploads.collectAsState()
                     AddReelPage(
+                        uploads = uploads,
                         onSubmit = { viewModel.submitUpload(it) },
                         onDismiss = { addOpen = false },
                         bottomInset = barInset,
@@ -280,7 +282,6 @@ fun ReelsScreen(
                         onLoadMore = { viewModel.loadMoreComments() },
                         onSubmit = { viewModel.submitComment(it) },
                         onDelete = { viewModel.deleteComment(it) },
-                        bottomInset = barInset,
                     )
                 }
             }
@@ -450,6 +451,9 @@ private fun ReelVideo(
     )
     val currentOnWatched by rememberUpdatedState(onWatched)
     val durationMs = remember(item.duration) { (item.duration * 1000).toLong() }
+    // The shared desktop mpv renderer must fit, not crop, a reel (see ReelVideoSurface).
+    playerState.lockAspectFit = true
+    DisposableEffect(playerState) { onDispose { playerState.lockAspectFit = false } }
 
     // Backgrounding the app must stop the clip instead of leaving it playing behind
     // the launcher. Resume on return only when the viewer had not paused it by hand.

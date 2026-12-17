@@ -54,6 +54,8 @@ class VideoPlayerState(config: VideoPlayerConfig) {
     var isLocked        by mutableStateOf(false)
     var isMuted         by mutableStateOf(config.muted)
     var aspectRatio     by mutableStateOf("Fit") // Fit, Stretch, Zoom, 16:9, 4:3
+    /** Reels fix the fit: mpv's panscan/keepaspect persist on the shared desktop renderer. */
+    var lockAspectFit   by mutableStateOf(false)
     
     // Availability for next/prev buttons (controlled by screen logic)
     var hasNextEpisode  by mutableStateOf(false)

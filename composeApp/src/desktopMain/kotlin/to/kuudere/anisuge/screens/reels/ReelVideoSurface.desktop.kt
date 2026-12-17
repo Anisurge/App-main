@@ -33,6 +33,18 @@ actual fun ReelVideoSurface(
         }
     }
 
+    // Mirror Android: portrait clips crop to 0.8 width/height or wider, the rest letterbox.
+    // mpv's panscan/keepaspect survive into this player, so the fit target is explicit.
+    var videoAspect by remember(state.config.url) { mutableStateOf(0f) }
+    val crop = videoAspect > 0f && videoAspect < PORTRAIT_CROP_MAX_ASPECT
+    LaunchedEffect(state, crop) {
+        state.aspectRatio = if (crop) "Zoom" else "Fit"
+        state.lockAspectFit = true
+    }
+
     // Desktop links are fast and mpv streams the faststart MP4 directly; no prefetch needed.
     VideoPlayerSurface(state = state, modifier = modifier)
 }
+
+/** Mirrors the TextureView layout on Android (see ReelVideoSurface.android.kt). */
+private const val PORTRAIT_CROP_MAX_ASPECT = 0.8f

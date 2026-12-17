@@ -89,6 +89,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        com.r3ap3redit.anisurgex.platform.AppIconVariant.refreshTemporaryDefault()
         // Warm resume / return from background: re-check FCM registration if logged in.
         lifecycleScope.launch {
             ensureFcmRegisteredIfLoggedIn()

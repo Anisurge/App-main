@@ -1033,8 +1033,11 @@ internal class MpvPlayer(
                     lastSentMute = state.isMuted
                 }
 
-                if (state.aspectRatio != lastSentAspectRatio) {
-                    when (state.aspectRatio) {
+                // Fit/Stretch/Zoom persist as handle options, so a reel must force Fit even when
+                // the watch player left the state on Fit (no change → nothing re-sent).
+                val wantAspectRatio = if (state.lockAspectFit) "Fit" else state.aspectRatio
+                if (wantAspectRatio != lastSentAspectRatio) {
+                    when (wantAspectRatio) {
                         "Fit" -> {
                             mpv.mpv_set_option_string(handle, "video-aspect-override", "-1")
                             mpv.mpv_set_option_string(handle, "panscan", "0")
@@ -1053,7 +1056,7 @@ internal class MpvPlayer(
                             mpv.mpv_set_option_string(handle, "keepaspect", "yes")
                         }
                     }
-                    lastSentAspectRatio = state.aspectRatio
+                    lastSentAspectRatio = wantAspectRatio
                 }
 
                 if (state.playbackSpeed != lastSentSpeed) {

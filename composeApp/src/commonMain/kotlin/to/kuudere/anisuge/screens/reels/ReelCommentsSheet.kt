@@ -59,12 +59,10 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.max
 import com.r3ap3redit.anisurgex.data.models.ReelComment
-import com.r3ap3redit.anisurgex.ui.ProfileAvatar
+import com.r3ap3redit.anisurgex.ui.ChatDecoratedAvatar
 import com.r3ap3redit.anisurgex.ui.resolveProfileMediaUrl
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import com.r3ap3redit.anisurgex.utils.LinkDetection
@@ -87,8 +85,6 @@ fun ReelCommentsSheet(
     onLoadMore: () -> Unit,
     onSubmit: (String) -> Unit,
     onDelete: (String) -> Unit,
-    /** Floating dock drawn over the reel. The sheet stops above it. */
-    bottomInset: Dp = 0.dp,
 ) {
     PlatformBackHandler(enabled = true, onBack = onDismiss)
     var draft by remember { mutableStateOf("") }
@@ -110,9 +106,7 @@ fun ReelCommentsSheet(
 
     val density = LocalDensity.current
     val imePx = WindowInsets.ime.getBottom(density)
-    val dockPx = with(density) { bottomInset.roundToPx() }
-    // Keyboard replaces the dock. The larger of the two keeps the composer clear of both.
-    val lift = with(density) { max(imePx, dockPx).toDp() }
+    val lift = with(density) { imePx.toDp() }
 
     Box(Modifier.fillMaxSize().padding(bottom = lift)) {
         Box(
@@ -217,7 +211,7 @@ fun ReelCommentsSheet(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .then(if (bottomInset == 0.dp) Modifier.navigationBarsPadding() else Modifier)
+                    .then(if (imePx == 0) Modifier.navigationBarsPadding() else Modifier)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -277,15 +271,13 @@ private fun ReelCommentRow(comment: ReelComment, onDelete: (String) -> Unit) {
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        ProfileAvatar(
-            url = resolveProfileMediaUrl(comment.avatarUrl),
+        ChatDecoratedAvatar(
+            avatarUrl = comment.avatarUrl,
             frameUrl = resolveProfileMediaUrl(comment.frameUrl),
             outerFrameUrl = resolveProfileMediaUrl(comment.outerUrl),
-            frameCacheKey = null,
-            outerFrameCacheKey = null,
             avatarSize = 34.dp,
             contentDescription = name,
-            playVideo = false,
+            animateFrames = true,
         )
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -60,9 +60,11 @@ class ReelsViewModel(
     private val _uploads = MutableStateFlow<List<ReelUploadEntry>>(emptyList())
     val uploads: StateFlow<List<ReelUploadEntry>> = _uploads.asStateFlow()
 
-    /** Starts a real upload. The row stays on Uploading until the uploader answers. */
+    private var nextUploadId = 0L
+
+    /** The row stays on Uploading until the job finishes. */
     fun submitUpload(url: String) {
-        val id = System.currentTimeMillis()
+        val id = ++nextUploadId
         _uploads.update { listOf(ReelUploadEntry(id, url, ReelUploadStatus.Uploading, "Uploading")) + it }
         viewModelScope.launch {
             reelsService.submitLink(url).fold(

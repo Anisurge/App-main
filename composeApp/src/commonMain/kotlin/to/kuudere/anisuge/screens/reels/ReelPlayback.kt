@@ -140,3 +140,14 @@ fun reelVideoPlacement(
         height = h,
     )
 }
+
+/** Fill the viewport for portrait reels. Keep landscape and square frames intact. */
+internal fun portraitReelPlacement(viewWidth: Int, viewHeight: Int, videoAspect: Float): ReelVideoPlacement =
+    reelVideoPlacement(viewWidth, viewHeight, videoAspect, crop = videoAspect > 0f && videoAspect < 1f)
+
+/** Display width divided by height, including the pixel shape and any rotation still to apply. */
+internal fun reelDisplayAspect(width: Int, height: Int, pixelAspect: Float, rotationDegrees: Int): Float? {
+    if (width <= 0 || height <= 0 || pixelAspect <= 0f || !pixelAspect.isFinite()) return null
+    val aspect = width * pixelAspect / height
+    return if (rotationDegrees % 180 == 0) aspect else 1f / aspect
+}

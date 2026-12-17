@@ -483,6 +483,9 @@ fun HomeScreen(
     // Share Home's blur source with Mizuki glass surfaces (tabs, sheets, cards) so mizukiGlass
     // gets real background blur instead of the flat-gradient fallback.
     CompositionLocalProvider(LocalMizukiHazeState provides hazeState) {
+    val reelComments by reelsViewModel.commentsState.collectAsState()
+    val hideNavForReelComments = currentTab == AnisugTab.Reels && reelComments != null
+
     BoxWithConstraints(Modifier.fillMaxSize().background(MizukiUi.Black)) {
         val isDesktop = maxWidth >= 800.dp
 
@@ -613,7 +616,7 @@ fun HomeScreen(
                         SnowfallOverlay(Modifier.align(Alignment.TopCenter).fillMaxSize(), flakeCount = 55)
                     }
 
-                    if (currentTab != AnisugTab.Chat) {
+                    if (currentTab != AnisugTab.Chat && !hideNavForReelComments) {
                         AnisugeNavBar(
                             selectedTab = currentTab,
                             onTabSelect = { newTab -> switchTab(newTab, null) },
@@ -672,7 +675,7 @@ fun HomeScreen(
                                 top = if (isHomeTab || currentTab == AnisugTab.Settings || currentTab == AnisugTab.Chat || currentTab == AnisugTab.Reels) 0.dp else topBarHeight,
                                 // Full-height bar only: reserve space. Floating dock and chat: 0.
                                 // Chat hides the nav so the composer sits on the screen bottom.
-                                bottom = if (useFloatingBottomBar || hideBottomNavOnDetail || currentTab == AnisugTab.Chat) 0.dp else bottomBarHeight,
+                                bottom = if (useFloatingBottomBar || hideBottomNavOnDetail || hideNavForReelComments || currentTab == AnisugTab.Chat) 0.dp else bottomBarHeight,
                             )
                     ) {
                         // Smooth fluid tab switch
@@ -770,7 +773,7 @@ fun HomeScreen(
                     // Bottom Bar — measured so content knows how tall it is.
                     // Automatically hidden when inside settings sub-detail screens to avoid overlapping controls.
                     androidx.compose.animation.AnimatedVisibility(
-                        visible = !hideBottomNavOnDetail && currentTab != AnisugTab.Chat,
+                        visible = !hideBottomNavOnDetail && !hideNavForReelComments && currentTab != AnisugTab.Chat,
                         enter = fadeIn(tween(180)) + slideInVertically(tween(180)) { it },
                         exit = fadeOut(tween(150)) + slideOutVertically(tween(150)) { it },
                         modifier = Modifier.align(Alignment.BottomCenter),

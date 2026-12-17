@@ -27,6 +27,8 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -44,6 +46,14 @@ data class SubmittedReel(
     val shortcode: String? = null,
 )
 
+@Serializable
+private data class UploadJob(
+    val id: Long,
+    val state: String,
+    val detail: String? = null,
+    val result: SubmittedReel? = null,
+)
+
 /**
  * Reels feed client. Feed reads work anonymously; reactions, views and events
  * need the Anisurge JWT, so those calls are skipped when nobody is signed in.
@@ -57,12 +67,12 @@ class ReelsService(
 
     /**
      * Sends a public Instagram or TikTok link to the reels uploader. The call
-     * blocks until download, the frame check, bucket upload, and ingest finish.
+     * waits for the job to finish before reporting success.
      */
     suspend fun submitLink(url: String): Result<SubmittedReel> = runCatching {
         val endpoint = BuildConfig.REELS_UPLOAD_URL.trim().trimEnd('/')
         val secret = BuildConfig.REELS_UPLOAD_SECRET.trim()
-        if (endpoint.isEmpty() || secret.isEmpty()) error("Uploader is not configured")
+        if (endpoint.isEmpty() || secret.isEmpty()) error("Uploads are unavailable in this app build")
         val response = httpClient.post("$endpoint/fetch-url") {
             timeout {
                 requestTimeoutMillis = 240_000
@@ -79,7 +89,36 @@ class ReelsService(
             }.getOrNull()
             error(message?.take(180) ?: "Didn't upload (${response.status.value})")
         }
-        json.decodeFromString(SubmittedReel.serializer(), text)
+        if (response.status.value == 202) {
+            val job = json.decodeFromString<UploadJob>(text)
+            awaitUpload(endpoint, job.id)
+        } else {
+            json.decodeFromString<SubmittedReel>(text).also {
+                check(it.ok) { "The uploader did not confirm success" }
+            }
+        }
+    }
+
+    private suspend fun awaitUpload(endpoint: String, id: Long): SubmittedReel {
+        return withTimeoutOrNull(15 * 60_000L) {
+            var result: SubmittedReel? = null
+            while (result == null) {
+                delay(2_000)
+                val response = httpClient.get("$endpoint/jobs/$id")
+                if (!response.status.isSuccess()) {
+                    error("Couldn't check upload status (${response.status.value}). See the shared queue.")
+                }
+                val job = json.decodeFromString<UploadJob>(response.bodyAsText())
+                when (job.state) {
+                    "done" -> result = job.result?.takeIf { it.ok }
+                        ?: error("The uploader did not confirm success")
+                    "failed" -> error(job.detail?.take(180)?.takeIf { it.isNotBlank() } ?: "Didn't upload")
+                    "uploading", "queued" -> Unit
+                    else -> error("Unknown upload status. See the shared queue.")
+                }
+            }
+            result
+        } ?: error("Upload is still pending. See the shared queue.")
     }
 
     suspend fun feed(

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -67,6 +68,7 @@ data class ReelUploadEntry(
 fun AddReelPage(
     onSubmit: (String) -> Unit,
     onDismiss: () -> Unit,
+    uploads: List<ReelUploadEntry>,
     bottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
@@ -159,9 +161,19 @@ fun AddReelPage(
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
 
+        if (uploads.isNotEmpty()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                items(uploads, key = { it.id }) { UploadRow(it) }
+            }
+        }
+
         SharedQueueView(
             url = "https://uploader.n92app.me/queue",
-            modifier = Modifier.fillMaxSize().padding(bottom = bottomInset),
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = bottomInset),
         )
     }
 }
