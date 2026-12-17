@@ -2452,8 +2452,8 @@ private fun ChatMessageRow(
     val timestamp = remember(message.createdAt) { formatChatTimestamp(message.createdAt) }
     var revealSpoilers by remember(message.id) { mutableStateOf(false) }
     val hasSpoilers = remember(message.body) { message.body.contains("||") }
-    val renderedBody = remember(message.body, knownStaff, revealSpoilers) {
-        markdownText(message.body, knownStaff, revealSpoilers)
+    val renderedBody = remember(message.body, knownStaff, revealSpoilers, onActionClick) {
+        markdownText(message.body, knownStaff, revealSpoilers, onActionClick)
     }
     val wideLayout = isDesktopPlatform && with(LocalDensity.current) {
         LocalWindowInfo.current.containerSize.width.toDp() >= 840.dp
@@ -4363,13 +4363,14 @@ private fun ChatActionButtons(
     }
 }
 
-/** Tappable links (staff-only in chat) stand out but stay on-palette. */
+/** Tappable links stand out from regular chat text. */
 private val ChatLinkColor = Color(0xFF6CB8FF)
 
 private fun markdownText(
     raw: String,
     knownStaff: Set<String> = emptySet(),
     revealSpoilers: Boolean = false,
+    onActionClick: (String) -> Unit,
 ): AnnotatedString {
     val normalized = raw
         .replace("\r\n", "\n")
@@ -4384,7 +4385,7 @@ private fun markdownText(
         }
 
     return buildAnnotatedString {
-        appendMarkdownInline(normalized, knownStaff, revealSpoilers)
+        appendMarkdownInline(normalized, knownStaff, revealSpoilers, onActionClick)
     }
 }
 
@@ -4392,11 +4393,27 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
     text: String,
     knownStaff: Set<String> = emptySet(),
     revealSpoilers: Boolean = false,
+    onActionClick: (String) -> Unit,
 ) {
     var i = 0
     while (i < text.length) {
-        // Links in chat are staff-only server side, so any link that reaches
-        // rendering is trusted and opens in the browser on tap.
+        if (text.startsWith("https://mizuki.to/tsuki/", i)) {
+            val end = text.indexOf('\n', i).takeIf { it >= 0 } ?: text.length
+            val url = text.substring(i, end).trimEnd()
+            if (com.r3ap3redit.anisurgex.navigation.resolveDeepLinkUrl(url) is
+                com.r3ap3redit.anisurgex.navigation.ResolvedDeepLink.Reel
+            ) {
+                withLink(
+                    LinkAnnotation.Url(
+                        url,
+                        TextLinkStyles(style = SpanStyle(color = ChatLinkColor, textDecoration = TextDecoration.Underline)),
+                        androidx.compose.ui.text.LinkInteractionListener { onActionClick(url) },
+                    ),
+                ) { append("Play Tsuki reel") }
+                i += url.length
+                continue
+            }
+        }
         val link = LinkDetection.matchAt(text, i)
         if (link != null) {
             withLink(

@@ -40,6 +40,7 @@ data class ReelCommentsState(
 
 class ReelsViewModel(
     private val reelsService: ReelsService,
+    val sharedShortcode: String? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ReelsUiState())
@@ -110,6 +111,16 @@ class ReelsViewModel(
         loadJob?.cancel()
         _uiState.update { it.copy(isLoading = true, error = null) }
         loadJob = viewModelScope.launch {
+            val shortcode = sharedShortcode
+            if (shortcode != null) {
+                reelsService.reel(shortcode).fold(
+                    onSuccess = { reel -> _uiState.value = ReelsUiState(items = listOf(reel), hasMore = false) },
+                    onFailure = { error ->
+                        _uiState.value = ReelsUiState(error = error.message, hasMore = false)
+                    },
+                )
+                return@launch
+            }
             reelsService.feed(limit = PAGE_SIZE)
                 .onSuccess { page ->
                     _uiState.update {
@@ -136,7 +147,7 @@ class ReelsViewModel(
      * [afterIndex], so the clip on screen stays put and the new one is the next swipe.
      */
     fun pullLatest(afterIndex: Int = 0) {
-        if (_uiState.value.items.isEmpty()) return
+        if (sharedShortcode != null || _uiState.value.items.isEmpty()) return
         viewModelScope.launch {
             reelsService.feed(limit = PAGE_SIZE)
                 .onSuccess { page ->

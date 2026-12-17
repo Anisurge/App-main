@@ -166,6 +166,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="anisurgex" />
             </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="mizuki.to" android:pathPrefix="/tsuki/" />
+            </intent-filter>
             <!-- Public anime share links -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />

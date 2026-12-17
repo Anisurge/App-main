@@ -1000,6 +1000,14 @@ class LiveChatViewModel(
         }
     }
 
+    fun addSharedReelToDraft(url: String) {
+        val draft = _uiState.value.draft.trimEnd()
+        if (url in draft.lineSequence()) return
+        val combined = if (draft.isEmpty()) url else "$draft\n$url"
+        if (combined.length <= 500) onDraftChange(combined)
+        else _uiState.update { it.copy(error = "Make room in your draft, then share the reel again.") }
+    }
+
     fun sendMessage() {
         val state = _uiState.value
         val text = state.draft.trim()

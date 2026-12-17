@@ -36,6 +36,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 @Serializable
+private data class SingleReelResponse(val reel: com.r3ap3redit.anisurgex.data.models.ReelItem)
+
+@Serializable
 private data class FetchUrlBody(val url: String)
 
 @Serializable
@@ -137,6 +140,16 @@ class ReelsService(
         }
         if (!response.status.isSuccess()) error("Tsuki failed to load (${response.status.value})")
         response.body<ReelsFeedResponse>()
+    }
+
+    suspend fun reel(shortcode: String): Result<com.r3ap3redit.anisurgex.data.models.ReelItem> = runCatching {
+        val session = sessionStore.get()
+        val response = httpClient.get("$baseUrl/$shortcode") {
+            if (!session?.anisurgeToken.isNullOrBlank()) applyAnisurgeAuth(session)
+        }
+        if (response.status.value == 404) error("This reel is no longer available")
+        if (!response.status.isSuccess()) error("Couldn't load this reel (${response.status.value})")
+        response.body<SingleReelResponse>().reel
     }
 
     suspend fun react(shortcode: String, reaction: String?): Result<ReelReactionResponse> = runCatching {

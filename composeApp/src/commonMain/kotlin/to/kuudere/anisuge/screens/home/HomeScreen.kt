@@ -295,6 +295,7 @@ fun HomeScreen(
     onW2gClick: () -> Unit = {},
     onLiveChatSignIn: () -> Unit = {},
     onChatAction: (String) -> Unit = {},
+    onShareReelInChat: (String) -> Unit = {},
     announcementUnreadCount: Int = 0,
     notificationItems: List<NotificationPreview> = emptyList(),
     onOpenLayoutEditor: () -> Unit = {},
@@ -561,6 +562,7 @@ fun HomeScreen(
                                     },
                                     onLiveChatSignIn = onLiveChatSignIn,
                                     onChatAction = onChatAction,
+                                    onShareReelInChat = onShareReelInChat,
                                     onChatBack = { switchTab(AnisugTab.Home, null) },
                                     announcementUnreadCount = announcementUnreadCount,
                                     onAnnouncementsClick = onAnnouncementsClick,
@@ -714,6 +716,7 @@ fun HomeScreen(
                                     },
                                     onLiveChatSignIn = onLiveChatSignIn,
                                     onChatAction = onChatAction,
+                                    onShareReelInChat = onShareReelInChat,
                                     onChatBack = { switchTab(AnisugTab.Home, null) },
                                     announcementUnreadCount = announcementUnreadCount,
                                     onAnnouncementsClick = onAnnouncementsClick,
@@ -848,6 +851,7 @@ private fun TabContent(
     onSearchLatest: () -> Unit,
     onLiveChatSignIn: () -> Unit,
     onChatAction: (String) -> Unit,
+    onShareReelInChat: (String) -> Unit,
     onChatBack: () -> Unit,
     announcementUnreadCount: Int,
     onAnnouncementsClick: () -> Unit,
@@ -922,7 +926,7 @@ private fun TabContent(
                 }
             }
 
-            AnisugTab.Reels -> ReelsScreen(viewModel = reelsViewModel, onExit = onExit, barInset = reelsBarInset)
+            AnisugTab.Reels -> ReelsScreen(viewModel = reelsViewModel, onExit = onExit, barInset = reelsBarInset, onShareInChat = onShareReelInChat)
             AnisugTab.Chat -> LiveChatScreen(
                 viewModel = liveChatViewModel,
                 onBack = onChatBack,

@@ -28,6 +28,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
@@ -101,6 +103,7 @@ fun ReelsScreen(
      * host already ends the reel above a docked bar, so the overlay is never padded twice.
      */
     barInset: Dp = 0.dp,
+    onShareInChat: (String) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
     val commentsState by viewModel.commentsState.collectAsState()
@@ -109,6 +112,26 @@ fun ReelsScreen(
 
     LaunchedEffect(Unit) { viewModel.ensureLoaded() }
     var addOpen by remember { mutableStateOf(false) }
+    var shareUrl by remember { mutableStateOf<String?>(null) }
+
+    shareUrl?.let { url ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { shareUrl = null },
+            title = { Text("Share reel") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    shareUrl = null
+                    com.r3ap3redit.anisurgex.platform.shareText(url, "Share Tsuki reel")
+                }) { Text("Share link") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    shareUrl = null
+                    onShareInChat(url)
+                }) { Text("Community Chat") }
+            },
+        )
+    }
 
     when {
         state.isLoading && state.items.isEmpty() -> ReelsCentered {
@@ -213,6 +236,7 @@ fun ReelsScreen(
                         onDislike = { viewModel.toggleDislike(item) },
                         onComments = { viewModel.openComments(item) },
                         onDownload = { viewModel.downloadReel(item) },
+                        onShare = { shareUrl = com.r3ap3redit.anisurgex.navigation.tsukiShareUrl(item.shortcode) },
                         downloading = item.shortcode in downloading,
                         onToggleSound = { soundOn = !soundOn },
                         onWatched = { watchMs, durationMs ->
@@ -230,11 +254,11 @@ fun ReelsScreen(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .statusBarsPadding()
-                        .padding(start = 16.dp, top = 10.dp)
+                        .padding(start = if (viewModel.sharedShortcode == null) 16.dp else 52.dp, top = 10.dp)
                         .graphicsLayer { alpha = chromeAlpha },
                 )
 
-                Box(
+                if (viewModel.sharedShortcode == null) Box(
                     Modifier
                         .align(Alignment.TopEnd)
                         .statusBarsPadding()
@@ -290,6 +314,23 @@ fun ReelsScreen(
 }
 
 @Composable
+fun SharedReelScreen(
+    viewModel: ReelsViewModel,
+    onBack: () -> Unit,
+    onShareInChat: (String) -> Unit,
+) {
+    Box(Modifier.fillMaxSize().background(Scrim)) {
+        ReelsScreen(viewModel = viewModel, onShareInChat = onShareInChat)
+        androidx.compose.material3.IconButton(
+            onClick = onBack,
+            modifier = Modifier.align(Alignment.TopStart).statusBarsPadding(),
+        ) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
+        }
+    }
+}
+
+@Composable
 private fun ReelPage(
     item: ReelItem,
     isActive: Boolean,
@@ -301,6 +342,7 @@ private fun ReelPage(
     onDislike: () -> Unit,
     onComments: () -> Unit,
     onDownload: () -> Unit,
+    onShare: () -> Unit,
     downloading: Boolean,
     onToggleSound: () -> Unit,
     onWatched: (Long, Long) -> Unit,
@@ -426,6 +468,7 @@ private fun ReelPage(
             onDislike = onDislike,
             onComments = onComments,
             onDownload = onDownload,
+            onShare = onShare,
             downloading = downloading,
             onToggleCaption = { captionOpen = !captionOpen },
             onToggleSound = onToggleSound,
@@ -507,6 +550,7 @@ private fun ReelChrome(
     onDislike: () -> Unit,
     onComments: () -> Unit,
     onDownload: () -> Unit,
+    onShare: () -> Unit,
     downloading: Boolean,
     onToggleCaption: () -> Unit,
     onToggleSound: () -> Unit,
@@ -638,6 +682,12 @@ private fun ReelChrome(
                 label = "",
                 pop = false,
                 onClick = { if (!downloading) onDownload() },
+            )
+            RailButton(
+                icon = { Icon(Icons.Filled.Share, "Share reel", tint = Color.White, modifier = Modifier.size(24.dp)) },
+                label = "",
+                pop = false,
+                onClick = onShare,
             )
             Box(
                 Modifier

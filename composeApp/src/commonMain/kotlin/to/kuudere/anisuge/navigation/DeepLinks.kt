@@ -41,6 +41,8 @@ sealed class ResolvedDeepLink {
 
     data class Info(val animeId: String) : ResolvedDeepLink()
 
+    data class Reel(val shortcode: String) : ResolvedDeepLink()
+
     data class Chat(val messageId: String? = null) : ResolvedDeepLink()
 
     data class HomeTab(
@@ -164,6 +166,14 @@ fun resolveDeepLink(launch: NotificationLaunch): ResolvedDeepLink {
     return ResolvedDeepLink.None
 }
 
+private val reelShortcodePattern = Regex("[A-Za-z0-9_-]{1,128}")
+
+fun tsukiShareUrl(shortcode: String): String = "https://mizuki.to/tsuki/$shortcode"
+
+private fun resolveReel(shortcode: String?): ResolvedDeepLink =
+    if (shortcode != null && reelShortcodePattern.matches(shortcode)) ResolvedDeepLink.Reel(shortcode)
+    else ResolvedDeepLink.None
+
 fun resolveDeepLinkUrl(raw: String): ResolvedDeepLink {
     val url = raw.trim()
     if (url.isEmpty()) return ResolvedDeepLink.None
@@ -182,6 +192,7 @@ fun resolveDeepLinkUrl(raw: String): ResolvedDeepLink {
 
     // Public web share: /anime/{id}[/episode/{n}]
     if (parsed.isWeb) {
+        if (segments.size == 2 && segments[0] == "tsuki") return resolveReel(segments[1])
         if (segments.isNotEmpty() && segments[0].equals("anime", ignoreCase = true) && segments.size >= 2) {
             val id = segments[1]
             val ep = when {
@@ -199,6 +210,7 @@ fun resolveDeepLinkUrl(raw: String): ResolvedDeepLink {
     }
 
     return when (host) {
+        "tsuki" -> resolveReel(segments.singleOrNull())
         "anime" -> {
             val id = segments.firstOrNull()?.takeIf { it.isNotBlank() } ?: return ResolvedDeepLink.None
             val ep = when {

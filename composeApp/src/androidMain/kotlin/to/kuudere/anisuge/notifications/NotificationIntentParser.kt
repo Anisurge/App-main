@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
+import com.r3ap3redit.anisurgex.navigation.ResolvedDeepLink
+import com.r3ap3redit.anisurgex.navigation.resolveDeepLinkUrl
 import com.r3ap3redit.anisurgex.navigation.NotificationLaunch
 import com.r3ap3redit.anisurgex.navigation.PendingDeepLinkHolder
 import com.r3ap3redit.anisurgex.navigation.normalizeDeepLinkType
@@ -33,7 +35,7 @@ object NotificationIntentParser {
      * Skip splash video for:
      * - rotation / config restore
      * - cold-start deep links & notification taps (go straight to target)
-     * - any app-scheme / public anime URL open
+     * - any app-scheme / supported public share URL
      *
      * Warm [MainActivity.onNewIntent] also sets skipSplash=true while the app is alive.
      * Does not call [parse] (that has side effects / re-offers the pending deep link).
@@ -48,7 +50,9 @@ object NotificationIntentParser {
                 // OAuth callbacks still skip splash (handled separately); navigation deep links too.
                 return true
             }
-            if ((scheme == "https" || scheme == "http") && parseWebAnimeId(data) != null) return true
+            if ((scheme == "https" || scheme == "http") &&
+                (parseWebAnimeId(data) != null || resolveDeepLinkUrl(data.toString()) is ResolvedDeepLink.Reel)
+            ) return true
         }
         // FCM / notification tap with extras only (no data URI)
         val extras = intent.extras ?: return false
@@ -79,6 +83,13 @@ object NotificationIntentParser {
 
     private fun parseUri(data: Uri, intent: Intent): NotificationLaunch? {
         val scheme = data.scheme?.lowercase() ?: return null
+
+        val rawUrl = data.toString()
+        if (resolveDeepLinkUrl(rawUrl) is ResolvedDeepLink.Reel) {
+            return NotificationLaunch(
+                id = System.nanoTime(), type = "TSUKI", title = "Tsuki", body = "", actionUrl = rawUrl,
+            )
+        }
 
         // Public share links: https://mizuki.to/anime/{id}
         if (scheme == "https" || scheme == "http") {

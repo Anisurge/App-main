@@ -221,6 +221,7 @@ private fun applyResolvedDeepLink(
             deepLinkLog("navigate info $dest")
             navController.navigate(dest) { launchSingleTop = true }
         }
+        is ResolvedDeepLink.Reel -> navController.navigate("tsuki/${target.shortcode}") { launchSingleTop = true }
         is ResolvedDeepLink.Chat -> openChatFromNotification(target.messageId, liveChatVm, navController)
         is ResolvedDeepLink.HomeTab -> {
             val dest = homeRouteForDeepLink(target)
@@ -627,6 +628,11 @@ fun App(
             ) { launchSingleTop = true }
         }
 
+        val shareReelInChat: (String) -> Unit = { url ->
+            liveChatVm.addSharedReelToDraft(url)
+            openChatFromNotification(null, liveChatVm, navController)
+        }
+
         val handleChatAction: (String) -> Unit = handleChatAction@{ raw ->
             val deeplink = raw.trim()
             val normalized = when {
@@ -694,6 +700,10 @@ fun App(
             }
 
             val target = resolveDeepLink(launch)
+            if (target is ResolvedDeepLink.Reel &&
+                (currentNavRoute.isEmpty() || currentNavRoute == Screen.Auth.route ||
+                    currentNavRoute == Screen.Splash.route)
+            ) return@LaunchedEffect
             deepLinkLog("nav ready route=$currentNavRoute → apply type=${launch.type} resolved=$target")
             applyResolvedDeepLink(
                 target = target,
@@ -956,6 +966,7 @@ fun App(
                                     }
                                 },
                                 onChatAction = handleChatAction,
+                                onShareReelInChat = shareReelInChat,
                                 announcementUnreadCount = notificationUnreadCount,
                                 // remember: rebuilt list + lambdas on every recomposition otherwise.
                                 notificationItems = remember(
@@ -1205,6 +1216,18 @@ fun App(
                                 settingsViewModel = settingsVm,
                                 onBack = { popWithHistory() },
                     )
+                    }
+
+                    composable(route = "tsuki/{shortcode}") { entry ->
+                        val shortcode = entry.arguments.str("shortcode") ?: return@composable
+                        val sharedReelVm = androidx.lifecycle.viewmodel.compose.viewModel {
+                            com.r3ap3redit.anisurgex.screens.reels.ReelsViewModel(AppComponent.reelsService, shortcode)
+                        }
+                        com.r3ap3redit.anisurgex.screens.reels.SharedReelScreen(
+                            viewModel = sharedReelVm,
+                            onBack = { popWithHistory() },
+                            onShareInChat = shareReelInChat,
+                        )
                     }
 
                     composable(
