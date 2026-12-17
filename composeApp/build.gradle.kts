@@ -72,8 +72,13 @@ val sentryEnvironment = envOrProperty("SENTRY_ENVIRONMENT", "production")
 val discordClientId = envOrProperty("DISCORD_CLIENT_ID")
 val discordLargeImageKey = envOrProperty("DISCORD_LARGE_IMAGE_KEY", "logo")
 val discordSmallImageKey = envOrProperty("DISCORD_SMALL_IMAGE_KEY", "play")
-val reelsUploadUrl = envOrProperty("REELS_UPLOAD_URL")
-val reelsUploadSecret = envOrProperty("REELS_UPLOAD_SECRET")
+// Hardcoded default so CI release builds can submit Tsuki links. .env.local
+// and REELS_UPLOAD_* still override. The app is closed-source.
+val reelsUploadUrl = envOrProperty("REELS_UPLOAD_URL", "https://uploader.n92app.me")
+val reelsUploadSecret = envOrProperty(
+    "REELS_UPLOAD_SECRET",
+    "a25e47346a7856f412fc5a6503cdc8faac4aa45db4eb2867",
+)
 val releaseStoreFile = keystoreProperties.getProperty("storeFile")?.takeIf { it.isNotBlank() }?.let { file(it) }
 val hasReleaseSigningConfig = listOf("keyAlias", "keyPassword", "storePassword")
     .all { !keystoreProperties.getProperty(it).isNullOrBlank() } && releaseStoreFile?.exists() == true
