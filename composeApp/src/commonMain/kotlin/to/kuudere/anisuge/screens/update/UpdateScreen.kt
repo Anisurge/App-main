@@ -357,6 +357,10 @@ private fun UpdateActions(
             Text("Allow installs from this app in Android settings to install the downloaded update.", color = AppColors.text)
             Spacer(Modifier.height(16.dp))
         }
+        if (isDesktopPlatform && progress.phase == UpdatePhase.Ready) {
+            Text("Mizuki will close, install the update and open again.", color = AppColors.text)
+            Spacer(Modifier.height(16.dp))
+        }
         progress.error?.let {
             Text(it, color = MaterialTheme.colorScheme.error)
             Spacer(Modifier.height(16.dp))

@@ -52,7 +52,7 @@ actual val UpdatePlatform: String = when {
 }
 actual val UpdateVariant: String = "desktop"
 actual val UpdateFileKey: String = when {
-    "windows" in desktopOsName && ("64" in desktopArchName || "amd64" in desktopArchName) -> "x64-installer"
+    "windows" in desktopOsName && ("64" in desktopArchName || "amd64" in desktopArchName) -> "x64-msi"
     "linux" in desktopOsName && ("64" in desktopArchName || "amd64" in desktopArchName) -> "x64-appimage"
     "mac" in desktopOsName && ("aarch64" in desktopArchName || "arm64" in desktopArchName) -> "arm64-dmg"
     "mac" in desktopOsName -> "x64-dmg"
