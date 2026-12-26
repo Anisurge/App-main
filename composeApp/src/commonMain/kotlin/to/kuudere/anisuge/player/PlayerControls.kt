@@ -535,6 +535,9 @@ fun PlayerControls(
         // Mizuki HUD chrome tokens
         val chromeIcon = Color.White.copy(alpha = 0.92f)
 
+        // Keep the last text while fading out, otherwise an empty box flashes.
+        val indicatorLabel = remember { mutableStateOf("") }
+            .apply { playerState.indicatorText?.let { value = it } }.value
         AnimatedVisibility(
             visible = playerState.indicatorText != null,
             enter = fadeIn(tween(120)),
@@ -552,7 +555,7 @@ fun PlayerControls(
                     .padding(horizontal = 18.dp, vertical = 10.dp)
             ) {
                 Text(
-                    text = playerState.indicatorText ?: "",
+                    text = indicatorLabel,
                     color = Color.White,
                     fontWeight = FontWeight.Medium,
                     fontSize = 14.sp,

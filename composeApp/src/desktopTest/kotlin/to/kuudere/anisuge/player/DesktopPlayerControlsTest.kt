@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowScope
@@ -30,14 +31,15 @@ class DesktopPlayerControlsTest {
 
     private var fullscreen by mutableStateOf(false)
 
+    private val state = VideoPlayerState(VideoPlayerConfig("test.mp4")).apply {
+        isPlaying = true
+        isBuffering = false
+        position = 10.0
+        duration = 100.0
+    }
+
     private fun showPlayer() {
         val surface = FocusRequester()
-        val state = VideoPlayerState(VideoPlayerConfig("test.mp4")).apply {
-            isPlaying = true
-            isBuffering = false
-            position = 10.0
-            duration = 100.0
-        }
         assumeFalse(java.awt.GraphicsEnvironment.isHeadless())
         val scope = object : WindowScope { override val window = java.awt.Frame() }
         compose.setContent {
@@ -68,6 +70,19 @@ class DesktopPlayerControlsTest {
         fullscreen = true
         compose.mainClock.advanceTimeBy(500)
         compose.onNodeWithTag("surface").assertIsFocused()
+    }
+
+    @Test
+    fun volumeTextStaysWhileFadingOut() {
+        compose.mainClock.autoAdvance = false
+        showPlayer()
+        state.indicatorText = "Volume: 50%"
+        compose.mainClock.advanceTimeBy(500)
+        state.indicatorText = null
+        compose.mainClock.advanceTimeBy(64)
+        compose.onNodeWithText("Volume: 50%").assertExists()
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("Volume: 50%").assertDoesNotExist()
     }
 
     @Test
