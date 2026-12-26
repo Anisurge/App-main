@@ -133,7 +133,7 @@ fun PlayerControls(
      */
     keepChromeVisible: Boolean = false,
     /**
-     * TV: surface focus target so chrome can return D-pad to the player after auto-hide.
+     * TV and desktop: surface focus target so chrome can return keys to the player after auto-hide.
      */
     playerFocusRequester: FocusRequester? = null,
     /** TV: report chrome visibility so the surface stops stealing D-pad focus. */
@@ -221,6 +221,14 @@ fun PlayerControls(
             !controlsVisible && !keepChromeVisible -> {
                 playerFocusRequester?.let { runCatching { it.requestFocus() } }
             }
+        }
+    }
+
+    // Desktop: a clicked button keeps focus and drops it when chrome hides, which kills shortcuts.
+    var chromeHasFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(controlsVisible, isFullscreen) {
+        if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform && chromeHasFocus) {
+            playerFocusRequester?.let { runCatching { it.requestFocus() } }
         }
     }
 
@@ -344,6 +352,7 @@ fun PlayerControls(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .onFocusChanged { chromeHasFocus = it.hasFocus }
             .background(Color.Transparent)
             .pointerInput("hover") {
                 if (!com.r3ap3redit.anisurgex.platform.isDesktopPlatform) return@pointerInput
@@ -417,9 +426,7 @@ fun PlayerControls(
                             doubleTapSide = "left"
                             doubleTapAmount += seekSeconds
                             doubleTapCounter++
-                            val newPos = (playerState.position - seekSeconds).coerceAtLeast(0.0)
-                            playerState.seekTarget = newPos
-                            expectedPosition = newPos
+                            expectedPosition = playerState.seekBy(-seekSeconds.toDouble())
 
                             doubleTapResetJob?.cancel()
                             doubleTapResetJob = scope.launch {
@@ -432,9 +439,7 @@ fun PlayerControls(
                             doubleTapSide = "right"
                             doubleTapAmount += seekSeconds
                             doubleTapCounter++
-                            val newPos = (playerState.position + seekSeconds).coerceAtMost(playerState.duration)
-                            playerState.seekTarget = newPos
-                            expectedPosition = newPos
+                            expectedPosition = playerState.seekBy(seekSeconds.toDouble())
 
                             doubleTapResetJob?.cancel()
                             doubleTapResetJob = scope.launch {
@@ -1007,9 +1012,7 @@ fun PlayerControls(
                                                     left = FocusRequester.Cancel
                                                 },
                                                 onClick = {
-                                                    val nPos = (playerState.position - 10).coerceAtLeast(0.0)
-                                                    playerState.seekTarget = nPos
-                                                    expectedPosition = nPos
+                                                    expectedPosition = playerState.seekBy(-10.0)
                                                     recordInteraction(forceShow = false)
                                                 },
                                             ),
@@ -1100,10 +1103,7 @@ fun PlayerControls(
                                                     right = if (isFullscreen) frSkip85 else FocusRequester.Cancel
                                                 },
                                                 onClick = {
-                                                    val nPos = (playerState.position + 10)
-                                                        .coerceAtMost(duration.coerceAtLeast(0.0))
-                                                    playerState.seekTarget = nPos
-                                                    expectedPosition = nPos
+                                                    expectedPosition = playerState.seekBy(10.0)
                                                     recordInteraction(forceShow = false)
                                                 },
                                             ),

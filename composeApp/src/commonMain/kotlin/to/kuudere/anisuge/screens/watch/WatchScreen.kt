@@ -77,6 +77,7 @@ import com.r3ap3redit.anisurgex.player.StreamProxy
 import com.r3ap3redit.anisurgex.player.VideoPlayerState
 import com.r3ap3redit.anisurgex.player.VideoPlayerSurface
 import com.r3ap3redit.anisurgex.player.rememberVideoPlayerState
+import com.r3ap3redit.anisurgex.player.seekBy
 import com.r3ap3redit.anisurgex.utils.DownloadManager
 import com.r3ap3redit.anisurgex.utils.HlsPngTsStrip
 import com.r3ap3redit.anisurgex.utils.ProgressiveStreamAccel
@@ -4007,6 +4008,37 @@ fun WatchVideoPlayer(
                 screenshotEpisodeNumber = uiState.currentEpisodeNumber,
             )
 
+            if (isDesktopPlatform) {
+                // Every episode, server and quality gets a new player state; keep the user's volume.
+                remember(playerState) {
+                    playerState.volume = viewModel.playerVolume
+                    playerState.isMuted = viewModel.playerMuted
+                }
+                LaunchedEffect(playerState) {
+                    snapshotFlow { playerState.volume to playerState.isMuted }.collect { (volume, muted) ->
+                        viewModel.playerVolume = volume
+                        viewModel.playerMuted = muted
+                    }
+                }
+
+                // Shift released in another window (e.g. Win+Shift+S) never reaches the player.
+                val windowFocused = LocalWindowInfo.current.isWindowFocused
+                LaunchedEffect(windowFocused) {
+                    if (!windowFocused) viewModel.setBoostSpeedActive(false)
+                }
+            }
+
+            val indicatorScope = rememberCoroutineScope()
+            var indicatorJob by remember(playerState) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+            fun flashIndicator(text: String) {
+                playerState.indicatorText = text
+                indicatorJob?.cancel()
+                indicatorJob = indicatorScope.launch {
+                    kotlinx.coroutines.delay(1200)
+                    if (playerState.indicatorText == text) playerState.indicatorText = null
+                }
+            }
+
             var viewingSeeking by remember(playerState) { mutableStateOf(false) }
             var showHandoff by remember(playerState) { mutableStateOf(false) }
             NativeViewingObserver(playerState, playbackSnapshot, viewModel, viewingSeeking)
@@ -4559,7 +4591,12 @@ fun WatchVideoPlayer(
                     uiState.playbackSpeed
                 }
                 playerState.playbackSpeed = effectiveSpeed
-                playerState.indicatorText = if (uiState.isBoostSpeedActive) "${effectiveSpeed}x" else null
+                if (uiState.isBoostSpeedActive) {
+                    indicatorJob?.cancel()
+                    playerState.indicatorText = "${effectiveSpeed}x"
+                } else if (indicatorJob?.isActive != true) {
+                    playerState.indicatorText = null
+                }
             }
 
             LaunchedEffect(uiState.videoScaleMode) {
@@ -5061,15 +5098,13 @@ fun WatchVideoPlayer(
                                 }
 
                                 Key.DirectionLeft, Key.J -> {
-                                    val nPos = (playerState.position - 10).coerceAtLeast(0.0)
-                                    playerState.seekTarget = nPos
+                                    playerState.seekBy(-10.0)
                                     playerState.canvasPointerMoved = now
                                     true
                                 }
 
                                 Key.DirectionRight, Key.L -> {
-                                    val nPos = (playerState.position + 10).coerceAtMost(playerState.duration)
-                                    playerState.seekTarget = nPos
+                                    playerState.seekBy(10.0)
                                     playerState.canvasPointerMoved = now
                                     true
                                 }
@@ -5082,7 +5117,7 @@ fun WatchVideoPlayer(
 
                                 Key.M -> {
                                     playerState.isMuted = !playerState.isMuted
-                                    playerState.indicatorText = if (playerState.isMuted) "Muted" else "Unmuted"
+                                    flashIndicator(if (playerState.isMuted) "Muted" else "Unmuted")
                                     playerState.canvasPointerMoved = now
                                     true
                                 }
@@ -5096,7 +5131,7 @@ fun WatchVideoPlayer(
                                     } else {
                                         val newVol = (playerState.volume + 5.0).coerceIn(0.0, 130.0)
                                         playerState.volume = newVol
-                                        playerState.indicatorText = "Volume: ${newVol.toInt()}%"
+                                        flashIndicator("Volume: ${newVol.toInt()}%")
                                         playerState.canvasPointerMoved = now
                                         true
                                     }
@@ -5111,7 +5146,7 @@ fun WatchVideoPlayer(
                                     } else {
                                         val newVol = (playerState.volume - 5.0).coerceIn(0.0, 130.0)
                                         playerState.volume = newVol
-                                        playerState.indicatorText = "Volume: ${newVol.toInt()}%"
+                                        flashIndicator("Volume: ${newVol.toInt()}%")
                                         playerState.canvasPointerMoved = now
                                         true
                                     }
@@ -5156,7 +5191,7 @@ fun WatchVideoPlayer(
                                     val current = uiState.playbackSpeed
                                     val next = (((current - 0.1) * 100.0).roundToInt() / 100.0).coerceIn(0.25, 4.0)
                                     viewModel.setSpeed(next)
-                                    playerState.indicatorText = "${next}x"
+                                    flashIndicator("${next}x")
                                     true
                                 }
 
@@ -5164,13 +5199,13 @@ fun WatchVideoPlayer(
                                     val current = uiState.playbackSpeed
                                     val next = (((current + 0.1) * 100.0).roundToInt() / 100.0).coerceIn(0.25, 4.0)
                                     viewModel.setSpeed(next)
-                                    playerState.indicatorText = "${next}x"
+                                    flashIndicator("${next}x")
                                     true
                                 }
 
                                 Key.Backslash -> {
                                     viewModel.setSpeed(1.0)
-                                    playerState.indicatorText = "1.0x"
+                                    flashIndicator("1.0x")
                                     true
                                 }
 
@@ -5414,7 +5449,7 @@ fun WatchVideoPlayer(
                     compactControls = if (tvSimple) false else compactControls,
                     tvSimple = tvSimple,
                     keepChromeVisible = uiState.showSettingsOverlay,
-                    playerFocusRequester = if (tvSimple) focusRequester else null,
+                    playerFocusRequester = if (tvSimple || isDesktopPlatform) focusRequester else null,
                     onChromeVisibleChange = { visible ->
                         if (tvSimple) tvChromeVisible = visible
                     },

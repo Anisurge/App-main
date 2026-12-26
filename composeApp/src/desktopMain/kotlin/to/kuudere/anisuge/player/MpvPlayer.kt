@@ -5,6 +5,7 @@ import com.sun.jna.Library
 import com.sun.jna.Pointer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -39,6 +40,7 @@ internal class MpvPlayer(
 
     @Volatile
     private var isSeeking = false
+    private var seekSettleJob: Job? = null
     private val playbackJob = SupervisorJob()
     private val scope = CoroutineScope(playbackJob + Dispatchers.IO)
 
@@ -581,7 +583,8 @@ internal class MpvPlayer(
         val (mpv, handle, result) = active
         println("[MpvPlayer] seek command result=$result")
         // Wait for mpv's position to stabilize (two consecutive reads within 1s of each other)
-        scope.launch {
+        seekSettleJob?.cancel()
+        seekSettleJob = scope.launch {
             var lastPos = -1.0
             var waited = 0
             while (waited < 3000) {
@@ -718,11 +721,7 @@ internal class MpvPlayer(
                 if (cacheDurPtr != null) mpv.mpv_free(cacheDurPtr)
                 if (cacheTime != null || cacheDur != null) {
                     val pos = state.position
-                    val bufferedPos = when {
-                        cacheTime != null && cacheTime > 0 -> pos + cacheTime
-                        cacheDur != null && cacheDur > 0 -> pos + cacheDur
-                        else -> pos
-                    }
+                    val bufferedPos = bufferedUntil(pos, cacheTime, cacheDur)
                     if (kotlin.math.abs(bufferedPos - lastBuffered) > 0.5) {
                         lastBuffered = bufferedPos
                         withContext(Dispatchers.Main) { state.bufferedPosition = bufferedPos }
@@ -972,7 +971,10 @@ internal class MpvPlayer(
                         state.lastUserSeekAtMs = kotlin.time.Clock.System.now().toEpochMilliseconds()
                     }
                     seekTo(target)
-                    withContext(Dispatchers.Main) { state.seekTarget = null }
+                    withContext(Dispatchers.Main) {
+                        // Keep a newer request that arrived while this one was being sent.
+                        if (state.seekTarget == target) state.seekTarget = null
+                    }
                 }
 
                 // Handle runtime sub switch (single track, e.g. user picks from UI)
@@ -1381,4 +1383,11 @@ internal class MpvPlayer(
         }
         return true
     }
+}
+
+/** mpv reports cache time as an absolute timestamp, but cache duration as seconds ahead of [position]. */
+internal fun bufferedUntil(position: Double, cacheTime: Double?, cacheDuration: Double?): Double = when {
+    cacheTime != null && cacheTime > 0 -> cacheTime.coerceAtLeast(position)
+    cacheDuration != null && cacheDuration > 0 -> position + cacheDuration
+    else -> position
 }

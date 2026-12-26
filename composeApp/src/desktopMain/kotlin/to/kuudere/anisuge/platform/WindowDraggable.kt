@@ -64,7 +64,7 @@ private var workAreaMaximized: Boolean = false
 
 private fun AwtWindow.asFrame(): Frame? = this as? Frame
 
-private fun isWindowsOs(): Boolean =
+internal fun isWindowsOs(): Boolean =
     System.getProperty("os.name").orEmpty().lowercase().contains("win")
 
 /**

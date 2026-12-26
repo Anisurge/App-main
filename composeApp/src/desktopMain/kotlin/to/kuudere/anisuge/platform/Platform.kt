@@ -108,6 +108,13 @@ actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
 
 @Composable
 actual fun SyncFullscreen(isFullscreen: Boolean) {
+    if (isWindowsOs()) {
+        val window = LocalWindowScope.current.window
+        val fullscreen = remember(window) { WindowsFullscreen(window) }
+        LaunchedEffect(isFullscreen) { if (isFullscreen) fullscreen.enter() else fullscreen.exit() }
+        DisposableEffect(fullscreen) { onDispose { fullscreen.exit() } }
+        return
+    }
     val windowState = LocalWindowState.current
     var previousPlacement by remember { mutableStateOf<WindowPlacement?>(null) }
     var enteredFullscreenViaPlayer by remember { mutableStateOf(false) }

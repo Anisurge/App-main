@@ -112,6 +112,7 @@ import com.r3ap3redit.anisurgex.player.PlayerControls
 import com.r3ap3redit.anisurgex.player.StreamProxy
 import com.r3ap3redit.anisurgex.player.VideoPlayerSurface
 import com.r3ap3redit.anisurgex.player.rememberVideoPlayerState
+import com.r3ap3redit.anisurgex.player.seekBy
 import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
 import com.r3ap3redit.anisurgex.screens.watch.MizukiSegmentedSelector
 import com.r3ap3redit.anisurgex.screens.watch.MizukiSheetHeader
@@ -346,11 +347,11 @@ fun W2gPlayerScreen(
                                                     true
                                                 }
                                                 Key.DirectionLeft, Key.J -> {
-                                                    if (state.isHost) videoState.seekTarget = (videoState.position - 10).coerceAtLeast(0.0)
+                                                    if (state.isHost) videoState.seekBy(-10.0)
                                                     true
                                                 }
                                                 Key.DirectionRight, Key.L -> {
-                                                    if (state.isHost) videoState.seekTarget = (videoState.position + 10).coerceAtMost(videoState.duration)
+                                                    if (state.isHost) videoState.seekBy(10.0)
                                                     true
                                                 }
                                                 Key.F -> { isFullscreen = !isFullscreen; true }
@@ -401,6 +402,7 @@ fun W2gPlayerScreen(
                                     chatActive = state.chatSheetOpen,
                                     streamServerLabel = detail?.server,
                                     onExit = onExit,
+                                    playerFocusRequester = playerFocusRequester,
                                     modifier = Modifier.fillMaxSize(),
                                 )
 

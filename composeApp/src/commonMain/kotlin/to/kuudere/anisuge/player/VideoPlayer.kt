@@ -107,6 +107,13 @@ class VideoPlayerState(config: VideoPlayerConfig) {
     var isRemoteCasting by mutableStateOf(false)
 }
 
+/** Seeks relative to the latest requested position, so quick repeated presses add up. */
+fun VideoPlayerState.seekBy(seconds: Double): Double {
+    val target = ((seekTarget ?: position) + seconds).coerceAtMost(duration).coerceAtLeast(0.0)
+    seekTarget = target
+    return target
+}
+
 @Composable
 fun rememberVideoPlayerState(
     url:          String,

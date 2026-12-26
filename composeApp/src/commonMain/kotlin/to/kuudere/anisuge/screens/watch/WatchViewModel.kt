@@ -243,6 +243,10 @@ class WatchViewModel(
     private val _uiState = MutableStateFlow(WatchUiState())
     val uiState = _uiState.asStateFlow()
 
+    /** Desktop player volume (0 to 130) and mute, kept for the app session. */
+    var playerVolume = 100.0
+    var playerMuted = false
+
     private var currentAnimeId: String = ""
     private var loadJob: kotlinx.coroutines.Job? = null
     private var scopeCaptured = false
