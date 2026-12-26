@@ -55,6 +55,10 @@ private fun isCatalogIdentifier(value: String): Boolean = value.isNotBlank() && 
 internal fun authoritativeResumePosition(seconds: Double?, authoritative: Boolean): Double? =
     seconds?.takeIf { authoritative && it.isFinite() && it >= 0.0 }
 
+/** Where to continue an episode, or null when it was barely started or is finished (90%, as on the info page). */
+internal fun WatchEpisodeProgress.resumeSeconds(): Double? =
+    currentTime.takeIf { it.isFinite() && it >= 5.0 && (duration <= 0.0 || it < duration * 0.9) }
+
 /** Preserve the pre-handoff normal resume rule; an exact handoff bypasses every retained/API maximum. */
 internal fun resolveWatchResume(fromApi: Double?, retained: Double, authoritative: Double?): Double =
     authoritativeResumePosition(authoritative, true)

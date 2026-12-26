@@ -247,6 +247,9 @@ class WatchViewModel(
     var playerVolume = 100.0
     var playerMuted = false
 
+    /** Latest position per anime and episode; newer than [WatchUiState.episodeProgress] while a save is in flight. */
+    private val sessionProgress = mutableMapOf<Pair<String, Int>, WatchEpisodeProgress>()
+
     private var currentAnimeId: String = ""
     private var loadJob: kotlinx.coroutines.Job? = null
     private var scopeCaptured = false
@@ -3235,13 +3238,15 @@ class WatchViewModel(
             lastSavedProgressKey = null
         }
         cachedStreamSection = null
+        // GET /watch reads progress from a different backend than the one it is saved to.
+        val resumeAt = (sessionProgress[state.animeId to episodeNumber] ?: state.episodeProgress[episodeNumber])?.resumeSeconds()
         _uiState.update {
             it.copy(
                 currentEpisodeNumber = episodeNumber,
                 playbackGeneration = playbackGeneration,
                 externalPlayerLaunchAttempted = it.externalPlayerAttemptedForEpisode(episodeNumber),
                 externalPlayerActive = false,
-                authoritativeResumeSeconds = null,
+                authoritativeResumeSeconds = resumeAt,
                 activeSidePanel = it.activeSidePanel,
                 didMarkWatched = false,
                 offlinePath = null,
@@ -3257,7 +3262,7 @@ class WatchViewModel(
                 currentSubtitleUrl = null,
                 subtitlesDisabled = false,
                 currentFontsDir = null,
-                savedWatchPosition = 0.0,
+                savedWatchPosition = resumeAt ?: 0.0,
                 streamEpoch = episodeGeneration,
             )
         }
@@ -3286,6 +3291,7 @@ class WatchViewModel(
 
         lastPlaybackPositionSec = currentTime
         lastPlaybackLanguage = savedLanguage
+        sessionProgress[currState.animeId to currState.currentEpisodeNumber] = WatchEpisodeProgress(currentTime, duration)
 
         val progressKey = "$animeId|$episodeId|${currentTime.toInt()}"
         if (progressKey == lastSavedProgressKey) return
