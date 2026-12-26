@@ -130,6 +130,16 @@ actual fun VideoPlayerSurface(
         }
     }
 
+    // ── Keep the screen on ───────────────────────────────────────────────────
+    // mpv renders into our window, so it cannot do this itself. Looping and muted clips are decoration.
+    val keepScreenOn = state.isPlaying && !state.isPaused && !state.config.loop && !state.config.muted
+    LaunchedEffect(keepScreenOn) {
+        while (keepScreenOn) {
+            com.r3ap3redit.anisurgex.platform.resetDisplayIdleTimer()
+            delay(30_000)
+        }
+    }
+
     // ── Global Media Keys (Earphones/Headphones) ─────────────────────────────
     val hasNextEpisode by rememberUpdatedState(state.hasNextEpisode)
     val hasPrevEpisode by rememberUpdatedState(state.hasPrevEpisode)
