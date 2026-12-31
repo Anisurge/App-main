@@ -29,7 +29,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.outlined.EmojiEmotions
+import kotlinx.coroutines.launch
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,8 +67,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.data.models.ReelComment
+import com.r3ap3redit.anisurgex.platform.ChatImagePick
+import com.r3ap3redit.anisurgex.platform.rememberChatImagePicker
 import com.r3ap3redit.anisurgex.ui.ChatDecoratedAvatar
+import com.r3ap3redit.anisurgex.ui.StickerInline
+import com.r3ap3redit.anisurgex.ui.StickerPickerDialog
 import com.r3ap3redit.anisurgex.ui.isProfileVideoUrl
 import com.r3ap3redit.anisurgex.ui.resolveProfileMediaUrl
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
@@ -86,11 +95,27 @@ fun ReelCommentsSheet(
     state: ReelCommentsState,
     onDismiss: () -> Unit,
     onLoadMore: () -> Unit,
-    onSubmit: (String) -> Unit,
+    onSubmit: (ReelCommentDraft) -> Unit,
     onDelete: (String) -> Unit,
+    onLoadStickers: () -> Unit = {},
+    onUploadImage: suspend (ChatImagePick) -> Result<String> = { Result.failure(IllegalStateException("Images are unavailable")) },
 ) {
     PlatformBackHandler(enabled = true, onBack = onDismiss)
     var draft by remember { mutableStateOf("") }
+    var replyTo by remember { mutableStateOf<ReelComment?>(null) }
+    var imageUrl by remember { mutableStateOf<String?>(null) }
+    var showStickers by remember { mutableStateOf(false) }
+    var imageError by remember { mutableStateOf<String?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val pickImage = rememberChatImagePicker { pick ->
+        if (pick == null) return@rememberChatImagePicker
+        scope.launch {
+            onUploadImage(pick).fold(
+                onSuccess = { imageUrl = it; imageError = null },
+                onFailure = { imageError = it.message ?: "Could not upload image" },
+            )
+        }
+    }
     val listState = rememberLazyListState()
     val playingVideoIds by remember(listState, state.comments) {
         derivedStateOf {
@@ -114,7 +139,11 @@ fun ReelCommentsSheet(
 
     // Keep the draft when the post is rejected (e.g. a link from a non-staff account).
     LaunchedEffect(state.lastPostedId) {
-        if (state.lastPostedId != null) draft = ""
+        if (state.lastPostedId != null) {
+            draft = ""
+            replyTo = null
+            imageUrl = null
+        }
     }
 
     val density = LocalDensity.current
@@ -200,6 +229,7 @@ fun ReelCommentsSheet(
                             comment = comment,
                             playAvatarVideo = comment.id in playingVideoIds,
                             onDelete = onDelete,
+                            onReply = { replyTo = it },
                         )
                     }
                     item(key = "more") {
@@ -231,62 +261,117 @@ fun ReelCommentsSheet(
                 )
             }
 
-            Row(
+            val send = {
+                val text = draft.trim()
+                if (!state.submitting && (text.isNotEmpty() || imageUrl != null)) {
+                    onSubmit(ReelCommentDraft(content = text, parentId = replyTo?.id, imageUrl = imageUrl))
+                }
+            }
+            Column(
                 Modifier
                     .fillMaxWidth()
                     .then(if (imePx == 0) Modifier.navigationBarsPadding() else Modifier)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it.take(1000) },
-                    placeholder = { Text("Add a comment…", color = Muted, fontSize = 14.sp) },
-                    textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
-                    singleLine = true,
-                    shape = RoundedCornerShape(22.dp),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = {
-                        val text = draft.trim()
-                        if (text.isNotEmpty() && !state.submitting) onSubmit(text)
-                    }),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color.White.copy(alpha = 0.35f),
-                        unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
-                        cursorColor = Color.White,
-                    ),
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(if (state.submitting) Color.White.copy(alpha = 0.2f) else Color.White)
-                        .clickable(enabled = !state.submitting) {
-                            val text = draft.trim()
-                            if (text.isNotEmpty()) onSubmit(text)
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (state.submitting) {
-                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                    } else {
-                        Icon(
-                            Icons.AutoMirrored.Filled.Send,
-                            "Send",
-                            tint = Color.Black,
-                            modifier = Modifier.size(19.dp),
+                replyTo?.let { target ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Replying to ${target.displayName ?: target.username ?: "user"}",
+                            color = Muted,
+                            fontSize = 12.sp,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
+                        IconButton(onClick = { replyTo = null }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Filled.Close, "Cancel reply", tint = Muted, modifier = Modifier.size(16.dp))
+                        }
                     }
                 }
+                imageUrl?.let { url ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AsyncImage(model = url, contentDescription = "Attached image", modifier = Modifier.size(42.dp).clip(RoundedCornerShape(8.dp)))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Image attached", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { imageUrl = null }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Filled.Close, "Remove image", tint = Muted, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+                imageError?.let { Text(it, color = Color(0xFFFF6B81), fontSize = 12.sp) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { onLoadStickers(); showStickers = true }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Outlined.EmojiEmotions, "Stickers", tint = Color.White)
+                    }
+                    IconButton(onClick = pickImage, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Filled.Image, "Image", tint = Color.White)
+                    }
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it.take(1000) },
+                        placeholder = { Text("Add a comment…", color = Muted, fontSize = 14.sp) },
+                        textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
+                        singleLine = true,
+                        shape = RoundedCornerShape(22.dp),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = { send() }),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color.White.copy(alpha = 0.35f),
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
+                            cursorColor = Color.White,
+                        ),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(if (state.submitting) Color.White.copy(alpha = 0.2f) else Color.White)
+                            .clickable(enabled = !state.submitting, onClick = send),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (state.submitting) {
+                            CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                        } else {
+                            Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = Color.Black, modifier = Modifier.size(19.dp))
+                        }
+                    }
+                }
+            }
+            if (showStickers) {
+                StickerPickerDialog(
+                    stickers = state.stickers,
+                    isLoading = state.stickersLoading,
+                    error = state.stickerError,
+                    coins = state.stickerCoins,
+                    isPremium = state.isPremium,
+                    onRefresh = onLoadStickers,
+                    onDismiss = { showStickers = false },
+                    onSelect = { sticker ->
+                        showStickers = false
+                        onSubmit(
+                            ReelCommentDraft(
+                                content = draft.trim(),
+                                parentId = replyTo?.id,
+                                stickerId = sticker.id,
+                                imageUrl = imageUrl,
+                            ),
+                        )
+                    },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun ReelCommentRow(comment: ReelComment, playAvatarVideo: Boolean, onDelete: (String) -> Unit) {
+private fun ReelCommentRow(
+    comment: ReelComment,
+    playAvatarVideo: Boolean,
+    onDelete: (String) -> Unit,
+    onReply: (ReelComment) -> Unit,
+) {
     val name = comment.displayName?.takeIf { it.isNotBlank() }
         ?: comment.username?.takeIf { it.isNotBlank() }
         ?: "user"
@@ -317,12 +402,37 @@ private fun ReelCommentRow(comment: ReelComment, playAvatarVideo: Boolean, onDel
                 Spacer(Modifier.width(6.dp))
                 Text(timeAgo(comment.createdAt), color = Muted, fontSize = 11.sp)
             }
+            comment.replyTo?.let { reply ->
+                Text(
+                    "Reply to ${reply.username ?: "user"}: ${reply.content.ifBlank { "Sticker" }}",
+                    color = Muted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Spacer(Modifier.size(2.dp))
+            if (comment.content.isNotBlank()) {
+                Text(
+                    linkedCommentText(comment.content),
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 13.5.sp,
+                    lineHeight = 18.sp,
+                )
+            }
+            comment.sticker?.let { StickerInline(it, playAnimation = true) }
+            comment.imageUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                AsyncImage(
+                    model = url,
+                    contentDescription = "Comment image",
+                    modifier = Modifier.padding(top = 6.dp).size(160.dp).clip(RoundedCornerShape(12.dp)),
+                )
+            }
             Text(
-                linkedCommentText(comment.content),
-                color = Color.White.copy(alpha = 0.92f),
-                fontSize = 13.5.sp,
-                lineHeight = 18.sp,
+                "Reply",
+                color = Muted,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 4.dp).clickable { onReply(comment) },
             )
         }
         if (comment.isMine) {

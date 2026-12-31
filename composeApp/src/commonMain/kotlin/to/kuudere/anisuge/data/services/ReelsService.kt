@@ -221,12 +221,12 @@ class ReelsService(
         response.body<ReelCommentsPage>()
     }
 
-    suspend fun addComment(shortcode: String, content: String): Result<ReelCommentAddResponse> = runCatching {
+    suspend fun addComment(shortcode: String, request: ReelCommentAddRequest): Result<ReelCommentAddResponse> = runCatching {
         val stored = sessionStore.get() ?: error("Not signed in")
         val response = httpClient.post("$baseUrl/$shortcode/comments") {
             applyAnisurgeAuth(stored)
             contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(ReelCommentAddRequest.serializer(), ReelCommentAddRequest(content)))
+            setBody(json.encodeToString(ReelCommentAddRequest.serializer(), request))
         }
         if (!response.status.isSuccess()) error(apiError(response, "Comment failed"))
         response.body<ReelCommentAddResponse>()

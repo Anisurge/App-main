@@ -15,8 +15,8 @@ do
   fi
 done
 
-# jpackage binary name follows packageName = AniSurgeX
-for bin in AniSurgeX Anisurge anisurgex AniSurge; do
+# Current packages name the stub Mizuki. Older images used AniSurgeX.
+for bin in Mizuki AniSurgeX Anisurge anisurgex AniSurge; do
   if [ -x "$SELF/bin/$bin" ]; then
     exec "$SELF/bin/$bin" "$@"
   fi

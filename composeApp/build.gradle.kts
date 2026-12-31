@@ -1335,7 +1335,7 @@ fun Project.patchLinuxLaunchersForMpv(appImageRoot: File, @Suppress("UNUSED_PARA
             appendLine("""for d in "${'$'}SELF/lib/mpv" "${'$'}SELF/lib/app/resources/mpv"; do""")
             appendLine("""  [ -d "${'$'}d" ] && export LD_LIBRARY_PATH="${'$'}d${'$'}{LD_LIBRARY_PATH:+:${'$'}LD_LIBRARY_PATH}"""")
             appendLine("done")
-            appendLine("for bin in Mizuki Anisurge anisurgex; do")
+            appendLine("for bin in Mizuki AniSurgeX Anisurge anisurgex AniSurge; do")
             appendLine("""  [ -x "${'$'}SELF/bin/${'$'}bin" ] && exec "${'$'}SELF/bin/${'$'}bin" "${'$'}@"""")
             appendLine("done")
             appendLine("exit 1")

@@ -3307,21 +3307,17 @@ private fun MinimalisticHomeContent(
         val rawName = state.userProfile?.username?.takeIf { it.isNotBlank() }
             ?: state.userProfile?.displayName?.takeIf { it.isNotBlank() }
             ?: state.userProfile?.name?.takeIf { it.isNotBlank() }
-        if (rawName != null) {
-            val first = rawName.split(" ", limit = 2).firstOrNull()?.takeIf { it.isNotBlank() } ?: rawName
-            Box(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-                Text(
-                    "Welcome back, $first",
-                    color = AppColors.text.copy(alpha = 0.9f),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .mizukiGlass(shape = RoundedCornerShape(999.dp))
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
-                )
-            }
-        } else {
-            Spacer(Modifier.height(12.dp))
+        val first = rawName?.split(" ", limit = 2)?.firstOrNull()?.takeIf { it.isNotBlank() } ?: rawName
+        Box(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+            Text(
+                homeGreetingNow(first),
+                color = AppColors.text.copy(alpha = 0.9f),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .mizukiGlass(shape = RoundedCornerShape(999.dp))
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            )
         }
 
         // Continue Watching
@@ -4580,17 +4576,15 @@ private fun NeoHomeContent(
         val rawName = state.userProfile?.username?.takeIf { it.isNotBlank() }
             ?: state.userProfile?.displayName?.takeIf { it.isNotBlank() }
             ?: state.userProfile?.name?.takeIf { it.isNotBlank() }
-        if (rawName != null) {
-            val first = rawName.split(" ", limit = 2).firstOrNull()?.takeIf { it.isNotBlank() } ?: rawName
-            item(key = "neo-greeting") {
-                Text(
-                    "Welcome back, $first",
-                    color = AppColors.text.copy(alpha = 0.85f),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
-                )
-            }
+        val first = rawName?.split(" ", limit = 2)?.firstOrNull()?.takeIf { it.isNotBlank() } ?: rawName
+        item(key = "neo-greeting") {
+            Text(
+                homeGreetingNow(first),
+                color = AppColors.text.copy(alpha = 0.85f),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            )
         }
 
         // Continue - use the app's polished ContinueWatchingRow (better UI with progress, hover, remove)

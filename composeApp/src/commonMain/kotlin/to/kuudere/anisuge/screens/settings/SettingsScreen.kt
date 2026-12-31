@@ -568,7 +568,6 @@ private const val ANISURGE_DISCORD_URL = "https://discord.gg/yR4T2dbeCx"
 private const val ANISURGE_TELEGRAM_URL = "https://t.me/anisurge"
 private val PREMIUM_BENEFITS = listOf(
     "No chat cooldown",
-    "50-episode season downloads",
     "Faster parallel downloads",
     "300 Berries per purchase",
     "Lifetime animated/MP4 PFP",

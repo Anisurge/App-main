@@ -4,8 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.ReelComment
+import com.r3ap3redit.anisurgex.data.models.ReelCommentAddRequest
 import com.r3ap3redit.anisurgex.data.models.ReelItem
+import com.r3ap3redit.anisurgex.data.models.Sticker
 import com.r3ap3redit.anisurgex.data.services.ReelsService
+import com.r3ap3redit.anisurgex.data.services.toSticker
 import com.r3ap3redit.anisurgex.utils.ReelDownloads
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +39,18 @@ data class ReelCommentsState(
     val error: String? = null,
     /** Id of the comment the last successful post created; the sheet clears its draft on it. */
     val lastPostedId: String? = null,
+    val stickers: List<Sticker> = emptyList(),
+    val stickersLoading: Boolean = false,
+    val stickerError: String? = null,
+    val stickerCoins: Int = 0,
+    val isPremium: Boolean = false,
+)
+
+data class ReelCommentDraft(
+    val content: String = "",
+    val parentId: String? = null,
+    val stickerId: String? = null,
+    val imageUrl: String? = null,
 )
 
 class ReelsViewModel(
@@ -309,13 +324,47 @@ class ReelsViewModel(
             }
     }
 
-    fun submitComment(text: String) {
+    fun loadCommentStickers() {
         val state = _commentsState.value ?: return
-        val content = text.trim()
-        if (content.isEmpty() || state.submitting) return
+        if (state.stickersLoading || state.stickers.isNotEmpty()) return
+        _commentsState.update { it?.copy(stickersLoading = true, stickerError = null) }
+        viewModelScope.launch {
+            AppComponent.stickerService.fetchCatalog(catalogLimit = 100).fold(
+                onSuccess = { res ->
+                    _commentsState.update {
+                        it?.copy(
+                            stickers = res.catalog.map { item -> item.toSticker() },
+                            stickerCoins = res.coins,
+                            isPremium = res.isPremium,
+                            stickersLoading = false,
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _commentsState.update {
+                        it?.copy(stickersLoading = false, stickerError = err.message ?: "Could not load stickers")
+                    }
+                },
+            )
+        }
+    }
+
+    fun submitComment(draft: ReelCommentDraft) {
+        val state = _commentsState.value ?: return
+        val content = draft.content.trim()
+        if (state.submitting) return
+        if (content.isEmpty() && draft.stickerId.isNullOrBlank() && draft.imageUrl.isNullOrBlank()) return
         _commentsState.update { it?.copy(submitting = true, error = null) }
         viewModelScope.launch {
-            reelsService.addComment(state.shortcode, content)
+            reelsService.addComment(
+                state.shortcode,
+                ReelCommentAddRequest(
+                    content = content,
+                    parentId = draft.parentId,
+                    stickerId = draft.stickerId,
+                    imageUrl = draft.imageUrl,
+                ),
+            )
                 .onSuccess { result ->
                     _commentsState.update { current ->
                         if (current?.shortcode != state.shortcode) return@update current
@@ -337,6 +386,9 @@ class ReelsViewModel(
                 }
         }
     }
+
+    suspend fun uploadCommentImage(pick: com.r3ap3redit.anisurgex.platform.ChatImagePick): Result<String> =
+        AppComponent.chatService.uploadChatImage(pick).map { it.url }
 
     fun deleteComment(commentId: String) {
         val state = _commentsState.value ?: return

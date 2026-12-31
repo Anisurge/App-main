@@ -2761,7 +2761,8 @@ private fun ChatMessageRow(
                             ChatActionButtons(actions = message.metadata.actions, onActionClick = onActionClick)
                         }
                         message.metadata.sticker?.let { sticker ->
-                            StickerInline(sticker = sticker, playAnimation = false)
+                            val still = !sticker.thumbnailUrl.isNullOrBlank() && sticker.mediaType != "webm"
+                            StickerInline(sticker = sticker, playAnimation = !still)
                         }
                     }
                 }

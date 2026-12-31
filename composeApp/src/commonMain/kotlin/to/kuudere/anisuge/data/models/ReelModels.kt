@@ -78,6 +78,17 @@ data class ReelComment(
     val content: String = "",
     @SerialName("created_at") val createdAt: String = "",
     @SerialName("is_mine") val isMine: Boolean = false,
+    @SerialName("parent_id") val parentId: String? = null,
+    @SerialName("reply_to") val replyTo: ReelCommentReply? = null,
+    val sticker: StickerMessage? = null,
+    @SerialName("image_url") val imageUrl: String? = null,
+)
+
+@Serializable
+data class ReelCommentReply(
+    val id: String = "",
+    val username: String? = null,
+    val content: String = "",
 )
 
 @Serializable
@@ -89,7 +100,10 @@ data class ReelCommentsPage(
 
 @Serializable
 data class ReelCommentAddRequest(
-    val content: String,
+    val content: String = "",
+    val parentId: String? = null,
+    val stickerId: String? = null,
+    val imageUrl: String? = null,
 )
 
 /** Body of the 201 response from `POST /v1/reels/{shortcode}/comments`. */

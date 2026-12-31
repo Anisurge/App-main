@@ -305,6 +305,8 @@ fun ReelsScreen(
                         onDismiss = { viewModel.dismissComments() },
                         onLoadMore = { viewModel.loadMoreComments() },
                         onSubmit = { viewModel.submitComment(it) },
+                        onLoadStickers = { viewModel.loadCommentStickers() },
+                        onUploadImage = { viewModel.uploadCommentImage(it) },
                         onDelete = { viewModel.deleteComment(it) },
                     )
                 }
