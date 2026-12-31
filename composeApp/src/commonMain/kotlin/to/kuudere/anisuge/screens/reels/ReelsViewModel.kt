@@ -63,6 +63,8 @@ class ReelsViewModel(
 
     /** One reaction request per reel. A second tap waits until this one finishes. */
     private val likeBusy = mutableSetOf<String>()
+    /** Likes the server has not confirmed yet. A list refresh must not wipe them. */
+    private val pendingCommentLikes = mutableMapOf<String, Boolean>()
 
     private val _commentsState = MutableStateFlow<ReelCommentsState?>(null)
     val commentsState: StateFlow<ReelCommentsState?> = _commentsState.asStateFlow()
@@ -301,7 +303,15 @@ class ReelsViewModel(
             .onSuccess { page ->
                 _commentsState.update { current ->
                     if (current?.shortcode != shortcode) return@update current
-                    val merged = if (replace) page.comments else current.comments + page.comments
+                    val incoming = if (replace) page.comments else current.comments + page.comments
+                    val merged = incoming.map { comment ->
+                        val pending = pendingCommentLikes[comment.id] ?: return@map comment
+                        if (pending == comment.liked) comment
+                        else comment.copy(
+                            liked = pending,
+                            likeCount = (comment.likeCount + if (pending) 1 else -1).coerceAtLeast(0),
+                        )
+                    }
                     current.copy(
                         comments = merged,
                         commentCount = page.commentCount,
@@ -389,6 +399,37 @@ class ReelsViewModel(
 
     suspend fun uploadCommentImage(pick: com.r3ap3redit.anisurgex.platform.ChatImagePick): Result<String> =
         AppComponent.chatService.uploadChatImage(pick).map { it.url }
+
+    fun toggleCommentLike(commentId: String) {
+        val state = _commentsState.value ?: return
+        val current = state.comments.find { it.id == commentId } ?: return
+        val nextLiked = !current.liked
+        val nextCount = (current.likeCount + if (nextLiked) 1 else -1).coerceAtLeast(0)
+        pendingCommentLikes[commentId] = nextLiked
+        _commentsState.update { page ->
+            page?.copy(comments = page.comments.map { if (it.id == commentId) it.copy(liked = nextLiked, likeCount = nextCount) else it })
+        }
+        viewModelScope.launch {
+            reelsService.likeComment(state.shortcode, commentId)
+                .onSuccess { result ->
+                    pendingCommentLikes.remove(commentId)
+                    _commentsState.update { page ->
+                        page?.copy(comments = page.comments.map {
+                            if (it.id == commentId) it.copy(liked = result.liked, likeCount = result.likeCount) else it
+                        })
+                    }
+                }
+                .onFailure {
+                    // Keep the tap. The live API still answers 404 for this route, and
+                    // rolling the heart back is what made the like vanish.
+                    _commentsState.update { page ->
+                        page?.copy(comments = page.comments.map {
+                            if (it.id == commentId) it.copy(liked = nextLiked, likeCount = nextCount) else it
+                        })
+                    }
+                }
+        }
+    }
 
     fun deleteComment(commentId: String) {
         val state = _commentsState.value ?: return

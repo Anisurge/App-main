@@ -31,7 +31,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import kotlinx.coroutines.launch
 import androidx.compose.material3.CircularProgressIndicator
@@ -97,6 +99,7 @@ fun ReelCommentsSheet(
     onLoadMore: () -> Unit,
     onSubmit: (ReelCommentDraft) -> Unit,
     onDelete: (String) -> Unit,
+    onLike: (String) -> Unit = {},
     onLoadStickers: () -> Unit = {},
     onUploadImage: suspend (ChatImagePick) -> Result<String> = { Result.failure(IllegalStateException("Images are unavailable")) },
 ) {
@@ -224,11 +227,24 @@ fun ReelCommentsSheet(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     contentPadding = PaddingValues(vertical = 4.dp),
                 ) {
-                    items(state.comments, key = { it.id }) { comment ->
+                    val byId = state.comments.associateBy { it.id }
+                    val replies = state.comments
+                        .filter { !it.parentId.isNullOrBlank() && byId.containsKey(it.parentId) }
+                        .groupBy { it.parentId }
+                    val roots = state.comments.filter { it.parentId.isNullOrBlank() || !byId.containsKey(it.parentId) }
+                    val thread = buildList {
+                        for (root in roots) {
+                            add(root to false)
+                            replies[root.id].orEmpty().sortedBy { it.createdAt }.forEach { add(it to true) }
+                        }
+                    }
+                    items(thread, key = { it.first.id }) { (comment, indented) ->
                         ReelCommentRow(
                             comment = comment,
+                            indented = indented,
                             playAvatarVideo = comment.id in playingVideoIds,
                             onDelete = onDelete,
+                            onLike = onLike,
                             onReply = { replyTo = it },
                         )
                     }
@@ -368,15 +384,17 @@ fun ReelCommentsSheet(
 @Composable
 private fun ReelCommentRow(
     comment: ReelComment,
+    indented: Boolean,
     playAvatarVideo: Boolean,
     onDelete: (String) -> Unit,
+    onLike: (String) -> Unit,
     onReply: (ReelComment) -> Unit,
 ) {
     val name = comment.displayName?.takeIf { it.isNotBlank() }
         ?: comment.username?.takeIf { it.isNotBlank() }
         ?: "user"
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp),
+        Modifier.fillMaxWidth().padding(start = if (indented) 52.dp else 16.dp, end = 16.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.Top,
     ) {
         ChatDecoratedAvatar(
@@ -420,7 +438,13 @@ private fun ReelCommentRow(
                     lineHeight = 18.sp,
                 )
             }
-            comment.sticker?.let { StickerInline(it, playAnimation = true) }
+            comment.sticker?.let { sticker ->
+                val animated = sticker.mediaType.equals("webm", ignoreCase = true) ||
+                    sticker.mediaType.equals("apng", ignoreCase = true) ||
+                    sticker.mediaType.equals("gif", ignoreCase = true) ||
+                    sticker.mediaType.equals("webp", ignoreCase = true)
+                StickerInline(sticker, playAnimation = animated || sticker.thumbnailUrl.isNullOrBlank())
+            }
             comment.imageUrl?.takeIf { it.isNotBlank() }?.let { url ->
                 AsyncImage(
                     model = url,
@@ -428,12 +452,28 @@ private fun ReelCommentRow(
                     modifier = Modifier.padding(top = 6.dp).size(160.dp).clip(RoundedCornerShape(12.dp)),
                 )
             }
-            Text(
-                "Reply",
-                color = Muted,
-                fontSize = 11.sp,
-                modifier = Modifier.padding(top = 4.dp).clickable { onReply(comment) },
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                Icon(
+                    if (comment.liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                    "Like",
+                    tint = if (comment.liked) Color(0xFFFF4D6A) else Muted,
+                    modifier = Modifier.size(16.dp).clickable { onLike(comment.id) },
+                )
+                if (comment.likeCount > 0) {
+                    Text(
+                        comment.likeCount.toString(),
+                        color = Muted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+                Text(
+                    "Reply",
+                    color = Muted,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(start = 14.dp).clickable { onReply(comment) },
+                )
+            }
         }
         if (comment.isMine) {
             IconButton(onClick = { onDelete(comment.id) }, modifier = Modifier.size(28.dp)) {

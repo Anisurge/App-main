@@ -41,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,7 +49,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.data.models.Sticker
 import com.r3ap3redit.anisurgex.data.models.StickerMessage
 import com.r3ap3redit.anisurgex.theme.AppColors
@@ -80,8 +78,13 @@ fun StickerMedia(
     playAnimation: Boolean = true,
 ) {
     val assetUrl = resolveProfileMediaUrl(sticker.assetUrl)
-    val previewUrl = resolveProfileMediaUrl(sticker.thumbnailUrl) ?: assetUrl
-    val resolved = if (sticker.mediaType == "webm" && playAnimation) assetUrl else previewUrl
+    val thumbUrl = resolveProfileMediaUrl(sticker.thumbnailUrl)
+    val videoUrl = assetUrl?.takeIf {
+        sticker.mediaType.equals("webm", ignoreCase = true) || isProfileVideoUrl(it)
+    }
+    // Still image wins. Transparent WebM decodes as a black box in ExoPlayer, so a
+    // thumbnail / PNG / APNG / GIF / WebP is what actually shows in the picker and chat.
+    val imageUrl = thumbUrl ?: assetUrl?.takeUnless { videoUrl != null }
 
     Box(
         modifier = modifier
@@ -91,28 +94,28 @@ fun StickerMedia(
         contentAlignment = Alignment.Center,
     ) {
         when {
-            resolved.isNullOrBlank() -> {
+            !imageUrl.isNullOrBlank() -> {
+                AnimatedProfileOverlay(
+                    url = imageUrl,
+                    contentDescription = sticker.name,
+                    isPlaying = true,
+                    modifier = Modifier.matchParentSize().padding(6.dp),
+                )
+            }
+            !videoUrl.isNullOrBlank() && playAnimation -> {
+                ProfileVideoAvatar(
+                    url = videoUrl,
+                    modifier = Modifier.matchParentSize(),
+                    contentDescription = sticker.name,
+                )
+            }
+            else -> {
                 Text(
                     sticker.name.ifBlank { "Sticker" },
                     color = AppColors.textMuted,
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(8.dp),
-                )
-            }
-            sticker.mediaType == "webm" && playAnimation -> {
-                ProfileVideoAvatar(
-                    url = resolved,
-                    modifier = Modifier.matchParentSize(),
-                    contentDescription = sticker.name,
-                )
-            }
-            else -> {
-                AsyncImage(
-                    model = resolved,
-                    contentDescription = sticker.name,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.matchParentSize().padding(6.dp),
                 )
             }
         }

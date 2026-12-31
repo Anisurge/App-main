@@ -8,6 +8,9 @@ import kotlinx.datetime.toLocalDateTime
 fun homeGreetingNow(name: String?): String =
     homeGreeting(name, Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()))
 
+fun isNewYearGreeting(now: LocalDateTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())): Boolean =
+    (now.monthNumber == 12 && now.dayOfMonth == 31) || (now.monthNumber == 1 && now.dayOfMonth in 1..7)
+
 /** Home line from the local calendar and hour. [name] is the first name, or null when signed out. */
 fun homeGreeting(name: String?, now: LocalDateTime): String {
     val holiday = when {

@@ -82,6 +82,8 @@ data class ReelComment(
     @SerialName("reply_to") val replyTo: ReelCommentReply? = null,
     val sticker: StickerMessage? = null,
     @SerialName("image_url") val imageUrl: String? = null,
+    @SerialName("like_count") val likeCount: Long = 0,
+    val liked: Boolean = false,
 )
 
 @Serializable
@@ -117,4 +119,10 @@ data class ReelCommentAddResponse(
 @Serializable
 data class ReelCommentDeleteResponse(
     @SerialName("comment_count") val commentCount: Long = 0,
+)
+
+@Serializable
+data class ReelCommentLikeResponse(
+    val liked: Boolean = false,
+    @SerialName("like_count") val likeCount: Long = 0,
 )

@@ -308,6 +308,7 @@ fun ReelsScreen(
                         onLoadStickers = { viewModel.loadCommentStickers() },
                         onUploadImage = { viewModel.uploadCommentImage(it) },
                         onDelete = { viewModel.deleteComment(it) },
+                        onLike = { viewModel.toggleCommentLike(it) },
                     )
                 }
             }

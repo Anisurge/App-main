@@ -7,9 +7,28 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +48,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
@@ -48,11 +71,40 @@ import kotlin.random.Random
  */
 var seasonalEffectsEnabled by mutableStateOf(true)
 
-/** Active for all of December, so it expires at 00:00 on January 1st. */
+/** December through the 30th. New Year's Eve switches to the gold fall. */
 fun isChristmasSeason(): Boolean {
     if (!seasonalEffectsEnabled) return false
     val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-    return today.month.number == 12
+    return today.month.number == 12 && today.dayOfMonth < 31
+}
+
+/** New Year's Eve through 7 January. */
+fun isNewYearSeason(): Boolean {
+    if (!seasonalEffectsEnabled) return false
+    val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+    return (today.month.number == 12 && today.dayOfMonth == 31) ||
+        (today.month.number == 1 && today.dayOfMonth in 1..7)
+}
+
+/** Year the wish card was already closed for. 0 means never. */
+private var newYearWishDismissedFor by mutableStateOf(0)
+
+/** Outlives the dialog. The composition scope is cancelled the moment the card hides. */
+private val newYearWishScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+private fun welcomedYear(): Int {
+    val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+    return if (today.month.number == 12) today.year + 1 else today.year
+}
+
+/** Gold fall only while the once-a-year wish is still on screen. */
+@Composable
+private fun newYearFallActive(): Boolean {
+    if (!isNewYearSeason()) return false
+    val year = welcomedYear()
+    val seenYear by com.r3ap3redit.anisurgex.AppComponent.settingsStore.newYearWishYearFlow
+        .collectAsState(initial = newYearWishDismissedFor)
+    return seenYear != year && newYearWishDismissedFor != year
 }
 
 // ── Snowfall ─────────────────────────────────────────────────────────────────
@@ -84,7 +136,8 @@ fun SnowfallOverlay(
     flakeCount: Int = 50,
     flakeColor: Color = Color.White,
 ) {
-    if (!isChristmasSeason()) return
+    val newYear = newYearFallActive()
+    if (!newYear && !isChristmasSeason()) return
 
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var frame by remember { mutableIntStateOf(0) }
@@ -103,7 +156,7 @@ fun SnowfallOverlay(
             val depth = (radiusDp - 1.3f) / 2.3f
             val flake = Flake(
                 radius = radiusDp * px,
-                fallSpeed = (14f + 30f * depth) * px,
+                fallSpeed = (if (newYear) 140f + 220f * depth else 14f + 30f * depth) * px,
                 drift = (rand.nextFloat() - 0.5f) * 10f * px,
                 swayAmp = (3f + rand.nextFloat() * 9f) * px,
                 swaySpeed = 0.6f + rand.nextFloat() * 1.4f,
@@ -156,11 +209,79 @@ fun SnowfallOverlay(
         // frame read invalidates the draw every animation tick
         if (frame < 0) return@Canvas
         for (flake in flakes) {
-            drawCircle(
-                color = flakeColor.copy(alpha = flake.alpha),
-                radius = flake.radius,
-                center = Offset(flake.x, flake.y),
-            )
+            val color = if (newYear) Color(0xFFFFD56A).copy(alpha = flake.alpha) else flakeColor.copy(alpha = flake.alpha)
+            if (!newYear) {
+                drawCircle(color = color, radius = flake.radius, center = Offset(flake.x, flake.y))
+            } else {
+                val arm = flake.radius * 2.2f
+                val tail = flake.radius * 7f
+                drawLine(
+                    color.copy(alpha = flake.alpha * 0.35f),
+                    Offset(flake.x, flake.y - tail),
+                    Offset(flake.x, flake.y),
+                    strokeWidth = flake.radius * 0.7f,
+                )
+                drawLine(color, Offset(flake.x - arm, flake.y), Offset(flake.x + arm, flake.y), strokeWidth = flake.radius * 0.45f)
+                drawLine(color, Offset(flake.x, flake.y - arm), Offset(flake.x, flake.y + arm), strokeWidth = flake.radius * 0.45f)
+            }
+        }
+    }
+}
+
+/** Full-screen wish in front of the app. Once, then the gold fall stops too. */
+@Composable
+fun NewYearWishOverlay() {
+    if (!isNewYearSeason()) return
+    val year = welcomedYear()
+    val seenYear by com.r3ap3redit.anisurgex.AppComponent.settingsStore.newYearWishYearFlow.collectAsState(initial = newYearWishDismissedFor)
+    if (seenYear == year || newYearWishDismissedFor == year) return
+    val dismiss: () -> Unit = {
+        newYearWishDismissedFor = year
+        newYearWishScope.launch {
+            com.r3ap3redit.anisurgex.AppComponent.settingsStore.setNewYearWishYear(year)
+        }
+    }
+    Dialog(
+        onDismissRequest = dismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.82f))) {
+            SnowfallOverlay(Modifier.fillMaxSize(), flakeCount = 70)
+            Column(
+                Modifier.align(Alignment.Center).padding(horizontal = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(
+                    "Happy New Year",
+                    color = Color(0xFFFFD56A),
+                    fontSize = 34.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    "From all of us at Mizuki",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    "Thank you for spending another year with us. We hope 2027 brings you the shows you have been waiting for.",
+                    color = Color.White.copy(alpha = 0.82f),
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    textAlign = TextAlign.Center,
+                )
+                Button(
+                    onClick = dismiss,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD56A), contentColor = Color.Black),
+                ) {
+                    Text("Continue", fontWeight = FontWeight.Bold)
+                }
+            }
         }
     }
 }

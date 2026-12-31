@@ -4,6 +4,7 @@ import com.r3ap3redit.anisurgex.BuildConfig
 import com.r3ap3redit.anisurgex.data.models.ReelCommentAddRequest
 import com.r3ap3redit.anisurgex.data.models.ReelCommentAddResponse
 import com.r3ap3redit.anisurgex.data.models.ReelCommentDeleteResponse
+import com.r3ap3redit.anisurgex.data.models.ReelCommentLikeResponse
 import com.r3ap3redit.anisurgex.data.models.ReelCommentsPage
 import com.r3ap3redit.anisurgex.data.models.ReelReactionRequest
 import com.r3ap3redit.anisurgex.data.models.ReelReactionResponse
@@ -230,6 +231,17 @@ class ReelsService(
         }
         if (!response.status.isSuccess()) error(apiError(response, "Comment failed"))
         response.body<ReelCommentAddResponse>()
+    }
+
+    suspend fun likeComment(shortcode: String, commentId: String): Result<ReelCommentLikeResponse> = runCatching {
+        val stored = sessionStore.get() ?: error("Not signed in")
+        val response = httpClient.post("$baseUrl/$shortcode/comments/$commentId/like") {
+            applyAnisurgeAuth(stored)
+            contentType(ContentType.Application.Json)
+            setBody("{}")
+        }
+        if (!response.status.isSuccess()) error(apiError(response, "Like failed"))
+        response.body<ReelCommentLikeResponse>()
     }
 
     suspend fun deleteComment(shortcode: String, commentId: String): Result<ReelCommentDeleteResponse> = runCatching {

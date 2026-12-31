@@ -453,7 +453,7 @@ fun AnimeInfoScreen(
                         onWatchEpisode = { epNum -> requestWatch(anime.activeSlug, epNum) },
                         onGenreClick = onGenreClick,
                         onDownloadEpisode = { selectedEpisodeForDownload = it },
-                        onDownloadSeason = { episodes -> openBatchPicker(episodes) },
+                        onDownloadSeason = { episodes -> if (isPremiumUser) openBatchPicker(episodes) },
                         isPremiumUser = isPremiumUser,
                         onShareAnime = shareAnime,
                         onDownloadsClick = onDownloadsClick,
@@ -1988,6 +1988,7 @@ private fun MizukiAnimeInfoLayout(
     var episodeSearch by remember { mutableStateOf("") }
     var rangeStart by remember { mutableStateOf(1) }
     var showRangeSheet by remember { mutableStateOf(false) }
+    var showPremiumBatch by remember { mutableStateOf(false) }
     val hazeState = remember { HazeState() }
     val uriHandler = LocalUriHandler.current
     val contentWidth = if (isDesktop) 1240.dp else 680.dp
@@ -2022,6 +2023,22 @@ private fun MizukiAnimeInfoLayout(
             }
             .sortedBy { it.number }
             .toList()
+    }
+
+    if (showPremiumBatch) {
+        AlertDialog(
+            onDismissRequest = { showPremiumBatch = false },
+            title = { Text("Premium batch download") },
+            text = {
+                Text(
+                    "Free Premium features have ended. Downloading a whole season at once is Premium now. " +
+                        "This supports the app. Running it with no ads costs a lot to keep online. Single episode downloads stay free.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showPremiumBatch = false }) { Text("OK") }
+            },
+        )
     }
 
     if (showRangeSheet) {
@@ -2366,7 +2383,9 @@ private fun MizukiAnimeInfoLayout(
                                             colors = mizukiInfoTextFieldColors(),
                                         )
                                         OutlinedButton(
-                                            onClick = { onDownloadSeason(visibleEpisodes) },
+                                            onClick = {
+                                                if (isPremiumUser) onDownloadSeason(visibleEpisodes) else showPremiumBatch = true
+                                            },
                                             enabled = state.episodes.isNotEmpty(),
                                             shape = RoundedCornerShape(16.dp),
                                             border = BorderStroke(1.dp, MizukiInfoTokens.Border),
@@ -2374,9 +2393,9 @@ private fun MizukiAnimeInfoLayout(
                                             modifier = Modifier.fillMaxHeight(),
                                             contentPadding = PaddingValues(horizontal = 18.dp),
                                         ) {
-                                            Icon(Icons.Default.Download, null, Modifier.size(17.dp), tint = AppColors.text)
+                                            Icon(if (isPremiumUser) Icons.Default.Download else Icons.Default.Lock, null, Modifier.size(17.dp), tint = AppColors.text)
                                             Spacer(Modifier.width(8.dp))
-                                            Text("Batch download", color = AppColors.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                                            Text(if (isPremiumUser) "Batch download" else "Premium batch", color = AppColors.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                 } else {
@@ -2398,14 +2417,16 @@ private fun MizukiAnimeInfoLayout(
                                     }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                         OutlinedButton(
-                                            onClick = { onDownloadSeason(visibleEpisodes) },
+                                            onClick = {
+                                                if (isPremiumUser) onDownloadSeason(visibleEpisodes) else showPremiumBatch = true
+                                            },
                                             enabled = state.episodes.isNotEmpty(),
                                             shape = RoundedCornerShape(999.dp),
                                             border = BorderStroke(1.dp, MizukiInfoTokens.Border),
                                         ) {
-                                            Icon(Icons.Default.Download, null, Modifier.size(17.dp), tint = AppColors.text)
+                                            Icon(if (isPremiumUser) Icons.Default.Download else Icons.Default.Lock, null, Modifier.size(17.dp), tint = AppColors.text)
                                             Spacer(Modifier.width(7.dp))
-                                            Text("Batch download", color = AppColors.text)
+                                            Text(if (isPremiumUser) "Batch download" else "Premium batch", color = AppColors.text)
                                         }
                                     }
                                     OutlinedTextField(
@@ -2494,29 +2515,33 @@ private fun MizukiAnimeInfoLayout(
                                             colors = mizukiInfoTextFieldColors(),
                                         )
                                         Button(
-                                            onClick = { onDownloadSeason(state.episodes) },
+                                            onClick = {
+                                                if (isPremiumUser) onDownloadSeason(state.episodes) else showPremiumBatch = true
+                                            },
                                             enabled = state.episodes.isNotEmpty(),
                                             modifier = Modifier.fillMaxHeight(),
                                             shape = RoundedCornerShape(16.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = AppColors.text, contentColor = AppColors.background),
                                             contentPadding = PaddingValues(horizontal = 20.dp),
                                         ) {
-                                            Icon(Icons.Default.Download, null, Modifier.size(18.dp))
+                                            Icon(if (isPremiumUser) Icons.Default.Download else Icons.Default.Lock, null, Modifier.size(18.dp))
                                             Spacer(Modifier.width(8.dp))
-                                            Text("Batch download", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                                            Text(if (isPremiumUser) "Batch download" else "Premium batch", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 } else {
                                     Button(
-                                        onClick = { onDownloadSeason(state.episodes) },
+                                        onClick = {
+                                            if (isPremiumUser) onDownloadSeason(state.episodes) else showPremiumBatch = true
+                                        },
                                         enabled = state.episodes.isNotEmpty(),
                                         modifier = Modifier.fillMaxWidth().height(52.dp),
                                         shape = RoundedCornerShape(16.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = AppColors.text, contentColor = AppColors.background),
                                     ) {
-                                        Icon(Icons.Default.Download, null, Modifier.size(18.dp))
+                                        Icon(if (isPremiumUser) Icons.Default.Download else Icons.Default.Lock, null, Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Batch download", fontWeight = FontWeight.Bold)
+                                        Text(if (isPremiumUser) "Batch download" else "Premium batch", fontWeight = FontWeight.Bold)
                                     }
                                     OutlinedTextField(
                                         value = episodeSearch,

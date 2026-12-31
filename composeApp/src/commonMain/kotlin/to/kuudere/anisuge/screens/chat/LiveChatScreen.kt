@@ -2452,8 +2452,9 @@ private fun ChatMessageRow(
     val timestamp = remember(message.createdAt) { formatChatTimestamp(message.createdAt) }
     var revealSpoilers by remember(message.id) { mutableStateOf(false) }
     val hasSpoilers = remember(message.body) { message.body.contains("||") }
+    val reelShortcodes = remember(message.body) { tsukiShortcodes(message.body) }
     val renderedBody = remember(message.body, knownStaff, revealSpoilers, onActionClick) {
-        markdownText(message.body, knownStaff, revealSpoilers, onActionClick)
+        markdownText(textWithoutTsukiLinks(message.body), knownStaff, revealSpoilers, onActionClick)
     }
     val wideLayout = isDesktopPlatform && with(LocalDensity.current) {
         LocalWindowInfo.current.containerSize.width.toDp() >= 840.dp
@@ -2719,7 +2720,7 @@ private fun ChatMessageRow(
                                         maxLines = 1,
                                     )
                                     Text(
-                                        text = parent.body.take(80),
+                                        text = chatReplyPreview(parent.body),
                                         color = (if (isMine) Color.White else AppColors.text).copy(alpha = 0.55f),
                                         fontSize = 11.5.sp,
                                         maxLines = 1,
@@ -2730,7 +2731,7 @@ private fun ChatMessageRow(
                         }
 
                         // Message text body
-                        if (message.body.isNotBlank()) {
+                        if (textWithoutTsukiLinks(message.body).isNotBlank()) {
                             Text(
                                 text = renderedBody,
                                 color = (if (isMine) Color.White else AppColors.text).copy(alpha = if (isMine) 0.97f else 0.90f),
@@ -2760,9 +2761,16 @@ private fun ChatMessageRow(
                         if (message.metadata.actions.isNotEmpty()) {
                             ChatActionButtons(actions = message.metadata.actions, onActionClick = onActionClick)
                         }
+                        reelShortcodes.forEach { code ->
+                            ChatReelShareCard(
+                                shortcode = code,
+                                onClick = { onActionClick("https://mizuki.to/tsuki/$code") },
+                            )
+                        }
                         message.metadata.sticker?.let { sticker ->
-                            val still = !sticker.thumbnailUrl.isNullOrBlank() && sticker.mediaType != "webm"
-                            StickerInline(sticker = sticker, playAnimation = !still)
+                            val hasStill = !sticker.thumbnailUrl.isNullOrBlank() ||
+                                !sticker.mediaType.equals("webm", ignoreCase = true)
+                            StickerInline(sticker = sticker, playAnimation = !hasStill)
                         }
                     }
                 }
@@ -4360,6 +4368,104 @@ private fun ChatActionButtons(
                     modifier = Modifier.size(18.dp),
                 )
             }
+        }
+    }
+}
+
+private val tsukiLinkPattern = Regex(
+    """https://(?:www\.)?mizuki\.to/tsuki/([A-Za-z0-9_-]{1,128})|anisurgex://tsuki/([A-Za-z0-9_-]{1,128})""",
+)
+
+private fun tsukiShortcodes(text: String): List<String> =
+    tsukiLinkPattern.findAll(text)
+        .map { match -> match.groupValues[1].ifBlank { match.groupValues[2] } }
+        .distinct()
+        .toList()
+
+private fun textWithoutTsukiLinks(text: String): String =
+    tsukiLinkPattern.replace(text, "")
+        .replace(Regex("""[ \t]+\n"""), "\n")
+        .replace(Regex("""\n{3,}"""), "\n\n")
+        .trim()
+
+private fun chatReplyPreview(body: String): String {
+    val cleaned = textWithoutTsukiLinks(body)
+    return when {
+        cleaned.isNotBlank() -> cleaned.take(80)
+        tsukiShortcodes(body).isNotEmpty() -> "Tsuki reel"
+        else -> body.take(80)
+    }
+}
+
+@Composable
+private fun ChatReelShareCard(
+    shortcode: String,
+    onClick: () -> Unit,
+) {
+    var title by remember(shortcode) { mutableStateOf("Tsuki") }
+    var thumb by remember(shortcode) { mutableStateOf<String?>(null) }
+    LaunchedEffect(shortcode) {
+        com.r3ap3redit.anisurgex.AppComponent.reelsService.reel(shortcode).onSuccess { reel ->
+            title = reel.title.ifBlank { reel.anime ?: reel.caption }.ifBlank { "Tsuki" }
+            thumb = reel.thumbUrl.takeIf { it.isNotBlank() }
+        }
+    }
+    Box(
+        modifier = Modifier
+            .width(148.dp)
+            .height(220.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF141414))
+            .clickable(onClick = onClick),
+    ) {
+        if (!thumb.isNullOrBlank()) {
+            AsyncImage(
+                model = thumb,
+                contentDescription = title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.45f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.82f),
+                    ),
+                ),
+        )
+        Box(
+            Modifier
+                .align(Alignment.Center)
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.45f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.PlayArrow, "Play reel", tint = Color.White, modifier = Modifier.size(26.dp))
+        }
+        Column(
+            Modifier.align(Alignment.BottomStart).padding(10.dp),
+        ) {
+            Text(
+                "TSUKI",
+                color = Color.White.copy(alpha = 0.72f),
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp,
+            )
+            Text(
+                title,
+                color = Color.White,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 15.sp,
+            )
         }
     }
 }

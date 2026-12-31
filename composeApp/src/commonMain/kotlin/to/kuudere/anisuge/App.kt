@@ -327,6 +327,7 @@ fun App(
     // recomputes them on every pass.
     SideEffect { applyUiStyleMetrics(AppUiStyle.fromId(uiStyleId)) }
     AnisugTheme(themeId = AppThemeId.fromId(themeId)) {
+        com.r3ap3redit.anisurgex.ui.NewYearWishOverlay()
         val navController = rememberNavController()
         val viewingFeatureState by AppComponent.viewingFeaturesService.features.collectAsState()
         var showInsights by remember { mutableStateOf(false) }

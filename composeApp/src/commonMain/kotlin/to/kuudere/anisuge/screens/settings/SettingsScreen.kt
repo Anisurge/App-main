@@ -569,6 +569,7 @@ private const val ANISURGE_TELEGRAM_URL = "https://t.me/anisurge"
 private val PREMIUM_BENEFITS = listOf(
     "No chat cooldown",
     "Faster parallel downloads",
+    "Whole-season batch downloads",
     "300 Berries per purchase",
     "Lifetime animated/MP4 PFP",
     "Premium chat badge and gradient name",

@@ -83,6 +83,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val COMPACT_CARDS_KEY = booleanPreferencesKey("compact_cards")
         val SHOW_SCORE_BADGES_KEY = booleanPreferencesKey("show_score_badges")
         val SEASONAL_EFFECTS_KEY = booleanPreferencesKey("seasonal_effects")
+        val NEW_YEAR_WISH_YEAR_KEY = intPreferencesKey("new_year_wish_year")
         val AI_CHAT_HISTORY_KEY = stringPreferencesKey("ai_chat_history")
         val PLAYER_ENHANCEMENTS_KEY = stringPreferencesKey("player_enhancements_v1")
         val PLAYER_UTILITIES_KEY = stringPreferencesKey("player_utilities_v1")
@@ -210,6 +211,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     val compactCardsFlow: Flow<Boolean> = prefsData.map { it[COMPACT_CARDS_KEY] ?: false }
     val showScoreBadgesFlow: Flow<Boolean> = prefsData.map { it[SHOW_SCORE_BADGES_KEY] ?: true }
     val seasonalEffectsFlow: Flow<Boolean> = prefsData.map { it[SEASONAL_EFFECTS_KEY] ?: true }
+    val newYearWishYearFlow: Flow<Int> = prefsData.map { it[NEW_YEAR_WISH_YEAR_KEY] ?: 0 }
     val appLocaleFlow: Flow<String> = prefsData.map { it[APP_LOCALE_KEY] ?: "en" }
     val preferRomajiAnimeTitlesFlow: Flow<Boolean> = prefsData.map { it[PREFER_ROMAJI_ANIME_TITLES_KEY] ?: false }
     val showFullAnimeTitlesFlow: Flow<Boolean> = prefsData.map { it[SHOW_FULL_ANIME_TITLES_KEY] ?: false }
@@ -647,6 +649,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setSeasonalEffects(enabled: Boolean) {
         dataStore.edit { it[SEASONAL_EFFECTS_KEY] = enabled }
+    }
+
+    suspend fun setNewYearWishYear(year: Int) {
+        dataStore.edit { it[NEW_YEAR_WISH_YEAR_KEY] = year }
     }
 
     suspend fun setAppLocale(localeCode: String) {
