@@ -9,9 +9,19 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class WrappedStoryModelTest {
     private val data = ViewingInsights(2026, 5400.0, 4, 2, "2026-09-01T00:00:00Z", emptyList(), emptyList(), emptyList(), 1)
+
+    @Test fun recapWindowKeeps2026OpenForTheFirstWeekOf2027() {
+        assertTrue(wrapped2026RecapAvailable(Instant.parse("2027-01-01T00:00:00Z")))
+        assertTrue(wrapped2026RecapAvailable(Instant.parse("2027-01-07T23:59:59.999Z")))
+        assertFalse(wrapped2026RecapAvailable(Instant.parse("2026-12-31T23:59:59Z")))
+        assertFalse(wrapped2026RecapAvailable(Instant.parse("2027-01-08T00:00:00Z")))
+        assertEquals(2026, wrappedFeaturedYear(2027, Instant.parse("2027-01-01T12:00:00Z")))
+        assertEquals(2027, wrappedFeaturedYear(2027, Instant.parse("2027-01-08T00:00:00Z")))
+    }
 
     @Test fun emptyOrInvalidTimeNeverCreatesStatsOrExportSlides() {
         for (seconds in listOf(0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY)) {

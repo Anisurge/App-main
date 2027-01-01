@@ -156,6 +156,7 @@ import com.r3ap3redit.anisurgex.i18n.LocalPreferRomajiAnimeTitles
 import com.r3ap3redit.anisurgex.i18n.appStringsFor
 import com.r3ap3redit.anisurgex.screens.profiles.ViewingInsightsDialog
 import com.r3ap3redit.anisurgex.screens.profiles.HandoffReceiver
+import com.r3ap3redit.anisurgex.screens.profiles.wrapped2026RecapAvailable
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.cancel
 
@@ -1007,7 +1008,7 @@ fun App(
                                 onHomeBackActionChange = { homeBackAction = it },
                                 onHomeForwardActionChange = { homeForwardAction = it },
                                 onHomeNavigation = { desktopForwardStack.clear() },
-                                insightsEntryEnabled = viewingFeatureState.viewingInsightsEnabled,
+                                insightsEntryEnabled = viewingFeatureState.viewingInsightsEnabled || wrapped2026RecapAvailable(),
                                 onOpenInsights = { showInsights = true },
                             )
                         }

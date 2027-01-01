@@ -4,6 +4,19 @@ import com.r3ap3redit.anisurgex.data.models.ViewingInsightAnime
 import com.r3ap3redit.anisurgex.data.models.ViewingInsightGenre
 import com.r3ap3redit.anisurgex.data.models.ViewingInsights
 import com.r3ap3redit.anisurgex.i18n.ViewingStrings
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+/** 2026 Wrapped stays open for the first week of 2027 so the year change does not hide the recap. */
+internal const val WRAPPED_2026_RECAP_YEAR = 2026
+internal val WRAPPED_2026_RECAP_START: Instant = Instant.parse("2027-01-01T00:00:00Z")
+internal val WRAPPED_2026_RECAP_END: Instant = Instant.parse("2027-01-08T00:00:00Z")
+
+internal fun wrapped2026RecapAvailable(now: Instant = Clock.System.now()): Boolean =
+    now >= WRAPPED_2026_RECAP_START && now < WRAPPED_2026_RECAP_END
+
+internal fun wrappedFeaturedYear(calendarYear: Int, now: Instant = Clock.System.now()): Int =
+    if (wrapped2026RecapAvailable(now)) WRAPPED_2026_RECAP_YEAR else calendarYear
 
 internal enum class WrappedSlide(val durationMillis: Int?) {
     Intro(5_500), Time(6_500), Completed(6_000), Titles(6_000), Months(7_000), Genres(7_000), Top(7_500), Outro(null),

@@ -1,34 +1,46 @@
 package com.r3ap3redit.anisurgex.screens.profiles
 
 import kotlinx.datetime.number
+import anisurge.composeapp.generated.resources.Res
+import anisurge.composeapp.generated.resources.logo_txt
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import org.jetbrains.compose.resources.painterResource
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
 import com.r3ap3redit.anisurgex.data.models.ViewingFeatureState
 import com.r3ap3redit.anisurgex.data.models.ViewingInsightAnime
+import com.r3ap3redit.anisurgex.data.models.ViewingInsightDay
 import com.r3ap3redit.anisurgex.data.models.ViewingInsightGenre
 import com.r3ap3redit.anisurgex.data.models.ViewingInsightMonth
 import com.r3ap3redit.anisurgex.data.models.ViewingInsights
+import com.r3ap3redit.anisurgex.data.services.WatchTimeStore
+import com.r3ap3redit.anisurgex.data.services.mergeLocalWatchTime
+import com.r3ap3redit.anisurgex.data.services.utcToday
+import com.r3ap3redit.anisurgex.ui.WatchTimeSummary
 import com.r3ap3redit.anisurgex.data.models.WatchlistEntry
 import com.r3ap3redit.anisurgex.data.services.ViewingFeaturesService
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
@@ -36,8 +48,8 @@ import com.r3ap3redit.anisurgex.platform.AppLockController
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import com.r3ap3redit.anisurgex.platform.RecapCardExportResult
 import com.r3ap3redit.anisurgex.platform.saveRecapCardImage
+import com.r3ap3redit.anisurgex.screens.home.LocalNavDockLayout
 import com.r3ap3redit.anisurgex.theme.AppColors
-import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
 import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
@@ -45,6 +57,7 @@ import com.composables.icons.lucide.ChevronLeft
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Info
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Sparkles
 import com.composables.icons.lucide.X
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -56,7 +69,14 @@ import kotlinx.coroutines.isActive
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
+
+private val WrappedSheetBg = Color(0xFF1DB954)
+private val WrappedSheetSurround = Color(0xFF0B3D1E)
+private val WrappedSheetInk = Color(0xFF08140C)
+private val WrappedSheetMuted = Color(0xFF16351F)
+private val WrappedSheetChip = Color(0x33000000)
 
 @Composable
 fun ViewingInsightsDialog(
@@ -73,9 +93,10 @@ fun ViewingInsightsDialog(
     var retrying by remember(service, feature.generation) { mutableStateOf(false) }
     var closed by remember { mutableStateOf(false) }
     val ownerCurrent = !closed && !appLocked
-    val enabled = ownerCurrent && !gateClosed &&
-        feature.viewingInsightsEnabled && service.insightsEnabledFor() &&
+    val recapWindow = wrapped2026RecapAvailable()
+    val serverGateOpen = feature.viewingInsightsEnabled && service.insightsEnabledFor() &&
         service.features.value.generation == feature.generation
+    val enabled = ownerCurrent && !gateClosed && (serverGateOpen || recapWindow)
     fun dismiss() {
         closed = true
         dismissLatest()
@@ -83,15 +104,19 @@ fun ViewingInsightsDialog(
 
     // Expiry and the service's freshness lease still apply while the story (or native saver) is open.
     LaunchedEffect(service, feature.generation) {
-        if (!feature.viewingInsightsEnabled) return@LaunchedEffect
+        if (!feature.viewingInsightsEnabled && !wrapped2026RecapAvailable()) return@LaunchedEffect
         val end = runCatching { Instant.parse(feature.viewingInsightsEndsAt.orEmpty()) }.getOrNull()
         while (isActive) {
-            if (!service.insightsEnabledFor() || service.features.value.generation != feature.generation) {
+            val recapOpen = wrapped2026RecapAvailable()
+            val serverOpen = service.insightsEnabledFor() && service.features.value.generation == feature.generation
+            if (!serverOpen && !recapOpen) {
                 gateClosed = true
                 return@LaunchedEffect
             }
-            val untilEnd = end?.let { it.toEpochMilliseconds() - Clock.System.now().toEpochMilliseconds() } ?: 0L
-            delay(untilEnd.coerceIn(1L, 1_000L))
+            val nowMs = Clock.System.now().toEpochMilliseconds()
+            val untilEnd = end?.let { (it.toEpochMilliseconds() - nowMs).takeIf { remaining -> remaining > 0L } } ?: 1_000L
+            val untilRecapEnd = (WRAPPED_2026_RECAP_END.toEpochMilliseconds() - nowMs).takeIf { it > 0L } ?: 1_000L
+            delay(minOf(untilEnd.coerceAtMost(1_000L), untilRecapEnd.coerceAtMost(1_000L)).coerceAtLeast(1L))
         }
     }
     LaunchedEffect(service, feature.generation, retry) {
@@ -100,7 +125,7 @@ fun ViewingInsightsDialog(
             service.features.value.generation != feature.generation) return@LaunchedEffect
         try {
             service.refreshFeatures()
-            if (service.insightsEnabledFor()) gateClosed = false
+            if (service.insightsEnabledFor() || wrapped2026RecapAvailable()) gateClosed = false
         } finally {
             retrying = false
         }
@@ -141,11 +166,13 @@ private fun ViewingInsightsSession(
 ) {
     val strings = LocalAppStrings.current.viewing
     val currentYear = remember { Clock.System.now().toLocalDateTime(TimeZone.UTC).year }
-    val minimumYear = remember(feature.viewingInsightsStartsAt) {
+    val featuredYear = remember { wrappedFeaturedYear(currentYear) }
+    val maxYear = maxOf(currentYear, featuredYear)
+    val minimumYear = remember(feature.viewingInsightsStartsAt, featuredYear, maxYear) {
         runCatching { Instant.parse(feature.viewingInsightsStartsAt.orEmpty()).toLocalDateTime(TimeZone.UTC).year }
-            .getOrDefault(currentYear).coerceIn(2020, currentYear)
+            .getOrDefault(featuredYear).coerceIn(2020, maxYear)
     }
-    var year by remember { mutableStateOf(currentYear) }
+    var year by remember { mutableStateOf(featuredYear) }
     var refresh by remember { mutableStateOf(0) }
     var profileName by remember { mutableStateOf("") }
     var avatarUrl by remember { mutableStateOf<String?>(null) }
@@ -178,12 +205,16 @@ private fun ViewingInsightsSession(
         }
     }
     fun requestIsCurrent(): Boolean = requestActive.value && year == request.year && refresh == request.refresh &&
-        !AppLockController.needsUnlock.value && service.insightsEnabledFor() &&
-        service.features.value.generation == request.featureGeneration
+        !AppLockController.needsUnlock.value && (
+            wrapped2026RecapAvailable() || (
+                service.insightsEnabledFor() &&
+                    service.features.value.generation == request.featureGeneration
+            )
+        )
 
     fun recapIsCurrent(data: ViewingInsights): Boolean {
         val result = resultState.value
-        return requestIsCurrent() && service.features.value.viewingInsightsRecapEnabled &&
+        return requestIsCurrent() && (service.features.value.viewingInsightsRecapEnabled || wrapped2026RecapAvailable()) &&
             result.request == request && !result.loading && result.error == null && result.stats === data &&
             data.year == request.year && data.watchSeconds.isFinite() && data.watchSeconds > 0.0
     }
@@ -217,12 +248,16 @@ private fun ViewingInsightsSession(
         if (!requestIsCurrent()) return@LaunchedEffect
 
         // Always compute complete insights merging serverStats, all continue watching history, and completed library
-        val computed = computeInsightsFromContinueWatching(
-            year = request.year,
-            items = continueItems,
-            completedEntries = completedEntries,
-            completedTotal = completedTotal,
-            serverStats = serverStats,
+        val computed = mergeLocalWatchTime(
+            computeInsightsFromContinueWatching(
+                year = request.year,
+                items = continueItems,
+                completedEntries = completedEntries,
+                completedTotal = completedTotal,
+                serverStats = serverStats,
+            ),
+            WatchTimeStore.daysForYear(request.year),
+            WatchTimeStore.secondsForYear(request.year),
         )
 
         if (computed.watchSeconds > 0.0) {
@@ -233,7 +268,15 @@ private fun ViewingInsightsSession(
         resultState.value = serverResult.fold(
             onSuccess = { data ->
                 if (data.year == request.year && data.watchSeconds.isFinite() && data.watchSeconds >= 0.0) {
-                    InsightLoadState(request, stats = data, loading = false)
+                    InsightLoadState(
+                        request,
+                        stats = mergeLocalWatchTime(
+                            data,
+                            WatchTimeStore.daysForYear(request.year),
+                            WatchTimeStore.secondsForYear(request.year),
+                        ),
+                        loading = false,
+                    )
                 } else {
                     InsightLoadState(request, loading = false, error = strings.viewingError)
                 }
@@ -284,43 +327,99 @@ private fun ViewingInsightsSession(
     PlatformBackHandler(enabled = true, onBack = onDismiss)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val reduceMotion = rememberMizukiReduceMotion()
-        Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
-        Surface(
-            modifier = Modifier.padding(16.dp).widthIn(max = 900.dp).fillMaxWidth().fillMaxHeight(0.93f)
-                .squircleClip(cornerRadius = 24.dp),
-            color = AppColors.surface,
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+        val dockClearance = LocalNavDockLayout.current.contentClearance
+        BoxWithConstraints(
+            Modifier.fillMaxSize().background(WrappedSheetSurround).testTag("wrapped-stats-sheet"),
         ) {
-            Column(Modifier.fillMaxSize()) {
+            val compact = maxWidth < 600.dp
+            val desktop = maxWidth >= 1024.dp
+            val sheetWidth = when {
+                compact -> maxWidth
+                desktop -> minOf(720.dp, maxWidth - 64.dp)
+                else -> minOf(640.dp, maxWidth - 40.dp)
+            }
+            Box(
+                Modifier.fillMaxSize()
+                    .background(
+                        Brush.radialGradient(
+                            listOf(WrappedSheetBg.copy(alpha = 0.55f), WrappedSheetSurround),
+                        ),
+                    ),
+            )
+            Column(
+                Modifier
+                    .width(sheetWidth)
+                    .fillMaxHeight()
+                    .align(Alignment.Center)
+                    .safeDrawingPadding()
+                    .padding(bottom = dockClearance)
+                    .then(
+                        if (compact) Modifier.background(WrappedSheetBg)
+                        else Modifier
+                            .padding(vertical = 16.dp)
+                            .squircleBackground(color = WrappedSheetBg, cornerRadius = 32.dp)
+                            .squircleClip(cornerRadius = 32.dp),
+                    ),
+            ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(strings.wrappedTitle, Modifier.semantics { heading() }, color = AppColors.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.7).sp)
+                    Image(
+                        painterResource(Res.drawable.logo_txt),
+                        contentDescription = "Mizuki",
+                        contentScale = ContentScale.Fit,
+                        colorFilter = ColorFilter.tint(WrappedSheetInk),
+                        modifier = Modifier.height(20.dp).widthIn(max = 110.dp),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Box(
+                        Modifier
+                            .squircleBackground(color = WrappedSheetChip, cornerRadius = 12.dp)
+                            .squircleClip(cornerRadius = 12.dp)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Text(year.toString(), color = WrappedSheetInk, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     }
+                    Spacer(Modifier.width(8.dp))
                     val closeInteraction = remember { MutableInteractionSource() }
                     IconButton(
                         onClick = onDismiss,
                         interactionSource = closeInteraction,
-                        modifier = Modifier.size(48.dp)
-                            .mizukiPressFeedback(closeInteraction, pressedScale = 0.92f, hoveredScale = 1.04f, reduceMotion = reduceMotion),
+                        modifier = Modifier.size(44.dp)
+                            .mizukiPressFeedback(closeInteraction, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = reduceMotion)
+                            .squircleBackground(color = WrappedSheetChip.copy(alpha = 0.88f), cornerRadius = 14.dp)
+                            .squircleClip(cornerRadius = 14.dp),
                     ) {
-                        Icon(Lucide.X, contentDescription = strings.close, tint = AppColors.textMuted)
+                        Icon(Lucide.X, contentDescription = strings.close, tint = WrappedSheetInk)
                     }
                 }
-                HorizontalDivider(color = AppColors.border)
                 Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = if (compact) 20.dp else 28.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
-                    Text(strings.wrappedSubtitle, color = AppColors.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
                     Row(
-                        Modifier.fillMaxWidth(),
+                        Modifier
+                            .squircleBackground(color = WrappedSheetChip.copy(alpha = 0.9f), cornerRadius = 14.dp)
+                            .squircleClip(cornerRadius = 14.dp)
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(Lucide.Sparkles, contentDescription = null, tint = WrappedSheetInk, modifier = Modifier.size(14.dp))
+                        Text(strings.wrappedTitle.uppercase(), color = WrappedSheetInk, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                    }
+                    Text(strings.wrappedTitle, Modifier.semantics { heading() }, color = WrappedSheetInk, fontSize = if (compact) 32.sp else 40.sp, fontWeight = FontWeight.Black, letterSpacing = (-1.1).sp)
+                    Text(strings.wrappedSubtitle, color = WrappedSheetMuted, fontSize = 15.sp, lineHeight = 22.sp)
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .squircleBackground(color = WrappedSheetChip, cornerRadius = 20.dp)
+                            .squircleClip(cornerRadius = 20.dp)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(strings.viewingYear, color = AppColors.textMuted, fontSize = 14.sp)
+                        Text(strings.viewingYear, color = WrappedSheetMuted, fontSize = 14.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             val yearReduceMotion = rememberMizukiReduceMotion()
                             val prevInteraction = remember { MutableInteractionSource() }
@@ -329,24 +428,30 @@ private fun ViewingInsightsSession(
                                 onClick = { if (requestIsCurrent() && year > minimumYear && !loaded.loading) year-- },
                                 enabled = year > minimumYear && !loaded.loading,
                                 interactionSource = prevInteraction,
-                                modifier = Modifier.size(44.dp).mizukiPressFeedback(prevInteraction, pressedScale = 0.92f, hoveredScale = 1.04f, reduceMotion = yearReduceMotion),
+                                modifier = Modifier.size(44.dp)
+                                    .mizukiPressFeedback(prevInteraction, pressedScale = 0.92f, hoveredScale = 1.04f, reduceMotion = yearReduceMotion)
+                                    .squircleBackground(color = WrappedSheetChip, cornerRadius = 14.dp)
+                                    .squircleClip(cornerRadius = 14.dp),
                             ) {
-                                Icon(Lucide.ChevronLeft, contentDescription = strings.previousYear)
+                                Icon(Lucide.ChevronLeft, contentDescription = strings.previousYear, tint = WrappedSheetInk)
                             }
-                            Text(year.toString(), color = AppColors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text(year.toString(), Modifier.padding(horizontal = 10.dp), color = WrappedSheetInk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                             IconButton(
-                                onClick = { if (requestIsCurrent() && year < currentYear && !loaded.loading) year++ },
-                                enabled = year < currentYear && !loaded.loading,
+                                onClick = { if (requestIsCurrent() && year < maxYear && !loaded.loading) year++ },
+                                enabled = year < maxYear && !loaded.loading,
                                 interactionSource = nextInteraction,
-                                modifier = Modifier.size(44.dp).mizukiPressFeedback(nextInteraction, pressedScale = 0.92f, hoveredScale = 1.04f, reduceMotion = yearReduceMotion),
+                                modifier = Modifier.size(44.dp)
+                                    .mizukiPressFeedback(nextInteraction, pressedScale = 0.92f, hoveredScale = 1.04f, reduceMotion = yearReduceMotion)
+                                    .squircleBackground(color = WrappedSheetChip, cornerRadius = 14.dp)
+                                    .squircleClip(cornerRadius = 14.dp),
                             ) {
-                                Icon(Lucide.ChevronRight, contentDescription = strings.nextYear)
+                                Icon(Lucide.ChevronRight, contentDescription = strings.nextYear, tint = WrappedSheetInk)
                             }
                         }
                     }
                     if (loaded.loading) {
                         Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = AppColors.accent)
+                            CircularProgressIndicator(color = WrappedSheetInk)
                         }
                     }
                     loaded.error?.let {
@@ -357,29 +462,29 @@ private fun ViewingInsightsSession(
                             height = 44.dp,
                         )
                     }
-                    loaded.stats.let { ViewingInsightsContent(it) }
+                    loaded.stats?.let { ViewingInsightsContent(it) }
                     Column(
                         Modifier.fillMaxWidth()
                             .mizukiCardEntrance(4)
-                            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 18.dp)
-                            .squircleClip(cornerRadius = 18.dp)
-                            .padding(16.dp),
+                            .squircleBackground(color = WrappedSheetChip, cornerRadius = 24.dp)
+                            .squircleClip(cornerRadius = 24.dp)
+                            .padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Lucide.Info, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(18.dp))
-                            Text(strings.insightsTermsTitle, color = AppColors.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Icon(Lucide.Info, contentDescription = null, tint = WrappedSheetInk, modifier = Modifier.size(18.dp))
+                            Text(strings.insightsTermsTitle, color = WrappedSheetInk, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         }
-                        Text(strings.insightsTerm(feature.viewingInsightsStartsAt.orEmpty().replace('T', ' ').removeSuffix("Z"), feature.viewingInsightsEndsAt.orEmpty().replace('T', ' ').removeSuffix("Z")), color = AppColors.textMuted, fontSize = 12.sp)
-                        Text(feature.viewingInsightsTerms, color = AppColors.textMuted, fontSize = 13.sp, lineHeight = 19.sp)
-                        Text(strings.insightsDescription, color = AppColors.textMuted, fontSize = 12.sp, lineHeight = 18.sp)
-                        Text(strings.utcReporting, color = AppColors.textMuted, fontSize = 12.sp, lineHeight = 18.sp)
-                        Text(strings.insightsCompletionNote, color = AppColors.textMuted, fontSize = 12.sp, lineHeight = 18.sp)
-                        loaded.stats.coverageStartedAt?.let { Text(strings.coverageSince(it.take(10)), color = AppColors.textMuted, fontSize = 12.sp) }
+                        Text(strings.insightsTerm(feature.viewingInsightsStartsAt.orEmpty().replace('T', ' ').removeSuffix("Z"), feature.viewingInsightsEndsAt.orEmpty().replace('T', ' ').removeSuffix("Z")), color = WrappedSheetMuted, fontSize = 12.sp)
+                        Text(feature.viewingInsightsTerms, color = WrappedSheetMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                        Text(strings.insightsDescription, color = WrappedSheetMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                        Text(strings.utcReporting, color = WrappedSheetMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                        Text(strings.insightsCompletionNote, color = WrappedSheetMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                        loaded.stats?.coverageStartedAt?.let { Text(strings.coverageSince(it.take(10)), color = WrappedSheetMuted, fontSize = 12.sp) }
                     }
+                    Text(strings.wrappedMeasured, Modifier.fillMaxWidth().padding(bottom = 12.dp), color = WrappedSheetMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
             }
-        }
         }
     }
 }
@@ -432,50 +537,111 @@ internal fun ViewingInsightsContent(data: ViewingInsights) {
         }
     }
     if (data.watchSeconds <= 0) {
-        Text(strings.noViewingInsights, color = AppColors.textMuted, fontSize = 14.sp)
+        Text(strings.noViewingInsights, color = WrappedSheetMuted, fontSize = 14.sp)
     } else {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        val today = utcToday()
+        val lastDays = (6 downTo 0).map { offset ->
+            val date = today.minus(offset, kotlinx.datetime.DateTimeUnit.DAY).toString()
+            ViewingInsightDay(date, data.days.firstOrNull { it.date == date }?.watchSeconds ?: 0.0)
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            WatchTimeSummary(
+                totalSeconds = data.watchSeconds,
+                todaySeconds = data.days.firstOrNull { it.date == today.toString() }?.watchSeconds ?: 0.0,
+                lastDays = lastDays,
+                compact = maxWidth < 600.dp,
+                totalLabel = strings.totalWatchTime,
+                todayLabel = strings.todayWatchHours,
+                dailyLabel = strings.dailyWatchHours,
+                hoursSuffix = strings.watchHoursSuffix,
+                ink = WrappedSheetInk,
+                muted = WrappedSheetMuted,
+                card = WrappedSheetChip,
+                bar = WrappedSheetInk,
+            )
+        }
+        Column(
+            Modifier.fillMaxWidth()
+                .squircleBackground(color = WrappedSheetChip.copy(alpha = 0.72f), cornerRadius = 24.dp)
+                .squircleClip(cornerRadius = 24.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
             InsightSectionLabel(strings.monthlyViewing)
             val monthly = data.months.associate { it.month to it.watchSeconds.takeIf { seconds -> seconds.isFinite() && seconds > 0 }.orZero() }
             val maximum = monthly.values.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
+            val peakMonth = monthly.maxByOrNull { it.value }?.key
             Row(Modifier.fillMaxWidth().height(174.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
                 (1..12).forEach { month ->
                     val seconds = monthly[month] ?: 0.0
+                    val isPeak = seconds > 0.0 && month == peakMonth
                     Column(
                         Modifier.weight(1f).semantics { contentDescription = "${strings.monthlyViewingLabel(month)} ${data.year}: ${viewingDuration(seconds)}" },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(Modifier.fillMaxWidth().height(146.dp), contentAlignment = Alignment.BottomCenter) {
-                            Box(Modifier.fillMaxSize().squircleClip(cornerRadius = 5.dp).background(AppColors.surfaceVariant))
+                            Box(Modifier.fillMaxSize().squircleClip(cornerRadius = 8.dp).background(WrappedSheetChip))
                             if (seconds > 0) Box(
                                 Modifier.fillMaxWidth().fillMaxHeight((seconds / maximum).toFloat().coerceIn(0f, 1f))
-                                    .squircleClip(cornerRadius = 5.dp)
-                                    .background(Brush.verticalGradient(listOf(AppColors.accent, AppColors.accent.copy(alpha = 0.5f)))),
+                                    .squircleClip(cornerRadius = 8.dp)
+                                    .background(
+                                        if (isPeak) Brush.verticalGradient(listOf(WrappedSheetInk, WrappedSheetInk))
+                                        else Brush.verticalGradient(listOf(WrappedSheetInk.copy(alpha = 0.55f), WrappedSheetInk.copy(alpha = 0.22f))),
+                                    ),
                             )
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text(strings.monthlyViewingLabel(month), color = AppColors.textMuted, fontSize = 10.sp, maxLines = 1)
+                        Text(
+                            strings.monthlyViewingLabel(month),
+                            color = if (isPeak) WrappedSheetInk else WrappedSheetMuted,
+                            fontSize = 10.sp,
+                            fontWeight = if (isPeak) FontWeight.Bold else FontWeight.Normal,
+                            maxLines = 1,
+                        )
                     }
                 }
             }
-            Text(strings.monthlyViewingPeak(viewingDuration(monthly.values.maxOrNull() ?: 0.0)), color = AppColors.textMuted, fontSize = 12.sp)
+            Text(strings.monthlyViewingPeak(viewingDuration(monthly.values.maxOrNull() ?: 0.0)), color = WrappedSheetMuted, fontSize = 12.sp)
         }
         if (data.genres.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 InsightSectionLabel(strings.favoriteGenres)
-                data.genres.take(6).forEach { genre ->
-                    InsightValue(genre.name, viewingDuration(genre.watchSeconds))
+                data.genres.take(6).forEachIndexed { index, genre ->
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .mizukiCardEntrance(index)
+                            .squircleBackground(color = WrappedSheetChip, cornerRadius = 18.dp)
+                            .squircleClip(cornerRadius = 18.dp)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text((index + 1).toString().padStart(2, '0'), color = WrappedSheetInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(genre.name, Modifier.weight(1f), color = WrappedSheetInk, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(viewingDuration(genre.watchSeconds), color = WrappedSheetMuted, fontSize = 13.sp)
+                    }
                 }
             }
         }
         if (data.topAnime.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 InsightSectionLabel(strings.topAnime)
                 data.topAnime.take(8).forEachIndexed { index, anime ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text((index + 1).toString().padStart(2, '0'), color = AppColors.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(anime.title, Modifier.weight(1f), color = AppColors.text, fontSize = 14.sp)
-                        Text(viewingDuration(anime.watchSeconds), color = AppColors.textMuted, fontSize = 13.sp)
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .mizukiCardEntrance(index)
+                            .squircleBackground(
+                                color = if (index == 0) WrappedSheetInk.copy(alpha = 0.14f) else WrappedSheetChip,
+                                cornerRadius = 18.dp,
+                            )
+                            .squircleClip(cornerRadius = 18.dp)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text((index + 1).toString().padStart(2, '0'), color = WrappedSheetInk, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(anime.title, Modifier.weight(1f), color = WrappedSheetInk, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(viewingDuration(anime.watchSeconds), color = WrappedSheetMuted, fontSize = 13.sp)
                     }
                 }
             }
@@ -490,29 +656,21 @@ private fun InsightStatCard(label: String, value: String, modifier: Modifier, em
     Column(
         modifier
             .squircleBackground(
-                color = if (emphasized) AppColors.accent.copy(alpha = 0.14f) else AppColors.surfaceVariant,
-                cornerRadius = 18.dp,
+                color = if (emphasized) WrappedSheetInk.copy(alpha = 0.14f) else WrappedSheetChip,
+                cornerRadius = 22.dp,
             )
-            .squircleClip(cornerRadius = 18.dp)
+            .squircleClip(cornerRadius = 22.dp)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(value, color = if (emphasized) AppColors.accent else AppColors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
-        Text(label, color = AppColors.textMuted, fontSize = 13.sp, lineHeight = 18.sp)
+        Text(value, color = WrappedSheetInk, fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.8).sp)
+        Text(label, color = WrappedSheetMuted, fontSize = 13.sp, lineHeight = 18.sp)
     }
 }
 
 @Composable
 private fun InsightSectionLabel(text: String) {
-    Text(text, Modifier.semantics { heading() }, color = AppColors.text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)
-}
-
-@Composable
-private fun InsightValue(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), color = AppColors.text, fontSize = 14.sp)
-        Text(value, color = AppColors.textMuted, fontSize = 13.sp, textAlign = TextAlign.End)
-    }
+    Text(text, Modifier.semantics { heading() }, color = WrappedSheetInk, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)
 }
 
 internal fun viewingDuration(seconds: Double): String {
@@ -540,6 +698,7 @@ internal fun computeInsightsFromContinueWatching(
     val distinctEpisodes = mutableSetOf<String>()
     val animeMap = mutableMapOf<String, ViewingInsightAnime>()
     val monthMap = (1..12).associateWith { 0.0 }.toMutableMap()
+    val dayMap = mutableMapOf<String, Double>()
     val genreMap = mutableMapOf<String, Double>()
     var totalWatchSeconds = 0.0
 
@@ -577,6 +736,8 @@ internal fun computeInsightsFromContinueWatching(
             if (parsedInstant != null) {
                 earliestInstant = if (earliestInstant == null || parsedInstant < earliestInstant) parsedInstant else earliestInstant
                 sampleMonth = parsedInstant.toLocalDateTime(TimeZone.UTC).month.number
+                val day = parsedInstant.toLocalDateTime(TimeZone.UTC).date.toString()
+                if (day.startsWith("$year-")) dayMap[day] = (dayMap[day] ?: 0.0) + sec
             }
 
             distinctEpisodes.add("$animeId\u0000$epId")
@@ -726,6 +887,11 @@ internal fun computeInsightsFromContinueWatching(
                 monthMap[sMonth.month] = maxOf(monthMap[sMonth.month] ?: 0.0, sMonth.watchSeconds)
             }
         }
+        for (sDay in serverStats.days) {
+            if (sDay.date.startsWith("$year-") && sDay.watchSeconds > 0.0) {
+                dayMap[sDay.date] = maxOf(dayMap[sDay.date] ?: 0.0, sDay.watchSeconds)
+            }
+        }
         for (sGenre in serverStats.genres) {
             if (sGenre.watchSeconds > 0.0) {
                 genreMap[sGenre.name] = maxOf(genreMap[sGenre.name] ?: 0.0, sGenre.watchSeconds)
@@ -767,6 +933,10 @@ internal fun computeInsightsFromContinueWatching(
         genres = sortedGenres,
         topAnime = sortedTopAnime,
         completedSeries = finalCompletedCount,
+        days = dayMap.entries
+            .filter { it.value > 0.0 }
+            .sortedBy { it.key }
+            .map { ViewingInsightDay(it.key, round3(it.value)) },
     )
 }
 
