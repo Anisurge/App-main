@@ -103,7 +103,7 @@ internal fun SyncTab(
                 if (uiState.trackerPendingCount > 0) {
                     Text(
                         "${uiState.trackerPendingCount} pending change${if (uiState.trackerPendingCount == 1) "" else "s"} will retry automatically.",
-                        color = Color(0xFFFFC857),
+                        color = AppColors.accent,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 10.dp),
                     )
@@ -138,10 +138,10 @@ internal fun SyncTab(
                     )
                 }
                 uiState.trackerMalError?.let {
-                    Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                    Text(it, color = AppColors.error, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
                 uiState.trackerAnilistError?.let {
-                    Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                    Text(it, color = AppColors.error, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }

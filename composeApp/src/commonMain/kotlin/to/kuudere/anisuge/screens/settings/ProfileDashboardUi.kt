@@ -268,8 +268,8 @@ internal fun ProfileStatCounterTile(
             Box(
                 modifier = Modifier
                     .size(34.dp)
-                    .clip(CircleShape)
-                    .background(iconColor.copy(alpha = 0.16f)),
+                    .squircleBackground(color = iconColor.copy(alpha = 0.16f), cornerRadius = 10.dp)
+                    .squircleClip(cornerRadius = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(17.dp))

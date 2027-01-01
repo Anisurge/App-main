@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -50,6 +49,7 @@ import com.r3ap3redit.anisurgex.screens.settings.SettingsButtonShape
 import com.r3ap3redit.anisurgex.screens.settings.SettingsMotion
 import com.r3ap3redit.anisurgex.screens.settings.SettingsViewModel
 import com.r3ap3redit.anisurgex.screens.settings.rememberSettingsReduceMotion
+import com.r3ap3redit.anisurgex.screens.settings.settingsBottomClearance
 import com.r3ap3redit.anisurgex.screens.settings.settingsPressFeedback
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.ConfirmDialog
@@ -93,7 +93,7 @@ fun LayoutEditorScreen(
             .fillMaxSize()
             .background(AppColors.backgroundGradient)
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .padding(bottom = settingsBottomClearance()),
         contentAlignment = Alignment.TopCenter,
     ) {
     Column(
@@ -167,7 +167,10 @@ fun LayoutEditorScreen(
                         contentColor = AppColors.onAccent,
                     ),
                 ) { Text(strings.retry) }
-                IconButton(onClick = settingsViewModel::dismissLayoutSaveError) {
+                IconButton(
+                    onClick = settingsViewModel::dismissLayoutSaveError,
+                    modifier = Modifier.size(44.dp),
+                ) {
                     Icon(Lucide.X, contentDescription = null, tint = AppColors.text, modifier = Modifier.size(18.dp))
                 }
             }

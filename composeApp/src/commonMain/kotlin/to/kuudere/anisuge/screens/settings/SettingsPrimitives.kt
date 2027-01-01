@@ -466,7 +466,7 @@ internal fun SkeuoSlider(
         enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
-            .height(36.dp),
+            .height(44.dp),
         colors = SliderDefaults.colors(
             thumbColor = AppColors.text,
             activeTrackColor = activeColor,

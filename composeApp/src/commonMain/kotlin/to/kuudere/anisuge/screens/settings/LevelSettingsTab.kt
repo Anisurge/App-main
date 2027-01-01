@@ -182,8 +182,8 @@ private fun LevelRefreshButton(onRefresh: () -> Unit) {
         modifier = Modifier
             .size(44.dp)
             .settingsPressFeedback(inter, 0.92f, 1.04f)
-            .clip(CircleShape)
-            .background(bg)
+            .squircleBackground(color = bg, cornerRadius = 14.dp)
+            .squircleClip(cornerRadius = 14.dp)
             .hoverable(inter)
             .clickable(interactionSource = inter, indication = null, onClick = onRefresh),
         contentAlignment = Alignment.Center,

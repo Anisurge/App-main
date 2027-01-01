@@ -46,7 +46,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -367,7 +366,7 @@ fun ExtensionsSettings(
             leadingIcon = { Icon(Lucide.Search, null, tint = AppColors.textMuted, modifier = Modifier.size(18.dp)) },
             trailingIcon = if (query.isNotEmpty()) {
                 {
-                    IconButton(onClick = { query = "" }) {
+                    IconButton(onClick = { query = "" }, modifier = Modifier.size(44.dp)) {
                         Icon(Lucide.X, "Clear", tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -603,7 +602,7 @@ fun ExtensionsSettings(
                     .heightIn(max = 480.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { browseSourceId = null }) {
+                    IconButton(onClick = { browseSourceId = null }, modifier = Modifier.size(44.dp)) {
                         Icon(Lucide.X, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
                     }
                     Text("Browse extension standalone (internal only)", color = AppColors.text, fontWeight = FontWeight.Bold)
@@ -1024,11 +1023,12 @@ private fun ExtensionSourceCard(
                         modifier = Modifier
                             .size(44.dp)
                             .then(if (installEnabled) Modifier.settingsPressFeedback(installInter, 0.92f, 1.04f) else Modifier)
-                            .clip(CircleShape)
-                            .background(
-                                if (source.engine.nativeRuntime) Color(0xFFA3E635)
+                            .squircleBackground(
+                                color = if (source.engine.nativeRuntime) Color(0xFFA3E635)
                                 else AppColors.surfaceVariant,
+                                cornerRadius = 14.dp,
                             )
+                            .squircleClip(cornerRadius = 14.dp)
                             .hoverable(installInter, enabled = installEnabled)
                             .clickable(
                                 enabled = installEnabled,
@@ -1166,8 +1166,8 @@ private fun ActionIconButton(
         modifier = Modifier
             .size(size)
             .then(if (enabled) Modifier.settingsPressFeedback(inter, 0.92f, 1.04f) else Modifier)
-            .clip(CircleShape)
-            .background(containerColor)
+            .squircleBackground(color = containerColor, cornerRadius = 14.dp)
+            .squircleClip(cornerRadius = 14.dp)
             .hoverable(inter, enabled = enabled)
             .clickable(enabled = enabled, interactionSource = inter, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -1253,10 +1253,11 @@ private fun RepoManagementDialog(
                 Text(
                     "Repositories",
                     color = AppColors.text,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = onDismiss) {
+                IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
                     Icon(Lucide.X, "Close", tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
                 }
             }
@@ -1391,22 +1392,25 @@ private fun RepoManagementDialog(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        IconButton(onClick = {
-                            scope.launch {
-                                val meta = ChatMessageMetadata(
-                                    kind = "extension",
-                                    extension = ChatExtensionShare(
-                                        type = "repo",
-                                        url = repo.url,
-                                        name = repo.name ?: repo.engine.displayName,
-                                        engine = repo.engine.name,
-                                    ),
-                                )
-                                val body =
-                                    "Shared extension repository: ${repo.name ?: repo.engine.displayName}\n${repo.url}"
-                                AppComponent.chatService.postMessage(body = body, metadata = meta)
-                            }
-                        }) {
+                        IconButton(
+                            onClick = {
+                                scope.launch {
+                                    val meta = ChatMessageMetadata(
+                                        kind = "extension",
+                                        extension = ChatExtensionShare(
+                                            type = "repo",
+                                            url = repo.url,
+                                            name = repo.name ?: repo.engine.displayName,
+                                            engine = repo.engine.name,
+                                        ),
+                                    )
+                                    val body =
+                                        "Shared extension repository: ${repo.name ?: repo.engine.displayName}\n${repo.url}"
+                                    AppComponent.chatService.postMessage(body = body, metadata = meta)
+                                }
+                            },
+                            modifier = Modifier.size(44.dp),
+                        ) {
                             Icon(
                                 Lucide.Share2,
                                 "Share to chat",
@@ -1414,13 +1418,16 @@ private fun RepoManagementDialog(
                                 modifier = Modifier.size(18.dp),
                             )
                         }
-                        IconButton(onClick = {
-                            scope.launch { onRemoveRepo(repo) }
-                        }) {
+                        IconButton(
+                            onClick = {
+                                scope.launch { onRemoveRepo(repo) }
+                            },
+                            modifier = Modifier.size(44.dp),
+                        ) {
                             Icon(
                                 Lucide.Trash2,
                                 "Remove",
-                                tint = Color(0xFFE53935),
+                                tint = AppColors.error,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -1451,7 +1458,7 @@ private fun RuntimeStatusInline(
                     .size(42.dp)
                     .squircleBackground(
                         color = if (state.installed) AppColors.accent.copy(alpha = 0.2f)
-                        else Color(0xFFE53935).copy(alpha = 0.2f),
+                        else AppColors.error.copy(alpha = 0.2f),
                         cornerRadius = MizukiShape.ControlRadius,
                     ),
                 contentAlignment = Alignment.Center,
@@ -1466,7 +1473,7 @@ private fun RuntimeStatusInline(
                     Icon(
                         if (state.installed) Lucide.Download else Lucide.TriangleAlert,
                         null,
-                        tint = if (state.installed) AppColors.accent else Color(0xFFE53935),
+                        tint = if (state.installed) AppColors.accent else AppColors.error,
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -1499,7 +1506,7 @@ private fun RuntimeStatusInline(
             )
         }
         state.error?.let {
-            Text(it, color = Color(0xFFE53935), fontSize = 12.sp)
+            Text(it, color = AppColors.error, fontSize = 12.sp)
         }
         if (state.installed && !state.busy) {
             state.version?.let { v ->
@@ -1537,10 +1544,11 @@ private fun RuntimeStatusDialog(
                 Text(
                     "Runtime Helper",
                     color = AppColors.text,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = onDismiss) {
+                IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
                     Icon(Lucide.X, "Close", tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
                 }
             }
@@ -1563,7 +1571,7 @@ private fun RuntimeStatusDialog(
                         onClick = onRemove,
                         shape = SettingsButtonShape,
                     ) {
-                        Text("Remove", fontSize = 12.sp, color = Color(0xFFE53935))
+                        Text("Remove", fontSize = 12.sp, color = AppColors.error)
                     }
                 }
             } else if (!state.installed && !state.busy) {
@@ -1761,10 +1769,11 @@ private fun SortFilterDialog(
                 Text(
                     "Sort & Filter",
                     color = AppColors.text,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = onDismiss) {
+                IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
                     Icon(Lucide.X, "Close", tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
                 }
             }
@@ -1785,6 +1794,7 @@ private fun SortFilterDialog(
                     onClick = { selectedEngine = null },
                     label = { Text("All", fontSize = 12.sp) },
                     shape = SettingsPillShape,
+                    modifier = Modifier.heightIn(min = 44.dp),
                 )
                 listOf(ExtensionEngine.ANISURGE, ExtensionEngine.BUILTIN).forEach { value ->
                     FilterChip(
@@ -1792,6 +1802,7 @@ private fun SortFilterDialog(
                         onClick = { selectedEngine = value },
                         label = { Text(value.displayName, fontSize = 12.sp) },
                         shape = SettingsPillShape,
+                        modifier = Modifier.heightIn(min = 44.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = (EngineAccent[value] ?: AppColors.accent).copy(alpha = 0.3f),
                         ),
@@ -1812,18 +1823,21 @@ private fun SortFilterDialog(
                     onClick = { selectedInstalled = null },
                     label = { Text("All", fontSize = 12.sp) },
                     shape = SettingsPillShape,
+                    modifier = Modifier.heightIn(min = 44.dp),
                 )
                 FilterChip(
                     selected = selectedInstalled == true,
                     onClick = { selectedInstalled = true },
                     label = { Text("Installed", fontSize = 12.sp) },
                     shape = SettingsPillShape,
+                    modifier = Modifier.heightIn(min = 44.dp),
                 )
                 FilterChip(
                     selected = selectedInstalled == false,
                     onClick = { selectedInstalled = false },
                     label = { Text("Available", fontSize = 12.sp) },
                     shape = SettingsPillShape,
+                    modifier = Modifier.heightIn(min = 44.dp),
                 )
             }
 

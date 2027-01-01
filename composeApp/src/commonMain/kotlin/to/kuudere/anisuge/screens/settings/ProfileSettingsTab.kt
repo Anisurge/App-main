@@ -410,7 +410,7 @@ private fun ProfileAccountSection(
                 )
                 Text(
                     "${uiState.bioDraft.length}/280",
-                    color = if (uiState.bioDraft.length > 280) Color(0xFFEF4444) else AppColors.textMuted,
+                    color = if (uiState.bioDraft.length > 280) AppColors.error else AppColors.textMuted,
                     fontSize = 11.sp,
                     modifier = Modifier.align(Alignment.End).padding(top = 4.dp),
                 )
@@ -590,7 +590,10 @@ private fun SettingsPasswordField(
         placeholder = { Text(placeholder, color = AppColors.textMuted) },
         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
         trailingIcon = {
-            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+            IconButton(
+                onClick = { passwordVisible = !passwordVisible },
+                modifier = Modifier.size(44.dp),
+            ) {
                 Icon(
                     imageVector = if (passwordVisible) Lucide.Eye else Lucide.EyeOff,
                     contentDescription = if (passwordVisible) "Hide password" else "Show password",
