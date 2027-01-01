@@ -1,6 +1,7 @@
 package com.r3ap3redit.anisurgex.screens.aichat
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -9,10 +10,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,6 +25,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -30,7 +35,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,6 +71,12 @@ import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.data.models.AiChatAnimeCard
 import com.r3ap3redit.anisurgex.data.models.AiChatUiMessage
 import com.r3ap3redit.anisurgex.data.services.selectReplyAnimeCard
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.Send
@@ -97,10 +108,10 @@ fun AiChatScreen(
     val state = viewModel.state
     val listState = rememberLazyListState()
     var inputText by remember { mutableStateOf("") }
+    val reduceMotion = rememberMizukiReduceMotion()
 
     // Auto-scroll on new message / streaming update
     val messageCount = state.messages.size
-    val isStreaming = state.streaming
     LaunchedEffect(messageCount, state.streamingText) {
         if (state.messages.isNotEmpty() || state.streaming) {
             val totalItems = state.messages.size + if (state.streaming) 1 else 0
@@ -126,16 +137,18 @@ fun AiChatScreen(
                 )
         )
 
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+        val contentMax = if (maxWidth >= 600.dp) 720.dp else 2000.dp
         Column(Modifier.fillMaxSize()) {
             // ── Top Bar ───────────────────────────────────────────────────────
             AiChatTopBar(
                 onBack = onBack,
                 onClear = { viewModel.clearHistory() },
+                reduceMotion = reduceMotion,
                 onExit = onExit,
             )
 
-            // ── Messages List (centered column on wide desktop) ───────────────
-            val contentMax = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 720.dp else 2000.dp
+            // ── Messages List (centered column on tablet and desktop) ─────────
             Box(
                 Modifier
                     .weight(1f)
@@ -152,19 +165,28 @@ fun AiChatScreen(
                 ) {
                     if (state.messages.isEmpty() && !state.streaming) {
                         item {
-                            WelcomeCard(onSuggestionClick = { suggestion ->
-                                viewModel.sendMessage(suggestion)
-                            })
+                            WelcomeCard(
+                                reduceMotion = reduceMotion,
+                                onSuggestionClick = { suggestion ->
+                                    viewModel.sendMessage(suggestion)
+                                },
+                            )
                         }
                     }
 
-                    items(state.messages, key = { it.id }) { msg ->
-                        MessageBubble(msg = msg, onAnimeClick = onAnimeClick, onAction = onAction)
+                    itemsIndexed(state.messages, key = { _, it -> it.id }) { index, msg ->
+                        MessageBubble(
+                            msg = msg,
+                            index = index,
+                            reduceMotion = reduceMotion,
+                            onAnimeClick = onAnimeClick,
+                            onAction = onAction,
+                        )
                     }
 
                     if (state.streaming) {
                         item(key = "streaming") {
-                            StreamingBubble(text = state.streamingText)
+                            StreamingBubble(text = state.streamingText, reduceMotion = reduceMotion)
                         }
                     }
                 }
@@ -173,8 +195,8 @@ fun AiChatScreen(
             // ── Error Banner ──────────────────────────────────────────────────
             AnimatedVisibility(
                 visible = state.error != null,
-                enter = fadeIn(tween(200)),
-                exit = fadeOut(tween(200)),
+                enter = fadeIn(MizukiOpenUiMotion.floatSpec(180, reduceMotion)),
+                exit = fadeOut(MizukiOpenUiMotion.floatSpec(140, reduceMotion)),
             ) {
                 state.error?.let { err ->
                     com.r3ap3redit.anisurgex.ui.AppToastBand(
@@ -193,6 +215,8 @@ fun AiChatScreen(
                     if (state.error != null) viewModel.clearError()
                 },
                 enabled = !state.streaming,
+                reduceMotion = reduceMotion,
+                contentMax = contentMax,
                 onSend = {
                     val msg = inputText.trim()
                     if (msg.isNotEmpty()) {
@@ -201,6 +225,7 @@ fun AiChatScreen(
                     }
                 },
             )
+        }
         }
     }
 }
@@ -211,28 +236,41 @@ fun AiChatScreen(
 private fun AiChatTopBar(
     onBack: () -> Unit,
     onClear: () -> Unit,
+    reduceMotion: Boolean,
     onExit: () -> Unit = {},
 ) {
+    val backInteraction = remember { MutableInteractionSource() }
+    val clearInteraction = remember { MutableInteractionSource() }
     Column(
         Modifier
             .fillMaxWidth()
-            .background(AppColors.surface.copy(alpha = 0.95f))
+            .background(TopBarBg)
             .windowInsetsPadding(WindowInsets.statusBars)
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 8.dp, top = 6.dp, bottom = 6.dp, end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 8.dp),
+                .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .mizukiPressFeedback(backInteraction, reduceMotion = reduceMotion)
+                    .clip(CircleShape)
+                    .background(Surface)
+                    .hoverable(backInteraction)
+                    .clickable(interactionSource = backInteraction, indication = null, onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
                     Lucide.ArrowLeft,
                     contentDescription = "Back",
                     tint = TextPrimary,
+                    modifier = Modifier.size(19.dp),
                 )
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(10.dp))
 
             // AI icon + title
             Box(
@@ -247,7 +285,7 @@ private fun AiChatTopBar(
                 Icon(
                     Lucide.Sparkles,
                     contentDescription = null,
-                    tint = AppColors.text,
+                    tint = AppColors.onAccent,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -266,23 +304,24 @@ private fun AiChatTopBar(
                 )
             }
 
-            IconButton(onClick = onClear, modifier = Modifier.size(44.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .mizukiPressFeedback(clearInteraction, reduceMotion = reduceMotion)
+                    .clip(CircleShape)
+                    .background(Surface)
+                    .hoverable(clearInteraction)
+                    .clickable(interactionSource = clearInteraction, indication = null, onClick = onClear),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
                     Lucide.Trash2,
                     contentDescription = "Clear chat",
                     tint = TextSecondary,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
-
-        // Separator
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(AiAccent.copy(alpha = 0.2f))
-        )
     }
 }
 
@@ -292,12 +331,21 @@ private fun AiChatTopBar(
 @Composable
 private fun MessageBubble(
     msg: AiChatUiMessage,
+    index: Int,
+    reduceMotion: Boolean,
     onAnimeClick: (String) -> Unit,
     onAction: (String) -> Unit,
 ) {
     val isUser = msg.role == "user"
     Column(
-        Modifier.fillMaxWidth(),
+        Modifier
+            .fillMaxWidth()
+            .mizukiCardEntrance(
+                index = index.coerceAtMost(6),
+                key = msg.id,
+                riseDistance = 8.dp,
+                reduceMotion = reduceMotion,
+            ),
         horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
     ) {
         Row(
@@ -318,7 +366,7 @@ private fun MessageBubble(
                     Icon(
                         Lucide.Sparkles,
                         contentDescription = null,
-                        tint = AppColors.text,
+                        tint = AppColors.onAccent,
                         modifier = Modifier.size(14.dp),
                     )
                 }
@@ -327,18 +375,8 @@ private fun MessageBubble(
             Box(
                 Modifier
                     .weight(1f, fill = false)
-                    .clip(
-                        RoundedCornerShape(
-                            topStart = if (isUser) 18.dp else 4.dp,
-                            topEnd = if (isUser) 4.dp else 18.dp,
-                            bottomStart = 18.dp,
-                            bottomEnd = 18.dp,
-                        )
-                    )
-                    .background(if (isUser) UserBubble else AiBubble)
-                    .then(
-                        if (!isUser) Modifier.padding(1.dp) else Modifier
-                    )
+                    .squircleBackground(color = if (isUser) UserBubble else AiBubble, cornerRadius = 18.dp)
+                    .squircleClip(cornerRadius = 18.dp)
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 if (isUser) {
@@ -362,6 +400,7 @@ private fun MessageBubble(
             Spacer(Modifier.height(6.dp))
             AiChatAnimeCardView(
                 anime = anime,
+                reduceMotion = reduceMotion,
                 onClick = { onAnimeClick(anime.animeId) },
             )
         }
@@ -373,18 +412,28 @@ private fun MessageBubble(
 @Composable
 private fun AiChatAnimeCardView(
     anime: AiChatAnimeCard,
+    reduceMotion: Boolean,
     onClick: () -> Unit,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val cardBg by animateColorAsState(
+        targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surface,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "aiAnimeCardBg",
+    )
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 36.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color.Black.copy(alpha = 0.35f))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .padding(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .mizukiPressFeedback(interaction, reduceMotion = reduceMotion)
+            .squircleBackground(color = cardBg, cornerRadius = 16.dp)
+            .squircleClip(cornerRadius = 16.dp)
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         AsyncImage(
             model = anime.imageUrl,
@@ -392,8 +441,8 @@ private fun AiChatAnimeCardView(
             modifier = Modifier
                 .width(58.dp)
                 .height(82.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(Color.White.copy(alpha = 0.08f)),
+                .squircleClip(cornerRadius = 10.dp)
+                .background(AppColors.surfaceVariant),
             contentScale = ContentScale.Crop,
         )
         Column(
@@ -402,15 +451,15 @@ private fun AiChatAnimeCardView(
         ) {
             Text(
                 anime.title.ifBlank { "Anime" },
-                color = Color.White,
-                fontSize = 13.sp,
+                color = TextPrimary,
+                fontSize = 13.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
             )
             aiChatAnimeMetaLine(anime)?.let {
                 Text(
                     it,
-                    color = Color.White.copy(alpha = 0.62f),
+                    color = TextSecondary,
                     fontSize = 11.sp,
                     maxLines = 1,
                 )
@@ -419,7 +468,7 @@ private fun AiChatAnimeCardView(
             if (description.isNotBlank()) {
                 Text(
                     description,
-                    color = Color.White.copy(alpha = 0.72f),
+                    color = TextPrimary.copy(alpha = 0.74f),
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
                     maxLines = 3,
@@ -450,14 +499,19 @@ private fun aiChatPlainDescription(raw: String?): String {
 }
 
 @Composable
-private fun StreamingBubble(text: String) {
-    val transition = rememberInfiniteTransition(label = "cursor")
-    val cursorAlpha by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(tween(500), RepeatMode.Reverse),
-        label = "cursor_alpha",
-    )
+private fun StreamingBubble(text: String, reduceMotion: Boolean) {
+    val cursorAlpha = if (reduceMotion) {
+        0.7f
+    } else {
+        val transition = rememberInfiniteTransition(label = "cursor")
+        val animated by transition.animateFloat(
+            initialValue = 1f,
+            targetValue = 0f,
+            animationSpec = infiniteRepeatable(tween(500), RepeatMode.Reverse),
+            label = "cursor_alpha",
+        )
+        animated
+    }
 
     Row(
         Modifier.fillMaxWidth(),
@@ -477,7 +531,7 @@ private fun StreamingBubble(text: String) {
             Icon(
                 Lucide.Sparkles,
                 contentDescription = null,
-                tint = AppColors.text,
+                tint = AppColors.onAccent,
                 modifier = Modifier.size(14.dp),
             )
         }
@@ -485,23 +539,28 @@ private fun StreamingBubble(text: String) {
         Box(
             Modifier
                 .weight(1f, fill = false)
-                .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 18.dp))
-                .background(AiBubble)
+                .squircleBackground(color = AiBubble, cornerRadius = 18.dp)
+                .squircleClip(cornerRadius = 18.dp)
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             if (text.isEmpty()) {
                 // Typing dots
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     repeat(3) { i ->
-                        val dotAlpha by rememberInfiniteTransition(label = "dot$i").animateFloat(
-                            initialValue = 0.3f,
-                            targetValue = 1f,
-                            animationSpec = infiniteRepeatable(
-                                tween(400, delayMillis = i * 133),
-                                RepeatMode.Reverse,
-                            ),
-                            label = "dot${i}_alpha",
-                        )
+                        val dotAlpha = if (reduceMotion) {
+                            0.65f
+                        } else {
+                            val animatedDot by rememberInfiniteTransition(label = "dot$i").animateFloat(
+                                initialValue = 0.3f,
+                                targetValue = 1f,
+                                animationSpec = infiniteRepeatable(
+                                    tween(400, delayMillis = i * 133),
+                                    RepeatMode.Reverse,
+                                ),
+                                label = "dot${i}_alpha",
+                            )
+                            animatedDot
+                        }
                         Box(
                             Modifier
                                 .size(6.dp)
@@ -529,7 +588,10 @@ private fun StreamingBubble(text: String) {
 // ── Welcome (minimal) ─────────────────────────────────────────────────────────
 
 @Composable
-private fun WelcomeCard(onSuggestionClick: (String) -> Unit) {
+private fun WelcomeCard(
+    reduceMotion: Boolean,
+    onSuggestionClick: (String) -> Unit,
+) {
     val suggestions = listOf(
         "Recommend something similar to what I'm watching",
         "What's trending in anime right now?",
@@ -543,52 +605,68 @@ private fun WelcomeCard(onSuggestionClick: (String) -> Unit) {
             .padding(top = 48.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier
-                .size(56.dp)
-                .background(AiAccent.copy(alpha = 0.18f), CircleShape),
-            contentAlignment = Alignment.Center,
+        Column(
+            modifier = Modifier.mizukiCardEntrance(index = 0, key = "aiWelcomeHeader", reduceMotion = reduceMotion),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(
-                Lucide.Sparkles,
-                contentDescription = null,
-                tint = AiAccentLight,
-                modifier = Modifier.size(26.dp),
+            Box(
+                Modifier
+                    .size(56.dp)
+                    .background(AiAccent.copy(alpha = 0.18f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Lucide.Sparkles,
+                    contentDescription = null,
+                    tint = AiAccentLight,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Surge AI",
+                color = TextPrimary,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Recommendations, watchlist help, and anime Q&A.",
+                color = TextSecondary,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 360.dp),
             )
         }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            "Surge AI",
-            color = TextPrimary,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "Recommendations, watchlist help, and anime Q&A.",
-            color = TextSecondary,
-            fontSize = 13.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.widthIn(max = 360.dp),
-        )
         Spacer(Modifier.height(28.dp))
 
         Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
         ) {
-            suggestions.forEach { prompt ->
+            suggestions.forEachIndexed { index, prompt ->
+                val interaction = remember { MutableInteractionSource() }
+                val hovered by interaction.collectIsHoveredAsState()
+                val pillBg by animateColorAsState(
+                    targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surface,
+                    animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                    label = "aiSuggestionBg$index",
+                )
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(AppColors.text.copy(alpha = 0.04f))
-                        .clickable { onSuggestionClick(prompt) }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .mizukiCardEntrance(index = index + 1, key = prompt, riseDistance = 8.dp, reduceMotion = reduceMotion)
+                        .mizukiPressFeedback(interaction, reduceMotion = reduceMotion)
+                        .squircleBackground(color = pillBg, cornerRadius = 16.dp)
+                        .squircleClip(cornerRadius = 16.dp)
+                        .hoverable(interaction)
+                        .clickable(interactionSource = interaction, indication = null) { onSuggestionClick(prompt) }
+                        .heightIn(min = 44.dp)
+                        .padding(horizontal = 16.dp, vertical = 13.dp),
                 ) {
                     Text(
                         prompt,
-                        color = TextPrimary.copy(alpha = 0.9f),
+                        color = TextPrimary.copy(alpha = 0.92f),
                         fontSize = 13.sp,
                         maxLines = 2,
                         lineHeight = 18.sp,
@@ -606,9 +684,23 @@ private fun AiChatInput(
     value: String,
     onValueChange: (String) -> Unit,
     enabled: Boolean,
+    reduceMotion: Boolean,
+    contentMax: androidx.compose.ui.unit.Dp,
     onSend: () -> Unit,
 ) {
-    val contentMax = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 720.dp else 2000.dp
+    val canSend = enabled && value.isNotBlank()
+    val sendInteraction = remember { MutableInteractionSource() }
+    val sendBg by animateColorAsState(
+        targetValue = if (canSend) AiAccent else AppColors.surfaceVariant,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "aiSendBg",
+    )
+    val sendTint by animateColorAsState(
+        targetValue = if (canSend) AppColors.onAccent else TextSecondary,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "aiSendTint",
+    )
+
     Column(
         Modifier
             .fillMaxWidth()
@@ -617,12 +709,6 @@ private fun AiChatInput(
             .windowInsetsPadding(WindowInsets.navigationBars),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(AiAccent.copy(alpha = 0.15f))
-        )
         Row(
             Modifier
                 .fillMaxWidth()
@@ -653,13 +739,13 @@ private fun AiChatInput(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = TextPrimary,
                     unfocusedTextColor = TextPrimary,
-                    focusedBorderColor = AiAccent,
-                    unfocusedBorderColor = AppColors.text.copy(alpha = 0.12f),
+                    focusedBorderColor = AiAccent.copy(alpha = 0.45f),
+                    unfocusedBorderColor = Color.Transparent,
                     cursorColor = AiAccentLight,
-                    disabledBorderColor = AppColors.text.copy(alpha = 0.06f),
+                    disabledBorderColor = Color.Transparent,
                     disabledTextColor = TextSecondary,
-                    focusedContainerColor = AppColors.text.copy(alpha = 0.05f),
-                    unfocusedContainerColor = AppColors.text.copy(alpha = 0.04f),
+                    focusedContainerColor = AppColors.surfaceVariant,
+                    unfocusedContainerColor = AppColors.surfaceVariant,
                 ),
                 textStyle = MaterialTheme.typography.bodyMedium.copy(
                     color = TextPrimary,
@@ -670,39 +756,31 @@ private fun AiChatInput(
             Box(
                 Modifier
                     .size(48.dp)
+                    .mizukiPressFeedback(sendInteraction, reduceMotion = reduceMotion)
                     .clip(CircleShape)
-                    .background(
-                        if (enabled && value.isNotBlank())
-                            Brush.linearGradient(listOf(AiAccent, AiAccentLight))
-                        else
-                            Brush.linearGradient(
-                                listOf(
-                                    AppColors.text.copy(alpha = 0.07f),
-                                    AppColors.text.copy(alpha = 0.07f),
-                                ),
-                            ),
+                    .background(sendBg)
+                    .hoverable(sendInteraction)
+                    .clickable(
+                        enabled = canSend,
+                        interactionSource = sendInteraction,
+                        indication = null,
+                        onClick = onSend,
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                IconButton(
-                    onClick = { if (enabled && value.isNotBlank()) onSend() },
-                    enabled = enabled && value.isNotBlank(),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    if (!enabled) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = AppColors.text,
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Icon(
-                            Lucide.Send,
-                            contentDescription = "Send",
-                            tint = if (value.isNotBlank()) AppColors.text else TextSecondary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
+                if (!enabled) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = AppColors.text,
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Icon(
+                        Lucide.Send,
+                        contentDescription = "Send",
+                        tint = sendTint,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
         }

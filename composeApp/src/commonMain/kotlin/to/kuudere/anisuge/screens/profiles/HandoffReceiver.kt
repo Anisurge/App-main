@@ -1,20 +1,18 @@
 package com.r3ap3redit.anisurgex.screens.profiles
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,18 +22,24 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.PlaybackHandoff
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.platform.AppLockController
 import com.r3ap3redit.anisurgex.screens.watch.handoffPlaybackTime
 import com.r3ap3redit.anisurgex.theme.AppColors
-import com.r3ap3redit.anisurgex.theme.MizukiUi
+import com.r3ap3redit.anisurgex.ui.MizukiButton
+import com.r3ap3redit.anisurgex.ui.MizukiButtonVariant
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -121,62 +125,87 @@ fun HandoffReceiver(
         }
     }
 
-    AlertDialog(
+    val reduceMotion = rememberMizukiReduceMotion()
+    Dialog(
         onDismissRequest = {
-            // A pending handoff must not be silently dismissed into stale playback; treat as declined.
             respond(pending, "declined")
         },
-        modifier = Modifier.widthIn(max = 520.dp),
-        shape = MizukiUi.CornerContainer,
-        containerColor = MizukiUi.SurfaceGrouped,
-        titleContentColor = MizukiUi.LabelPrimary,
-        textContentColor = MizukiUi.LabelSecondary,
-        title = { Text(strings.handoffTitle, fontWeight = FontWeight.SemiBold) },
-        text = {
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.72f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { respond(pending, "declined") },
+                )
+                .padding(24.dp)
+                .navigationBarsPadding(),
+            contentAlignment = Alignment.Center,
+        ) {
             Column(
-                Modifier.fillMaxWidth()
-                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 18.dp)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .widthIn(max = 420.dp)
+                    .fillMaxWidth()
+                    .mizukiCardEntrance(0, reduceMotion = reduceMotion)
+                    .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
+                    .squircleClip(cornerRadius = 24.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    )
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text(pending.title, color = MizukiUi.LabelPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                    strings.handoffIncoming,
-                    color = MizukiUi.LabelSecondary,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    strings.handoffResumeAt(handoffPlaybackTime(pending.currentTime)),
-                    color = MizukiUi.LabelPrimary,
-                )
-                Text(
-                    strings.handoffExpiresIn("${handoffRemainingSeconds(pending, now)}s"),
-                    color = MizukiUi.LabelSecondary,
-                    fontSize = 12.sp,
-                )
-            }
-        },
-        confirmButton = {
-            androidx.compose.material3.Button(
-                onClick = { respond(pending, "accepted") },
-                enabled = respondingTo == null && !AppLockController.needsUnlock.value,
-            ) {
-                if (respondingTo == pending.id) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+                Text(strings.handoffTitle, color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                Column(
+                    Modifier.fillMaxWidth()
+                        .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 18.dp)
+                        .squircleClip(cornerRadius = 18.dp)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(pending.title, color = AppColors.text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    Text(
+                        strings.handoffIncoming,
+                        color = AppColors.textMuted,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                    )
+                    Text(
+                        strings.handoffResumeAt(handoffPlaybackTime(pending.currentTime)),
+                        color = AppColors.text,
+                    )
+                    Text(
+                        strings.handoffExpiresIn("${handoffRemainingSeconds(pending, now)}s"),
+                        color = AppColors.textMuted,
+                        fontSize = 12.sp,
+                    )
                 }
-                Text(strings.handoffAccept, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    MizukiButton(
+                        label = strings.handoffDecline,
+                        onClick = { respond(pending, "declined") },
+                        variant = MizukiButtonVariant.Secondary,
+                        enabled = respondingTo == null,
+                        modifier = Modifier.weight(1f),
+                        height = 44.dp,
+                    )
+                    MizukiButton(
+                        label = if (respondingTo == pending.id) "…" else strings.handoffAccept,
+                        onClick = { respond(pending, "accepted") },
+                        enabled = respondingTo == null && !AppLockController.needsUnlock.value,
+                        modifier = Modifier.weight(1f),
+                        height = 44.dp,
+                    )
+                }
             }
-        },
-        dismissButton = {
-            androidx.compose.material3.TextButton(
-                onClick = { respond(pending, "declined") },
-                enabled = respondingTo == null,
-            ) {
-                Text(strings.handoffDecline)
-            }
-        },
-    )
+        }
+    }
 }

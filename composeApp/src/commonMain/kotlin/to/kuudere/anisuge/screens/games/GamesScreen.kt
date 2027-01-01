@@ -27,9 +27,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,6 +37,9 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -50,10 +53,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.foundation.hoverable
 import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.Bot
 import com.composables.icons.lucide.ArrowRight
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
@@ -67,7 +71,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -87,9 +90,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -124,6 +128,11 @@ import com.r3ap3redit.anisurgex.screens.settings.BELI_SYMBOL
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.AppToastBand
 import com.r3ap3redit.anisurgex.ui.AppToastKind
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -147,27 +156,16 @@ private fun Modifier.bouncyClick(
     hoverScale: Float = 1.025f,
     onClick: () -> Unit,
 ): Modifier {
+    val reduceMotion = rememberMizukiReduceMotion()
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val scale by animateFloatAsState(
-        targetValue = when {
-            !enabled -> 1.0f
-            isPressed -> pressedScale
-            isHovered -> hoverScale
-            else -> 1.0f
-        },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "bouncyScale",
-    )
     return this
-        .graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        }
+        .mizukiPressFeedback(
+            interactionSource,
+            pressedScale = pressedScale,
+            hoveredScale = hoverScale,
+            reduceMotion = reduceMotion,
+        )
+        .hoverable(interactionSource)
         .clickable(
             interactionSource = interactionSource,
             indication = null,
@@ -178,6 +176,7 @@ private fun Modifier.bouncyClick(
 
 @Composable
 private fun rememberFloatingOffset(amplitude: Float = 5f, durationMillis: Int = 2200): Float {
+    if (rememberMizukiReduceMotion()) return 0f
     val transition = rememberInfiniteTransition(label = "floating")
     val offset by transition.animateFloat(
         initialValue = -amplitude,
@@ -193,6 +192,7 @@ private fun rememberFloatingOffset(amplitude: Float = 5f, durationMillis: Int = 
 
 @Composable
 private fun rememberPulsingScale(minScale: Float = 0.96f, maxScale: Float = 1.04f, durationMillis: Int = 1200): Float {
+    if (rememberMizukiReduceMotion()) return 1f
     val transition = rememberInfiniteTransition(label = "pulse")
     val scale by transition.animateFloat(
         initialValue = minScale,
@@ -218,62 +218,41 @@ private fun ArcadeButton(
     containerColor: Color = AppColors.accent,
     contentColor: Color = AppColors.onAccent,
     height: Dp = 52.dp,
-    shape: Shape = RoundedCornerShape(16.dp),
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val scale by animateFloatAsState(
-        targetValue = when {
-            !enabled -> 1f
-            isPressed -> 0.94f
-            isHovered -> 1.025f
-            else -> 1f
-        },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "arcadeBtnScale",
-    )
+    val fill = if (enabled) containerColor else AppColors.surfaceVariant
+    val labelColor = if (enabled) contentColor else AppColors.textDim
 
-    Surface(
+    Box(
         modifier = modifier
             .height(height)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(shape)
+            .mizukiPressFeedback(interactionSource, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+            .squircleBackground(color = fill, cornerRadius = 16.dp)
+            .squircleClip(cornerRadius = 16.dp)
+            .hoverable(interactionSource)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 enabled = enabled,
                 onClick = onClick,
-            ),
-        color = if (enabled) containerColor else AppColors.surfaceVariant,
-        contentColor = if (enabled) contentColor else AppColors.textDim,
-        shape = shape,
+            )
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                icon?.invoke()
-                Text(
-                    text = text,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            icon?.invoke()
+            Text(
+                text = text,
+                color = labelColor,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -286,64 +265,43 @@ private fun ArcadeOutlinedButton(
     icon: @Composable (() -> Unit)? = null,
     enabled: Boolean = true,
     height: Dp = 48.dp,
-    shape: Shape = RoundedCornerShape(16.dp),
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val scale by animateFloatAsState(
-        targetValue = when {
-            !enabled -> 1f
-            isPressed -> 0.94f
-            isHovered -> 1.025f
-            else -> 1f
-        },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "arcadeOutlinedScale",
-    )
 
-    Surface(
+    Box(
         modifier = modifier
             .height(height)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(shape)
-            .border(1.dp, if (isHovered) AppColors.accent else AppColors.border, shape)
+            .mizukiPressFeedback(interactionSource, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+            .squircleBackground(
+                color = if (isHovered) AppColors.surfaceVariant else AppColors.surface.copy(alpha = 0.85f),
+                cornerRadius = 16.dp,
+            )
+            .squircleClip(cornerRadius = 16.dp)
+            .hoverable(interactionSource)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 enabled = enabled,
                 onClick = onClick,
-            ),
-        color = if (isHovered) AppColors.surfaceVariant else AppColors.surface.copy(alpha = 0.85f),
-        contentColor = AppColors.text,
-        shape = shape,
+            )
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                icon?.invoke()
-                Text(
-                    text = text,
-                    color = AppColors.text,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            icon?.invoke()
+            Text(
+                text = text,
+                color = AppColors.text,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -481,7 +439,7 @@ fun GamesScreen(
             .fillMaxSize()
             .background(AppColors.backgroundGradient),
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
             // ─── Header ─────────────────────────────────────────────────────
             IosGamesHeader(
                 state = state,
@@ -599,10 +557,9 @@ private fun IosGamesHeader(
         // Tactile circular back button
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(44.dp)
                 .clip(CircleShape)
                 .background(AppColors.surfaceVariant.copy(alpha = 0.85f))
-                .border(1.dp, AppColors.border, CircleShape)
                 .bouncyClick(onClick = onBack),
             contentAlignment = Alignment.Center,
         ) {
@@ -642,9 +599,8 @@ private fun IosGamesHeader(
             // Tactile Berry Balance Pill
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(AppColors.surfaceVariant)
-                    .border(1.dp, AppColors.border, RoundedCornerShape(20.dp))
+                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 16.dp)
+                    .squircleClip(cornerRadius = 16.dp)
                     .bouncyClick(onClick = onBuyBerries)
                     .padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -662,14 +618,13 @@ private fun IosGamesHeader(
             // Retro AI Sensei Bot Trigger Button
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(GameColorViolet.copy(alpha = 0.15f))
-                    .border(1.dp, GameColorViolet.copy(alpha = 0.4f), CircleShape)
                     .bouncyClick(onClick = onOpenSensei),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("👾", fontSize = 18.sp)
+                Icon(Lucide.Bot, contentDescription = "Arcade Sensei", tint = GameColorViolet, modifier = Modifier.size(18.dp))
             }
 
             if (selectedGame == null) {
@@ -677,10 +632,9 @@ private fun IosGamesHeader(
                 val scope = rememberCoroutineScope()
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(AppColors.surfaceVariant.copy(alpha = 0.85f))
-                        .border(1.dp, AppColors.border, CircleShape)
                         .bouncyClick {
                             scope.launch {
                                 refreshRotation.animateTo(
@@ -727,25 +681,32 @@ private fun IosGamesLobby(
         }
     }
 
+    val reduceMotion = rememberMizukiReduceMotion()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val tablet = maxWidth >= 600.dp
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = if (tablet) 24.dp else 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         // Sign-in nudge if guest
         if (!state.isSignedIn && !state.loading) {
-            SignedOutBanner()
+            Box(Modifier.mizukiCardEntrance(index = 0, key = "gamesSignedOut", reduceMotion = reduceMotion)) {
+                SignedOutBanner()
+            }
         }
 
         // Bento Hero Spotlight
         if (searchQuery.isBlank() && selectedCategory == null) {
-            BentoHeroSpotlight(
-                canFreeWheel = state.status?.canFreeWheel == true,
-                onWheelClick = { onSelect(GameKind.Wheel) },
-                onHigherLowerClick = { onSelect(GameKind.HigherLower) },
-            )
+            Box(Modifier.mizukiCardEntrance(index = 1, key = "gamesHero", reduceMotion = reduceMotion)) {
+                BentoHeroSpotlight(
+                    canFreeWheel = state.status?.canFreeWheel == true,
+                    onWheelClick = { onSelect(GameKind.Wheel) },
+                    onHigherLowerClick = { onSelect(GameKind.HigherLower) },
+                )
+            }
         }
 
         // Category Filter Pills
@@ -781,17 +742,23 @@ private fun IosGamesLobby(
                 )
             }
 
-            BentoAsymmetricGameGrid(onSelect = onSelect)
+            Box(Modifier.mizukiCardEntrance(index = 3, key = "gamesBento", reduceMotion = reduceMotion)) {
+                BentoAsymmetricGameGrid(onSelect = onSelect)
+            }
         }
 
         // Stats strip
-        IosStatsStrip(state)
+        Box(Modifier.mizukiCardEntrance(index = 4, key = "gamesStats", reduceMotion = reduceMotion)) {
+            IosStatsStrip(state)
+        }
 
         // Active rounds
         ActiveSessionsStrip(state, onSelect = onSelect)
 
         // Retro AI Sensei Banner Card
-        RetroSenseiBanner(onClick = onOpenSensei)
+        Box(Modifier.mizukiCardEntrance(index = 5, key = "gamesSensei", reduceMotion = reduceMotion)) {
+            RetroSenseiBanner(onClick = onOpenSensei)
+        }
 
         // All Games List
         Text(
@@ -801,12 +768,16 @@ private fun IosGamesLobby(
             fontWeight = FontWeight.Bold,
         )
 
-        IosListGameRows(
-            games = filteredGames,
-            onSelect = onSelect,
-        )
+        Box(Modifier.mizukiCardEntrance(index = 6, key = "gamesList", reduceMotion = reduceMotion)) {
+            IosListGameRows(
+                games = filteredGames,
+                onSelect = onSelect,
+                columns = if (tablet) 2 else 1,
+            )
+        }
 
         Spacer(Modifier.height(30.dp))
+    }
     }
 }
 
@@ -814,13 +785,12 @@ private fun IosGamesLobby(
 
 @Composable
 private fun RetroSenseiBanner(onClick: () -> Unit) {
-    Surface(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .squircleBackground(color = AppColors.surface, cornerRadius = 22.dp)
+            .squircleClip(cornerRadius = 22.dp)
             .bouncyClick(pressedScale = 0.97f, onClick = onClick),
-        color = AppColors.surface,
-        shape = RoundedCornerShape(22.dp),
     ) {
         Row(
             modifier = Modifier
@@ -833,7 +803,6 @@ private fun RetroSenseiBanner(onClick: () -> Unit) {
                         )
                     )
                 )
-                .border(1.dp, GameColorViolet.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -842,11 +811,10 @@ private fun RetroSenseiBanner(onClick: () -> Unit) {
                 modifier = Modifier
                     .size(46.dp)
                     .clip(CircleShape)
-                    .background(GameColorViolet.copy(alpha = 0.2f))
-                    .border(1.dp, GameColorViolet.copy(alpha = 0.45f), CircleShape),
+                    .background(GameColorViolet.copy(alpha = 0.2f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("👾", fontSize = 24.sp)
+                Icon(Lucide.Bot, contentDescription = null, tint = GameColorViolet, modifier = Modifier.size(22.dp))
             }
 
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -854,8 +822,8 @@ private fun RetroSenseiBanner(onClick: () -> Unit) {
                     Text("Arcade Sensei AI", color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(GameColorViolet)
+                            .squircleBackground(color = GameColorViolet, cornerRadius = 8.dp)
+                            .squircleClip(cornerRadius = 8.dp)
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text("AI BOT", color = if (AppColors.isDark) AppColors.surfaceVariant else Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
@@ -887,15 +855,15 @@ private fun RetroSenseiBanner(onClick: () -> Unit) {
 
 @Composable
 private fun SignedOutBanner() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = AppColors.surfaceVariant.copy(alpha = 0.85f),
-        shape = RoundedCornerShape(22.dp),
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .squircleBackground(color = AppColors.surfaceVariant.copy(alpha = 0.85f), cornerRadius = 22.dp)
+            .squircleClip(cornerRadius = 22.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, AppColors.accent.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -904,8 +872,7 @@ private fun SignedOutBanner() {
                 modifier = Modifier
                     .size(46.dp)
                     .clip(CircleShape)
-                    .background(AppColors.accent.copy(alpha = 0.15f))
-                    .border(1.dp, AppColors.accent.copy(alpha = 0.4f), CircleShape),
+                    .background(AppColors.accent.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("🕹️", fontSize = 22.sp)
@@ -934,30 +901,36 @@ private fun IosSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
 ) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        placeholder = { Text("Search arcade games...", color = AppColors.textDim, fontSize = 14.sp) },
-        leadingIcon = { Icon(Lucide.Search, "Search", tint = AppColors.textMuted, modifier = Modifier.size(17.dp)) },
-        trailingIcon = if (query.isNotEmpty()) {
-            {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Lucide.X, "Clear", tint = AppColors.textMuted, modifier = Modifier.size(15.dp))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .squircleBackground(color = AppColors.surface, cornerRadius = 16.dp)
+            .squircleClip(cornerRadius = 16.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(Lucide.Search, "Search", tint = AppColors.textMuted, modifier = Modifier.size(17.dp))
+        BasicTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = Modifier.weight(1f),
+            singleLine = true,
+            textStyle = TextStyle(color = AppColors.text, fontSize = 14.sp),
+            cursorBrush = SolidColor(AppColors.accent),
+            decorationBox = { inner ->
+                if (query.isEmpty()) {
+                    Text("Search arcade games...", color = AppColors.textDim, fontSize = 14.sp)
                 }
+                inner()
+            },
+        )
+        if (query.isNotEmpty()) {
+            IconButton(onClick = { onQueryChange("") }) {
+                Icon(Lucide.X, "Clear", tint = AppColors.textMuted, modifier = Modifier.size(15.dp))
             }
-        } else null,
-        singleLine = true,
-        shape = RoundedCornerShape(999.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = AppColors.surface,
-            unfocusedContainerColor = AppColors.surface.copy(alpha = 0.7f),
-            focusedBorderColor = AppColors.accent.copy(alpha = 0.7f),
-            unfocusedBorderColor = AppColors.border,
-            focusedTextColor = AppColors.text,
-            unfocusedTextColor = AppColors.text,
-        ),
-        modifier = Modifier.fillMaxWidth(),
-    )
+        }
+    }
 }
 
 // ── Category Pills ───────────────────────────────────────────────────────────
@@ -1005,17 +978,10 @@ private fun CategoryPillChip(
         animationSpec = tween(180),
         label = "pillFg",
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) AppColors.accent else AppColors.border,
-        animationSpec = tween(180),
-        label = "pillBorder",
-    )
-
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(bg)
-            .border(1.dp, borderColor, RoundedCornerShape(999.dp))
+            .squircleBackground(color = bg, cornerRadius = 14.dp)
+            .squircleClip(cornerRadius = 14.dp)
             .bouncyClick(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
@@ -1039,16 +1005,15 @@ private fun BentoHeroSpotlight(
 ) {
     val floatingOffset = rememberFloatingOffset(amplitude = 6f)
 
-    Surface(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .squircleBackground(color = AppColors.surface, cornerRadius = 28.dp)
+            .squircleClip(cornerRadius = 28.dp)
             .bouncyClick(
                 pressedScale = 0.97f,
                 onClick = if (canFreeWheel) onWheelClick else onHigherLowerClick,
             ),
-        color = AppColors.surface,
-        shape = RoundedCornerShape(28.dp),
     ) {
         Box(
             modifier = Modifier
@@ -1063,7 +1028,6 @@ private fun BentoHeroSpotlight(
                         radius = 800f,
                     ),
                 )
-                .border(1.dp, AppColors.accent.copy(alpha = 0.25f), RoundedCornerShape(28.dp))
                 .padding(22.dp),
         ) {
             Row(
@@ -1114,8 +1078,8 @@ private fun BentoHeroSpotlight(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(AppColors.accent)
+                            .squircleBackground(color = AppColors.accent, cornerRadius = 14.dp)
+                            .squircleClip(cornerRadius = 14.dp)
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                     ) {
                         Text(
@@ -1140,8 +1104,7 @@ private fun BentoHeroSpotlight(
                         .size(92.dp)
                         .offset(y = floatingOffset.dp)
                         .clip(CircleShape)
-                        .background(AppColors.accent.copy(alpha = 0.15f))
-                        .border(2.dp, AppColors.accent.copy(alpha = 0.45f), CircleShape),
+                        .background(AppColors.accent.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -1165,14 +1128,13 @@ private fun BentoAsymmetricGameGrid(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Tall Left Card (Higher / Lower - Accent Glass Bento Card)
-        Surface(
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .height(230.dp)
-                .clip(RoundedCornerShape(26.dp))
+                .squircleBackground(color = AppColors.surface, cornerRadius = 26.dp)
+                .squircleClip(cornerRadius = 26.dp)
                 .bouncyClick(pressedScale = 0.95f) { onSelect(GameKind.HigherLower) },
-            color = AppColors.surface,
-            shape = RoundedCornerShape(26.dp),
         ) {
             Box(
                 modifier = Modifier
@@ -1185,7 +1147,6 @@ private fun BentoAsymmetricGameGrid(
                             ),
                         ),
                     )
-                    .border(1.dp, AppColors.accent.copy(alpha = 0.35f), RoundedCornerShape(26.dp))
                     .padding(16.dp),
             ) {
                 Column(
@@ -1241,14 +1202,13 @@ private fun BentoAsymmetricGameGrid(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Top Right Card (Anime Guess - Cyan Glass Bento Card)
-            Surface(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(109.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                    .squircleBackground(color = AppColors.surface, cornerRadius = 22.dp)
+                    .squircleClip(cornerRadius = 22.dp)
                     .bouncyClick(pressedScale = 0.95f) { onSelect(GameKind.Guess) },
-                color = AppColors.surface,
-                shape = RoundedCornerShape(22.dp),
             ) {
                 Box(
                     modifier = Modifier
@@ -1261,7 +1221,6 @@ private fun BentoAsymmetricGameGrid(
                                 ),
                             ),
                         )
-                        .border(1.dp, GameColorCyan.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
                         .padding(14.dp),
                 ) {
                     Column(
@@ -1285,14 +1244,13 @@ private fun BentoAsymmetricGameGrid(
             }
 
             // Bottom Right Card (Mines Sweeper - Violet Glass Bento Card)
-            Surface(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(109.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                    .squircleBackground(color = AppColors.surface, cornerRadius = 22.dp)
+                    .squircleClip(cornerRadius = 22.dp)
                     .bouncyClick(pressedScale = 0.95f) { onSelect(GameKind.Mines) },
-                color = AppColors.surface,
-                shape = RoundedCornerShape(22.dp),
             ) {
                 Box(
                     modifier = Modifier
@@ -1305,7 +1263,6 @@ private fun BentoAsymmetricGameGrid(
                                 ),
                             ),
                         )
-                        .border(1.dp, GameColorViolet.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
                         .padding(14.dp),
                 ) {
                     Column(
@@ -1348,15 +1305,15 @@ private fun IosStatsStrip(state: GamesUiState) {
 
 @Composable
 private fun IosStatWidget(label: String, value: String, emoji: String, accentColor: Color, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier.height(76.dp),
-        color = AppColors.surface.copy(alpha = 0.85f),
-        shape = RoundedCornerShape(18.dp),
+    Box(
+        modifier = modifier
+            .height(76.dp)
+            .squircleBackground(color = AppColors.surface.copy(alpha = 0.85f), cornerRadius = 18.dp)
+            .squircleClip(cornerRadius = 18.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .border(1.dp, AppColors.border, RoundedCornerShape(18.dp))
                 .padding(12.dp),
         ) {
             Row(
@@ -1384,10 +1341,11 @@ private fun ActiveSessionsStrip(state: GamesUiState, onSelect: (GameKind) -> Uni
 
     val pulseAlpha = rememberPulsingScale(minScale = 0.7f, maxScale = 1.0f, durationMillis = 900)
 
-    Surface(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .squircleBackground(color = AppColors.surface.copy(alpha = 0.9f), cornerRadius = 20.dp)
+            .squircleClip(cornerRadius = 20.dp)
             .bouncyClick {
                 val firstType = active.firstOrNull()?.gameType
                 when (firstType) {
@@ -1399,12 +1357,9 @@ private fun ActiveSessionsStrip(state: GamesUiState, onSelect: (GameKind) -> Uni
                     else -> {}
                 }
             },
-        color = AppColors.surface.copy(alpha = 0.9f),
-        shape = RoundedCornerShape(20.dp),
     ) {
         Row(
             modifier = Modifier
-                .border(1.5.dp, AppColors.accent.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1425,8 +1380,8 @@ private fun ActiveSessionsStrip(state: GamesUiState, onSelect: (GameKind) -> Uni
             Box(
                 modifier = Modifier
                     .graphicsLayer { alpha = pulseAlpha }
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(AppColors.accent)
+                    .squircleBackground(color = AppColors.accent, cornerRadius = 12.dp)
+                    .squircleClip(cornerRadius = 12.dp)
                     .padding(horizontal = 14.dp, vertical = 7.dp),
             ) {
                 Text("Resume", color = AppColors.onAccent, fontWeight = FontWeight.Black, fontSize = 12.sp)
@@ -1441,21 +1396,22 @@ private fun ActiveSessionsStrip(state: GamesUiState, onSelect: (GameKind) -> Uni
 private fun IosListGameRows(
     games: List<GameKind>,
     onSelect: (GameKind) -> Unit,
+    columns: Int = 1,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        games.forEach { game ->
-            Surface(
+        games.chunked(columns.coerceAtLeast(1)).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                row.forEach { game ->
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
+                    .weight(1f)
+                    .squircleBackground(color = AppColors.surface.copy(alpha = 0.85f), cornerRadius = 20.dp)
+                    .squircleClip(cornerRadius = 20.dp)
                     .bouncyClick(pressedScale = 0.96f) { onSelect(game) },
-                color = AppColors.surface.copy(alpha = 0.85f),
-                shape = RoundedCornerShape(20.dp),
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, AppColors.border, RoundedCornerShape(20.dp))
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -1464,8 +1420,7 @@ private fun IosListGameRows(
                         modifier = Modifier
                             .size(46.dp)
                             .clip(CircleShape)
-                            .background(game.accent.copy(alpha = 0.18f))
-                            .border(1.dp, game.accent.copy(alpha = 0.4f), CircleShape),
+                            .background(game.accent.copy(alpha = 0.18f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(game.iconEmoji, fontSize = 22.sp)
@@ -1484,14 +1439,18 @@ private fun IosListGameRows(
 
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(AppColors.surfaceVariant)
-                            .border(1.dp, AppColors.border, RoundedCornerShape(999.dp))
+                            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 12.dp)
+                            .squircleClip(cornerRadius = 12.dp)
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text("Play", color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
+                }
+            }
+                }
+                if (row.size < columns.coerceAtLeast(1)) {
+                    Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -1510,6 +1469,7 @@ private fun IosGameDetailWrapper(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1518,9 +1478,9 @@ private fun IosGameDetailWrapper(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(AppColors.surface.copy(alpha = 0.6f))
-                .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
+                .heightIn(min = 44.dp)
+                .squircleBackground(color = AppColors.surface.copy(alpha = 0.6f), cornerRadius = 16.dp)
+                .squircleClip(cornerRadius = 16.dp)
                 .bouncyClick(pressedScale = 0.98f, onClick = onExitGame)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1555,15 +1515,15 @@ private fun IosInfoChip(
     accentColor: Color = AppColors.text,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier.height(60.dp),
-        color = AppColors.surface.copy(alpha = 0.85f),
-        shape = RoundedCornerShape(16.dp),
+    Box(
+        modifier = modifier
+            .height(60.dp)
+            .squircleBackground(color = AppColors.surface.copy(alpha = 0.85f), cornerRadius = 16.dp)
+            .squircleClip(cornerRadius = 16.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -1587,12 +1547,11 @@ private fun ResultPanel(title: String, body: String, positive: Boolean) {
         visible = true,
         enter = fadeIn(tween(200)) + scaleIn(tween(250, easing = FastOutSlowInEasing), initialScale = 0.85f),
     ) {
-        Surface(
-            color = color.copy(alpha = 0.14f),
-            shape = RoundedCornerShape(20.dp),
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(20.dp)),
+                .squircleBackground(color = color.copy(alpha = 0.14f), cornerRadius = 20.dp)
+                .squircleClip(cornerRadius = 20.dp),
         ) {
             Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(title, color = color, fontSize = 22.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
@@ -1682,7 +1641,7 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(32.dp))
+                .squircleClip(cornerRadius = 32.dp)
                 .background(
                     Brush.radialGradient(
                         colors = listOf(
@@ -1692,7 +1651,6 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
                         ),
                     ),
                 )
-                .border(1.dp, AppColors.accent.copy(alpha = 0.2f), RoundedCornerShape(32.dp))
                 .padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -1842,15 +1800,14 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
         }
 
         // Prize Breakdown Card
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = AppColors.surface,
-            shape = RoundedCornerShape(24.dp),
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
+                .squircleClip(cornerRadius = 24.dp),
         ) {
             Column(
-                modifier = Modifier
-                    .border(1.dp, AppColors.border, RoundedCornerShape(24.dp))
-                    .padding(18.dp),
+                modifier = Modifier.padding(18.dp),
             ) {
                 Row(
                     modifier = Modifier
@@ -1934,15 +1891,14 @@ private fun CoinFlipGame(viewModel: GamesViewModel, state: GamesUiState) {
 
         // Potential Win Surface
         val payoutMultiplier = state.status?.config?.coinFlip?.payoutMultiplier ?: 1.72
-        Surface(
-            color = AppColors.surface,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth(),
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .squircleBackground(color = AppColors.surface, cornerRadius = 16.dp)
+                .squircleClip(cornerRadius = 16.dp),
         ) {
             Row(
-                Modifier
-                    .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
-                    .padding(14.dp),
+                Modifier.padding(14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -2186,8 +2142,6 @@ private fun MinesGame(viewModel: GamesViewModel, state: GamesUiState) {
 
             MinesBoard(game = game, busy = busy, onReveal = viewModel::revealMinesTile)
 
-            val pulseBorder = rememberPulsingScale(0.85f, 1.0f, 800)
-
             val label = if (profit > 0) {
                 "Cash Out +$BELI_SYMBOL$profit  ($BELI_SYMBOL$cashoutTotal total)"
             } else {
@@ -2200,13 +2154,7 @@ private fun MinesGame(viewModel: GamesViewModel, state: GamesUiState) {
                 enabled = !busy && game.revealedTiles.isNotEmpty(),
                 containerColor = GameColorGold,
                 contentColor = Color.Black,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(
-                        width = if (profit > 0) 2.dp else 0.dp,
-                        color = if (profit > 0) GameColorGold.copy(alpha = pulseBorder) else Color.Transparent,
-                        shape = RoundedCornerShape(16.dp),
-                    ),
+                modifier = Modifier.fillMaxWidth(),
                 height = 54.dp,
             )
         }
@@ -2237,15 +2185,15 @@ private fun MinesBoard(game: MinesGameState, busy: Boolean, onReveal: (Int) -> U
                                 scaleX = tileScale
                                 scaleY = tileScale
                             }
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                when {
+                            .squircleBackground(
+                                color = when {
                                     mine -> GameColorCoral
                                     revealed -> GameColorEmerald
                                     else -> AppColors.surfaceVariant
                                 },
+                                cornerRadius = 16.dp,
                             )
-                            .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
+                            .squircleClip(cornerRadius = 16.dp)
                             .bouncyClick(
                                 enabled = !busy && game.state == "playing" && !revealed,
                                 pressedScale = 0.90f,
@@ -2352,9 +2300,8 @@ private fun CrashRocketCanvas(multiplier: Double, progress: Float) {
         Modifier
             .fillMaxWidth()
             .height(230.dp)
-            .clip(RoundedCornerShape(26.dp))
-            .background(AppColors.surface)
-            .border(1.dp, GameColorOrange.copy(alpha = 0.35f), RoundedCornerShape(26.dp)),
+            .squircleBackground(color = AppColors.surface, cornerRadius = 26.dp)
+            .squircleClip(cornerRadius = 26.dp),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
@@ -2530,12 +2477,13 @@ private fun AnimeScoreCard(anime: BffAnimeGameItem, score: Int, isRevealed: Bool
         label = "scoreRoll",
     )
 
-    Surface(
-        modifier = modifier.height(260.dp),
-        color = AppColors.surface.copy(alpha = 0.85f),
-        shape = RoundedCornerShape(22.dp),
+    Box(
+        modifier = modifier
+            .height(260.dp)
+            .squircleBackground(color = AppColors.surface.copy(alpha = 0.85f), cornerRadius = 22.dp)
+            .squircleClip(cornerRadius = 22.dp),
     ) {
-        Column(modifier = Modifier.border(1.dp, AppColors.border, RoundedCornerShape(22.dp))) {
+        Column {
             AsyncImage(
                 model = anime.imageUrl,
                 contentDescription = anime.title,
@@ -2603,9 +2551,8 @@ private fun AnimeGuessGame(viewModel: GamesViewModel, state: GamesUiState) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(260.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(AppColors.surface)
-                        .border(1.dp, AppColors.border, RoundedCornerShape(22.dp)),
+                        .squircleBackground(color = AppColors.surface, cornerRadius = 22.dp)
+                        .squircleClip(cornerRadius = 22.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     AsyncImage(
@@ -2667,10 +2614,11 @@ private fun AnimeGuessGame(viewModel: GamesViewModel, state: GamesUiState) {
             GuessPoster(imageUrl = game.imageUrl, mode = game.mode)
 
             if (game.hints.isNotEmpty()) {
-                Surface(
-                    color = AppColors.surfaceVariant.copy(alpha = 0.85f),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .squircleBackground(color = AppColors.surfaceVariant.copy(alpha = 0.85f), cornerRadius = 14.dp)
+                        .squircleClip(cornerRadius = 14.dp),
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         game.hints.forEach { Text("💡  $it", color = AppColors.text, fontSize = 13.sp) }
@@ -2683,9 +2631,11 @@ private fun AnimeGuessGame(viewModel: GamesViewModel, state: GamesUiState) {
                     value = typedAnswer,
                     onValueChange = { typedAnswer = it },
                     placeholder = { Text("Anime title...", color = AppColors.textDim) },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .squircleClip(cornerRadius = 16.dp),
                     singleLine = true,
-                    shape = RoundedCornerShape(999.dp),
+                    shape = RectangleShape,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = AppColors.surface,
                         unfocusedContainerColor = AppColors.surface.copy(alpha = 0.7f),
@@ -2720,20 +2670,17 @@ private fun AnimeGuessGame(viewModel: GamesViewModel, state: GamesUiState) {
             Text("Or choose one below:", color = AppColors.textMuted, fontSize = 12.sp)
 
             game.choices.forEachIndexed { index, choice ->
-                Surface(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .squircleBackground(color = AppColors.surface, cornerRadius = 16.dp)
+                        .squircleClip(cornerRadius = 16.dp)
                         .bouncyClick(enabled = !busy && guessSecondsLeft > 0) {
                             viewModel.answerAnimeGuess(animeId = choice.animeId)
                         },
-                    color = AppColors.surface,
-                    shape = RoundedCornerShape(16.dp),
                 ) {
                     Row(
-                        modifier = Modifier
-                            .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
-                            .padding(14.dp),
+                        modifier = Modifier.padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -2778,8 +2725,8 @@ private fun GuessPoster(imageUrl: String, mode: String) {
         modifier = Modifier
             .fillMaxWidth()
             .height(340.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(AppColors.surface),
+            .squircleBackground(color = AppColors.surface, cornerRadius = 22.dp)
+            .squircleClip(cornerRadius = 22.dp),
         contentAlignment = Alignment.Center,
     ) {
         AsyncImage(
@@ -2855,10 +2802,11 @@ private fun TriviaGame(viewModel: GamesViewModel, state: GamesUiState) {
                 height = 54.dp,
             )
         } else {
-            Surface(
-                color = AppColors.surface.copy(alpha = 0.85f),
-                shape = RoundedCornerShape(22.dp),
-                modifier = Modifier.fillMaxWidth(),
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .squircleBackground(color = AppColors.surface.copy(alpha = 0.85f), cornerRadius = 22.dp)
+                    .squircleClip(cornerRadius = 22.dp),
             ) {
                 Text(
                     game.question,
@@ -2880,24 +2828,16 @@ private fun TriviaGame(viewModel: GamesViewModel, state: GamesUiState) {
                     },
                     label = "choiceBg",
                 )
-                val choiceBorderColor = when {
-                    correct -> GameColorEmerald
-                    selected && result != null -> GameColorCoral
-                    else -> AppColors.border
-                }
 
-                Surface(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .squircleBackground(color = choiceColor, cornerRadius = 16.dp)
+                        .squircleClip(cornerRadius = 16.dp)
                         .bouncyClick(enabled = !busy && result == null) { viewModel.answerTrivia(index) },
-                    color = choiceColor,
-                    shape = RoundedCornerShape(16.dp),
                 ) {
                     Row(
-                        modifier = Modifier
-                            .border(1.dp, choiceBorderColor, RoundedCornerShape(16.dp))
-                            .padding(16.dp),
+                        modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -2956,18 +2896,17 @@ private fun RetroAiSenseiModal(
     }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(520.dp)
-                .clip(RoundedCornerShape(28.dp)),
-            color = AppColors.surface,
-            shape = RoundedCornerShape(28.dp),
+                .imePadding()
+                .squircleBackground(color = AppColors.surface, cornerRadius = 28.dp)
+                .squircleClip(cornerRadius = 28.dp),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .border(1.5.dp, GameColorViolet.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
                     .padding(18.dp),
             ) {
                 // Header
@@ -2977,13 +2916,18 @@ private fun RetroAiSenseiModal(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("👾", fontSize = 24.sp)
+                        Icon(Lucide.Bot, contentDescription = null, tint = GameColorViolet, modifier = Modifier.size(22.dp))
                         Column {
                             Text("Arcade Sensei AI", color = AppColors.text, fontWeight = FontWeight.Black, fontSize = 16.sp)
                             Text("Your retro gaming assistant", color = AppColors.textMuted, fontSize = 11.sp)
                         }
                     }
-                    IconButton(onClick = onDismiss) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(Lucide.X, "Close", tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -3027,9 +2971,9 @@ private fun RetroAiSenseiModal(
                             ).forEach { chip ->
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(AppColors.surfaceVariant)
-                                        .border(1.dp, AppColors.border, RoundedCornerShape(999.dp))
+                                        .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+                                        .squircleClip(cornerRadius = 14.dp)
+                                        .heightIn(min = 44.dp)
                                         .bouncyClick {
                                             viewModel.sendRetroAiMessage(chip)
                                         }
@@ -3057,15 +3001,11 @@ private fun RetroAiSenseiModal(
                                 Box(
                                     modifier = Modifier
                                         .widthIn(max = 280.dp)
-                                        .clip(
-                                            RoundedCornerShape(
-                                                topStart = 16.dp,
-                                                topEnd = 16.dp,
-                                                bottomStart = if (isUser) 16.dp else 4.dp,
-                                                bottomEnd = if (isUser) 4.dp else 16.dp,
-                                            )
+                                        .squircleBackground(
+                                            color = if (isUser) AppColors.accent else AppColors.surfaceVariant,
+                                            cornerRadius = 16.dp,
                                         )
-                                        .background(if (isUser) AppColors.accent else AppColors.surfaceVariant)
+                                        .squircleClip(cornerRadius = 16.dp)
                                         .padding(horizontal = 14.dp, vertical = 10.dp),
                                 ) {
                                     Text(
@@ -3106,9 +3046,11 @@ private fun RetroAiSenseiModal(
                         value = promptInput,
                         onValueChange = { promptInput = it },
                         placeholder = { Text("Ask Sensei...", color = AppColors.textDim, fontSize = 13.sp) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .squircleClip(cornerRadius = 16.dp),
                         singleLine = true,
-                        shape = RoundedCornerShape(999.dp),
+                        shape = RectangleShape,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = AppColors.surfaceVariant,
                             unfocusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.7f),
@@ -3158,9 +3100,8 @@ private fun BetStepper(bet: Int, maxBet: Int, onChange: (Int) -> Unit) {
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(AppColors.surface)
-                    .border(1.dp, AppColors.accent.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                    .squircleBackground(color = AppColors.surface, cornerRadius = 16.dp)
+                    .squircleClip(cornerRadius = 16.dp)
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -3180,9 +3121,8 @@ private fun BetStepper(bet: Int, maxBet: Int, onChange: (Int) -> Unit) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(AppColors.surface)
-                        .border(1.dp, AppColors.border, RoundedCornerShape(999.dp))
+                        .squircleBackground(color = AppColors.surface, cornerRadius = 14.dp)
+                        .squircleClip(cornerRadius = 14.dp)
                         .bouncyClick(enabled = maxBet >= value) {
                             onChange(value.coerceAtMost(maxBet).coerceAtLeast(1))
                         }
@@ -3203,7 +3143,6 @@ private fun StepButton(text: String, enabled: Boolean, onClick: () -> Unit) {
             .size(44.dp)
             .clip(CircleShape)
             .background(AppColors.surfaceVariant)
-            .border(1.dp, AppColors.border, CircleShape)
             .bouncyClick(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -3224,22 +3163,15 @@ private fun ChoiceButton(text: String, selected: Boolean, modifier: Modifier = M
         label = "choiceBtnFg",
     )
 
-    Surface(
+    Box(
         modifier = modifier
             .height(52.dp)
-            .clip(RoundedCornerShape(999.dp))
+            .squircleBackground(color = bg, cornerRadius = 16.dp)
+            .squircleClip(cornerRadius = 16.dp)
             .bouncyClick(onClick = onClick),
-        color = bg,
-        shape = RoundedCornerShape(999.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .border(1.dp, if (selected) AppColors.accent else AppColors.border, RoundedCornerShape(999.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(text, color = fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        }
+        Text(text, color = fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }
 
@@ -3250,9 +3182,8 @@ private fun RiskInfoRow(left: String, center: String, right: String) {
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(AppColors.surface.copy(alpha = 0.7f))
-                    .border(1.dp, AppColors.border, RoundedCornerShape(14.dp))
+                    .squircleBackground(color = AppColors.surface.copy(alpha = 0.7f), cornerRadius = 14.dp)
+                    .squircleClip(cornerRadius = 14.dp)
                     .padding(horizontal = 8.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {

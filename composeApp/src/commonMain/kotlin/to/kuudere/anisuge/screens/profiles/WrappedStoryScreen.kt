@@ -15,26 +15,19 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Pause
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -81,7 +74,22 @@ import com.r3ap3redit.anisurgex.platform.WrappedThemeAudio
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 import com.r3ap3redit.anisurgex.platform.RecapCardExportResult
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
 import com.r3ap3redit.anisurgex.ui.SafeRequestFocusEffect
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.ArrowRight
+import com.composables.icons.lucide.Download
+import com.composables.icons.lucide.Info
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pause
+import com.composables.icons.lucide.Play
+import com.composables.icons.lucide.RotateCcw
+import com.composables.icons.lucide.X
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
@@ -90,7 +98,6 @@ private val StoryInk = Color.White
 private val StoryMuted = Color(0xFFA0A0B2)
 private val StoryBackground = Color(0xFF07070A)
 private val StorySurface = Color(0xFF131219)
-private val StoryBorder = Color(0xFF242330)
 
 @Composable
 internal fun WrappedStoryDialog(
@@ -109,6 +116,7 @@ internal fun WrappedStoryDialog(
     var showTerms by remember { mutableStateOf(false) }
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+    val mizukiReduceMotion = rememberMizukiReduceMotion()
     PlatformBackHandler(enabled = true, onBack = { if (showTerms) showTerms = false else onDismiss() })
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         WrappedStoryContent(
@@ -121,29 +129,61 @@ internal fun WrappedStoryDialog(
             onSaveCard = onSaveCard,
             isAuthorized = isAuthorized,
             playbackActive = lifecycle.isAtLeast(Lifecycle.State.RESUMED) && !showTerms,
-            reduceMotion = motionScale == 0f,
+            reduceMotion = motionScale == 0f || mizukiReduceMotion,
             onAbout = if (terms.isBlank()) null else ({ if (isAuthorized()) showTerms = true }),
         )
         if (showTerms && isAuthorized()) {
-            AlertDialog(
+            Dialog(
                 onDismissRequest = { showTerms = false },
-                shape = RoundedCornerShape(24.dp),
-                containerColor = AppColors.surface,
-                titleContentColor = AppColors.text,
-                textContentColor = AppColors.textMuted,
-                tonalElevation = 0.dp,
-                title = { Text(strings.insightsTermsTitle, fontWeight = FontWeight.Bold) },
-                text = {
-                    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        reportingPeriod?.let { Text(it) }
-                        Text(terms)
-                        Text(strings.insightsDescription)
-                        Text(strings.utcReporting)
-                        Text(strings.recapPrivacy)
+                properties = DialogProperties(usePlatformDefaultWidth = false),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { showTerms = false },
+                        )
+                        .safeDrawingPadding()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 420.dp)
+                            .fillMaxWidth()
+                            .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
+                            .squircleClip(cornerRadius = 24.dp)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {},
+                            )
+                            .padding(22.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(strings.insightsTermsTitle, color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        Column(
+                            Modifier.verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            reportingPeriod?.let { Text(it, color = AppColors.textMuted, fontSize = 13.sp) }
+                            Text(terms, color = AppColors.textMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                            Text(strings.insightsDescription, color = AppColors.textMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                            Text(strings.utcReporting, color = AppColors.textMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                            Text(strings.recapPrivacy, color = AppColors.textMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                        }
+                        com.r3ap3redit.anisurgex.ui.MizukiButton(
+                            label = strings.close,
+                            onClick = { showTerms = false },
+                            modifier = Modifier.fillMaxWidth(),
+                            height = 44.dp,
+                        )
                     }
-                },
-                confirmButton = { TextButton(onClick = { showTerms = false }) { Text(strings.close) } },
-            )
+                }
+            }
         }
     }
 }
@@ -267,15 +307,15 @@ internal fun WrappedStoryContent(
                     )
                 }
                 Spacer(Modifier.width(10.dp))
-                if (onAbout != null) StoryIconButton(strings.insightsTermsTitle, Icons.Outlined.Info, onAbout, enabled = !saving, tag = "story-about")
+                if (onAbout != null) StoryIconButton(strings.insightsTermsTitle, Lucide.Info, onAbout, enabled = !saving, tag = "story-about", reduceMotion = reduceMotion)
                 if (slide.durationMillis != null && hasWrappedPlayback(data) && !reduceMotion) {
                     StoryIconButton(
                         if (manual) strings.wrappedResume else strings.wrappedPause,
-                        if (manual) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
-                        { togglePause() }, enabled = !saving, tag = "story-pause",
+                        if (manual) Lucide.Play else Lucide.Pause,
+                        { togglePause() }, enabled = !saving, tag = "story-pause", reduceMotion = reduceMotion,
                     )
                 }
-                StoryIconButton(strings.close, Icons.Outlined.Close, { close() }, tag = "story-close")
+                StoryIconButton(strings.close, Lucide.X, { close() }, tag = "story-close", reduceMotion = reduceMotion)
             }
 
             // Progress Indicators
@@ -357,13 +397,13 @@ internal fun WrappedStoryContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                StoryIconButton(strings.wrappedPrevious, Icons.AutoMirrored.Outlined.ArrowBack, { move(-1) }, enabled = index > 0 && !saving, tag = "story-previous")
+                StoryIconButton(strings.wrappedPrevious, Lucide.ArrowLeft, { move(-1) }, enabled = index > 0 && !saving, tag = "story-previous", reduceMotion = reduceMotion)
                 Text(
                     if (slide == WrappedSlide.Outro) strings.wrappedMeasured else strings.wrappedTapHint,
                     Modifier.weight(1f).padding(horizontal = 8.dp),
                     color = StoryMuted, fontSize = 11.sp, textAlign = TextAlign.Center,
                 )
-                StoryIconButton(strings.wrappedNext, Icons.AutoMirrored.Outlined.ArrowForward, { move(1) }, enabled = canAdvance && !saving, tag = "story-next")
+                StoryIconButton(strings.wrappedNext, Lucide.ArrowRight, { move(1) }, enabled = canAdvance && !saving, tag = "story-next", reduceMotion = reduceMotion)
             }
         }
     }
@@ -388,7 +428,7 @@ internal fun WrappedAvailabilityDialog(
                 Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Image(painterResource(Res.drawable.logo_txt), contentDescription = "Mizuki", contentScale = ContentScale.Fit, modifier = Modifier.height(20.dp))
                     Spacer(Modifier.weight(1f))
-                    StoryIconButton(strings.close, Icons.Outlined.Close, onDismiss)
+                    StoryIconButton(strings.close, Lucide.X, onDismiss)
                 }
                 Column(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 32.dp)
@@ -420,12 +460,12 @@ internal fun WrappedAvailabilityDialog(
                             Text(it, Modifier.widthIn(max = 600.dp).testTag("wrapped-upload-status"), color = StoryMuted, fontSize = 13.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
                         }
                         Spacer(Modifier.height(26.dp))
-                        Button(
+                        com.r3ap3redit.anisurgex.ui.MizukiButton(
+                            label = strings.retry,
                             onClick = onRetry,
-                            modifier = Modifier.heightIn(min = 44.dp).testTag("wrapped-retry"),
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = AppColors.onAccent),
-                        ) { Text(strings.retry, fontWeight = FontWeight.SemiBold) }
+                            modifier = Modifier.testTag("wrapped-retry"),
+                            height = 44.dp,
+                        )
                     }
                 }
                 Text(strings.wrappedMeasured, Modifier.fillMaxWidth().padding(24.dp), color = StoryMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
@@ -816,13 +856,13 @@ private fun StorySlideBody(
                 Spacer(Modifier.height(20.dp))
 
                 if (topGenre != null) {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = StorySurface,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, StoryBorder),
-                        modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
+                    Column(
+                        Modifier.fillMaxWidth().widthIn(max = 420.dp)
+                            .mizukiCardEntrance(0, reduceMotion = reduceMotion)
+                            .squircleBackground(color = StorySurface, cornerRadius = 20.dp)
+                            .squircleClip(cornerRadius = 20.dp)
+                            .padding(20.dp),
                     ) {
-                        Column(Modifier.padding(20.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("01", color = accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.width(10.dp))
@@ -865,7 +905,6 @@ private fun StorySlideBody(
                                     }
                                 }
                             }
-                        }
                     }
                 }
                 Spacer(Modifier.height(18.dp))
@@ -883,16 +922,14 @@ private fun StorySlideBody(
                 Spacer(Modifier.height(20.dp))
 
                 if (topAnime != null) {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = StorySurface,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, StoryBorder),
-                        modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
+                    Column(
+                        Modifier.fillMaxWidth().widthIn(max = 420.dp)
+                            .mizukiCardEntrance(0, reduceMotion = reduceMotion)
+                            .squircleBackground(color = StorySurface, cornerRadius = 20.dp)
+                            .squircleClip(cornerRadius = 20.dp)
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Column(
-                            Modifier.padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
                             Text("01", color = accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
                             Text(
@@ -918,23 +955,20 @@ private fun StorySlideBody(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                 )
                             }
-                        }
                     }
 
                     if (titles.size > 1) {
                         Spacer(Modifier.height(14.dp))
                         titles.drop(1).forEachIndexed { i, title ->
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = StorySurface.copy(alpha = 0.6f),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, StoryBorder.copy(alpha = 0.6f)),
-                                modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp).padding(vertical = 3.dp),
+                            Row(
+                                Modifier.fillMaxWidth().widthIn(max = 420.dp).padding(vertical = 3.dp)
+                                    .mizukiCardEntrance(i + 1, reduceMotion = reduceMotion)
+                                    .squircleBackground(color = StorySurface.copy(alpha = 0.6f), cornerRadius = 14.dp)
+                                    .squircleClip(cornerRadius = 14.dp)
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Row(
-                                    Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
                                     Text("0${i + 2}", color = StoryMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                     Text(
                                         title.title,
@@ -946,7 +980,6 @@ private fun StorySlideBody(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(viewingDuration(title.watchSeconds), color = StoryMuted, fontSize = 12.sp)
-                                }
                             }
                         }
                     }
@@ -1043,6 +1076,7 @@ private fun StoryOutro(
     onReplay: () -> Unit,
 ) {
     val strings = LocalAppStrings.current.viewing
+    val reduceMotion = rememberMizukiReduceMotion()
 
     val scope = rememberCoroutineScope()
     var selectedTheme by remember { mutableStateOf(RecapCardTheme.Sunset) }
@@ -1080,28 +1114,35 @@ private fun StoryOutro(
             ) {
                 RecapCardTheme.entries.forEach { theme ->
                     val selected = theme == selectedTheme
-                    Surface(
-                        onClick = { selectedTheme = theme },
-                        shape = CircleShape,
-                        color = if (selected) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.04f),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            if (selected) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.08f),
-                        ),
+                    val interaction = remember { MutableInteractionSource() }
+                    val hovered by interaction.collectIsHoveredAsState()
+                    val chipBg by animateColorAsState(
+                        targetValue = when {
+                            selected -> Color.White.copy(alpha = 0.12f)
+                            hovered -> Color.White.copy(alpha = 0.08f)
+                            else -> Color.White.copy(alpha = 0.04f)
+                        },
+                        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                        label = "recapThemeBg",
+                    )
+                    Row(
+                        Modifier
+                            .mizukiPressFeedback(interaction, pressedScale = 0.96f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
+                            .squircleBackground(color = chipBg, cornerRadius = 12.dp)
+                            .squircleClip(cornerRadius = 12.dp)
+                            .hoverable(interaction)
+                            .clickable(interactionSource = interaction, indication = null) { selectedTheme = theme }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Row(
-                            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Box(Modifier.size(7.dp).clip(CircleShape).background(theme.primaryAura))
-                            Text(
-                                theme.displayName,
-                                color = if (selected) Color.White else StoryMuted,
-                                fontSize = 11.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            )
-                        }
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(theme.primaryAura))
+                        Text(
+                            theme.displayName,
+                            color = if (selected) Color.White else StoryMuted,
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        )
                     }
                 }
             }
@@ -1110,8 +1151,8 @@ private fun StoryOutro(
             // Card Preview
             Box(
                 Modifier.width(previewWidth).aspectRatio(2f / 3f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp)),
+                    .mizukiCardEntrance(0)
+                    .squircleClip(cornerRadius = 16.dp),
             ) {
                 Image(
                     bitmap = previewCard,
@@ -1146,37 +1187,50 @@ private fun StoryOutro(
                 horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Button(
-                    onClick = {
-                        if (saving || !latestGuard()) return@Button
-                        onSaving(true)
-                        message = null
-                        error = false
-                        scope.launch {
-                            try {
-                                when (latestSave(card)) {
-                                    RecapCardExportResult.Saved -> if (latestGuard()) message = strings.wrappedSaveSucceeded
-                                    RecapCardExportResult.Cancelled -> Unit
-                                    RecapCardExportResult.Unauthorized -> { error = true; message = strings.wrappedAccessExpired }
+                val saveInteraction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .testTag("story-save")
+                        .mizukiPressFeedback(saveInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                        .squircleBackground(color = if (!saving) AppColors.accent else AppColors.surfaceVariant, cornerRadius = 22.dp)
+                        .squircleClip(cornerRadius = 22.dp)
+                        .hoverable(saveInteraction)
+                        .clickable(
+                            enabled = !saving,
+                            interactionSource = saveInteraction,
+                            indication = null,
+                            onClick = {
+                                if (saving || !latestGuard()) return@clickable
+                                onSaving(true)
+                                message = null
+                                error = false
+                                scope.launch {
+                                    try {
+                                        when (latestSave(card)) {
+                                            RecapCardExportResult.Saved -> if (latestGuard()) message = strings.wrappedSaveSucceeded
+                                            RecapCardExportResult.Cancelled -> Unit
+                                            RecapCardExportResult.Unauthorized -> { error = true; message = strings.wrappedAccessExpired }
+                                        }
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        if (latestGuard()) { error = true; message = strings.wrappedSaveFailed }
+                                    } finally {
+                                        onSaving(false)
+                                    }
                                 }
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (_: Exception) {
-                                if (latestGuard()) { error = true; message = strings.wrappedSaveFailed }
-                            } finally {
-                                onSaving(false)
-                            }
-                        }
-                    },
-                    enabled = !saving,
-                    modifier = Modifier.heightIn(min = 44.dp).testTag("story-save"),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = AppColors.onAccent),
+                            },
+                        )
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    if (saving) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = AppColors.onAccent)
-                    else Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(strings.wrappedSaveCard, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (saving) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = AppColors.onAccent)
+                        else Icon(Lucide.Download, contentDescription = null, tint = AppColors.onAccent, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(strings.wrappedSaveCard, color = AppColors.onAccent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
                 }
 
             }
@@ -1184,23 +1238,61 @@ private fun StoryOutro(
             Spacer(Modifier.height(10.dp))
             message?.let { Text(it, color = if (error) Color(0xFFFF9696) else Color(0xFF9DE5C2), fontSize = 13.sp, textAlign = TextAlign.Center) }
             StoryCaption(strings.wrappedPreviewHint, 12f)
-            TextButton(onClick = onReplay, enabled = !saving, colors = ButtonDefaults.textButtonColors(contentColor = StoryInk)) {
-                Icon(Icons.Outlined.Replay, null, Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(strings.wrappedReplay, fontSize = 13.sp)
+            val replayInteraction = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .mizukiPressFeedback(replayInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                    .squircleBackground(color = StorySurface.copy(alpha = 0.78f), cornerRadius = 22.dp)
+                    .squircleClip(cornerRadius = 22.dp)
+                    .hoverable(replayInteraction)
+                    .clickable(
+                        enabled = !saving,
+                        interactionSource = replayInteraction,
+                        indication = null,
+                        onClick = onReplay,
+                    )
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Lucide.RotateCcw, contentDescription = null, tint = StoryInk, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.wrappedReplay, color = StoryInk, fontSize = 13.sp)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun StoryIconButton(label: String, icon: ImageVector, onClick: () -> Unit, enabled: Boolean = true, tag: String = "") {
+private fun StoryIconButton(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    tag: String = "",
+    reduceMotion: Boolean = rememberMizukiReduceMotion(),
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = when {
+            !enabled -> StorySurface.copy(alpha = 0.40f)
+            hovered -> StorySurface.copy(alpha = 0.92f)
+            else -> StorySurface.copy(alpha = 0.78f)
+        },
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "storyIconBg",
+    )
     IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(42.dp).testTag(tag)
-            .clip(CircleShape)
-            .background(StorySurface.copy(alpha = 0.78f), CircleShape),
+        interactionSource = interaction,
+        modifier = Modifier.size(44.dp).testTag(tag)
+            .mizukiPressFeedback(interaction, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = reduceMotion)
+            .squircleBackground(color = bg, cornerRadius = 14.dp)
+            .squircleClip(cornerRadius = 14.dp),
     ) {
         Icon(icon, contentDescription = label, tint = StoryInk.copy(alpha = if (enabled) 1f else 0.25f), modifier = Modifier.size(20.dp))
     }

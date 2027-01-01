@@ -346,8 +346,9 @@ private fun InlineMarkdownContent(
         actions.forEach { action ->
             OutlinedButton(
                 onClick = { action.linkUrl?.let(onAction) },
+                modifier = Modifier.heightIn(min = 44.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = LinkColor),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 Text(action.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }

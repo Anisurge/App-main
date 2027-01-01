@@ -2,20 +2,15 @@ package com.r3ap3redit.anisurgex.screens.profiles
 
 import kotlinx.datetime.number
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -42,7 +37,15 @@ import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import com.r3ap3redit.anisurgex.platform.RecapCardExportResult
 import com.r3ap3redit.anisurgex.platform.saveRecapCardImage
 import com.r3ap3redit.anisurgex.theme.AppColors
-import com.r3ap3redit.anisurgex.theme.MizukiUi
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import com.composables.icons.lucide.ChevronLeft
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Info
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.X
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlinx.coroutines.currentCoroutineContext
@@ -280,11 +283,13 @@ private fun ViewingInsightsSession(
 
     PlatformBackHandler(enabled = true, onBack = onDismiss)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val reduceMotion = rememberMizukiReduceMotion()
+        Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
         Surface(
-            modifier = Modifier.padding(16.dp).widthIn(max = 900.dp).fillMaxWidth().fillMaxHeight(0.93f),
+            modifier = Modifier.padding(16.dp).widthIn(max = 900.dp).fillMaxWidth().fillMaxHeight(0.93f)
+                .squircleClip(cornerRadius = 24.dp),
             color = AppColors.surface,
-            shape = RoundedCornerShape(24.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, MizukiUi.Separator),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
         ) {
             Column(Modifier.fillMaxSize()) {
                 Row(
@@ -292,63 +297,89 @@ private fun ViewingInsightsSession(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(strings.wrappedTitle, Modifier.semantics { heading() }, color = MizukiUi.LabelPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.7).sp)
+                        Text(strings.wrappedTitle, Modifier.semantics { heading() }, color = AppColors.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.7).sp)
                     }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Outlined.Close, contentDescription = strings.close, tint = MizukiUi.LabelSecondary)
+                    val closeInteraction = remember { MutableInteractionSource() }
+                    IconButton(
+                        onClick = onDismiss,
+                        interactionSource = closeInteraction,
+                        modifier = Modifier.size(48.dp)
+                            .mizukiPressFeedback(closeInteraction, pressedScale = 0.92f, hoveredScale = 1.04f, reduceMotion = reduceMotion),
+                    ) {
+                        Icon(Lucide.X, contentDescription = strings.close, tint = AppColors.textMuted)
                     }
                 }
-                HorizontalDivider(color = MizukiUi.Separator)
+                HorizontalDivider(color = AppColors.border)
                 Column(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    Text(strings.wrappedSubtitle, color = MizukiUi.LabelPrimary, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                    Text(strings.wrappedSubtitle, color = AppColors.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(strings.viewingYear, color = MizukiUi.LabelSecondary, fontSize = 14.sp)
+                        Text(strings.viewingYear, color = AppColors.textMuted, fontSize = 14.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { if (requestIsCurrent() && year > minimumYear && !loaded.loading) year-- }, enabled = year > minimumYear && !loaded.loading) {
-                                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = strings.previousYear)
+                            val yearReduceMotion = rememberMizukiReduceMotion()
+                            val prevInteraction = remember { MutableInteractionSource() }
+                            val nextInteraction = remember { MutableInteractionSource() }
+                            IconButton(
+                                onClick = { if (requestIsCurrent() && year > minimumYear && !loaded.loading) year-- },
+                                enabled = year > minimumYear && !loaded.loading,
+                                interactionSource = prevInteraction,
+                                modifier = Modifier.size(44.dp).mizukiPressFeedback(prevInteraction, pressedScale = 0.92f, hoveredScale = 1.04f, reduceMotion = yearReduceMotion),
+                            ) {
+                                Icon(Lucide.ChevronLeft, contentDescription = strings.previousYear)
                             }
-                            Text(year.toString(), color = MizukiUi.LabelPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            IconButton(onClick = { if (requestIsCurrent() && year < currentYear && !loaded.loading) year++ }, enabled = year < currentYear && !loaded.loading) {
-                                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = strings.nextYear)
+                            Text(year.toString(), color = AppColors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            IconButton(
+                                onClick = { if (requestIsCurrent() && year < currentYear && !loaded.loading) year++ },
+                                enabled = year < currentYear && !loaded.loading,
+                                interactionSource = nextInteraction,
+                                modifier = Modifier.size(44.dp).mizukiPressFeedback(nextInteraction, pressedScale = 0.92f, hoveredScale = 1.04f, reduceMotion = yearReduceMotion),
+                            ) {
+                                Icon(Lucide.ChevronRight, contentDescription = strings.nextYear)
                             }
                         }
                     }
                     if (loaded.loading) {
                         Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = MizukiUi.Blue)
+                            CircularProgressIndicator(color = AppColors.accent)
                         }
                     }
                     loaded.error?.let {
                         Text(it, color = AppColors.error)
-                        OutlinedButton(onClick = { if (requestIsCurrent()) refresh++ }) { Text(strings.retry) }
+                        com.r3ap3redit.anisurgex.ui.MizukiButton(
+                            label = strings.retry,
+                            onClick = { if (requestIsCurrent()) refresh++ },
+                            height = 44.dp,
+                        )
                     }
                     loaded.stats.let { ViewingInsightsContent(it) }
                     Column(
                         Modifier.fillMaxWidth()
+                            .mizukiCardEntrance(4)
                             .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 18.dp)
+                            .squircleClip(cornerRadius = 18.dp)
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.Info, contentDescription = null, tint = MizukiUi.Blue, modifier = Modifier.size(18.dp))
-                            Text(strings.insightsTermsTitle, color = MizukiUi.LabelPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Icon(Lucide.Info, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(18.dp))
+                            Text(strings.insightsTermsTitle, color = AppColors.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         }
-                        Text(strings.insightsTerm(feature.viewingInsightsStartsAt.orEmpty().replace('T', ' ').removeSuffix("Z"), feature.viewingInsightsEndsAt.orEmpty().replace('T', ' ').removeSuffix("Z")), color = MizukiUi.LabelSecondary, fontSize = 12.sp)
-                        Text(feature.viewingInsightsTerms, color = MizukiUi.LabelSecondary, fontSize = 13.sp, lineHeight = 19.sp)
-                        Text(strings.insightsDescription, color = MizukiUi.LabelSecondary, fontSize = 12.sp, lineHeight = 18.sp)
-                        Text(strings.utcReporting, color = MizukiUi.LabelSecondary, fontSize = 12.sp, lineHeight = 18.sp)
-                        Text(strings.insightsCompletionNote, color = MizukiUi.LabelSecondary, fontSize = 12.sp, lineHeight = 18.sp)
-                        loaded.stats.coverageStartedAt?.let { Text(strings.coverageSince(it.take(10)), color = MizukiUi.LabelSecondary, fontSize = 12.sp) }
+                        Text(strings.insightsTerm(feature.viewingInsightsStartsAt.orEmpty().replace('T', ' ').removeSuffix("Z"), feature.viewingInsightsEndsAt.orEmpty().replace('T', ' ').removeSuffix("Z")), color = AppColors.textMuted, fontSize = 12.sp)
+                        Text(feature.viewingInsightsTerms, color = AppColors.textMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                        Text(strings.insightsDescription, color = AppColors.textMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                        Text(strings.utcReporting, color = AppColors.textMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                        Text(strings.insightsCompletionNote, color = AppColors.textMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                        loaded.stats.coverageStartedAt?.let { Text(strings.coverageSince(it.take(10)), color = AppColors.textMuted, fontSize = 12.sp) }
                     }
                 }
             }
+        }
         }
     }
 }
@@ -388,15 +419,20 @@ internal fun ViewingInsightsContent(data: ViewingInsights) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             metrics.chunked(columns).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    row.forEach { (label, value) ->
-                        InsightStatCard(label, value, Modifier.weight(1f), emphasized = label == strings.watchedTime)
+                    row.forEachIndexed { index, (label, value) ->
+                        InsightStatCard(
+                            label,
+                            value,
+                            Modifier.weight(1f).mizukiCardEntrance(index),
+                            emphasized = label == strings.watchedTime,
+                        )
                     }
                 }
             }
         }
     }
     if (data.watchSeconds <= 0) {
-        Text(strings.noViewingInsights, color = MizukiUi.LabelSecondary, fontSize = 14.sp)
+        Text(strings.noViewingInsights, color = AppColors.textMuted, fontSize = 14.sp)
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             InsightSectionLabel(strings.monthlyViewing)
@@ -410,19 +446,19 @@ internal fun ViewingInsightsContent(data: ViewingInsights) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(Modifier.fillMaxWidth().height(146.dp), contentAlignment = Alignment.BottomCenter) {
-                            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(5.dp)).background(MizukiUi.SurfaceElevated))
+                            Box(Modifier.fillMaxSize().squircleClip(cornerRadius = 5.dp).background(AppColors.surfaceVariant))
                             if (seconds > 0) Box(
                                 Modifier.fillMaxWidth().fillMaxHeight((seconds / maximum).toFloat().coerceIn(0f, 1f))
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .background(Brush.verticalGradient(listOf(MizukiUi.Blue, MizukiUi.Blue.copy(alpha = 0.5f)))),
+                                    .squircleClip(cornerRadius = 5.dp)
+                                    .background(Brush.verticalGradient(listOf(AppColors.accent, AppColors.accent.copy(alpha = 0.5f)))),
                             )
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text(strings.monthlyViewingLabel(month), color = MizukiUi.LabelSecondary, fontSize = 10.sp, maxLines = 1)
+                        Text(strings.monthlyViewingLabel(month), color = AppColors.textMuted, fontSize = 10.sp, maxLines = 1)
                     }
                 }
             }
-            Text(strings.monthlyViewingPeak(viewingDuration(monthly.values.maxOrNull() ?: 0.0)), color = MizukiUi.LabelSecondary, fontSize = 12.sp)
+            Text(strings.monthlyViewingPeak(viewingDuration(monthly.values.maxOrNull() ?: 0.0)), color = AppColors.textMuted, fontSize = 12.sp)
         }
         if (data.genres.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -437,9 +473,9 @@ internal fun ViewingInsightsContent(data: ViewingInsights) {
                 InsightSectionLabel(strings.topAnime)
                 data.topAnime.take(8).forEachIndexed { index, anime ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text((index + 1).toString().padStart(2, '0'), color = MizukiUi.Blue, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(anime.title, Modifier.weight(1f), color = MizukiUi.LabelPrimary, fontSize = 14.sp)
-                        Text(viewingDuration(anime.watchSeconds), color = MizukiUi.LabelSecondary, fontSize = 13.sp)
+                        Text((index + 1).toString().padStart(2, '0'), color = AppColors.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(anime.title, Modifier.weight(1f), color = AppColors.text, fontSize = 14.sp)
+                        Text(viewingDuration(anime.watchSeconds), color = AppColors.textMuted, fontSize = 13.sp)
                     }
                 }
             }
@@ -457,24 +493,25 @@ private fun InsightStatCard(label: String, value: String, modifier: Modifier, em
                 color = if (emphasized) AppColors.accent.copy(alpha = 0.14f) else AppColors.surfaceVariant,
                 cornerRadius = 18.dp,
             )
+            .squircleClip(cornerRadius = 18.dp)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(value, color = if (emphasized) MizukiUi.Blue else MizukiUi.LabelPrimary, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
-        Text(label, color = MizukiUi.LabelSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+        Text(value, color = if (emphasized) AppColors.accent else AppColors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
+        Text(label, color = AppColors.textMuted, fontSize = 13.sp, lineHeight = 18.sp)
     }
 }
 
 @Composable
 private fun InsightSectionLabel(text: String) {
-    Text(text, Modifier.semantics { heading() }, color = MizukiUi.LabelPrimary, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)
+    Text(text, Modifier.semantics { heading() }, color = AppColors.text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)
 }
 
 @Composable
 private fun InsightValue(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), color = MizukiUi.LabelPrimary, fontSize = 14.sp)
-        Text(value, color = MizukiUi.LabelSecondary, fontSize = 13.sp, textAlign = TextAlign.End)
+        Text(label, Modifier.weight(1f), color = AppColors.text, fontSize = 14.sp)
+        Text(value, color = AppColors.textMuted, fontSize = 13.sp, textAlign = TextAlign.End)
     }
 }
 
