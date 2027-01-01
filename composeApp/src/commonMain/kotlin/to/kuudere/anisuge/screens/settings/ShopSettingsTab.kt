@@ -35,6 +35,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.delay
+import okio.FileSystem
+import okio.Path.Companion.toPath
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.r3ap3redit.anisurgex.data.models.BffShopItem
 import com.r3ap3redit.anisurgex.data.models.StickerMessage
+import com.r3ap3redit.anisurgex.screens.home.LocalNavDockLayout
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 import com.r3ap3redit.anisurgex.ui.StickerMedia
@@ -60,9 +64,22 @@ fun ShopSettingsTab(
     onKindChange: (String) -> Unit,
     onPurchase: (String) -> Unit,
     modifier: Modifier = Modifier,
-    showPageHeader: Boolean = true,
+    showPageHeader: Boolean = false,
 ) {
     val gridState = rememberLazyGridState()
+    LaunchedEffect(gridState) {
+        while (true) {
+            delay(220)
+            val key = runCatching {
+                FileSystem.SYSTEM.read("/tmp/mizuki-settings-verify".toPath()) { readUtf8() }.trim()
+            }.getOrDefault("")
+            if (key != "store:end" && key != "shop:end") continue
+            if (gridState.canScrollForward) {
+                val last = (gridState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
+                gridState.animateScrollToItem(last)
+            }
+        }
+    }
 
     LaunchedEffect(
         gridState,
@@ -96,7 +113,7 @@ fun ShopSettingsTab(
         columns = GridCells.Adaptive(minSize = 175.dp),
         state = gridState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 180.dp),
+        contentPadding = PaddingValues(bottom = LocalNavDockLayout.current.contentClearance),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -172,7 +189,7 @@ private fun ShopHeader(
     onKindChange: (String) -> Unit,
     onRefresh: () -> Unit,
     isRefreshing: Boolean,
-    showPageHeader: Boolean = true,
+    showPageHeader: Boolean = false,
 ) {
     val isStickers = kind == "sticker"
     val headerIconColor = if (AppColors.isDark) Color(0xFFEC4899) else AppColors.accent
@@ -212,13 +229,12 @@ private fun ShopHeader(
             )
         }
 
-        // ── HERO BENTO CONTAINER FOR BALANCE & CATEGORY TOGGLE ──
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
-                .background(DockFrostCardBrush)
-                .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(26.dp))
+                .clip(RoundedCornerShape(18.dp))
+                .background(AppColors.surface)
+                .border(1.dp, AppColors.border, RoundedCornerShape(18.dp))
                 .padding(16.dp),
         ) {
             Column {
@@ -237,15 +253,14 @@ private fun ShopHeader(
                             fontWeight = FontWeight.ExtraBold,
                         )
                     }
-                    if (!showPageHeader) {
-                        IconButton(
-                            onClick = onRefresh,
-                            enabled = !isRefreshing,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(AppColors.surfaceVariant),
-                        ) {
+                    IconButton(
+                        onClick = onRefresh,
+                        enabled = !isRefreshing,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(AppColors.surfaceVariant),
+                    ) {
                             if (isRefreshing) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
@@ -260,7 +275,6 @@ private fun ShopHeader(
                                     modifier = Modifier.size(16.dp),
                                 )
                             }
-                        }
                     }
                 }
 
@@ -303,8 +317,8 @@ private fun ShopLoadMoreFooter(
             Box(
                 Modifier
                     .clip(CircleShape)
-                    .background(DockFrostCardBrush)
-                    .border(1.dp, DockFrostBorderBrush, CircleShape)
+                    .background(AppColors.surface)
+                    .border(1.dp, AppColors.border, CircleShape)
                     .clickable(onClick = onLoadMore)
                     .padding(horizontal = 24.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
@@ -344,10 +358,14 @@ private fun ShopItemCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(DockFrostCardBrush)
-            .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(24.dp))
-            .padding(14.dp),
+            .clip(RoundedCornerShape(18.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(AppColors.surfaceVariant.copy(alpha = 0.85f), AppColors.surface),
+                ),
+            )
+            .border(1.dp, Color(0xFFEC4899).copy(alpha = 0.22f), RoundedCornerShape(18.dp))
+            .padding(12.dp),
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -356,13 +374,9 @@ private fun ShopItemCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(
-                        Brush.radialGradient(
-                            listOf(AppColors.accent.copy(alpha = 0.20f), DockFrostWellBg),
-                        ),
-                    )
-                    .border(DockFrostWellBorder, RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(AppColors.surfaceVariant)
+                    .border(1.dp, AppColors.border, RoundedCornerShape(14.dp))
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -409,8 +423,8 @@ private fun ShopItemCard(
             Text(
                 item.name,
                 color = AppColors.text,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
@@ -460,7 +474,7 @@ private fun ShopItemCard(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            "Owned ✓",
+                            "Owned",
                             color = if (AppColors.isDark) Color(0xFF4ADE80) else Color(0xFF16A34A),
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 12.sp,
@@ -489,7 +503,7 @@ private fun ShopItemCard(
                     Button(
                         onClick = onPurchase,
                         enabled = !isPurchasing,
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = AppColors.accent,
                             contentColor = AppColors.onAccent,

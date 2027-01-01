@@ -138,7 +138,7 @@ fun DownloadsTab(
     val listState = rememberLazyListState()
     val mobile = !isDesktopPlatform
     val hPad = if (mobile) 16.dp else 20.dp
-    val bottomPad = if (mobile) 132.dp else 48.dp
+    val bottomPad = LocalNavDockLayout.current.contentClearance
 
     val finishedCount = remember(tasks) { tasks.count { isTaskFinishedStatus(it.status) } }
     val activeCount = remember(tasks) { tasks.count { isTaskActiveStatus(it) } }

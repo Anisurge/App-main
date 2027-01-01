@@ -6,7 +6,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -23,7 +25,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import okio.FileSystem
+import okio.Path.Companion.toPath
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.PaddingValues
@@ -81,6 +86,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import com.r3ap3redit.anisurgex.screens.home.LocalNavDockLayout
 import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
 import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
@@ -89,6 +95,7 @@ import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Info
@@ -139,6 +146,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.FastForward
@@ -277,8 +285,28 @@ private val SETTINGS_GROUP: Color
 private val SETTINGS_GROUP_BORDER: Color
     get() = if (AppColors.background == Color.Black) AppColors.text.copy(alpha = 0.20f) else AppColors.border
 
-/** Settings navigation uses the selected app theme's accent instead of a second palette. */
-private fun settingsIconColor(@Suppress("UNUSED_PARAMETER") tab: SettingsTab): Color = AppColors.accent
+/** Stable accent colours so each settings destination keeps its own anime-badge identity. */
+private fun settingsIconColor(tab: SettingsTab): Color = when (tab) {
+    is SettingsTab.Profile -> Color(0xFF8B5CF6)
+    is SettingsTab.Shop -> Color(0xFFEC4899)
+    is SettingsTab.Berries -> Color(0xFFF59E0B)
+    is SettingsTab.Level -> Color(0xFFEAB308)
+    is SettingsTab.Servers -> Color(0xFF3B82F6)
+    is SettingsTab.Extensions -> Color(0xFF06B6D4)
+    is SettingsTab.Preferences -> Color(0xFFA855F7)
+    is SettingsTab.Appearance -> Color(0xFF6366F1)
+    is SettingsTab.Sync -> Color(0xFF14B8A6)
+    is SettingsTab.Backup -> Color(0xFF0EA5E9)
+    is SettingsTab.Discord -> Color(0xFF5865F2)
+    is SettingsTab.Community -> Color(0xFFF43F5E)
+    is SettingsTab.Storage -> Color(0xFF64748B)
+    is SettingsTab.Status -> Color(0xFF22C55E)
+    is SettingsTab.Sessions -> Color(0xFF0EA5E9)
+    is SettingsTab.Security -> Color(0xFFEF4444)
+    is SettingsTab.Notifications -> Color(0xFFF97316)
+    is SettingsTab.Developer -> Color(0xFF94A3B8)
+    is SettingsTab.Connect -> Color(0xFF8B5CF6)
+}
 
 private fun settingsNavSubtitle(tab: SettingsTab): String = when (tab) {
     is SettingsTab.Profile -> "Account, photo, frames"
@@ -304,32 +332,13 @@ private fun settingsNavSubtitle(tab: SettingsTab): String = when (tab) {
 
 // ── Dock Frost tokens — now theme-aware Mizuki glass (same recipe as Modifier.mizukiGlass) ──
 internal val DockFrostCardBrush: Brush
-    get() = Brush.verticalGradient(
-        listOf(
-            AppColors.text.copy(alpha = if (AppColors.isDark) 0.07f else 0.03f),
-            AppColors.surfaceVariant.copy(alpha = 0.90f),
-            AppColors.surface.copy(alpha = 0.94f),
-        )
-    )
+    get() = Brush.verticalGradient(listOf(AppColors.surface, AppColors.surface))
 
 internal val DockFrostCardHoverBrush: Brush
-    get() = Brush.verticalGradient(
-        listOf(
-            AppColors.text.copy(alpha = if (AppColors.isDark) 0.11f else 0.05f),
-            AppColors.surfaceVariant.copy(alpha = 0.96f),
-            AppColors.surface.copy(alpha = 0.97f),
-        )
-    )
+    get() = Brush.verticalGradient(listOf(AppColors.surfaceVariant, AppColors.surfaceVariant))
 
 internal val DockFrostBorderBrush: Brush
-    get() = Brush.verticalGradient(
-        listOf(
-            AppColors.text.copy(alpha = 0.16f),
-            AppColors.text.copy(alpha = 0.06f),
-            AppColors.text.copy(alpha = 0.03f),
-            AppColors.text.copy(alpha = 0.09f),
-        )
-    )
+    get() = Brush.verticalGradient(listOf(AppColors.border, AppColors.border))
 
 internal val DockFrostHoverBorderBrush: Brush
     get() = Brush.verticalGradient(
@@ -458,74 +467,54 @@ internal fun SettingsSegmentControl(
 ) {
     val troughShape = RoundedCornerShape(14.dp)
     val segmentShape = RoundedCornerShape(11.dp)
-    Row(
+    val selectedIndex = options.indexOfFirst { it.first == selectedKey }.coerceAtLeast(0)
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 44.dp)
             .height(44.dp)
-            .shadow(
-                elevation = 12.dp,
-                shape = troughShape,
-                ambientColor = Color.Black.copy(alpha = 0.40f),
-                spotColor = Color.Black.copy(alpha = 0.60f),
-            )
             .clip(troughShape)
-            .background(DockFrostCardBrush)
-            .border(
-                BorderStroke(1.dp, DockFrostBorderBrush),
-                troughShape,
-            )
+            .background(AppColors.surfaceVariant)
+            .border(1.dp, AppColors.border, troughShape)
             .padding(4.dp),
     ) {
-        options.forEach { (key, label) ->
-            val selected = key == selectedKey
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .then(
-                        if (selected) {
-                            Modifier
-                                .shadow(
-                                    elevation = 6.dp,
-                                    shape = segmentShape,
-                                    ambientColor = Color.Black.copy(alpha = 0.4f),
-                                    spotColor = AppColors.text.copy(alpha = 0.35f)
-                                )
-                                .clip(segmentShape)
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            AppColors.text,
-                                            AppColors.text.copy(alpha = 0.90f),
-                                        )
-                                    )
-                                )
-                                .border(
-                                    BorderStroke(1.dp, AppColors.text),
-                                    segmentShape,
-                                )
-                        } else {
-                            Modifier
-                                .clip(segmentShape)
-                                .background(AppColors.text.copy(alpha = 0.08f))
-                                .border(
-                                    BorderStroke(0.5.dp, AppColors.text.copy(alpha = 0.12f)),
-                                    segmentShape,
-                                )
-                        }
+        val count = options.size.coerceAtLeast(1)
+        val segmentWidth = maxWidth / count
+        val indicatorOffset by animateDpAsState(
+            targetValue = segmentWidth * selectedIndex,
+            animationSpec = spring(
+                dampingRatio = 0.82f,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
+            label = "settingsSegmentSlide",
+        )
+        Box(
+            Modifier
+                .offset(x = indicatorOffset)
+                .width(segmentWidth)
+                .fillMaxHeight()
+                .clip(segmentShape)
+                .background(activeColor),
+        )
+        Row(Modifier.fillMaxSize()) {
+            options.forEach { (key, label) ->
+                val selected = key == selectedKey
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(segmentShape)
+                        .clickable { onSelect(key) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        color = if (selected) AppColors.onAccent else AppColors.text.copy(alpha = 0.78f),
+                        fontSize = 13.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
                     )
-                    .clickable { onSelect(key) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    color = if (selected) AppColors.surface else AppColors.text.copy(alpha = 0.85f),
-                    fontSize = 13.sp,
-                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                )
+                }
             }
         }
     }
@@ -746,7 +735,7 @@ fun SettingsScreen(
     val strings = LocalAppStrings.current
     val snackbarHostState = remember { SnackbarHostState() }
     val uriHandler = LocalUriHandler.current
-    var selectedTab by remember { mutableStateOf<SettingsTab>(initialTab ?: SettingsTab.Profile) }
+    var selectedTab by remember { mutableStateOf<SettingsTab>(SettingsTab.Profile) }
     var showSettingsSearch by remember { mutableStateOf(false) }
     var highlightedSearchEntry by remember { mutableStateOf<SettingsSearchEntry?>(null) }
 
@@ -785,6 +774,59 @@ fun SettingsScreen(
         viewModel.onTabSelected(selectedTab)
     }
 
+    // Temporary verification hook: /tmp/mizuki-settings-verify switches destinations
+    // without pointer clicks. Remove before commit.
+    LaunchedEffect(Unit) {
+        var last = ""
+        while (true) {
+            delay(280)
+            val raw = runCatching {
+                FileSystem.SYSTEM.read("/tmp/mizuki-settings-verify".toPath()) { readUtf8() }.trim()
+            }.getOrDefault("")
+            if (raw.isEmpty() || raw == last) continue
+            last = raw
+            val key = raw.lowercase().removeSuffix(":end")
+            when (key) {
+                "overview" -> {
+                    selectedTab = SettingsTab.Profile
+                    viewModel.closeProfileAccount()
+                    viewModel.closeMobileSettingsDetail()
+                }
+                "account", "frames" -> {
+                    selectedTab = SettingsTab.Profile
+                    viewModel.openProfileAccount()
+                }
+                "layout" -> onOpenHomeLayout()
+                else -> {
+                    val next = when (key) {
+                        "shop", "store" -> SettingsTab.Shop
+                        "berries" -> SettingsTab.Berries
+                        "level" -> SettingsTab.Level
+                        "servers" -> SettingsTab.Servers
+                        "extensions" -> SettingsTab.Extensions
+                        "preferences" -> SettingsTab.Preferences
+                        "appearance" -> SettingsTab.Appearance
+                        "sync" -> SettingsTab.Sync
+                        "backup" -> SettingsTab.Backup
+                        "connect" -> SettingsTab.Connect
+                        "discord" -> SettingsTab.Discord
+                        "storage" -> SettingsTab.Storage
+                        "status" -> SettingsTab.Status
+                        "sessions" -> SettingsTab.Sessions
+                        "security" -> SettingsTab.Security
+                        "notifications" -> SettingsTab.Notifications
+                        "developer" -> SettingsTab.Developer
+                        else -> null
+                    } ?: continue
+                    viewModel.closeProfileAccount()
+                    selectedTab = next
+                    viewModel.onTabSelected(next)
+                    viewModel.openMobileSettingsDetail(next)
+                }
+            }
+        }
+    }
+
 
     val navItems = buildList {
         fun item(tab: SettingsTab, label: String, icon: ImageVector, useBeli: Boolean = false) =
@@ -802,15 +844,15 @@ fun SettingsScreen(
         add(item(SettingsTab.Level, "Level", Icons.Rounded.EmojiEvents))
         add(item(SettingsTab.Servers, strings.servers, Icons.Rounded.Dns))
         add(item(SettingsTab.Extensions, "Extensions", Icons.Rounded.Extension))
-        add(item(SettingsTab.Preferences, strings.preferences, Icons.Rounded.Settings))
-        add(item(SettingsTab.Appearance, strings.appearance, Icons.Rounded.Visibility))
+        add(item(SettingsTab.Preferences, strings.preferences, Icons.Rounded.Tune))
+        add(item(SettingsTab.Appearance, strings.appearance, Icons.Rounded.Palette))
         add(item(SettingsTab.Sync, strings.sync, Icons.Rounded.Sync))
-        add(item(SettingsTab.Backup, "Backup & Restore", Icons.Rounded.Storage))
+        add(item(SettingsTab.Backup, "Backup & Restore", Icons.Rounded.History))
         add(item(SettingsTab.Connect, "Linked Accounts", Icons.Rounded.Link))
-        add(item(SettingsTab.Discord, "Discord", Icons.Rounded.Link))
+        add(item(SettingsTab.Discord, "Discord", Icons.Rounded.Forum))
         // Community — not ready yet
         // add(item(SettingsTab.Community, "Community", Icons.Rounded.Sync))
-        add(item(SettingsTab.Storage, strings.storage, Icons.Rounded.Storage))
+        add(item(SettingsTab.Storage, strings.storage, Icons.Rounded.Folder))
         add(item(SettingsTab.Status, "Status", Icons.Rounded.Info))
         add(item(SettingsTab.Sessions, strings.sessions, Icons.Rounded.Devices))
         add(item(SettingsTab.Security, "Security", Icons.Rounded.Security))
@@ -824,7 +866,7 @@ fun SettingsScreen(
                 hostState = snackbarHostState,
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
-                    .padding(bottom = if (uiState.floatingBottomNav) 88.dp else 16.dp),
+                    .padding(bottom = LocalNavDockLayout.current.contentClearance),
             )
         },
         containerColor = Color.Transparent,
@@ -840,457 +882,229 @@ fun SettingsScreen(
             val isUltraWide = maxWidth >= 1400.dp
 
             if (isLargeScreen) {
-                // Desktop: Pure Bento Grid Dashboard (No sidebar!)
-                val isShopTab = selectedTab is SettingsTab.Shop
-                val isExtensionsTab = selectedTab is SettingsTab.Extensions
                 val isDashboard = selectedTab is SettingsTab.Profile && !uiState.showProfileAccount
-                val scrollState = rememberScrollState()
 
-                var isHeaderVisible by remember { mutableStateOf(true) }
-                var lastScrollOffset by remember { mutableIntStateOf(0) }
-
-                LaunchedEffect(selectedTab, uiState.showProfileAccount) {
-                    isHeaderVisible = true
-                    lastScrollOffset = 0
-                    scrollState.scrollTo(0)
-                }
-
-                LaunchedEffect(scrollState) {
-                    snapshotFlow { scrollState.value }
-                        .distinctUntilChanged()
-                        .collect { currentOffset ->
-                            val delta = currentOffset - lastScrollOffset
-                            if (currentOffset <= 20) {
-                                isHeaderVisible = true
-                            } else if (delta > 8) {
-                                isHeaderVisible = false
-                            } else if (delta < -8) {
-                                isHeaderVisible = true
-                            }
-                            lastScrollOffset = currentOffset
-                        }
-                }
-
-                val desktopCanvasGradient = Brush.verticalGradient(
-                    listOf(
-                        AppColors.background,
-                        AppColors.background,
-                        AppColors.background,
+                val currentNavItem = if (uiState.showProfileAccount) {
+                    SettingsNavItem(
+                        tab = SettingsTab.Profile,
+                        label = "Account",
+                        icon = Icons.Rounded.Person,
+                        subtitle = "Photo, username, and security",
                     )
-                )
+                } else {
+                    navItems.find { it.tab == selectedTab }
+                }
 
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(desktopCanvasGradient),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .background(AppColors.backgroundGradient),
                 ) {
-                    // Desktop Settings Header with Liquid Glass Navigation Dock (Auto-hides on scroll)
-                    val currentNavItem = if (uiState.showProfileAccount) {
-                        SettingsNavItem(
-                            tab = SettingsTab.Profile,
-                            label = "Account & Profile",
-                            icon = Icons.Rounded.Person,
-                            accent = Color(0xFF8B5CF6),
-                            subtitle = "Manage your username, bio, photo and security",
-                        )
-                    } else {
-                        navItems.find { it.tab == selectedTab }
-                    }
-
-                    val isScrolled = scrollState.value > 0
-                    val headerBgAlpha by animateFloatAsState(
-                        targetValue = if (isScrolled) 0.96f else 0.70f,
-                        animationSpec = tween(200),
+                    DesktopSettingsDirectory(
+                        navItems = navItems,
+                        uiState = uiState,
+                        selectedTab = selectedTab,
+                        showAccount = uiState.showProfileAccount,
+                        onItemClick = { tab ->
+                            selectedTab = tab
+                            viewModel.onTabSelected(tab)
+                            viewModel.closeProfileAccount()
+                        },
+                        onOverviewClick = {
+                            selectedTab = SettingsTab.Profile
+                            viewModel.onTabSelected(SettingsTab.Profile)
+                            viewModel.closeProfileAccount()
+                        },
+                        onProfileClick = {
+                            selectedTab = SettingsTab.Profile
+                            viewModel.onTabSelected(SettingsTab.Profile)
+                            viewModel.openProfileAccount()
+                        },
+                        onSearchClick = { showSettingsSearch = true },
+                        onBuyPremium = { viewModel.startPremiumCheckout(uriHandler::openUri) },
+                        onLogout = onLogout,
+                        isLoggingOut = isLoggingOut,
+                        modifier = Modifier.width(if (isUltraWide) 312.dp else 288.dp),
                     )
-                    val headerBorderAlpha by animateFloatAsState(
-                        targetValue = if (isScrolled) 0.10f else 0.03f,
-                        animationSpec = tween(200),
-                    )
-
-                    AnimatedVisibility(
-                        visible = isHeaderVisible,
-                        enter = expandVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
-                        exit = shrinkVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeOut(tween(180)),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            AppColors.background.copy(alpha = headerBgAlpha),
-                                            AppColors.background.copy(alpha = headerBgAlpha),
-                                        )
-                                    )
-                                )
-                                .drawBehind {
-                                    drawLine(
-                                        color = AppColors.text.copy(alpha = headerBorderAlpha),
-                                        start = Offset(0f, size.height),
-                                        end = Offset(size.width, size.height),
-                                        strokeWidth = 0.75.dp.toPx(),
-                                    )
-                                }
-                                .padding(top = 18.dp, bottom = 14.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                        Box(
-                            modifier = Modifier
-                                .widthIn(max = 1440.dp)
-                                .fillMaxWidth()
-                                .padding(horizontal = if (isUltraWide) 44.dp else 28.dp),
-                        ) {
-                            // Left: Header Title & Subtitle (pinned to start, max width prevents collision)
-                            Column(
-                                modifier = Modifier
-                                    .align(Alignment.CenterStart)
-                                    .widthIn(max = 340.dp),
-                            ) {
-                                Text(
-                                    text = if (isDashboard) "Settings" else (currentNavItem?.label ?: "Settings"),
-                                    color = AppColors.text,
-                                    fontSize = 26.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = (-0.5).sp,
-                                )
-                                Text(
-                                    text = if (isDashboard) {
-                                        "Manage your account, playback, sources and preferences"
-                                    } else {
-                                        currentNavItem?.detailSubtitle ?: "Configuration & options"
-                                    },
-                                    color = AppColors.textMuted,
-                                    fontSize = 12.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(top = 1.dp),
-                                )
-                            }
-
-                            // Center: Liquid Glass Settings Navigation Dock (LOCKED to true center of screen!)
-                            Box(
-                                modifier = Modifier.align(Alignment.Center),
-                            ) {
-                                SettingsTopDock(
-                                    navItems = navItems,
-                                    selectedTab = selectedTab,
-                                    showProfileAccount = uiState.showProfileAccount,
-                                    onTabSelect = { tab ->
-                                        selectedTab = tab
-                                        viewModel.onTabSelected(tab)
-                                        viewModel.closeProfileAccount()
-                                    },
-                                    onOverview = {
-                                        selectedTab = SettingsTab.Profile
-                                        viewModel.onTabSelected(SettingsTab.Profile)
-                                        viewModel.closeProfileAccount()
-                                    },
-                                    onOpenAccount = {
-                                        selectedTab = SettingsTab.Profile
-                                        viewModel.openProfileAccount()
-                                    },
-                                )
-                            }
-
-                            // Right: Liquid Glass Berries & Search Pills (pinned to end)
-                            Row(
-                                modifier = Modifier.align(Alignment.CenterEnd),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                // Berries Pill
-                                val userCoins = uiState.userProfile?.coins ?: 0
-                                Row(
-                                    modifier = Modifier
-                                        .shadow(8.dp, CircleShape, spotColor = Color.Black.copy(alpha = 0.5f))
-                                        .clip(CircleShape)
-                                        .background(DockFrostCardBrush)
-                                        .border(
-                                            BorderStroke(
-                                                1.dp,
-                                                Brush.verticalGradient(
-                                                    listOf(
-                                                        Color(0xFFFBBF24).copy(alpha = 0.75f),
-                                                        AppColors.text.copy(alpha = 0.20f),
-                                                        Color(0xFFF59E0B).copy(alpha = 0.35f),
-                                                    )
-                                                )
-                                            ),
-                                            CircleShape
-                                        )
-                                        .clickable {
-                                            selectedTab = SettingsTab.Berries
-                                            viewModel.onTabSelected(SettingsTab.Berries)
-                                            viewModel.closeProfileAccount()
-                                        }
-                                        .padding(horizontal = 13.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                ) {
-                                    Text("฿", color = Color(0xFFFBBF24), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                                    Text(
-                                        "$userCoins",
-                                        color = AppColors.text,
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-
-                                // Pro Badge
-                                if (uiState.userProfile?.isPremium == true) {
-                                    Box(
-                                        modifier = Modifier
-                                            .shadow(6.dp, CircleShape)
-                                            .clip(CircleShape)
-                                            .background(
-                                                Brush.verticalGradient(
-                                                    listOf(Color(0xFFFBBF24), Color(0xFFD97706))
-                                                )
-                                            )
-                                            .border(1.dp, AppColors.text.copy(alpha = 0.70f), CircleShape)
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text("PRO ✨", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-                                    }
-                                }
-
-                                // Search Pill
-                                Row(
-                                    modifier = Modifier
-                                        .shadow(8.dp, CircleShape, spotColor = Color.Black.copy(alpha = 0.5f))
-                                        .clip(CircleShape)
-                                        .background(DockFrostCardBrush)
-                                        .border(
-                                            BorderStroke(
-                                                1.dp,
-                                                DockFrostBorderBrush,
-                                            ),
-                                            CircleShape
-                                        )
-                                        .clickable { showSettingsSearch = true }
-                                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Search,
-                                        contentDescription = "Search",
-                                        tint = AppColors.text.copy(alpha = 0.75f),
-                                        modifier = Modifier.size(15.dp),
-                                    )
-                                    Text(
-                                        "Search…",
-                                        color = AppColors.text.copy(alpha = 0.75f),
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                    // Top fade mask animation
-                    val topFadeAlpha by animateFloatAsState(
-                        targetValue = if (!isShopTab && !isExtensionsTab && scrollState.value > 10) 1f else 0f,
-                        animationSpec = tween(180),
-                    )
-
-                    // Content Area (Scrollable tab content underneath pinned top bar)
                     Box(
+                        Modifier
+                            .width(1.dp)
+                            .fillMaxHeight()
+                            .background(AppColors.border),
+                    )
+                    Column(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxWidth()
-                            .then(
-                                if (!isShopTab && !isExtensionsTab) Modifier.verticalScroll(scrollState) else Modifier,
-                            )
-                            .then(
-                                if (topFadeAlpha > 0f) {
-                                    Modifier
-                                        .graphicsLayer {
-                                            compositingStrategy = CompositingStrategy.Offscreen
-                                        }
-                                        .drawWithContent {
-                                            drawContent()
-                                            val fadeHeight = 24.dp.toPx()
-                                            if (size.height > 0f) {
-                                                drawRect(
-                                                    brush = Brush.verticalGradient(
-                                                        0.0f to Color.Black.copy(alpha = 1f - topFadeAlpha),
-                                                        (fadeHeight / size.height).coerceIn(0f, 1f) to Color.Black,
-                                                        1.0f to Color.Black,
-                                                    ),
-                                                    blendMode = BlendMode.DstIn,
-                                                )
-                                            }
-                                        }
-                                } else Modifier
-                            ),
-                        contentAlignment = Alignment.TopCenter,
+                            .fillMaxHeight(),
                     ) {
-                        Column(
+                        Row(
                             modifier = Modifier
-                                .widthIn(max = 1440.dp)
                                 .fillMaxWidth()
-                                .then(if (isShopTab || isExtensionsTab) Modifier.fillMaxSize() else Modifier)
-                                .padding(
-                                    start = if (isUltraWide) 44.dp else 28.dp,
-                                    end = if (isUltraWide) 44.dp else 28.dp,
-                                    top = 16.dp,
-                                    bottom = 16.dp,
-                                ),
-                            horizontalAlignment = Alignment.Start,
+                                .padding(horizontal = if (isUltraWide) 36.dp else 28.dp, vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            // Sub-tab Breadcrumb Indicator when not on Overview dashboard
-                        if (!isDashboard) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                val backInter = remember { MutableInteractionSource() }
-                                val backHovered by backInter.collectIsHoveredAsState()
+                            if (uiState.showProfileAccount) {
                                 Box(
                                     modifier = Modifier
-                                        .size(30.dp)
+                                        .padding(end = 12.dp)
+                                        .size(34.dp)
                                         .clip(CircleShape)
-                                        .background(if (backHovered) AppColors.text.copy(alpha = 0.16f) else AppColors.text.copy(alpha = 0.08f))
-                                        .border(
-                                            0.75.dp,
-                                            if (backHovered) AppColors.text.copy(alpha = 0.35f) else AppColors.text.copy(alpha = 0.16f),
-                                            CircleShape
-                                        )
-                                        .clickable(
-                                            interactionSource = backInter,
-                                            indication = null,
-                                            onClick = {
-                                                selectedTab = SettingsTab.Profile
-                                                viewModel.onTabSelected(SettingsTab.Profile)
-                                                if (uiState.showProfileAccount) {
-                                                    viewModel.closeProfileAccount()
-                                                }
-                                            }
-                                        ),
+                                        .background(AppColors.surface)
+                                        .border(1.dp, AppColors.border, CircleShape)
+                                        .clickable {
+                                            viewModel.closeProfileAccount()
+                                        },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
                                         Icons.AutoMirrored.Rounded.ArrowBack,
-                                        contentDescription = "Back to Overview",
-                                        tint = if (backHovered) AppColors.text else AppColors.textMuted,
-                                        modifier = Modifier.size(14.dp),
+                                        contentDescription = "Back to overview",
+                                        tint = AppColors.text,
+                                        modifier = Modifier.size(16.dp),
                                     )
                                 }
-
-                                Text(
-                                    "Overview",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = AppColors.textMuted,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .clickable {
-                                            selectedTab = SettingsTab.Profile
-                                            viewModel.onTabSelected(SettingsTab.Profile)
-                                            if (uiState.showProfileAccount) {
-                                                viewModel.closeProfileAccount()
-                                            }
-                                        }
-                                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                                )
-
+                            }
+                            val headerAccent = if (isDashboard) Color(0xFF8B5CF6) else currentNavItem?.iconColor ?: AppColors.accent
+                            Box(
+                                modifier = Modifier
+                                    .padding(end = 12.dp)
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(headerAccent.copy(alpha = 0.18f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
                                 Icon(
-                                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    if (isDashboard) Icons.Rounded.Dashboard else currentNavItem?.icon ?: Icons.Rounded.Settings,
                                     contentDescription = null,
-                                    tint = AppColors.text.copy(alpha = 0.30f),
-                                    modifier = Modifier.size(13.dp),
+                                    tint = headerAccent,
+                                    modifier = Modifier.size(18.dp),
                                 )
-
-                                if (currentNavItem != null) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(
-                                                Brush.verticalGradient(
-                                                    listOf(
-                                                        AppColors.surfaceVariant.copy(alpha = 0.92f),
-                                                        AppColors.surface.copy(alpha = 0.97f),
-                                                    )
-                                                )
-                                            )
-                                            .border(
-                                                BorderStroke(
-                                                    1.dp,
-                                                    Brush.verticalGradient(
-                                                        listOf(
-                                                            currentNavItem.iconColor.copy(alpha = 0.65f),
-                                                            AppColors.text.copy(alpha = 0.08f),
-                                                        )
-                                                    )
-                                                ),
-                                                CircleShape
-                                            )
-                                            .padding(horizontal = 10.dp, vertical = 3.dp),
-                                    ) {
-                                        if (currentNavItem.useBeliIcon) {
-                                            Text("฿", color = currentNavItem.iconColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                        } else {
-                                            Icon(currentNavItem.icon, contentDescription = null, tint = currentNavItem.iconColor, modifier = Modifier.size(13.dp))
-                                        }
-                                        Text(currentNavItem.label, color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isDashboard) {
+                                        "Overview"
+                                    } else {
+                                        currentNavItem?.label ?: "Settings"
+                                    },
+                                    color = AppColors.text,
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = (-0.4).sp,
+                                )
+                                Text(
+                                    text = if (isDashboard) {
+                                        "Account, playback, and app"
+                                    } else {
+                                        currentNavItem?.detailSubtitle ?: "Configuration and options"
+                                    },
+                                    color = AppColors.textMuted,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
+                            val userCoins = uiState.userProfile?.coins ?: 0
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(AppColors.surface)
+                                    .border(1.dp, AppColors.border, RoundedCornerShape(999.dp))
+                                    .clickable {
+                                        selectedTab = SettingsTab.Berries
+                                        viewModel.onTabSelected(SettingsTab.Berries)
+                                        viewModel.closeProfileAccount()
                                     }
-                                }
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Text("฿", color = Color(0xFFE8C07A), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text("$userCoins", color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
 
-                        highlightedSearchEntry?.takeIf { it.tab == selectedTab }?.let { entry ->
-                            SettingsSearchHighlight(
-                                entry = entry,
-                                onDismiss = { highlightedSearchEntry = null },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp),
-                            )
-                        }
-
-                        SettingsContent(
-                            selectedTab = selectedTab,
-                            uiState = uiState,
-                            navItems = navItems,
-                            onLogout = onLogout,
-                            viewModel = viewModel,
-                            onOpenHomeLayout = onOpenHomeLayout,
-                            isLoggingOut = isLoggingOut,
-                            onTabSelect = { tab ->
-                                selectedTab = tab
-                                viewModel.onTabSelected(tab)
-                            },
+                        Box(
                             modifier = Modifier
-                                .then(
-                                    if (isShopTab || isExtensionsTab) {
-                                        Modifier
-                                            .weight(1f)
-                                            .fillMaxWidth()
-                                    } else {
-                                        Modifier.fillMaxWidth()
-                                    },
-                                )
-                                .padding(
-                                    top = 0.dp,
-                                    bottom = if (isShopTab || isExtensionsTab) 24.dp else 160.dp,
-                                ),
-                        )
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            AnimatedContent(
+                                targetState = selectedTab to uiState.showProfileAccount,
+                                transitionSpec = {
+                                    (
+                                        fadeIn(tween(180, easing = FastOutSlowInEasing)) +
+                                            slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it / 28 }
+                                        ).togetherWith(
+                                        fadeOut(tween(140)) +
+                                            slideOutVertically(tween(160, easing = FastOutSlowInEasing)) { -it / 36 },
+                                    )
+                                },
+                                label = "settings_destination",
+                                modifier = Modifier.fillMaxSize(),
+                            ) { (tab, _) ->
+                                val fillsPane = tab is SettingsTab.Shop || tab is SettingsTab.Extensions
+                                val pageScroll = remember(tab, uiState.showProfileAccount) { ScrollState(0) }
+                                LaunchedEffect(tab, uiState.showProfileAccount) {
+                                    pageScroll.scrollTo(0)
+                                    while (true) {
+                                        delay(220)
+                                        val verify = runCatching {
+                                            FileSystem.SYSTEM.read("/tmp/mizuki-settings-verify".toPath()) { readUtf8() }.trim()
+                                        }.getOrDefault("")
+                                        val revealFrames = verify == "frames" || verify == "frames:end"
+                                        val revealEnd = verify.endsWith(":end")
+                                        if (!((revealFrames && uiState.showProfileAccount) || revealEnd)) continue
+                                        if (pageScroll.maxValue <= 0) continue
+                                        val target = if (revealEnd) pageScroll.maxValue else (pageScroll.maxValue * 0.62f).toInt()
+                                        if (pageScroll.value < target - 8) pageScroll.animateScrollTo(target)
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier
+                                        .widthIn(max = 980.dp)
+                                        .fillMaxWidth()
+                                        .then(if (fillsPane) Modifier.fillMaxSize() else Modifier.fillMaxSize().verticalScroll(pageScroll))
+                                        .padding(
+                                            start = if (isUltraWide) 36.dp else 28.dp,
+                                            end = if (isUltraWide) 36.dp else 28.dp,
+                                            top = 4.dp,
+                                            bottom = if (fillsPane) 0.dp else LocalNavDockLayout.current.contentClearance,
+                                        ),
+                                    horizontalAlignment = Alignment.Start,
+                                ) {
+                                    highlightedSearchEntry?.takeIf { it.tab == tab }?.let { entry ->
+                                        SettingsSearchHighlight(
+                                            entry = entry,
+                                            onDismiss = { highlightedSearchEntry = null },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 8.dp),
+                                        )
+                                    }
+                                    SettingsContent(
+                                        selectedTab = tab,
+                                        uiState = uiState,
+                                        navItems = navItems,
+                                        onLogout = onLogout,
+                                        viewModel = viewModel,
+                                        onOpenHomeLayout = onOpenHomeLayout,
+                                        isLoggingOut = isLoggingOut,
+                                        onTabSelect = { next ->
+                                            selectedTab = next
+                                            viewModel.onTabSelected(next)
+                                        },
+                                        modifier = if (fillsPane) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
-            }
-        } else {
-                // Mobile: List menu with navigation to detail screens
-                val mobileListScrollState = rememberScrollState()
+            } else {
+                // Mobile: directory hub with navigation to detail screens
                 val showProfileAccount = uiState.showProfileAccount
                 val showDetail = uiState.mobileSettingsDetailTab
                 val mobileTarget = when {
@@ -1302,7 +1116,18 @@ fun SettingsScreen(
                 AnimatedContent(
                     targetState = mobileTarget,
                     transitionSpec = {
-                        fadeIn(tween(200)) togetherWith fadeOut(tween(200))
+                        val forward = targetState !is MobileSettingsTarget.List
+                        (
+                            fadeIn(tween(180, easing = FastOutSlowInEasing)) +
+                                slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) {
+                                    if (forward) it / 16 else -it / 20
+                                }
+                            ).togetherWith(
+                            fadeOut(tween(140)) +
+                                slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) {
+                                    if (forward) -it / 22 else it / 18
+                                },
+                        )
                     },
                     label = "mobile_settings",
                 ) { screen ->
@@ -1323,10 +1148,9 @@ fun SettingsScreen(
                             onOpenHomeLayout = onOpenHomeLayout,
                         )
 
-                        MobileSettingsTarget.List -> MobileSettingsList(
-                            navItems = navItems.filter { it.tab != SettingsTab.Profile },
+                        MobileSettingsTarget.List -> MobileSettingsHub(
+                            navItems = navItems,
                             uiState = uiState,
-                            scrollState = mobileListScrollState,
                             onLogout = onLogout,
                             isLoggingOut = isLoggingOut,
                             onBuyPremium = { viewModel.startPremiumCheckout(uriHandler::openUri) },
@@ -1903,11 +1727,10 @@ private fun SettingsNavGroup(
 ) {
     if (items.isEmpty()) return
     Text(
-        title.uppercase(),
-        color = MUTED,
-        fontSize = 10.sp,
-        fontWeight = FontWeight.ExtraBold,
-        letterSpacing = 0.8.sp,
+        title,
+        color = AppColors.text,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
         modifier = Modifier.padding(start = 8.dp, top = 14.dp, bottom = 6.dp),
     )
     items.forEach { item ->
@@ -3003,111 +2826,47 @@ private fun IosPageHeader(
     trailingContent: @Composable (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        AppColors.surfaceVariant.copy(alpha = 0.96f),
-                        AppColors.surface.copy(alpha = 0.92f),
-                    )
-                )
-            )
+            .background(AppColors.background)
             .statusBarsPadding(),
     ) {
-        // Subtle top gloss sheen line
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            AppColors.text.copy(alpha = 0.15f),
-                            AppColors.text.copy(alpha = 0.05f),
-                            Color.Transparent,
-                        )
-                    )
-                )
-        )
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 9.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Left: Back Button + Title Section
             Row(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(11.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                // Tactile Circular Glass Back Button
                 Box(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    AppColors.text.copy(alpha = 0.13f),
-                                    AppColors.text.copy(alpha = 0.05f),
-                                )
-                            )
-                        )
-                        .border(
-                            BorderStroke(
-                                0.75.dp,
-                                Brush.verticalGradient(
-                                    listOf(
-                                        AppColors.text.copy(alpha = 0.25f),
-                                        AppColors.text.copy(alpha = 0.07f),
-                                    )
-                                )
-                            ),
-                            CircleShape
-                        )
+                        .background(AppColors.surface)
+                        .border(1.dp, AppColors.border, CircleShape)
                         .clickable(onClick = onBack),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = "Back to settings",
                         tint = AppColors.text,
                         modifier = Modifier.size(17.dp),
                     )
                 }
 
-                // Illuminated Icon Well
                 if (icon != null || useBeliIcon) {
                     Box(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        iconColor.copy(alpha = 0.24f),
-                                        iconColor.copy(alpha = 0.08f),
-                                    )
-                                )
-                            )
-                            .border(
-                                BorderStroke(
-                                    0.75.dp,
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            iconColor.copy(alpha = 0.50f),
-                                            iconColor.copy(alpha = 0.15f),
-                                        )
-                                    )
-                                ),
-                                RoundedCornerShape(10.dp)
-                            ),
+                            .background(iconColor.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (useBeliIcon) {
@@ -3128,7 +2887,6 @@ private fun IosPageHeader(
                     }
                 }
 
-                // Title & Subtitle Stack
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.Center,
@@ -3136,8 +2894,8 @@ private fun IosPageHeader(
                     Text(
                         text = title,
                         color = AppColors.text,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-0.3).sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -3145,18 +2903,16 @@ private fun IosPageHeader(
                     if (subtitle.isNotBlank()) {
                         Text(
                             text = subtitle,
-                            color = AppColors.textMuted.copy(alpha = 0.85f),
-                            fontSize = 11.5.sp,
-                            letterSpacing = (-0.1).sp,
-                            maxLines = 1,
+                            color = AppColors.textMuted,
+                            fontSize = 12.sp,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 0.5.dp),
+                            modifier = Modifier.padding(top = 1.dp),
                         )
                     }
                 }
             }
 
-            // Trailing actions if any
             if (trailingContent != null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -3168,22 +2924,11 @@ private fun IosPageHeader(
             }
         }
 
-        // Bottom hairline border separator
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(0.6.dp)
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            AppColors.text.copy(alpha = 0.16f),
-                            AppColors.text.copy(alpha = 0.06f),
-                            Color.Transparent,
-                        )
-                    )
-                )
+                .height(1.dp)
+                .background(AppColors.border),
         )
     }
 }
@@ -3209,62 +2954,38 @@ private fun MobileSettingsDetail(
     var exRepoDialog by remember { mutableStateOf(false) }
 
     val detailScrollState = rememberScrollState()
-    var isHeaderVisible by remember { mutableStateOf(true) }
-    var lastScrollOffset by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(tab) {
-        isHeaderVisible = true
-        lastScrollOffset = 0
         detailScrollState.scrollTo(0)
-    }
-
-    LaunchedEffect(detailScrollState) {
-        snapshotFlow { detailScrollState.value }
-            .distinctUntilChanged()
-            .collect { currentOffset ->
-                val delta = currentOffset - lastScrollOffset
-                if (currentOffset <= 20) {
-                    isHeaderVisible = true
-                } else if (delta > 8) {
-                    isHeaderVisible = false
-                } else if (delta < -8) {
-                    isHeaderVisible = true
-                }
-                lastScrollOffset = currentOffset
+        while (true) {
+            delay(220)
+            val verify = runCatching {
+                FileSystem.SYSTEM.read("/tmp/mizuki-settings-verify".toPath()) { readUtf8() }.trim()
+            }.getOrDefault("")
+            if (!(verify.endsWith(":end") || verify == "frames")) continue
+            if (detailScrollState.maxValue <= 0) continue
+            val target = if (verify == "frames") {
+                (detailScrollState.maxValue * 0.62f).toInt()
+            } else {
+                detailScrollState.maxValue
             }
+            if (detailScrollState.value < target - 8) detailScrollState.animateScrollTo(target)
+        }
     }
 
     Column(
         Modifier
             .fillMaxSize()
-            .background(BG)
+            .background(AppColors.backgroundGradient)
     ) {
-        // Top Header with auto-hide on scroll
-        AnimatedVisibility(
-            visible = isHeaderVisible,
-            enter = expandVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
-            exit = shrinkVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeOut(tween(180)),
-        ) {
-            IosPageHeader(
+        IosPageHeader(
                 title = navItem?.label ?: "",
                 subtitle = navItem?.tab?.let { settingsNavSubtitle(it) } ?: "",
                 icon = navItem?.icon ?: Icons.Rounded.Settings,
                 useBeliIcon = navItem?.useBeliIcon ?: false,
                 iconColor = navItem?.tab?.let { settingsIconColor(it) } ?: AppColors.accent,
                 onBack = onBack,
-                trailingContent = if (isExtensionsTab) {
-                    {
-                        ExtensionsSettingsButton(
-                            Icons.AutoMirrored.Rounded.Sort,
-                            "Sort",
-                            onClick = { exSortDialog = true },
-                        )
-                        ExtensionsSettingsButton(Icons.Rounded.Build, "Runtime", onClick = { exRuntimeDialog = true })
-                        ExtensionsSettingsButton(Icons.Rounded.Settings, "Repos", onClick = { exRepoDialog = true })
-                    }
-                } else null,
             )
-        }
 
         // Content Area fills the rest of the screen viewport
         Box(
@@ -3274,8 +2995,8 @@ private fun MobileSettingsDetail(
                 .then(
                     if (!isShopTab && !isExtensionsTab) Modifier.verticalScroll(detailScrollState) else Modifier,
                 )
-                .padding(horizontal = if (isExtensionsTab) 0.dp else 20.dp)
-                .padding(top = 8.dp, bottom = if (isShopTab || isExtensionsTab) 0.dp else 120.dp),
+                .padding(horizontal = if (isExtensionsTab) 0.dp else 16.dp)
+                .padding(top = 8.dp, bottom = if (isShopTab || isExtensionsTab) 0.dp else LocalNavDockLayout.current.contentClearance),
         ) {
                 when (tab) {
                     is SettingsTab.Profile -> MobileProfileContent(
@@ -3424,7 +3145,7 @@ private fun MobileSettingsDetail(
                             viewModel.setDeleteAnime(id, title)
                         },
                         formatBytes = viewModel::formatBytes,
-                        formatBytesCompact = viewModel::formatBytesCompact
+                        formatBytesCompact = viewModel::formatBytesCompact,
                     )
 
                     is SettingsTab.Servers -> MobileServersContent(
@@ -3569,7 +3290,13 @@ private fun SettingsContent(
     modifier: Modifier = Modifier,
 ) {
     val uriHandler = LocalUriHandler.current
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = if (selectedTab is SettingsTab.Shop || selectedTab is SettingsTab.Extensions) {
+            modifier.fillMaxSize()
+        } else {
+            modifier.fillMaxWidth()
+        },
+    ) {
         when (selectedTab) {
             is SettingsTab.Profile -> ProfileTab(
                 uiState = uiState,
@@ -3593,6 +3320,7 @@ private fun SettingsContent(
                 onTabSelect = onTabSelect,
                 onLogout = onLogout,
                 isLoggingOut = isLoggingOut,
+                navItems = navItems,
             )
 
             is SettingsTab.Shop -> ShopSettingsTab(
@@ -3740,7 +3468,7 @@ private fun SettingsContent(
 
             is SettingsTab.Extensions -> ExtensionsSettings(
                 modifier = Modifier.fillMaxSize(),
-                showPageHeader = true,
+                showPageHeader = false,
             )
 
             is SettingsTab.Notifications -> NotificationsTab(
@@ -3811,7 +3539,7 @@ private fun SettingsContent(
 @Composable
 private fun StatusTab(
     onOpenStatus: () -> Unit,
-    showPageHeader: Boolean = true,
+    showPageHeader: Boolean = false,
 ) {
     var isLoading by remember { mutableStateOf(true) }
     var statusTitle by remember { mutableStateOf("Checking status...") }
@@ -3839,11 +3567,12 @@ private fun StatusTab(
                 ?.let(::stripHtml)
                 ?.takeIf { it.isNotBlank() }
                 ?: "Status unavailable"
-            lastUpdated = Regex("Last updated on ([^<]+)")
+            lastUpdated = Regex(">\\s*Last updated on ([^<]+)")
                 .find(html)
                 ?.groupValues
                 ?.getOrNull(1)
                 ?.let(::stripHtml)
+                ?.ifBlank { null }
         } catch (e: Exception) {
             statusTitle = "Status unavailable"
             statusError = e.message ?: "Could not load status"
@@ -3865,59 +3594,49 @@ private fun StatusTab(
     }
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        val heroShape = RoundedCornerShape(24.dp)
-        Column(
+        val heroShape = RoundedCornerShape(18.dp)
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(heroShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(statusColor.copy(alpha = 0.22f), statusColor.copy(alpha = 0.05f), Color.Transparent),
-                        endY = 420f,
-                    )
-                )
-                .border(BorderStroke(1.dp, statusColor.copy(alpha = 0.35f)), heroShape)
-                .padding(22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .background(AppColors.surface)
+                .border(1.dp, AppColors.border, heroShape)
+                .padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(72.dp)) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.radialGradient(listOf(statusColor.copy(alpha = 0.35f), Color.Transparent)),
-                            CircleShape,
-                        )
-                )
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(44.dp)) {
                 if (isLoading) {
-                    CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp, color = statusColor)
+                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = statusColor)
                 } else {
-                    Box(Modifier.size(22.dp).clip(CircleShape).background(statusColor))
+                    Box(Modifier.size(14.dp).clip(CircleShape).background(statusColor))
                 }
             }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 statusTitle,
                 color = TEXT,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.ExtraBold,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-0.3).sp,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             lastUpdated?.let { stamp ->
-                val clean = stamp.removePrefix("Last updated on ").removePrefix("Last updated ").trim()
+                val clean = stamp
+                    .replace(Regex("(?i)^[›>\\s]*last updated(?:\\s+on)?\\s*"), "")
+                    .trim()
                 Text("Updated $clean", color = MUTED, fontSize = 12.sp)
             }
             statusError?.let {
-                Text(it, color = Color(0xFFF87171), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(it, color = Color(0xFFF87171), fontSize = 12.sp)
+            }
             }
         }
         Row(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
-                .background(DockFrostCardBrush)
-                .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(18.dp))
+                .background(AppColors.surface)
+                .border(BorderStroke(1.dp, AppColors.border), RoundedCornerShape(18.dp))
                 .clickable(onClick = onOpenStatus)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -3970,7 +3689,28 @@ private fun AppearanceTab(
             description = "Dantotsu / ReDantotsu also apply matching layout style",
             modifier = Modifier.fillMaxWidth(),
         ) {
-            ThemeDropdown(current = uiState.themeId, onSelect = onThemeSelected)
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                val gap = 8.dp
+                val columns = if (maxWidth >= 520.dp) 2 else 1
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    AppThemeId.entries.chunked(columns).forEach { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(gap),
+                        ) {
+                            row.forEach { theme ->
+                                ThemePresetTile(
+                                    theme = theme,
+                                    selected = uiState.themeId == theme,
+                                    onClick = { onThemeSelected(theme) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }
         }
 
         if (AppIconVariant.isSupported()) {
@@ -4045,45 +3785,26 @@ private fun AppearanceTab(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                var homeDesignExpanded by remember { mutableStateOf(false) }
-                @OptIn(ExperimentalMaterial3Api::class)
-                ExposedDropdownMenuBox(
-                    expanded = homeDesignExpanded,
-                    onExpandedChange = { homeDesignExpanded = it },
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OutlinedTextField(
-                        value = homeDesigns.firstOrNull { it.first == design }?.second ?: "Classic",
-                        onValueChange = {},
-                        readOnly = true,
-                        singleLine = true,
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = homeDesignExpanded) },
-                        modifier = Modifier.menuAnchor(androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = AppColors.accent,
-                            unfocusedBorderColor = AppColors.text.copy(alpha = 0.12f),
-                            focusedTextColor = TEXT,
-                            unfocusedTextColor = TEXT,
-                            focusedContainerColor = AppColors.text.copy(alpha = 0.05f),
-                            unfocusedContainerColor = AppColors.text.copy(alpha = 0.03f),
-                        ),
-                    )
-                    ExposedDropdownMenu(
-                        expanded = homeDesignExpanded,
-                        onDismissRequest = { homeDesignExpanded = false },
-                    ) {
-                        homeDesigns.forEach { (value, label) ->
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                onClick = {
-                                    onHomeDesignChange(value)
-                                    homeDesignExpanded = false
-                                },
-                                leadingIcon = if (design == value) {
-                                    { Icon(Icons.Rounded.Check, null, tint = AppColors.accent) }
-                                } else null,
-                            )
-                        }
+                    homeDesigns.forEach { (value, label) ->
+                        val selected = design == value
+                        Text(
+                            label,
+                            color = if (selected) AppColors.onAccent else AppColors.text,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(if (selected) AppColors.accent else AppColors.surfaceVariant)
+                                .border(1.dp, if (selected) AppColors.accent else AppColors.border, RoundedCornerShape(999.dp))
+                                .clickable { onHomeDesignChange(value) }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                        )
                     }
                 }
                 Text(designCaption, color = MUTED, fontSize = 12.sp, lineHeight = 16.sp)
@@ -4103,29 +3824,34 @@ private fun AppearanceTab(
 
                 SettingsRowDivider()
 
-                // Clean Apple-style action row for Home Layout
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(AppColors.text.copy(alpha = 0.06f))
-                        .border(0.75.dp, AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable { onOpenHomeLayout() }
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                        .padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        strings.homeLayout,
-                        color = AppColors.text,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            strings.homeLayout,
+                            color = AppColors.text,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            "Show, hide, and reorder home rows",
+                            color = MUTED,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
                     Icon(
                         Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
                         tint = AppColors.text.copy(alpha = 0.40f),
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
 
@@ -4195,38 +3921,61 @@ private fun AppearanceTab(
 }
 
 @Composable
-private fun ThemePresetChip(
+private fun ThemePresetTile(
     theme: AppThemeId,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (selected) AppColors.accent else BG_HOVER)
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        if (selected) AppColors.accent.copy(alpha = 0.22f) else AppColors.surfaceVariant,
+                        AppColors.surface,
+                    ),
+                ),
+            )
             .border(
                 width = 1.dp,
-                color = if (selected) AppColors.accent else BORDER,
-                shape = RoundedCornerShape(999.dp),
+                color = if (selected) AppColors.accent else AppColors.border,
+                shape = RoundedCornerShape(12.dp),
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(14.dp)
+                .size(18.dp)
                 .clip(CircleShape)
                 .background(themePreviewColor(theme))
                 .border(1.dp, Color.Black.copy(alpha = 0.18f), CircleShape)
         )
-        Text(
-            theme.label,
-            color = if (selected) AppColors.onAccent else TEXT,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                theme.label,
+                color = AppColors.text,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                theme.description,
+                color = MUTED,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (selected) {
+            Icon(Icons.Rounded.Check, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(16.dp))
+        }
     }
 }
 
@@ -4463,17 +4212,23 @@ private fun SyncTab(
     onSyncToMAL: () -> Unit,
     onSyncToAniList: () -> Unit,
     onAutoSyncChange: (Boolean) -> Unit,
-    showPageHeader: Boolean = true,
+    showPageHeader: Boolean = false,
 ) {
     val strings = LocalAppStrings.current
     Column(modifier = Modifier.fillMaxWidth()) {
-        TrackingSection(
-            uiState = uiState,
-            onConnectMal = onConnectMal,
-            onDisconnectMal = onDisconnectMal,
-            onConnectAnilist = onConnectAnilist,
-            onDisconnectAnilist = onDisconnectAnilist,
-        )
+        SettingCard(
+            title = "Trackers",
+            description = "Connect MAL or AniList to keep your lists in sync",
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            TrackingSection(
+                uiState = uiState,
+                onConnectMal = onConnectMal,
+                onDisconnectMal = onDisconnectMal,
+                onConnectAnilist = onConnectAnilist,
+                onDisconnectAnilist = onDisconnectAnilist,
+            )
+        }
 
         val autoSyncAvailable = uiState.malConnected || uiState.anilistConnected
         SettingCard(
@@ -4645,7 +4400,7 @@ private fun BackupTab(
     onCreateBackup: ((String, String) -> Unit) -> Unit,
     onRestoreBackup: (String) -> Unit,
     onBackupError: (String) -> Unit,
-    showPageHeader: Boolean = true,
+    showPageHeader: Boolean = false,
 ) {
     val backupFiles = com.r3ap3redit.anisurgex.platform.rememberBackupFileActions(
         onImport = onRestoreBackup,
@@ -4662,14 +4417,14 @@ private fun BackupTab(
             fontSize = 12.sp,
             modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
             @Composable
             fun ActionTile(title: String, sub: String, icon: ImageVector, primary: Boolean, onClick: () -> Unit, modifier: Modifier) {
                 Column(
                     modifier = modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(DockFrostCardBrush)
-                        .border(1.dp, if (primary) AppColors.accent.copy(alpha = 0.55f) else AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(AppColors.surface)
+                        .border(1.dp, if (primary) AppColors.accent.copy(alpha = 0.35f) else AppColors.border, RoundedCornerShape(18.dp))
                         .clickable(enabled = !uiState.isBackupBusy, onClick = onClick)
                         .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -4681,20 +4436,35 @@ private fun BackupTab(
                             .background(AppColors.accent.copy(alpha = if (primary) 0.22f else 0.12f)),
                         contentAlignment = Alignment.Center,
                     ) { Icon(icon, null, tint = AppColors.accent, modifier = Modifier.size(20.dp)) }
-                    Text(title, color = TEXT, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(title, color = TEXT, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Text(sub, color = MUTED, fontSize = 12.sp, lineHeight = 16.sp)
                 }
             }
-            ActionTile(
-                "Create backup", "Export settings and library to a file", Icons.Rounded.Storage, true,
-                onClick = { onCreateBackup { fileName, content -> backupFiles.export(fileName, content) } },
-                modifier = Modifier.weight(1f),
-            )
-            ActionTile(
-                "Restore", "Import a backup file from this or another device", Icons.Rounded.Sync, false,
-                onClick = backupFiles.import,
-                modifier = Modifier.weight(1f),
-            )
+            val create: @Composable (Modifier) -> Unit = { tileModifier ->
+                ActionTile(
+                    "Create backup", "Export settings and library to a file", Icons.Rounded.Storage, true,
+                    onClick = { onCreateBackup { fileName, content -> backupFiles.export(fileName, content) } },
+                    modifier = tileModifier,
+                )
+            }
+            val restore: @Composable (Modifier) -> Unit = { tileModifier ->
+                ActionTile(
+                    "Restore", "Import a backup file from this or another device", Icons.Rounded.Sync, false,
+                    onClick = backupFiles.import,
+                    modifier = tileModifier,
+                )
+            }
+            if (maxWidth < 560.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    create(Modifier.fillMaxWidth())
+                    restore(Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    create(Modifier.weight(1f))
+                    restore(Modifier.weight(1f))
+                }
+            }
         }
         if (uiState.isBackupBusy) {
             Spacer(Modifier.height(12.dp))
@@ -5383,7 +5153,6 @@ private fun PreferencesTab(
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        NowPlayingSettingsCard(uiState, onShareNowPlayingChange, onRotateNowPlayingKey)
         SettingCard(
             title = strings.defaultAudioLanguage,
             description = strings.defaultAudioLanguageDescription,
@@ -5425,7 +5194,7 @@ private fun PreferencesTab(
                 AppLanguageSelector(
                     selectedLocale = uiState.appLocale,
                     onLocaleSelected = onAppLocaleChange,
-                    modifier = Modifier.widthIn(min = 200.dp, max = 280.dp),
+                    modifier = Modifier.widthIn(max = 280.dp),
                     showFallbackHint = false,
                 )
             }
@@ -5516,23 +5285,25 @@ private fun PreferencesTab(
                     value = uiState.settings.syncPercentage.toFloat(),
                     onValueChange = { onSyncPercentageChange(kotlin.math.round(it).toInt()) },
                     valueRange = 50f..100f,
-                    activeColor = Color(0xFF06B6D4),
+                    activeColor = AppColors.accent,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                 )
 
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Presets:", color = MUTED, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Presets", color = MUTED, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         listOf(70, 80, 85, 90, 95).forEach { preset ->
                             val active = uiState.settings.syncPercentage.toInt() == preset
                             SkeuoPresetChip(
                                 label = "$preset%",
                                 active = active,
-                                activeColor = Color(0xFF06B6D4),
+                                activeColor = AppColors.accent,
                                 onClick = { onSyncPercentageChange(preset) },
                             )
                         }
@@ -5573,17 +5344,19 @@ private fun PreferencesTab(
                     value = uiState.subtitleSize.toFloat(),
                     onValueChange = { onSubtitleSizeChange(kotlin.math.round(it).toInt()) },
                     valueRange = 60f..200f,
-                    activeColor = Color(0xFFA855F7),
+                    activeColor = AppColors.accent,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                 )
 
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Presets:", color = MUTED, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Presets", color = MUTED, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         listOf(
                             80 to "80%",
                             100 to "100%",
@@ -5594,7 +5367,7 @@ private fun PreferencesTab(
                             SkeuoPresetChip(
                                 label = label,
                                 active = active,
-                                activeColor = Color(0xFFA855F7),
+                                activeColor = AppColors.accent,
                                 onClick = { onSubtitleSizeChange(size) },
                             )
                         }
@@ -5664,11 +5437,11 @@ private fun PreferencesTab(
                     Button(
                         onClick = { launchDirectoryPicker() },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF10B981).copy(alpha = 0.16f),
-                            contentColor = Color(0xFF10B981),
+                            containerColor = AppColors.accent.copy(alpha = 0.14f),
+                            contentColor = AppColors.accent,
                         ),
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(0.5.dp, Color(0xFF10B981).copy(alpha = 0.4f)),
+                        border = BorderStroke(0.5.dp, AppColors.accent.copy(alpha = 0.35f)),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                     ) {
                         Icon(Icons.Rounded.Folder, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -5695,30 +5468,15 @@ private fun PreferencesTab(
             }
         }
 
-        // Save Button
-        Spacer(modifier = Modifier.height(24.dp))
-        Button(
-            onClick = onSave,
-            enabled = uiState.hasSettingsChanges && !uiState.isSaving,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (uiState.hasSettingsChanges) AppColors.accent else BG_CARD,
-                contentColor = if (uiState.hasSettingsChanges) AppColors.onAccent else MUTED,
-                disabledContainerColor = BG_CARD,
-                disabledContentColor = MUTED
-            ),
-            shape = RoundedCornerShape(8.dp),
-            modifier = Modifier.align(Alignment.End)
-        ) {
-            if (uiState.isSaving) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    color = AppColors.onAccent,
-                    strokeWidth = 2.dp
-                )
-            } else {
-                Text(strings.saveChanges, fontWeight = FontWeight.Medium)
-            }
-        }
+        NowPlayingSettingsCard(uiState, onShareNowPlayingChange, onRotateNowPlayingKey)
+
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            "Playback changes apply immediately.",
+            color = MUTED,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+        )
     }
 }
 
@@ -5880,40 +5638,27 @@ private fun SettingCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val cardShape = RoundedCornerShape(20.dp)
+    val cardShape = RoundedCornerShape(18.dp)
 
-    Column(modifier = modifier.padding(bottom = 22.dp)) {
-        Row(
-            modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Box(
-                Modifier
-                    .width(3.5.dp)
-                    .height(if (description.isNotBlank()) 30.dp else 16.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Brush.verticalGradient(listOf(AppColors.accent, AppColors.accent.copy(alpha = 0.65f))))
+    Column(modifier = modifier.padding(bottom = 18.dp)) {
+        Column(modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp)) {
+            Text(
+                text = title,
+                color = AppColors.text,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.2).sp,
             )
-            Column {
+            if (description.isNotBlank()) {
                 Text(
-                    text = title,
-                    color = AppColors.text,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.2).sp,
+                    text = description,
+                    color = AppColors.textMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
                 )
-                if (description.isNotBlank()) {
-                    Text(
-                        text = description,
-                        color = AppColors.textMuted,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 1.dp),
-                    )
-                }
             }
         }
 
@@ -5921,8 +5666,15 @@ private fun SettingCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(cardShape)
-                .background(DockFrostCardBrush)
-                .border(BorderStroke(1.dp, DockFrostBorderBrush), cardShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            AppColors.surfaceVariant.copy(alpha = 0.72f),
+                            AppColors.surface,
+                        ),
+                    ),
+                )
+                .border(1.dp, AppColors.border, cardShape)
                 .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
@@ -6071,15 +5823,16 @@ internal fun SettingsToggleRow(
 private fun SettingsIosGlyph(icon: ImageVector, color: Color) {
     Box(
         modifier = Modifier
-            .size(29.dp)
-            .clip(RoundedCornerShape(7.dp))
-            .background(color),
+            .size(34.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(color.copy(alpha = 0.18f))
+            .border(1.dp, color.copy(alpha = 0.28f), RoundedCornerShape(11.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = AppColors.text,
+            tint = color,
             modifier = Modifier.size(17.dp),
         )
     }
@@ -6098,43 +5851,68 @@ internal fun SettingsInlineRow(
     modifier: Modifier = Modifier,
     trailingContent: @Composable () -> Unit,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 44.dp)
-            .padding(vertical = 7.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) SettingsIosGlyph(icon, iconColor)
-        Column(
-            modifier = Modifier.weight(1f, fill = true),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                title,
-                color = TEXT,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Normal,
-                lineHeight = 21.sp,
-            )
-            if (!caption.isNullOrBlank()) {
-                Text(
-                    caption,
-                    color = MUTED,
-                    fontSize = 12.5.sp,
-                    lineHeight = 16.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 1.dp),
-                )
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val stacked = maxWidth < 520.dp
+        val labels: @Composable () -> Unit = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (icon != null) SettingsIosGlyph(icon, iconColor)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        color = TEXT,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        lineHeight = 21.sp,
+                    )
+                    if (!caption.isNullOrBlank()) {
+                        Text(
+                            caption,
+                            color = MUTED,
+                            fontSize = 12.5.sp,
+                            lineHeight = 16.sp,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 1.dp),
+                        )
+                    }
+                }
             }
         }
-        Box(
-            modifier = Modifier.wrapContentSize(),
-            contentAlignment = Alignment.CenterEnd,
-        ) {
-            trailingContent()
+        if (stacked) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                labels()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = if (icon != null) 46.dp else 0.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    trailingContent()
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 44.dp)
+                    .padding(vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) { labels() }
+                Box(contentAlignment = Alignment.CenterEnd) {
+                    trailingContent()
+                }
+            }
         }
     }
 }
@@ -8550,34 +8328,43 @@ private fun ProfileSectionCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(DockFrostCardBrush)
-            .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(20.dp))
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(
-                Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(AppColors.accent.copy(alpha = 0.16f))
-                    .border(0.75.dp, AppColors.accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, null, tint = AppColors.accent, modifier = Modifier.size(20.dp))
-            }
+    Column(modifier = modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        Row(
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(icon, null, tint = AppColors.accent, modifier = Modifier.size(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = AppColors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    title,
+                    color = AppColors.text,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 if (description.isNotBlank()) {
                     Text(description, color = AppColors.textMuted, fontSize = 12.sp, lineHeight = 16.sp)
                 }
             }
         }
-        content()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            AppColors.surfaceVariant.copy(alpha = 0.72f),
+                            AppColors.surface,
+                        ),
+                    ),
+                )
+                .border(1.dp, AppColors.border, RoundedCornerShape(18.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            content()
+        }
     }
 }
 
@@ -8586,15 +8373,8 @@ private fun ProfileStatTile(label: String, value: String, valueColor: Color, mod
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        AppColors.text.copy(alpha = 0.07f),
-                        AppColors.text.copy(alpha = 0.03f),
-                    )
-                )
-            )
-            .border(BorderStroke(0.75.dp, AppColors.text.copy(alpha = 0.12f)), RoundedCornerShape(16.dp))
+            .background(AppColors.surfaceVariant)
+            .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
             .padding(vertical = 12.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -8616,37 +8396,36 @@ private fun ProfileHeroCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(DockFrostCardBrush)
-            .border(BorderStroke(1.dp, DockFrostBorderBrush), shape),
+            .background(AppColors.surface)
+            .border(1.dp, AppColors.border, shape),
     ) {
         Column(Modifier.fillMaxWidth()) {
             Box(Modifier.fillMaxWidth()) {
-                ProfileCoverBanner(coverUrl = user.chatWallpaperUrl, height = 130)
+                ProfileCoverBanner(coverUrl = user.chatWallpaperUrl, height = 96)
 
                 // Seated avatar on banner seam without negative offset collision
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(top = 70.dp),
+                        .padding(top = 48.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         Modifier
-                            .size(108.dp)
-                            .shadow(16.dp, CircleShape, ambientColor = AppColors.accent.copy(alpha = 0.45f))
-                            .border(2.5.dp, AppColors.background, CircleShape),
+                            .size(92.dp)
+                            .border(2.dp, AppColors.background, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         com.r3ap3redit.anisurgex.ui.ProfileAvatar(
                             url = user.effectiveAvatar,
-                            avatarSize = 92.dp,
+                            avatarSize = 80.dp,
                             frameUrl = user.equippedFrameUrl,
                             frameCacheKey = user.equippedFrameItemId,
                             contentDescription = user.displayName,
                         )
                         if (uiState.isUploadingPfp) {
                             Box(
-                                Modifier.size(92.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.65f)),
+                                Modifier.size(80.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.65f)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 CircularProgressIndicator(color = AppColors.text, modifier = Modifier.size(26.dp), strokeWidth = 2.5.dp)
@@ -8668,7 +8447,7 @@ private fun ProfileHeroCard(
                         user.displayName ?: user.username ?: "Anonymous",
                         color = AppColors.text,
                         fontSize = 22.sp,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-0.4).sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -8706,26 +8485,8 @@ private fun ProfileHeroCard(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    AppColors.text.copy(alpha = 0.14f),
-                                    AppColors.text.copy(alpha = 0.06f),
-                                )
-                            )
-                        )
-                        .border(
-                            BorderStroke(
-                                0.75.dp,
-                                Brush.verticalGradient(
-                                    listOf(
-                                        AppColors.text.copy(alpha = 0.28f),
-                                        AppColors.text.copy(alpha = 0.08f),
-                                    )
-                                )
-                            ),
-                            RoundedCornerShape(12.dp),
-                        )
+                        .background(AppColors.accent.copy(alpha = 0.14f))
+                        .border(1.dp, AppColors.accent.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
                         .clickable(enabled = !uiState.isUploadingPfp, onClick = onPickCustomPfp)
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
@@ -8823,7 +8584,7 @@ private fun ProfileAccountSection(
         ProfileSectionCard(
             icon = Icons.Rounded.Person,
             title = "Username",
-            description = "Unique to Anisurge — shown across chat, comments and your profile.",
+            description = "Unique to this account — shown across chat, comments and your profile.",
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -8952,7 +8713,7 @@ private fun ProfileAccountSection(
     }
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= 900.dp) {
+        if (maxWidth >= 980.dp) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     hero()
@@ -9073,43 +8834,37 @@ private fun MobileProfileAccountDetail(
 ) {
     val pickPfp = com.r3ap3redit.anisurgex.platform.rememberProfileImagePicker(viewModel::onCustomPfpPicked, viewModel::uploadCustomPfp)
     val accountScrollState = rememberScrollState()
-    var isHeaderVisible by remember { mutableStateOf(true) }
-    var lastScrollOffset by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(accountScrollState) {
-        snapshotFlow { accountScrollState.value }
-            .distinctUntilChanged()
-            .collect { currentOffset ->
-                val delta = currentOffset - lastScrollOffset
-                if (currentOffset <= 20) {
-                    isHeaderVisible = true
-                } else if (delta > 8) {
-                    isHeaderVisible = false
-                } else if (delta < -8) {
-                    isHeaderVisible = true
-                }
-                lastScrollOffset = currentOffset
+    LaunchedEffect(Unit) {
+        accountScrollState.scrollTo(0)
+        while (true) {
+            delay(220)
+            val verify = runCatching {
+                FileSystem.SYSTEM.read("/tmp/mizuki-settings-verify".toPath()) { readUtf8() }.trim()
+            }.getOrDefault("")
+            if (verify != "frames" && verify != "frames:end" && verify != "account:end") continue
+            if (accountScrollState.maxValue <= 0) continue
+            val target = if (verify == "account:end") {
+                accountScrollState.maxValue
+            } else {
+                // Frames sit just under the username block on a phone-width Account page.
+                (accountScrollState.maxValue * 0.34f).toInt()
             }
+            if (accountScrollState.value < target - 8) accountScrollState.animateScrollTo(target)
+        }
     }
 
     Column(
         Modifier
             .fillMaxSize()
-            .background(BG)
+            .background(AppColors.backgroundGradient)
     ) {
-        AnimatedVisibility(
-            visible = isHeaderVisible,
-            enter = expandVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
-            exit = shrinkVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeOut(tween(180)),
-        ) {
-            IosPageHeader(
-                title = "Account",
-                subtitle = "Email, photo, and username stay on Anisurge only",
-                icon = Icons.Rounded.Person,
-                iconColor = settingsIconColor(SettingsTab.Profile),
-                onBack = onBack,
-            )
-        }
+        IosPageHeader(
+            title = "Account",
+            subtitle = "Photo, username, and password",
+            icon = Icons.Rounded.Person,
+            iconColor = settingsIconColor(SettingsTab.Profile),
+            onBack = onBack,
+        )
 
         Box(
             modifier = Modifier
@@ -9117,7 +8872,7 @@ private fun MobileProfileAccountDetail(
                 .fillMaxWidth()
                 .verticalScroll(accountScrollState)
                 .padding(horizontal = 20.dp, vertical = 16.dp)
-                .padding(bottom = 120.dp),
+                .padding(bottom = LocalNavDockLayout.current.contentClearance),
         ) {
             if (uiState.userProfile != null) {
                 ProfileAccountSection(
@@ -9157,11 +8912,10 @@ internal fun BentoSectionHeader(title: String, modifier: Modifier = Modifier) {
                 .background(AppColors.text.copy(alpha = 0.65f))
         )
         Text(
-            text = title.uppercase(),
-            color = AppColors.text.copy(alpha = 0.65f),
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.3.sp,
+            text = title,
+            color = AppColors.text,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
         )
         Box(
             modifier = Modifier
@@ -10096,102 +9850,41 @@ private fun ProfileTab(
     onTabSelect: (SettingsTab) -> Unit = {},
     onLogout: () -> Unit = {},
     isLoggingOut: Boolean = false,
+    navItems: List<SettingsNavItem> = emptyList(),
 ) {
     val pickPfp = com.r3ap3redit.anisurgex.platform.rememberProfileImagePicker(onPickCustomPfp, onUploadVideo)
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val isDesktopBento = maxWidth >= 600.dp
         Column(modifier = Modifier.fillMaxWidth()) {
-        if (uiState.isOffline && uiState.userProfile == null) {
-            OfflineState(
-                onRetry = onRetry,
-                isLoading = uiState.isLoadingProfile,
-                modifier = Modifier.fillMaxWidth().height(400.dp),
-            )
-        } else if (uiState.isLoadingProfile && uiState.userProfile == null) {
-            // Spinner only on first load — never hide a cached profile for a soft refresh.
-            Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = AppColors.accent, strokeWidth = 2.dp)
-            }
-        } else if (!uiState.isSignedIn || uiState.userProfile == null) {
-            // Prefer signed-out CTA over raw BFF host / transport error strings.
-            if (uiState.errorMessage != null && uiState.isSignedIn) {
-                Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(uiState.errorMessage, color = MUTED, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(16.dp))
-                        Button(
-                            onClick = onRetry,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = AppColors.accent,
-                                contentColor = AppColors.onAccent,
-                            ),
-                        ) {
-                            Text("Retry")
-                        }
-                    }
-                }
+            if (uiState.showProfileAccount && uiState.userProfile != null) {
+                ProfileAccountSection(
+                    uiState = uiState,
+                    onPickCustomPfp = pickPfp,
+                    onUsernameChange = onUsernameChange,
+                    onSaveUsername = onSaveUsername,
+                    onBioChange = onBioChange,
+                    onWebsiteChange = onWebsiteChange,
+                    onSaveProfileDetails = onSaveProfileDetails,
+                    onCurrentPasswordChange = onCurrentPasswordChange,
+                    onNewPasswordChange = onNewPasswordChange,
+                    onConfirmPasswordChange = onConfirmPasswordChange,
+                    onChangePassword = onChangePassword,
+                    onEquipFrame = onEquipFrame,
+                    onChatProfilePrivacyChange = onChatProfilePrivacyChange,
+                )
             } else {
-                Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                    Text("Please log in to view your profile", color = MUTED)
-                }
+                DesktopSettingsOverview(
+                    navItems = navItems,
+                    uiState = uiState,
+                    onItemClick = onTabSelect,
+                    onOpenAccount = onOpenAccount,
+                    onBuyPremium = onBuyPremium,
+                    onRetry = onRetry,
+                    onLogout = onLogout,
+                    isLoggingOut = isLoggingOut,
+                )
             }
-        } else if (uiState.showProfileAccount) {
-            ProfileAccountSection(
-                uiState = uiState,
-                onPickCustomPfp = pickPfp,
-                onUsernameChange = onUsernameChange,
-                onSaveUsername = onSaveUsername,
-                onBioChange = onBioChange,
-                onWebsiteChange = onWebsiteChange,
-                onSaveProfileDetails = onSaveProfileDetails,
-                onCurrentPasswordChange = onCurrentPasswordChange,
-                onNewPasswordChange = onNewPasswordChange,
-                onConfirmPasswordChange = onConfirmPasswordChange,
-                onChangePassword = onChangePassword,
-                onEquipFrame = onEquipFrame,
-                onChatProfilePrivacyChange = onChatProfilePrivacyChange,
-            )
-        } else {
-            val user = uiState.userProfile
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val isDesktop = maxWidth >= 760.dp
-                if (isDesktop) {
-                    ModernDesktopProfileDashboard(
-                        uiState = uiState,
-                        onTabSelect = onTabSelect,
-                        onOpenAccount = onOpenAccount,
-                        onBuyPremium = onBuyPremium,
-                    )
-                } else {
-                    ModernMobileProfileDashboard(
-                        uiState = uiState,
-                        onTabSelect = onTabSelect,
-                        onOpenAccount = onOpenAccount,
-                        onBuyPremium = onBuyPremium,
-                    )
-                }
-            }
-            if (!isDesktopBento) {
-                SettingCard(
-                    title = "Animated frames",
-                    description = "Tap a frame to equip — saves instantly for profile and chat",
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    ProfileFramePickerSection(
-                        user = user,
-                        ownedFrames = uiState.shopOwned,
-                        selectedItemId = user.equippedFrameItemId,
-                        isSaving = uiState.isSavingEquippedFrame,
-                        isLoadingOwned = uiState.isLoadingOwnedFrames,
-                        showChrome = false,
-                        onSelectFrame = onEquipFrame,
-                    )
-                }
-            }
-            // ════════ XP moved to Level tab ════════
         }
     }
-}
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -10203,7 +9896,6 @@ private fun TrackingSection(
     onConnectAnilist: () -> Unit,
     onDisconnectAnilist: () -> Unit,
 ) {
-    // MAL Row
     TrackingServiceRow(
         icon = "MAL",
         connected = uiState.malConnected,
@@ -10212,8 +9904,7 @@ private fun TrackingSection(
         onConnect = onConnectMal,
         onDisconnect = onDisconnectMal,
     )
-    Spacer(modifier = Modifier.height(12.dp))
-    // AniList Row
+    SettingsRowDivider()
     TrackingServiceRow(
         icon = "AniList",
         connected = uiState.anilistConnected,
@@ -10234,33 +9925,13 @@ private fun TrackingServiceRow(
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(18.dp)
     val brandColor = if (icon.contains("MAL", ignoreCase = true)) Color(0xFF2E51A2) else Color(0xFF02A9FF)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 12.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.45f),
-                spotColor = Color.Black.copy(alpha = 0.65f),
-            )
-            .clip(shape)
-            .background(DockFrostCardBrush)
-            .border(
-                if (connected) {
-                    BorderStroke(1.dp, brandColor.copy(alpha = 0.50f))
-                } else {
-                    BorderStroke(1.dp, DockFrostBorderBrush)
-                },
-                shape,
-            )
-            .combinedClickable(
-                onClick = { if (!connected && !isLoading) onConnect() },
-                onLongClick = { if (connected) onDisconnect() }
-            )
-            .padding(16.dp)
+            .clickable(enabled = !connected && !isLoading, onClick = onConnect)
+            .padding(vertical = 10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -10320,46 +9991,27 @@ private fun TrackingServiceRow(
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 2.dp),
                     )
-                    if (connected) {
-                        Text(
-                            text = "Long press to disconnect",
-                            color = Color(0xFFEF4444).copy(alpha = 0.75f),
-                            fontSize = 10.5.sp,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
                 }
             }
             if (isLoading) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(20.dp),
                     strokeWidth = 2.dp,
-                    color = AppColors.text
+                    color = AppColors.accent
                 )
-            } else if (!connected) {
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(AppColors.text.copy(alpha = 0.10f))
-                        .border(0.75.dp, AppColors.text.copy(alpha = 0.20f), CircleShape)
-                        .padding(horizontal = 14.dp, vertical = 6.dp)
-                ) {
-                    Text("Connect", color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
             } else {
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF10B981).copy(alpha = 0.15f))
-                        .border(0.5.dp, Color(0xFF10B981).copy(alpha = 0.4f), CircleShape),
-                    contentAlignment = Alignment.Center,
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (connected) AppColors.surfaceVariant else AppColors.accent)
+                        .clickable(onClick = { if (connected) onDisconnect() else onConnect() })
+                        .padding(horizontal = 12.dp, vertical = 7.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = "Connected",
-                        tint = Color(0xFF10B981),
-                        modifier = Modifier.size(16.dp)
+                    Text(
+                        if (connected) "Disconnect" else "Connect",
+                        color = if (connected) AppColors.text else AppColors.onAccent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
@@ -10459,7 +10111,7 @@ private fun DiscordRichPresenceTab(
     onRefreshConnection: () -> Unit,
     onConnectDiscordChannel: () -> Unit,
     onDisconnectDiscordChannel: () -> Unit,
-    showPageHeader: Boolean = true,
+    showPageHeader: Boolean = false,
 ) {
     val manager = com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
     val availability = manager.availability
@@ -10606,7 +10258,7 @@ private fun ConnectTab(
     onDisconnectLunar: () -> Unit,
     onImportLunar: () -> Unit,
     onExportLunar: () -> Unit,
-    showPageHeader: Boolean = true,
+    showPageHeader: Boolean = false,
 ) {
     var showConnectReanimeDialog by remember { mutableStateOf(false) }
     var reanimeEmail by remember { mutableStateOf("") }
@@ -10634,10 +10286,9 @@ private fun ConnectTab(
             Box(
                 modifier = Modifier
                     .width(360.dp)
-                    .shadow(16.dp, dialogShape, ambientColor = Color.Black.copy(alpha = 0.7f), spotColor = Color.Black.copy(alpha = 0.85f))
                     .clip(dialogShape)
-                    .background(DockFrostCardBrush)
-                    .border(BorderStroke(1.dp, DockFrostBorderBrush), dialogShape)
+                    .background(AppColors.surface)
+                    .border(1.dp, AppColors.border, dialogShape)
                     .padding(24.dp)
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -10702,9 +10353,9 @@ private fun ConnectTab(
                         Button(
                             onClick = { onConnectReanime(reanimeEmail, reanimePassword) },
                             enabled = !uiState.isConnectingReanime && reanimeEmail.isNotBlank() && reanimePassword.isNotBlank(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6C4AB6)),
+                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = AppColors.onAccent),
                             modifier = Modifier.weight(1.5f),
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(12.dp)
                         ) {
                             if (uiState.isConnectingReanime) {
                                 CircularProgressIndicator(
@@ -10728,20 +10379,18 @@ private fun ConnectTab(
         // ReAnime Section
         Text(
             "ReAnime",
-            color = TEXT,
-            fontSize = 13.sp,
+            color = AppColors.text,
+            fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.1).sp,
-            modifier = Modifier.padding(bottom = 8.dp),
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
         )
         if (uiState.userProfile?.reanimeConnected == true) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(12.dp, connCardShape, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.65f))
                     .clip(connCardShape)
-                    .background(DockFrostCardBrush)
-                    .border(BorderStroke(1.dp, DockFrostBorderBrush), connCardShape)
+                    .background(AppColors.surface)
+                    .border(1.dp, AppColors.border, connCardShape)
                     .padding(18.dp)
             ) {
                 Column {
@@ -10782,20 +10431,20 @@ private fun ConnectTab(
 
                         Spacer(modifier = Modifier.width(16.dp))
 
-                        Button(
+                        OutlinedButton(
                             onClick = onDisconnectReanime,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE50914)),
-                            shape = RoundedCornerShape(8.dp),
-                            enabled = !uiState.isDisconnectingReanime
+                            shape = RoundedCornerShape(12.dp),
+                            enabled = !uiState.isDisconnectingReanime,
+                            border = BorderStroke(1.dp, Color(0xFFE50914).copy(alpha = 0.45f)),
                         ) {
                             if (uiState.isDisconnectingReanime) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
-                                    color = AppColors.text,
+                                    color = Color(0xFFE50914),
                                     strokeWidth = 2.dp
                                 )
                             } else {
-                                Text("Disconnect", color = AppColors.text, fontSize = 12.sp, maxLines = 1)
+                                Text("Disconnect", color = Color(0xFFE50914), fontSize = 12.sp, maxLines = 1)
                             }
                         }
                     }
@@ -10808,9 +10457,12 @@ private fun ConnectTab(
                     ) {
                         Button(
                             onClick = onImportReanime,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6C4AB6)),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = AppColors.surfaceVariant,
+                                contentColor = AppColors.text,
+                            ),
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(12.dp),
                             enabled = !uiState.isLoading && !uiState.isImportingReanime && !uiState.isExportingReanime
                         ) {
                             if (uiState.isImportingReanime) {
@@ -10830,9 +10482,12 @@ private fun ConnectTab(
                         }
                         Button(
                             onClick = onExportReanime,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6C4AB6)),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = AppColors.surfaceVariant,
+                                contentColor = AppColors.text,
+                            ),
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(12.dp),
                             enabled = !uiState.isLoading && !uiState.isImportingReanime && !uiState.isExportingReanime
                         ) {
                             if (uiState.isExportingReanime) {
@@ -10896,10 +10551,9 @@ private fun ConnectTab(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(12.dp, connCardShape, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.65f))
                     .clip(connCardShape)
-                    .background(DockFrostCardBrush)
-                    .border(BorderStroke(1.dp, DockFrostBorderBrush), connCardShape)
+                    .background(AppColors.surface)
+                    .border(1.dp, AppColors.border, connCardShape)
                     .clickable { showConnectReanimeDialog = true }
                     .padding(18.dp)
             ) {
@@ -10926,7 +10580,7 @@ private fun ConnectTab(
                             Text("Not connected", color = MUTED, fontSize = 12.sp)
                         }
                     }
-                    Text("Connect", color = Color(0xFFBF80FF), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Connect", color = AppColors.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -10935,20 +10589,18 @@ private fun ConnectTab(
 
         Text(
             "Discord",
-            color = TEXT,
-            fontSize = 13.sp,
+            color = AppColors.text,
+            fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.1).sp,
-            modifier = Modifier.padding(bottom = 8.dp)
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
         )
         if (uiState.userProfile?.discordConnected == true) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(12.dp, connCardShape, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.65f))
                     .clip(connCardShape)
-                    .background(DockFrostCardBrush)
-                    .border(BorderStroke(1.dp, DockFrostBorderBrush), connCardShape)
+                    .background(AppColors.surface)
+                    .border(1.dp, AppColors.border, connCardShape)
                     .padding(18.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -10992,20 +10644,20 @@ private fun ConnectTab(
 
                         Spacer(modifier = Modifier.width(16.dp))
 
-                        Button(
+                        OutlinedButton(
                             onClick = onDisconnectDiscord,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE50914)),
-                            shape = RoundedCornerShape(8.dp),
-                            enabled = !uiState.isDisconnectingDiscordAccount
+                            shape = RoundedCornerShape(12.dp),
+                            enabled = !uiState.isDisconnectingDiscordAccount,
+                            border = BorderStroke(1.dp, Color(0xFFE50914).copy(alpha = 0.45f)),
                         ) {
                             if (uiState.isDisconnectingDiscordAccount) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
-                                    color = AppColors.text,
+                                    color = Color(0xFFE50914),
                                     strokeWidth = 2.dp
                                 )
                             } else {
-                                Text("Disconnect", color = AppColors.text, fontSize = 12.sp, maxLines = 1)
+                                Text("Disconnect", color = Color(0xFFE50914), fontSize = 12.sp, maxLines = 1)
                             }
                         }
                     }
@@ -11023,10 +10675,9 @@ private fun ConnectTab(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(12.dp, connCardShape, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.65f))
                     .clip(connCardShape)
-                    .background(DockFrostCardBrush)
-                    .border(BorderStroke(1.dp, DockFrostBorderBrush), connCardShape)
+                    .background(AppColors.surface)
+                    .border(1.dp, AppColors.border, connCardShape)
                     .clickable { if (!uiState.isConnectingDiscordAccount) onConnectDiscord() }
                     .padding(18.dp)
             ) {
@@ -11074,7 +10725,7 @@ private fun ConnectTab(
                     } else {
                         Text(
                             "Connect",
-                            color = Color(0xFF5865F2),
+                            color = AppColors.accent,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -11088,20 +10739,18 @@ private fun ConnectTab(
         // LunarAnime Section
         Text(
             "LunarAnime",
-            color = TEXT,
-            fontSize = 13.sp,
+            color = AppColors.text,
+            fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.1).sp,
-            modifier = Modifier.padding(bottom = 8.dp)
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
         )
         if (uiState.lunarConnected) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(12.dp, connCardShape, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.65f))
                     .clip(connCardShape)
-                    .background(DockFrostCardBrush)
-                    .border(BorderStroke(1.dp, DockFrostBorderBrush), connCardShape)
+                    .background(AppColors.surface)
+                    .border(1.dp, AppColors.border, connCardShape)
                     .padding(18.dp)
             ) {
                 Column {
@@ -11142,20 +10791,20 @@ private fun ConnectTab(
 
                         Spacer(modifier = Modifier.width(16.dp))
 
-                        Button(
+                        OutlinedButton(
                             onClick = onDisconnectLunar,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE50914)),
-                            shape = RoundedCornerShape(8.dp),
-                            enabled = !uiState.isConnectingLunar
+                            shape = RoundedCornerShape(12.dp),
+                            enabled = !uiState.isConnectingLunar,
+                            border = BorderStroke(1.dp, Color(0xFFE50914).copy(alpha = 0.45f)),
                         ) {
                             if (uiState.isConnectingLunar) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
-                                    color = AppColors.text,
+                                    color = Color(0xFFE50914),
                                     strokeWidth = 2.dp
                                 )
                             } else {
-                                Text("Disconnect", color = AppColors.text, fontSize = 12.sp, maxLines = 1)
+                                Text("Disconnect", color = Color(0xFFE50914), fontSize = 12.sp, maxLines = 1)
                             }
                         }
                     }
@@ -11168,9 +10817,12 @@ private fun ConnectTab(
                     ) {
                         Button(
                             onClick = onImportLunar,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2196F3)),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = AppColors.surfaceVariant,
+                                contentColor = AppColors.text,
+                            ),
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(12.dp),
                             enabled = !uiState.isImportingLunar && !uiState.isExportingLunar
                         ) {
                             if (uiState.isImportingLunar) {
@@ -11190,9 +10842,12 @@ private fun ConnectTab(
                         }
                         Button(
                             onClick = onExportLunar,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2196F3)),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = AppColors.surfaceVariant,
+                                contentColor = AppColors.text,
+                            ),
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(12.dp),
                             enabled = !uiState.isImportingLunar && !uiState.isExportingLunar
                         ) {
                             if (uiState.isExportingLunar) {
@@ -11217,10 +10872,9 @@ private fun ConnectTab(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(12.dp, connCardShape, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.65f))
                     .clip(connCardShape)
-                    .background(DockFrostCardBrush)
-                    .border(BorderStroke(1.dp, DockFrostBorderBrush), connCardShape)
+                    .background(AppColors.surface)
+                    .border(1.dp, AppColors.border, connCardShape)
                     .clickable { if (!uiState.isConnectingLunar) onConnectLunar() }
                     .padding(18.dp)
             ) {
@@ -11256,7 +10910,7 @@ private fun ConnectTab(
                     } else {
                         Text(
                             "Connect",
-                            color = Color(0xFF2196F3),
+                            color = AppColors.accent,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )

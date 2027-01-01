@@ -1,8 +1,15 @@
 package com.r3ap3redit.anisurgex.screens.settings.layout
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,9 +19,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import kotlinx.coroutines.delay
+import okio.FileSystem
+import okio.Path.Companion.toPath
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -67,31 +78,103 @@ fun LayoutEditorScreen(
         )
     }
 
+    val layoutScroll = rememberScrollState()
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(220)
+            val key = runCatching {
+                FileSystem.SYSTEM.read("/tmp/mizuki-settings-verify".toPath()) { readUtf8() }.trim()
+            }.getOrDefault("")
+            if (key != "layout:end") continue
+            if (layoutScroll.maxValue > 0 && layoutScroll.value < layoutScroll.maxValue - 8) {
+                layoutScroll.animateScrollTo(layoutScroll.maxValue)
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(AppColors.backgroundGradient)
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+            .verticalScroll(layoutScroll)
+            .padding(horizontal = 20.dp, vertical = 20.dp)
+            .padding(bottom = 24.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = AppColors.text)
-            }
-            Text(strings.homeLayout, color = AppColors.text, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = { showResetConfirm = true }) {
-                Text(strings.resetToDefaults)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val stacked = maxWidth < 520.dp
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(AppColors.surface)
+                            .border(1.dp, AppColors.border, CircleShape)
+                            .clickable(onClick = onBack),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = AppColors.text, modifier = Modifier.size(16.dp))
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF6366F1).copy(alpha = 0.18f))
+                            .border(1.dp, Color(0xFF6366F1).copy(alpha = 0.36f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.ViewAgenda,
+                            contentDescription = null,
+                            tint = Color(0xFF6366F1),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(strings.homeLayout, color = AppColors.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Show, hide, and reorder rows on Home", color = AppColors.textMuted, fontSize = 12.sp)
+                    }
+                    if (!stacked) {
+                        Text(
+                            strings.resetToDefaults,
+                            color = AppColors.accent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { showResetConfirm = true }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+                if (stacked) {
+                    Text(
+                        strings.resetToDefaults,
+                        color = AppColors.accent,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { showResetConfirm = true }
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                    )
+                }
             }
         }
 
         uiState.layoutSaveError?.let {
             Spacer(Modifier.height(18.dp))
             Row(
-                modifier = Modifier.fillMaxWidth().background(Color(0xFF3A1212)).padding(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF3A1212))
+                    .border(1.dp, AppColors.border, RoundedCornerShape(14.dp))
+                    .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
