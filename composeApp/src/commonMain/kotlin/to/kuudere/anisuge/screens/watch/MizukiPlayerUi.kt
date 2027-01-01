@@ -1,28 +1,32 @@
 package com.r3ap3redit.anisurgex.screens.watch
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
+import com.composables.icons.lucide.Ban
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pause
+import com.composables.icons.lucide.Play
+import com.composables.icons.lucide.X
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,12 +34,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.utils.DownloadTask
 import com.r3ap3redit.anisurgex.utils.formatBytesOneDecimal
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
+import top.yukonga.miuix.kmp.squircle.SquircleDefaults
+import top.yukonga.miuix.kmp.squircle.addSquircleRect
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 import com.r3ap3redit.anisurgex.theme.AppColors
 
@@ -52,18 +63,20 @@ internal object MizukiPlayerTokens {
     val GlassLight: Color get() = if (AppColors.isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.05f)
     val Border: Color get() = AppColors.border
     val BorderBright: Color get() = if (AppColors.isDark) Color.White.copy(alpha = 0.22f) else AppColors.border.copy(alpha = 0.6f)
-    val PanelShape = RoundedCornerShape(20.dp)
-    val CardShape = RoundedCornerShape(16.dp)
     val TouchTarget = 44.dp
+    val PanelRadius = 20.dp
+    val CardRadius = 16.dp
+    val ControlRadius = 12.dp
+    val PanelShape: Shape = MizukiSquircleShape(PanelRadius)
+    val CardShape: Shape = MizukiSquircleShape(CardRadius)
 }
 
 @Composable
 internal fun Modifier.mizukiGlass(
-    shape: Shape = MizukiPlayerTokens.PanelShape,
     selected: Boolean = false,
 ): Modifier {
     val hazeState = LocalMizukiHazeState.current
-    val clipped = clip(shape)
+    val clipped = squircleClip(cornerRadius = MizukiPlayerTokens.PanelRadius)
     val opticalGlass = if (hazeState != null) {
         clipped.hazeEffect(
             state = hazeState,
@@ -82,15 +95,6 @@ internal fun Modifier.mizukiGlass(
     return opticalGlass.background(
         if (selected) AppColors.accent.copy(alpha = 0.22f)
         else AppColors.surface.copy(alpha = 0.86f),
-    ).then(
-        if (selected) {
-            Modifier.border(
-                BorderStroke(1.dp, AppColors.accent.copy(alpha = 0.55f)),
-                shape,
-            )
-        } else {
-            Modifier
-        }
     )
 }
 
@@ -106,19 +110,23 @@ internal fun MizukiQuickDock(
     actions: List<MizukiDockAction>,
     modifier: Modifier = Modifier,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     Row(
         modifier = modifier.fillMaxWidth()
-            .clip(MizukiPlayerTokens.PanelShape)
-            .background(AppColors.surface.copy(alpha = 0.90f))
+            .squircleBackground(color = AppColors.surface.copy(alpha = 0.90f), cornerRadius = MizukiPlayerTokens.PanelRadius)
+            .squircleClip(cornerRadius = MizukiPlayerTokens.PanelRadius)
             .heightIn(min = 78.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         actions.forEachIndexed { index, action ->
+            val interaction = remember { MutableInteractionSource() }
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 72.dp)
-                    .clickable(onClick = action.onClick)
+                    .mizukiPressFeedback(interaction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                    .hoverable(interaction)
+                    .clickable(interactionSource = interaction, indication = null, onClick = action.onClick)
                     .padding(horizontal = 4.dp, vertical = 9.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -157,27 +165,40 @@ internal fun MizukiActionRow(
     actions: List<Pair<MizukiDockAction, Boolean>>,
     modifier: Modifier = Modifier,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
         actions.forEach { (action, active) ->
+            val interaction = remember { MutableInteractionSource() }
+            val bg by animateColorAsState(
+                targetValue = if (active) AppColors.accent.copy(alpha = 0.22f) else AppColors.surface.copy(alpha = 0.88f),
+                animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                label = "mizukiActionBg",
+            )
+            val fg by animateColorAsState(
+                targetValue = if (active) MizukiPlayerTokens.Amber else MizukiPlayerTokens.TextPrimary,
+                animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                label = "mizukiActionFg",
+            )
             Column(
                 modifier = Modifier
                     .widthIn(min = MizukiPlayerTokens.TouchTarget)
-                    .clickable(onClick = action.onClick)
+                    .mizukiPressFeedback(interaction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
+                    .hoverable(interaction)
+                    .clickable(interactionSource = interaction, indication = null, onClick = action.onClick)
                     .padding(vertical = 6.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Glass icon circle (design: .action-icon-circle)
                 Box(
                     Modifier
                         .size(44.dp)
-                        .clip(CircleShape)
-                        .background(if (active) AppColors.accent.copy(alpha = 0.22f) else AppColors.surface.copy(alpha = 0.88f)),
+                        .squircleBackground(color = bg, cornerRadius = 14.dp)
+                        .squircleClip(cornerRadius = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         action.icon,
                         contentDescription = action.label,
-                        tint = if (active) MizukiPlayerTokens.Amber else MizukiPlayerTokens.TextPrimary,
+                        tint = fg,
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -201,36 +222,45 @@ internal fun MizukiSegmentedSelector(
     onSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     Row(
         modifier = modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(999.dp))
-            .background(AppColors.surfaceVariant)
+            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 16.dp)
+            .squircleClip(cornerRadius = 16.dp)
             .padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         options.forEach { option ->
             val isSelected = option == selected
+            val interaction = remember { MutableInteractionSource() }
+            val bg by animateColorAsState(
+                targetValue = if (isSelected) AppColors.text.copy(alpha = 0.17f) else Color.Transparent,
+                animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                label = "mizukiSegmentBg",
+            )
+            val fg by animateColorAsState(
+                targetValue = if (isSelected) MizukiPlayerTokens.TextPrimary else MizukiPlayerTokens.TextSecondary,
+                animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                label = "mizukiSegmentFg",
+            )
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = MizukiPlayerTokens.TouchTarget)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (isSelected) AppColors.text.copy(alpha = 0.17f) else Color.Transparent)
-                    .border(
-                        if (isSelected) 1.dp else 0.dp,
-                        if (isSelected) AppColors.text.copy(alpha = 0.32f) else Color.Transparent,
-                        RoundedCornerShape(12.dp),
-                    )
-                    .clickable { onSelected(option) },
+                    .mizukiPressFeedback(interaction, pressedScale = 0.96f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
+                    .squircleBackground(color = bg, cornerRadius = MizukiPlayerTokens.ControlRadius)
+                    .squircleClip(cornerRadius = MizukiPlayerTokens.ControlRadius)
+                    .hoverable(interaction)
+                    .clickable(interactionSource = interaction, indication = null) { onSelected(option) },
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     if (isSelected) {
-                        Icon(Icons.Default.Check, null, tint = MizukiPlayerTokens.Amber, modifier = Modifier.size(15.dp))
+                        Icon(Lucide.Check, null, tint = MizukiPlayerTokens.Amber, modifier = Modifier.size(15.dp))
                     }
                     Text(
                         option,
-                        color = if (isSelected) MizukiPlayerTokens.TextPrimary else MizukiPlayerTokens.TextSecondary,
+                        color = fg,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                         fontSize = 13.sp,
                         maxLines = 2,
@@ -250,13 +280,21 @@ internal fun MizukiSheetHeader(
     icon: ImageVector? = null,
     onClose: () -> Unit,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
+    val closeInteraction = remember { MutableInteractionSource() }
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         icon?.let {
-            Box(Modifier.size(44.dp).clip(CircleShape).background(AppColors.surfaceVariant), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+                    .squircleClip(cornerRadius = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(it, null, tint = MizukiPlayerTokens.TextPrimary, modifier = Modifier.size(21.dp))
             }
         }
@@ -272,11 +310,17 @@ internal fun MizukiSheetHeader(
                 )
             }
         }
-        IconButton(
-            onClick = onClose,
-            modifier = Modifier.size(44.dp).clip(CircleShape).background(AppColors.surfaceVariant),
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .mizukiPressFeedback(closeInteraction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
+                .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+                .squircleClip(cornerRadius = 14.dp)
+                .hoverable(closeInteraction)
+                .clickable(interactionSource = closeInteraction, indication = null, onClick = onClose),
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Default.Close, "Close", tint = MizukiPlayerTokens.TextPrimary)
+            Icon(Lucide.X, "Close", tint = MizukiPlayerTokens.TextPrimary)
         }
     }
 }
@@ -288,6 +332,7 @@ internal fun MizukiDownloadActivityPanel(
     onPauseResume: () -> Unit,
     onCancel: () -> Unit,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     val progress = task.progress.coerceIn(0f, 1f)
     val downloadedBytes = task.downloadedBytes.takeIf { it > 0L } ?: task.localSizeBytes.takeIf { it > 0L }
     val totalBytes = task.totalBytes.takeIf { it > 0L }
@@ -300,8 +345,8 @@ internal fun MizukiDownloadActivityPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(AppColors.surface)
+            .squircleBackground(color = AppColors.surface, cornerRadius = MizukiPlayerTokens.PanelRadius)
+            .squircleClip(cornerRadius = MizukiPlayerTokens.PanelRadius)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -310,7 +355,9 @@ internal fun MizukiDownloadActivityPanel(
                 AsyncImage(
                     task.coverImage,
                     contentDescription = null,
-                    modifier = Modifier.size(72.dp, 44.dp).clip(RoundedCornerShape(10.dp)),
+                    modifier = Modifier
+                        .size(72.dp, 44.dp)
+                        .squircleClip(cornerRadius = 10.dp),
                     contentScale = ContentScale.Crop,
                 )
             }
@@ -361,25 +408,39 @@ internal fun MizukiDownloadActivityPanel(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                onClick = onPauseResume,
-                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                border = BorderStroke(1.dp, MizukiPlayerTokens.Border),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MizukiPlayerTokens.TextPrimary),
+            val pauseInteraction = remember { MutableInteractionSource() }
+            val cancelInteraction = remember { MutableInteractionSource() }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .mizukiPressFeedback(pauseInteraction, pressedScale = 0.97f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
+                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = MizukiPlayerTokens.ControlRadius)
+                    .squircleClip(cornerRadius = MizukiPlayerTokens.ControlRadius)
+                    .hoverable(pauseInteraction)
+                    .clickable(interactionSource = pauseInteraction, indication = null, onClick = onPauseResume),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
             ) {
-                Icon(if (task.isPaused) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(18.dp))
+                Icon(if (task.isPaused) Lucide.Play else Lucide.Pause, null, Modifier.size(18.dp), tint = MizukiPlayerTokens.TextPrimary)
                 Spacer(Modifier.width(6.dp))
-                Text(if (task.isPaused) "Resume" else "Pause")
+                Text(if (task.isPaused) "Resume" else "Pause", color = MizukiPlayerTokens.TextPrimary)
             }
-            OutlinedButton(
-                onClick = onCancel,
-                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                border = BorderStroke(1.dp, MizukiPlayerTokens.Border),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MizukiPlayerTokens.TextPrimary),
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .mizukiPressFeedback(cancelInteraction, pressedScale = 0.97f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
+                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = MizukiPlayerTokens.ControlRadius)
+                    .squircleClip(cornerRadius = MizukiPlayerTokens.ControlRadius)
+                    .hoverable(cancelInteraction)
+                    .clickable(interactionSource = cancelInteraction, indication = null, onClick = onCancel),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
             ) {
-                Icon(Icons.Default.Cancel, null, Modifier.size(18.dp))
+                Icon(Lucide.Ban, null, Modifier.size(18.dp), tint = MizukiPlayerTokens.TextPrimary)
                 Spacer(Modifier.width(6.dp))
-                Text("Cancel")
+                Text("Cancel", color = MizukiPlayerTokens.TextPrimary)
             }
         }
     }
@@ -392,6 +453,7 @@ internal fun MizukiRangeGrid(
     columns: Int,
     onSelected: (Int) -> Unit,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     val starts = if (totalEpisodes > 0) (1..totalEpisodes step 100).toList() else listOf(1)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         starts.chunked(columns.coerceAtLeast(2)).forEach { rowStarts ->
@@ -399,25 +461,33 @@ internal fun MizukiRangeGrid(
                 rowStarts.forEach { start ->
                     val end = (start + 99).coerceAtMost(totalEpisodes)
                     val selected = start == selectedStart
+                    val interaction = remember { MutableInteractionSource() }
+                    val bg by animateColorAsState(
+                        targetValue = if (selected) AppColors.text else AppColors.text.copy(alpha = 0.055f),
+                        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                        label = "mizukiRangeBg",
+                    )
+                    val fg by animateColorAsState(
+                        targetValue = if (selected) Color.Black else MizukiPlayerTokens.TextPrimary,
+                        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                        label = "mizukiRangeFg",
+                    )
                     Box(
                         Modifier
                             .weight(1f)
                             .heightIn(min = 52.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (selected) AppColors.text else AppColors.text.copy(alpha = 0.055f))
-                            .border(
-                                1.dp,
-                                if (selected) AppColors.text else MizukiPlayerTokens.Border,
-                                RoundedCornerShape(14.dp),
-                            )
-                            .clickable { onSelected(start) },
+                            .mizukiPressFeedback(interaction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                            .squircleBackground(color = bg, cornerRadius = 14.dp)
+                            .squircleClip(cornerRadius = 14.dp)
+                            .hoverable(interaction)
+                            .clickable(interactionSource = interaction, indication = null) { onSelected(start) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            if (selected) Icon(Icons.Default.Check, "Selected", tint = Color.Black, modifier = Modifier.size(16.dp))
+                            if (selected) Icon(Lucide.Check, "Selected", tint = Color.Black, modifier = Modifier.size(16.dp))
                             Text(
                                 "$start–$end",
-                                color = if (selected) Color.Black else MizukiPlayerTokens.TextPrimary,
+                                color = fg,
                                 fontSize = 12.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             )
@@ -427,5 +497,27 @@ internal fun MizukiRangeGrid(
                 repeat(columns.coerceAtLeast(2) - rowStarts.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+    }
+}
+
+/** Material3 `shape` stand-in that draws the same Miuix squircle path as [squircleClip]. */
+internal data class MizukiSquircleShape(val cornerRadius: Dp) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val radius = with(density) { cornerRadius.toPx() }
+            .coerceAtMost(minOf(size.width, size.height) / 2f)
+        val path = Path().apply {
+            addSquircleRect(
+                width = size.width,
+                height = size.height,
+                cornerRadius = radius,
+                extension = SquircleDefaults.Extension,
+                squircleEnabled = true,
+            )
+        }
+        return Outline.Generic(path)
     }
 }

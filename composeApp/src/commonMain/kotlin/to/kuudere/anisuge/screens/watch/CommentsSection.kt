@@ -4,28 +4,48 @@ import com.r3ap3redit.anisurgex.theme.AppColors
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Reply
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
+import com.composables.icons.lucide.Bold
+import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.CircleCheck
+import com.composables.icons.lucide.Copy
+import com.composables.icons.lucide.Ellipsis
+import com.composables.icons.lucide.Eye
+import com.composables.icons.lucide.EyeOff
+import com.composables.icons.lucide.Italic
+import com.composables.icons.lucide.Lock
+import com.composables.icons.lucide.LockOpen
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.MessageCircle
+import com.composables.icons.lucide.Reply
+import com.composables.icons.lucide.Send
+import com.composables.icons.lucide.Smile
+import com.composables.icons.lucide.ThumbsDown
+import com.composables.icons.lucide.ThumbsUp
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.X
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalFocusManager
+import com.r3ap3redit.anisurgex.ui.MizukiExpandableContent
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiChevronRotation
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,17 +83,17 @@ import com.r3ap3redit.anisurgex.data.models.Comment
 import com.r3ap3redit.anisurgex.data.models.Sticker
 
 // ── Mizuki OLED / silver / amber palette ─────────────────────────────────────
-private val BgBlack = Color.Black
-private val BgDark = Color(0xF2141416)
-private val BgCard = Color.White.copy(alpha = 0.04f)
-private val BgInput = Color.White.copy(alpha = 0.06f)
-private val BorderSub = Color.White.copy(alpha = 0.10f)
-private val BorderLine = Color.White.copy(alpha = 0.09f)
-private val TextPrimary = Color.White
-private val TextSec = Color(0xFF94A3B8)
-private val TextMuted = Color(0xFF64748B)
-private val AccentRed = Color(0xFFF59E0B)
-private val AccentBlue = Color(0xFFF59E0B)
+private val BgBlack get() = AppColors.background
+private val BgDark get() = AppColors.surface
+private val BgCard get() = AppColors.text.copy(alpha = 0.04f)
+private val BgInput get() = AppColors.text.copy(alpha = 0.06f)
+private val BorderSub get() = AppColors.border
+private val BorderLine get() = AppColors.border
+private val TextPrimary get() = AppColors.text
+private val TextSec get() = AppColors.textMuted
+private val TextMuted get() = AppColors.textDim
+private val AccentRed get() = AppColors.accent
+private val AccentBlue get() = AppColors.accent
 
 // ── Internal mutable UI model ─────────────────────────────────────────────────
 
@@ -462,42 +482,52 @@ fun CommentsSection(
                     fontWeight = FontWeight.Medium,
                 )
                 Spacer(Modifier.weight(1f))
+                val closeInteraction = remember { MutableInteractionSource() }
+                val reduceMotion = rememberMizukiReduceMotion()
                 Box(
                     Modifier
                         .size(44.dp)
-                        .clip(CircleShape)
-                        .background(AppColors.text.copy(alpha = 0.06f))
-                        .border(1.dp, AppColors.text.copy(alpha = 0.10f), CircleShape)
-                        .clickable(onClick = onClose),
+                        .mizukiPressFeedback(closeInteraction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
+                        .squircleBackground(color = AppColors.text.copy(alpha = 0.06f), cornerRadius = 14.dp)
+                        .squircleClip(cornerRadius = 14.dp)
+                        .hoverable(closeInteraction)
+                        .clickable(interactionSource = closeInteraction, indication = null, onClick = onClose),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Default.Close, "Close", tint = TextSec, modifier = Modifier.size(19.dp))
+                    Icon(Lucide.X, "Close", tint = TextSec, modifier = Modifier.size(19.dp))
                 }
             }
 
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(AppColors.text.copy(alpha = 0.05f))
-                    .border(1.dp, AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+                    .squircleBackground(color = AppColors.text.copy(alpha = 0.05f), cornerRadius = 14.dp)
+                    .squircleClip(cornerRadius = 14.dp)
                     .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 sortOptions.forEach { (key, label) ->
                     val active = sortBy == key
+                    val sortInteraction = remember { MutableInteractionSource() }
+                    val sortReduceMotion = rememberMizukiReduceMotion()
+                    val sortBg by animateColorAsState(
+                        targetValue = if (active) AppColors.text.copy(alpha = 0.14f) else Color.Transparent,
+                        animationSpec = MizukiOpenUiMotion.colorSpec(sortReduceMotion),
+                        label = "commentSortBg",
+                    )
                     Box(
                         Modifier
                             .weight(1f)
-                            .heightIn(min = 40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (active) AppColors.text.copy(alpha = 0.14f) else Color.Transparent)
-                            .border(
-                                if (active) 1.dp else 0.dp,
-                                if (active) AppColors.text.copy(alpha = 0.22f) else Color.Transparent,
-                                RoundedCornerShape(12.dp),
-                            )
-                            .clickable(enabled = !isLoading || comments.isNotEmpty()) {
+                            .heightIn(min = 44.dp)
+                            .mizukiPressFeedback(sortInteraction, pressedScale = 0.96f, hoveredScale = 1.01f, reduceMotion = sortReduceMotion)
+                            .squircleBackground(color = sortBg, cornerRadius = 12.dp)
+                            .squircleClip(cornerRadius = 12.dp)
+                            .hoverable(sortInteraction)
+                            .clickable(
+                                enabled = !isLoading || comments.isNotEmpty(),
+                                interactionSource = sortInteraction,
+                                indication = null,
+                            ) {
                                 if (sortBy != key) sortBy = key
                             },
                         contentAlignment = Alignment.Center,
@@ -633,8 +663,7 @@ fun CommentsSection(
                             Box(
                                 Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .border(1.dp, AppColors.text.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                                    .squircleClip(cornerRadius = 14.dp)
                                     .background(AppColors.text.copy(alpha = 0.04f))
                                     .clickable(enabled = !isLoading) { loadComments(currentPage + 1) }
                                     .padding(vertical = 12.dp),
@@ -714,13 +743,12 @@ private fun CommentsEmptyState(
         Box(
             Modifier
                 .size(64.dp)
-                .clip(CircleShape)
-                .background(AccentRed.copy(alpha = 0.10f))
-                .border(1.dp, AccentRed.copy(alpha = 0.22f), CircleShape),
+                .squircleBackground(color = AccentRed.copy(alpha = 0.10f), cornerRadius = 20.dp)
+                .squircleClip(cornerRadius = 20.dp),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Outlined.ChatBubbleOutline,
+                Lucide.MessageCircle,
                 contentDescription = null,
                 tint = AccentRed.copy(alpha = 0.9f),
                 modifier = Modifier.size(28.dp),
@@ -747,7 +775,7 @@ private fun CommentsEmptyState(
             Spacer(Modifier.height(4.dp))
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(AccentRed)
                     .clickable(onClick = onCta)
                     .padding(horizontal = 18.dp, vertical = 10.dp),
@@ -802,6 +830,8 @@ private fun CommentsComposerBar(
                     ),
                 ),
             )
+            .imePadding()
+            .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Box(
@@ -829,13 +859,8 @@ private fun CommentsComposerBar(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .squircleClip(cornerRadius = 16.dp)
                         .background(AppColors.text.copy(alpha = 0.05f))
-                        .border(
-                            1.dp,
-                            if (expanded) AccentRed.copy(alpha = 0.35f) else AppColors.text.copy(alpha = 0.08f),
-                            RoundedCornerShape(16.dp),
-                        )
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
                     BasicTextField(
@@ -865,19 +890,14 @@ private fun CommentsComposerBar(
                     )
                 }
 
-                AnimatedVisibility(
-                    visible = expanded && isAuthenticated,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut(),
-                ) {
+                MizukiExpandableContent(visible = expanded && isAuthenticated) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (showPreview && text.isNotBlank()) {
                             Box(
                                 Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .squircleClip(cornerRadius = 12.dp)
                                     .background(AppColors.text.copy(alpha = 0.03f))
-                                    .border(1.dp, AppColors.text.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
                                     .padding(10.dp),
                             ) {
                                 CommentContent(content = text, isSpoiler = isSpoiler)
@@ -894,24 +914,24 @@ private fun CommentsComposerBar(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                FormatIconButton(Icons.Default.FormatBold, false, Color.Transparent) {
+                                FormatIconButton(Lucide.Bold, false, Color.Transparent) {
                                     onApplyMarkdown("**")
                                 }
-                                FormatIconButton(Icons.Default.FormatItalic, false, Color.Transparent) {
+                                FormatIconButton(Lucide.Italic, false, Color.Transparent) {
                                     onApplyMarkdown("_")
                                 }
-                                FormatIconButton(Icons.Default.VisibilityOff, false, Color.Transparent) {
+                                FormatIconButton(Lucide.EyeOff, false, Color.Transparent) {
                                     onApplyMarkdown("||")
                                 }
-                                FormatIconButton(Icons.Default.EmojiEmotions, false, Color.Transparent, onClick = onSticker)
+                                FormatIconButton(Lucide.Smile, false, Color.Transparent, onClick = onSticker)
                                 FormatIconButton(
-                                    icon = if (isSpoiler) Icons.Default.Lock else Icons.Default.LockOpen,
+                                    icon = if (isSpoiler) Lucide.Lock else Lucide.LockOpen,
                                     active = isSpoiler,
                                     activeColor = AccentRed,
                                     onClick = onSpoilerToggle,
                                 )
                                 FormatIconButton(
-                                    icon = Icons.Default.Visibility,
+                                    icon = Lucide.Eye,
                                     active = showPreview,
                                     activeColor = AccentBlue,
                                     onClick = onPreviewToggle,
@@ -928,12 +948,19 @@ private fun CommentsComposerBar(
                             )
                             Spacer(Modifier.width(4.dp))
                             val canSend = text.isNotBlank() && !isPosting
+                            val sendInteraction = remember { MutableInteractionSource() }
+                            val sendReduceMotion = rememberMizukiReduceMotion()
                             Box(
                                 Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(if (canSend) AccentRed else AccentRed.copy(alpha = 0.35f))
-                                    .clickable(enabled = canSend, onClick = onSend),
+                                    .size(44.dp)
+                                    .mizukiPressFeedback(sendInteraction, pressedScale = 0.92f, hoveredScale = 1.04f, reduceMotion = sendReduceMotion)
+                                    .squircleBackground(
+                                        color = if (canSend) AccentRed else AccentRed.copy(alpha = 0.35f),
+                                        cornerRadius = 12.dp,
+                                    )
+                                    .squircleClip(cornerRadius = 12.dp)
+                                    .hoverable(sendInteraction)
+                                    .clickable(enabled = canSend, interactionSource = sendInteraction, indication = null, onClick = onSend),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (isPosting) {
@@ -944,7 +971,7 @@ private fun CommentsComposerBar(
                                     )
                                 } else {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.Send,
+                                        Lucide.Send,
                                         contentDescription = "Send",
                                         tint = AppColors.text,
                                         modifier = Modifier.size(16.dp),
@@ -1028,9 +1055,8 @@ private fun CommentItem(
                     Modifier
                         .then(
                             if (c.highlight) Modifier
-                                .clip(RoundedCornerShape(14.dp))
+                                .squircleClip(cornerRadius = 14.dp)
                                 .background(AccentRed.copy(alpha = 0.07f))
-                                .border(1.dp, AccentRed.copy(alpha = 0.24f), RoundedCornerShape(14.dp))
                             else Modifier
                         )
                         .drawBehind {
@@ -1095,7 +1121,7 @@ private fun CommentItem(
                     )
 
                     if (c.authorVerified) {
-                        Icon(Icons.Filled.CheckCircle, null, tint = AccentBlue, modifier = Modifier.size(12.dp))
+                        Icon(Lucide.CircleCheck, null, tint = AccentBlue, modifier = Modifier.size(12.dp))
                     }
                     if (c.authorLabels.contains("admin")) {
                         Icon(AdminCrownIcon, "Admin", tint = Color(0xFFFFD700), modifier = Modifier.size(13.dp))
@@ -1127,18 +1153,25 @@ private fun CommentItem(
                 ) {
                     // Like
                     val likeScale by animateFloatAsState(if (model.isLiked) 1.15f else 1f, label = "likeScale")
+                    val likeInteraction = remember { MutableInteractionSource() }
+                    val voteReduceMotion = rememberMizukiReduceMotion()
                     Row(
                         Modifier
                             .scale(likeScale)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(if (model.isLiked) AccentRed.copy(alpha = 0.12f) else Color.Transparent)
-                            .clickable { onVote(model, "like") }
+                            .mizukiPressFeedback(likeInteraction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = voteReduceMotion)
+                            .squircleBackground(
+                                color = if (model.isLiked) AccentRed.copy(alpha = 0.12f) else Color.Transparent,
+                                cornerRadius = 999.dp,
+                            )
+                            .squircleClip(cornerRadius = 999.dp)
+                            .hoverable(likeInteraction)
+                            .clickable(interactionSource = likeInteraction, indication = null) { onVote(model, "like") }
                             .padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Icon(
-                            Icons.Outlined.ThumbUp,
+                            Lucide.ThumbsUp,
                             null,
                             tint = if (model.isLiked) AccentRed else TextMuted,
                             modifier = Modifier.size(13.dp)
@@ -1153,18 +1186,24 @@ private fun CommentItem(
 
                     // Dislike
                     val dislikeScale by animateFloatAsState(if (model.isUnliked) 1.15f else 1f, label = "dislikeScale")
+                    val dislikeInteraction = remember { MutableInteractionSource() }
                     Row(
                         Modifier
                             .scale(dislikeScale)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(if (model.isUnliked) AccentBlue.copy(alpha = 0.12f) else Color.Transparent)
-                            .clickable { onVote(model, "dislike") }
+                            .mizukiPressFeedback(dislikeInteraction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = voteReduceMotion)
+                            .squircleBackground(
+                                color = if (model.isUnliked) AccentBlue.copy(alpha = 0.12f) else Color.Transparent,
+                                cornerRadius = 999.dp,
+                            )
+                            .squircleClip(cornerRadius = 999.dp)
+                            .hoverable(dislikeInteraction)
+                            .clickable(interactionSource = dislikeInteraction, indication = null) { onVote(model, "dislike") }
                             .padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Icon(
-                            Icons.Outlined.ThumbDown,
+                            Lucide.ThumbsDown,
                             null,
                             tint = if (model.isUnliked) AccentBlue else TextMuted,
                             modifier = Modifier.size(13.dp)
@@ -1177,15 +1216,18 @@ private fun CommentItem(
                         )
                     }
 
+                    val replyInteraction = remember { MutableInteractionSource() }
                     Row(
                         Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .clickable { onReplyToggle(model.data.id) }
+                            .mizukiPressFeedback(replyInteraction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = voteReduceMotion)
+                            .squircleClip(cornerRadius = 999.dp)
+                            .hoverable(replyInteraction)
+                            .clickable(interactionSource = replyInteraction, indication = null) { onReplyToggle(model.data.id) }
                             .padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Reply, null, tint = TextMuted, modifier = Modifier.size(13.dp))
+                        Icon(Lucide.Reply, null, tint = TextMuted, modifier = Modifier.size(13.dp))
                         Text("Reply", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
 
@@ -1197,7 +1239,7 @@ private fun CommentItem(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                Icons.Default.MoreHoriz,
+                                Lucide.Ellipsis,
                                 contentDescription = "More",
                                 tint = TextMuted,
                                 modifier = Modifier.size(18.dp),
@@ -1206,13 +1248,12 @@ private fun CommentItem(
                         DropdownMenu(
                             expanded = model.showMoreDropdown,
                             onDismissRequest = { onDropdownToggle(model.data.id) },
-                            modifier = Modifier.background(BgDark)
-                                .border(1.dp, AppColors.text.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
+                            modifier = Modifier.background(BgDark),
                         ) {
                             DropdownMenuItem(
                                 text = { Text("Copy comment", color = TextSec, fontSize = 11.sp) },
                                 leadingIcon = {
-                                    Icon(Icons.Default.ContentCopy, null, tint = TextMuted, modifier = Modifier.size(14.dp))
+                                    Icon(Lucide.Copy, null, tint = TextMuted, modifier = Modifier.size(14.dp))
                                 },
                                 onClick = {
                                     com.r3ap3redit.anisurgex.platform.copyToClipboard(c.content)
@@ -1226,7 +1267,7 @@ private fun CommentItem(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Icon(
-                                            Icons.Default.Delete,
+                                            Lucide.Trash2,
                                             null,
                                             tint = AccentRed,
                                             modifier = Modifier.size(13.dp)
@@ -1254,11 +1295,7 @@ private fun CommentItem(
                 val hasExpandedReplies = model.showReplies && model.replies.isNotEmpty()
 
                 // 1. Reply Editor
-                AnimatedVisibility(
-                    visible = model.isReplying,
-                    enter = expandVertically(animationSpec = tween(300)) + fadeIn(tween(300)),
-                    exit = shrinkVertically(animationSpec = tween(300)) + fadeOut(tween(300))
-                ) {
+                MizukiExpandableContent(visible = model.isReplying) {
                     val isLastForEditor = !hasViewRepliesBtn && !hasExpandedReplies
                     ThreadConnectionLayout(isLast = isLastForEditor) {
                         ReplyEditor(
@@ -1276,11 +1313,7 @@ private fun CommentItem(
                 }
 
                 // 2. Collapsed "View Replies" Block
-                AnimatedVisibility(
-                    visible = hasViewRepliesBtn,
-                    enter = expandVertically(animationSpec = tween(300)) + fadeIn(tween(300)),
-                    exit = shrinkVertically(animationSpec = tween(300)) + fadeOut(tween(300))
-                ) {
+                MizukiExpandableContent(visible = hasViewRepliesBtn) {
                     ThreadConnectionLayout(
                         isLast = true,
                         curveOffsetY = 14.dp,
@@ -1297,12 +1330,17 @@ private fun CommentItem(
                                 color = AppColors.text,
                                 strokeWidth = 1.5.dp
                             )
-                            else Icon(
-                                Icons.Default.KeyboardArrowDown,
-                                null,
-                                tint = TextSec,
-                                modifier = Modifier.size(14.dp)
-                            )
+                            else {
+                                val viewRepliesChevronRotation = rememberMizukiChevronRotation(expanded = model.showReplies)
+                                Icon(
+                                    Lucide.ChevronDown,
+                                    null,
+                                    tint = TextSec,
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .graphicsLayer { rotationZ = viewRepliesChevronRotation }
+                                )
+                            }
                             Text(
                                 "View ${if (c.reply_count == 1) "1 reply" else "${c.reply_count} replies"}",
                                 color = TextSec,
@@ -1314,11 +1352,7 @@ private fun CommentItem(
                 }
 
                 // 3. Expanded Replies Block
-                AnimatedVisibility(
-                    visible = hasExpandedReplies,
-                    enter = expandVertically(animationSpec = tween(300)) + fadeIn(tween(300)),
-                    exit = shrinkVertically(animationSpec = tween(300)) + fadeOut(tween(300))
-                ) {
+                MizukiExpandableContent(visible = hasExpandedReplies) {
                     Column(Modifier.fillMaxWidth()) {
                         model.replies.forEach { reply ->
                             ThreadConnectionLayout(isLast = false) {
@@ -1365,7 +1399,7 @@ private fun CommentItem(
                                                 strokeWidth = 1.5.dp
                                             )
                                             else Icon(
-                                                Icons.Default.KeyboardArrowDown,
+                                                Lucide.ChevronDown,
                                                 null,
                                                 tint = TextSec,
                                                 modifier = Modifier.size(14.dp)
@@ -1383,11 +1417,14 @@ private fun CommentItem(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
+                                            val hideRepliesChevronRotation = rememberMizukiChevronRotation(expanded = true)
                                             Icon(
-                                                Icons.Default.KeyboardArrowUp,
+                                                Lucide.ChevronDown,
                                                 null,
                                                 tint = TextSec,
-                                                modifier = Modifier.size(13.dp)
+                                                modifier = Modifier
+                                                    .size(13.dp)
+                                                    .graphicsLayer { rotationZ = hideRepliesChevronRotation }
                                             )
                                             Text(
                                                 "Hide replies",
@@ -1417,7 +1454,7 @@ private fun CommentContent(content: String, isSpoiler: Boolean) {
     if (isSpoiler && !revealed) {
         Box(
             Modifier
-                .clip(RoundedCornerShape(4.dp))
+                .squircleClip(cornerRadius = 4.dp)
                 .background(BgCard)
                 .clickable { revealed = true }
                 .padding(horizontal = 6.dp, vertical = 3.dp)
@@ -1446,7 +1483,7 @@ private fun CommentContent(content: String, isSpoiler: Boolean) {
                             .padding(vertical = 4.dp)
                             .fillMaxWidth()
                             .heightIn(max = 300.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .squircleClip(cornerRadius = 8.dp)
                             .background(BorderSub.copy(alpha = 0.1f))
                     )
                 }
@@ -1551,8 +1588,7 @@ private fun ReplyEditor(
 
             Box(
                 Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .border(1.dp, BorderSub.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                    .squircleClip(cornerRadius = 8.dp)
                     .background(BgInput.copy(alpha = 0.5f))
                     .padding(horizontal = 10.dp, vertical = 8.dp)
             ) {
@@ -1577,24 +1613,24 @@ private fun ReplyEditor(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FormatIconButton(Icons.Default.FormatBold, false, Color.Transparent) {
+                    FormatIconButton(Lucide.Bold, false, Color.Transparent) {
                         onTextChange(applyMarkdown(text, "**"))
                     }
-                    FormatIconButton(Icons.Default.FormatItalic, false, Color.Transparent) {
+                    FormatIconButton(Lucide.Italic, false, Color.Transparent) {
                         onTextChange(applyMarkdown(text, "_"))
                     }
-                    FormatIconButton(Icons.Default.VisibilityOff, false, Color.Transparent) {
+                    FormatIconButton(Lucide.EyeOff, false, Color.Transparent) {
                         onTextChange(applyMarkdown(text, "||"))
                     }
-                    FormatIconButton(Icons.Default.EmojiEmotions, false, Color.Transparent) {
+                    FormatIconButton(Lucide.Smile, false, Color.Transparent) {
                         onSticker()
                     }
                     FormatIconButton(
-                        icon = if (isSpoiler) Icons.Default.Lock else Icons.Default.LockOpen,
+                        icon = if (isSpoiler) Lucide.Lock else Lucide.LockOpen,
                         active = isSpoiler, activeColor = AccentRed
                     ) { onSpoilerChange(!isSpoiler) }
                     FormatIconButton(
-                        icon = Icons.Default.Visibility,
+                        icon = Lucide.Eye,
                         active = showPreview, activeColor = AccentBlue
                     ) { showPreview = !showPreview }
                 }
@@ -1609,18 +1645,31 @@ private fun ReplyEditor(
                     softWrap = false,
                     modifier = Modifier.clickable { onCancel() }.padding(horizontal = 6.dp, vertical = 4.dp)
                 )
+                val replySendInteraction = remember { MutableInteractionSource() }
+                val replySendReduceMotion = rememberMizukiReduceMotion()
                 Box(
-                    Modifier.clip(RoundedCornerShape(6.dp))
-                        .background(if (text.isBlank() || isSubmitting) AccentRed.copy(alpha = 0.4f) else AccentRed)
-                        .clickable(enabled = text.isNotBlank() && !isSubmitting) { onSubmit() }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    Modifier
+                        .mizukiPressFeedback(replySendInteraction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = replySendReduceMotion)
+                        .squircleBackground(
+                            color = if (text.isBlank() || isSubmitting) AccentRed.copy(alpha = 0.4f) else AccentRed,
+                            cornerRadius = 10.dp,
+                        )
+                        .squircleClip(cornerRadius = 10.dp)
+                        .hoverable(replySendInteraction)
+                        .clickable(
+                            enabled = text.isNotBlank() && !isSubmitting,
+                            interactionSource = replySendInteraction,
+                            indication = null,
+                        ) { onSubmit() }
+                        .heightIn(min = 44.dp)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     if (isSubmitting) {
                         CircularProgressIndicator(Modifier.size(13.dp), color = AppColors.text, strokeWidth = 1.5.dp)
                     } else {
                         Icon(
-                            Icons.AutoMirrored.Filled.Send,
+                            Lucide.Send,
                             contentDescription = "Reply",
                             tint = AppColors.text,
                             modifier = Modifier.size(13.dp)
@@ -1630,8 +1679,7 @@ private fun ReplyEditor(
             }
             if (showPreview && text.isNotBlank()) {
                 Box(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                        .border(1.dp, BorderSub.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                    Modifier.fillMaxWidth().squircleClip(cornerRadius = 8.dp)
                         .background(BgInput.copy(alpha = 0.3f))
                         .padding(12.dp)
                 ) {
@@ -1647,7 +1695,7 @@ private fun ReplyEditor(
 @Composable
 private fun FormatButton(label: String, italic: Boolean = false, onClick: () -> Unit) {
     Box(
-        Modifier.clip(RoundedCornerShape(4.dp))
+        Modifier.squircleClip(cornerRadius = 4.dp)
             .clickable { onClick() }
             .padding(4.dp),
         contentAlignment = Alignment.Center
@@ -1667,10 +1715,18 @@ private fun FormatIconButton(
     activeColor: Color,
     onClick: () -> Unit
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val reduceMotion = rememberMizukiReduceMotion()
     Box(
-        Modifier.clip(RoundedCornerShape(4.dp))
-            .background(if (active) activeColor.copy(alpha = 0.1f) else Color.Transparent)
-            .clickable { onClick() }
+        Modifier
+            .mizukiPressFeedback(interaction, pressedScale = 0.92f, hoveredScale = 1.04f, reduceMotion = reduceMotion)
+            .squircleBackground(
+                color = if (active) activeColor.copy(alpha = 0.1f) else Color.Transparent,
+                cornerRadius = 8.dp,
+            )
+            .squircleClip(cornerRadius = 8.dp)
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(4.dp),
         contentAlignment = Alignment.Center
     ) {

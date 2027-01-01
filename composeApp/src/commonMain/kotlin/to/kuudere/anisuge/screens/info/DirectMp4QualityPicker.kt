@@ -1,6 +1,12 @@
 package com.r3ap3redit.anisurgex.screens.info
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,14 +14,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -31,7 +34,13 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.utils.formatFloat
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 internal fun formatBytesOneDecimalPreferredUnit(bytes: Long): String =
     when {
@@ -92,16 +101,34 @@ fun DirectMp4QualityPicker(
         // Non-lazy Column: nested LazyColumn inside ModalBottomSheet often measures to 0 height.
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            options.forEach { (quality, url, hdrs) ->
+            val reduceMotion = rememberMizukiReduceMotion()
+            options.forEachIndexed { index, (quality, url, hdrs) ->
                 val sizeText = sizeByQuality[quality]
                 val stillLoading = loadingByQuality.containsKey(quality)
-                HorizontalDivider(color = AppColors.border)
+                val interaction = remember { MutableInteractionSource() }
+                val hovered by interaction.collectIsHoveredAsState()
+                val rowBg by animateColorAsState(
+                    targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surface,
+                    animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                    label = "mp4QualityBg",
+                )
+                val btnInteraction = remember { MutableInteractionSource() }
+                val btnHovered by btnInteraction.collectIsHoveredAsState()
+                val btnBg by animateColorAsState(
+                    targetValue = if (btnHovered) AppColors.accent.copy(alpha = 0.88f) else AppColors.accent,
+                    animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                    label = "mp4QualityBtn",
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 10.dp),
+                        .mizukiCardEntrance(index, key = quality, reduceMotion = reduceMotion)
+                        .squircleBackground(color = rowBg, cornerRadius = 14.dp)
+                        .squircleClip(cornerRadius = 14.dp)
+                        .hoverable(interaction)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -129,13 +156,19 @@ fun DirectMp4QualityPicker(
                             )
                         }
                     }
-                    Button(
-                        onClick = { onDownloadRequested(url, hdrs, quality) },
+                    Box(
                         modifier = Modifier
-                            .heightIn(min = 40.dp)
-                            .padding(start = 8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
-                        shape = RoundedCornerShape(8.dp),
+                            .heightIn(min = 44.dp)
+                            .padding(start = 8.dp)
+                            .mizukiPressFeedback(btnInteraction, pressedScale = 0.96f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
+                            .squircleBackground(color = btnBg, cornerRadius = 12.dp)
+                            .squircleClip(cornerRadius = 12.dp)
+                            .hoverable(btnInteraction)
+                            .clickable(interactionSource = btnInteraction, indication = null) {
+                                onDownloadRequested(url, hdrs, quality)
+                            }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text("Download", color = AppColors.onAccent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }

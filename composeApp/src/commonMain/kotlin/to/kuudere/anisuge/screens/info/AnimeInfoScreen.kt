@@ -1,17 +1,15 @@
 package com.r3ap3redit.anisurgex.screens.info
 
 import com.r3ap3redit.anisurgex.utils.formatFloat
-import com.r3ap3redit.anisurgex.theme.MizukiUi
 import androidx.compose.animation.*
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -43,13 +41,23 @@ import androidx.compose.ui.platform.LocalUriHandler
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import com.r3ap3redit.anisurgex.ui.ChristmasTree
 import com.r3ap3redit.anisurgex.ui.SnowfallOverlay
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -103,6 +111,8 @@ import com.composables.icons.lucide.Music
 import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.Share2
 import com.composables.icons.lucide.Star
+import top.yukonga.miuix.kmp.squircle.SquircleDefaults
+import top.yukonga.miuix.kmp.squircle.addSquircleRect
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import dev.chrisbanes.haze.HazeState
@@ -182,7 +192,7 @@ fun AnimeInfoScreen(
             onDismissRequest = {
                 AppComponent.extensionManager.choosePendingMatch(pending.requestId, null)
             },
-            shape = RoundedCornerShape(24.dp),
+            shape = InfoSquircleShape(24.dp),
             containerColor = AppColors.surface,
             titleContentColor = AppColors.text,
             textContentColor = AppColors.textMuted,
@@ -211,7 +221,7 @@ fun AnimeInfoScreen(
                                     AsyncImage(
                                         model = it,
                                         contentDescription = null,
-                                        modifier = Modifier.size(46.dp, 64.dp).clip(RoundedCornerShape(4.dp)),
+                                        modifier = Modifier.size(46.dp, 64.dp).squircleClip(cornerRadius = 4.dp),
                                         contentScale = ContentScale.Crop,
                                     )
                                 }
@@ -364,7 +374,7 @@ fun AnimeInfoScreen(
     if (batchPreflightMessage != null || batchPreflightError != null) {
         AlertDialog(
             onDismissRequest = { if (batchPreflightError != null) batchPreflightError = null },
-            shape = RoundedCornerShape(24.dp),
+            shape = InfoSquircleShape(24.dp),
             containerColor = AppColors.surface,
             title = {
                 Text(
@@ -424,7 +434,7 @@ fun AnimeInfoScreen(
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(MizukiUi.Black)) {
+    Box(modifier = Modifier.fillMaxSize().background(AppColors.background)) {
         if (state.isLoading) {
             com.r3ap3redit.anisurgex.ui.MizukiInfoSkeleton(Modifier.fillMaxSize())
         } else if (state.error != null) {
@@ -441,7 +451,7 @@ fun AnimeInfoScreen(
                 Unit
             }
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                val isDesktop = maxWidth >= 1024.dp
+                val isDesktop = maxWidth >= 720.dp
                 if (isAndroidTvPlatform) {
                     // TV: Sub/Dub chosen on the info page — no modal dialog.
                     var tvLang by remember(anime.activeSlug) { mutableStateOf(preferredWatchLang) }
@@ -613,9 +623,8 @@ private fun AnimeStatPillsRow(
         if (scoreText != null) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(MizukiInfoTokens.Amber.copy(alpha = 0.12f))
-                    .border(1.dp, MizukiInfoTokens.Amber.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
                     .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
                 Row(
@@ -659,9 +668,8 @@ private fun AnimeStatPillsRow(
             val dotColor = if (isReleasing) Color(0xFF4CAF50) else Color(0xFF2196F3)
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(AppColors.text.copy(alpha = 0.08f))
-                    .border(1.dp, AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
                     .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
                 Row(
@@ -693,9 +701,8 @@ private fun GlassStatPill(
 ) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
+            .squircleClip(cornerRadius = 999.dp)
             .background(AppColors.text.copy(alpha = 0.08f))
-            .border(1.dp, AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
             .padding(horizontal = 10.dp, vertical = 5.dp)
     ) {
         Row(
@@ -754,7 +761,7 @@ private fun FranchiseOrderSection(
         }
         if (state.isLoadingFranchise && items.size <= 1) {
             LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(999.dp)),
+                modifier = Modifier.fillMaxWidth().height(3.dp).squircleClip(cornerRadius = 999.dp),
                 color = AppColors.accent,
                 trackColor = AppColors.surfaceVariant,
             )
@@ -838,7 +845,7 @@ private fun MizukiMusicTabSection(
         BoxWithConstraints(
             modifier = (if (isDesktop) Modifier.width(340.dp) else Modifier.fillMaxWidth())
                 .height(44.dp)
-                .clip(RoundedCornerShape(999.dp))
+                .squircleClip(cornerRadius = 999.dp)
                 .background(AppColors.surfaceVariant)
                 .padding(4.dp),
         ) {
@@ -853,7 +860,7 @@ private fun MizukiMusicTabSection(
                     .offset(x = indicatorOffset)
                     .width(pillWidth)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(999.dp))
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(
                         if (AppColors.isDark) Color.White.copy(alpha = 0.16f)
                         else AppColors.surface,
@@ -866,7 +873,7 @@ private fun MizukiMusicTabSection(
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(999.dp))
+                            .squircleClip(cornerRadius = 999.dp)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -945,7 +952,7 @@ private fun MizukiMusicTabSection(
         downloadStatus?.let { status ->
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(AppColors.surfaceVariant)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -985,16 +992,18 @@ private fun InfoMusicRow(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (hovered) 1.01f else 1f,
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = 450f),
-        label = "musicRowScale",
+    val reduceMotion = rememberMizukiReduceMotion()
+    val rowBg by animateColorAsState(
+        targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surface,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "musicRowBg",
     )
     Row(
         modifier = modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .mizukiCardEntrance(0, reduceMotion = reduceMotion)
+            .mizukiPressFeedback(interactionSource, pressedScale = 0.985f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
             .squircleBackground(
-                color = if (hovered) AppColors.surfaceVariant else AppColors.surface,
+                color = rowBg,
                 cornerRadius = 16.dp,
             )
             .squircleClip(cornerRadius = 16.dp)
@@ -1005,7 +1014,7 @@ private fun InfoMusicRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
-            Modifier.size(40.dp).clip(CircleShape)
+            Modifier.size(44.dp).clip(CircleShape)
                 .background(if (hovered) AppColors.accent else AppColors.accent.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
@@ -1031,7 +1040,7 @@ private fun InfoMusicRow(
                         color = AppColors.textDim,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(AppColors.surfaceVariant).padding(horizontal = 5.dp, vertical = 1.dp),
+                        modifier = Modifier.squircleClip(cornerRadius = 4.dp).background(AppColors.surfaceVariant).padding(horizontal = 5.dp, vertical = 1.dp),
                     )
                 }
             }
@@ -1055,7 +1064,7 @@ private fun InfoMusicRow(
         }
         IconButton(
             onClick = onDownload,
-            modifier = Modifier.size(34.dp).clip(CircleShape).background(AppColors.text.copy(alpha = 0.06f)),
+            modifier = Modifier.size(44.dp).clip(CircleShape).background(AppColors.text.copy(alpha = 0.06f)),
         ) {
             Icon(Lucide.Download, "Download", tint = AppColors.textMuted, modifier = Modifier.size(16.dp))
         }
@@ -1152,13 +1161,13 @@ private fun ThemePreviewDialog(theme: AnimeThemeItem, onDismiss: () -> Unit, onD
                 ) {
                     IconButton(
                         onClick = onDownload,
-                        modifier = Modifier.size(38.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.52f)),
+                        modifier = Modifier.size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.52f)),
                     ) {
                         Icon(Lucide.Download, contentDescription = "Download", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.size(38.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.52f)),
+                        modifier = Modifier.size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.52f)),
                     ) {
                         Icon(Lucide.X, contentDescription = "Close", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
@@ -1189,29 +1198,26 @@ private fun RelatedSeasonCard(
     item: RelatedSeasonItem,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(16.dp)
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (hovered && !item.isCurrent) 1.025f else 1f,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f),
-        label = "relatedSeasonScale",
+    val reduceMotion = rememberMizukiReduceMotion()
+    val cardBg by animateColorAsState(
+        targetValue = when {
+            item.isCurrent -> AppColors.accent.copy(alpha = 0.18f)
+            hovered -> AppColors.surfaceVariant
+            else -> AppColors.surface
+        },
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "relatedSeasonBg",
     )
     Box(
         modifier = Modifier
             .width(248.dp)
             .height(126.dp)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .shadow(if (hovered) 18.dp else 8.dp, shape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
-            .clip(shape)
-            .background(AppColors.surface)
-            .then(
-                when {
-                    item.isCurrent -> Modifier.border(1.5.dp, AppColors.accent, shape)
-                    hovered -> Modifier.border(1.dp, Color.White.copy(alpha = 0.40f), shape)
-                    else -> Modifier
-                }
-            )
+            .mizukiCardEntrance(0, reduceMotion = reduceMotion)
+            .mizukiPressFeedback(interactionSource, pressedScale = 0.98f, hoveredScale = 1.025f, reduceMotion = reduceMotion)
+            .squircleBackground(color = cardBg, cornerRadius = 16.dp)
+            .squircleClip(cornerRadius = 16.dp)
             .hoverable(interactionSource)
             .then(
                 if (item.isCurrent) Modifier
@@ -1273,7 +1279,7 @@ private fun RelatedSeasonCard(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(10.dp)
-                    .clip(RoundedCornerShape(999.dp))
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(AppColors.accent)
                     .padding(horizontal = 9.dp, vertical = 3.dp),
             ) {
@@ -1416,7 +1422,7 @@ private fun TvLayout(
     val genresLine = anime.genres.take(4).joinToString(" · ")
     val desc = stripHtmlTags(anime.description).trim()
 
-    Box(modifier = Modifier.fillMaxSize().background(MizukiUi.Black)) {
+    Box(modifier = Modifier.fillMaxSize().background(AppColors.background)) {
         // Ambient glass backdrop
         AsyncImage(
             model = bannerUrl,
@@ -1509,7 +1515,6 @@ private fun TvLayout(
                             horizontalArrangement = Arrangement.spacedBy(18.dp),
                             verticalAlignment = Alignment.Top,
                         ) {
-                            val posterShape = RoundedCornerShape(18.dp)
                             AsyncImage(
                                 model = coverImage,
                                 contentDescription = "Cover",
@@ -1517,8 +1522,7 @@ private fun TvLayout(
                                 modifier = Modifier
                                     .width(150.dp)
                                     .aspectRatio(2f / 3f)
-                                    .clip(posterShape)
-                                    .border(1.5.dp, Color.White.copy(alpha = 0.22f), posterShape)
+                                    .squircleClip(cornerRadius = 18.dp)
                                     .clickable { onPosterClick(coverImage) },
                             )
                             Column(
@@ -1546,9 +1550,8 @@ private fun TvLayout(
                                             val displayTag = if (tag.endsWith("eps", ignoreCase = true)) tag.replace("eps", "Episodes", ignoreCase = true) else tag
                                             Box(
                                                 modifier = Modifier
-                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .squircleClip(cornerRadius = 8.dp)
                                                     .background(Color.White.copy(alpha = 0.12f))
-                                                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
                                                     .padding(horizontal = 10.dp, vertical = 4.dp),
                                             ) {
                                                 Text(
@@ -1581,9 +1584,8 @@ private fun TvLayout(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(14.dp))
+                                            .squircleClip(cornerRadius = 14.dp)
                                             .background(Color.White.copy(alpha = 0.06f))
-                                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
                                             .padding(12.dp),
                                     ) {
                                         Text(
@@ -1637,9 +1639,8 @@ private fun TvLayout(
                     modifier = Modifier
                         .weight(0.48f)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(22.dp))
+                        .squircleClip(cornerRadius = 22.dp)
                         .background(Color(0xFF14141E))
-                        .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
                         .padding(16.dp),
                 ) {
                     // Header: title + Sub/Dub segments (remote ↑ from EP list lands here)
@@ -1657,9 +1658,8 @@ private fun TvLayout(
                         Row(
                             modifier = Modifier
                                 .height(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .squircleClip(cornerRadius = 12.dp)
                                 .background(Color.White.copy(alpha = 0.10f))
-                                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
                                 .padding(3.dp),
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
@@ -1766,17 +1766,12 @@ private fun TvLayout(
 
                                         Box(
                                             modifier = Modifier
-                                                .clip(rShape)
+                                                .squircleClip(cornerRadius = 10.dp)
                                                 .background(
                                                     if (isSelectedRange) AppColors.accent
                                                     else if (isRFocused) Color.White
                                                     else Color.White.copy(alpha = 0.12f),
                                                     rShape,
-                                                )
-                                                .border(
-                                                    width = if (isSelectedRange || isRFocused) 1.5.dp else 1.dp,
-                                                    color = if (isSelectedRange || isRFocused) AppColors.accent else Color.White.copy(alpha = 0.14f),
-                                                    shape = rShape,
                                                 )
                                                 .onFocusChanged { isRFocused = it.isFocused }
                                                 .tvFocusableClick(
@@ -1824,7 +1819,7 @@ private fun TvLayout(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .heightIn(min = minH)
-                                            .clip(epShape)
+                                            .squircleClip(cornerRadius = 14.dp)
                                             .background(
                                                 if (isCurrent) Color.White.copy(alpha = 0.16f)
                                                 else Color.White.copy(alpha = 0.08f),
@@ -1928,6 +1923,12 @@ private fun TvGlassChip(
 ) {
     val shape = RoundedCornerShape(999.dp)
     var isFocused by remember { mutableStateOf(false) }
+    val reduceMotion = rememberMizukiReduceMotion()
+    val chipBg by animateColorAsState(
+        targetValue = if (isFocused) AppColors.accent else Color.White.copy(alpha = 0.12f),
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "tvGlassChipBg",
+    )
     Row(
         modifier = Modifier
             .height(42.dp)
@@ -1939,13 +1940,8 @@ private fun TvGlassChip(
                 scaleOnFocus = 1.04f,
                 onClick = onClick,
             )
-            .clip(shape)
-            .background(if (isFocused) AppColors.accent else Color.White.copy(alpha = 0.12f), shape)
-            .border(
-                width = if (isFocused) 1.5.dp else 1.dp,
-                color = if (isFocused) AppColors.accent else Color.White.copy(alpha = 0.14f),
-                shape = shape,
-            )
+            .squircleClip(cornerRadius = 999.dp)
+            .background(chipBg)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1979,8 +1975,8 @@ private fun TvHeroPlayButton(
                 scaleOnFocus = 1.04f,
                 onClick = onClick,
             )
-            .clip(shape)
-            .background(bgColor, shape),
+            .squircleClip(cornerRadius = 14.dp)
+            .squircleBackground(color = bgColor, cornerRadius = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -2041,8 +2037,8 @@ private fun TvAudioSegment(
                 scaleOnFocus = 1.04f,
                 onClick = onClick,
             )
-            .clip(shape)
-            .background(bgColor, shape),
+            .squircleClip(cornerRadius = 10.dp)
+            .squircleBackground(color = bgColor, cornerRadius = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -2073,18 +2069,18 @@ private object MizukiInfoTokens {
     val Card: Color get() = AppColors.surface
 }
 
+@Composable
 private fun Modifier.mizukiInfoGlass(
     hazeState: HazeState,
-    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp),
     active: Boolean = false,
-): Modifier = clip(shape)
+): Modifier = squircleClip(cornerRadius = 18.dp)
     .hazeEffect(
         state = hazeState,
         style = HazeStyle(
             tints = listOf(
                 HazeTint(
-                    if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f)
-                    else MizukiInfoTokens.Card,
+                    if (active) AppColors.accent.copy(alpha = 0.16f)
+                    else AppColors.surface,
                 ),
                 HazeTint(AppColors.text.copy(alpha = if (active) 0.09f else 0.045f)),
             ),
@@ -2093,18 +2089,8 @@ private fun Modifier.mizukiInfoGlass(
         ),
     )
     .background(
-        Brush.verticalGradient(
-            listOf(
-                AppColors.text.copy(alpha = if (active) 0.12f else 0.08f),
-                if (active) MizukiInfoTokens.Amber.copy(alpha = 0.10f)
-                else AppColors.surface.copy(alpha = 0.72f),
-            ),
-        ),
-    )
-    .border(
-        1.dp,
-        if (active) MizukiInfoTokens.Amber.copy(alpha = 0.55f) else MizukiInfoTokens.Border,
-        shape,
+        if (active) AppColors.accent.copy(alpha = 0.14f)
+        else AppColors.surface.copy(alpha = 0.82f),
     )
 
 private fun Modifier.overlapUp(amount: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
@@ -2267,7 +2253,7 @@ private fun MizukiAnimeInfoLayout(
     if (showPremiumBatch) {
         AlertDialog(
             onDismissRequest = { showPremiumBatch = false },
-            shape = RoundedCornerShape(24.dp),
+            shape = InfoSquircleShape(24.dp),
             containerColor = AppColors.surface,
             tonalElevation = 0.dp,
             title = { Text("Premium batch download", color = AppColors.text, fontWeight = FontWeight.Bold) },
@@ -2292,6 +2278,7 @@ private fun MizukiAnimeInfoLayout(
         ModalBottomSheet(
             onDismissRequest = { showRangeSheet = false },
             containerColor = AppColors.surface,
+            shape = InfoSquircleShape(24.dp),
             scrimColor = Color.Black.copy(alpha = 0.65f),
             dragHandle = { BottomSheetDefaults.DragHandle(color = AppColors.textDim) },
         ) {
@@ -2301,6 +2288,7 @@ private fun MizukiAnimeInfoLayout(
                     .widthIn(max = 680.dp)
                     .align(Alignment.CenterHorizontally)
                     .padding(horizontal = 20.dp)
+                    .navigationBarsPadding()
                     .padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -2325,7 +2313,7 @@ private fun MizukiAnimeInfoLayout(
                     placeholder = { Text("Enter episode number (1–$totalEpisodes)") },
                     leadingIcon = { Icon(Lucide.Search, null) },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = InfoSquircleShape(14.dp),
                     colors = mizukiInfoTextFieldColors(),
                 )
                 FlowRow(
@@ -2337,18 +2325,21 @@ private fun MizukiAnimeInfoLayout(
                     episodeRanges.forEach { start ->
                         val end = (start + 99).coerceAtMost(totalEpisodes)
                         val selected = start == rangeStart
+                        val rangeReduceMotion = rememberMizukiReduceMotion()
+                        val rangeInteraction = remember { MutableInteractionSource() }
+                        val rangeBg by animateColorAsState(
+                            targetValue = if (selected) AppColors.accent else AppColors.surfaceVariant,
+                            animationSpec = MizukiOpenUiMotion.colorSpec(rangeReduceMotion),
+                            label = "rangeChipBg",
+                        )
                         Row(
                             Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) AppColors.accent else AppColors.surfaceVariant)
-                                .border(
-                                    1.dp,
-                                    if (selected) AppColors.accent else AppColors.border,
-                                    RoundedCornerShape(12.dp),
-                                )
-                                .clickable { rangeStart = start },
+                                .mizukiPressFeedback(rangeInteraction, pressedScale = 0.97f, hoveredScale = 1.02f, reduceMotion = rangeReduceMotion)
+                                .squircleBackground(color = rangeBg, cornerRadius = 12.dp)
+                                .squircleClip(cornerRadius = 12.dp)
+                                .clickable(interactionSource = rangeInteraction, indication = null) { rangeStart = start },
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -2368,7 +2359,7 @@ private fun MizukiAnimeInfoLayout(
                 Button(
                     onClick = { showRangeSheet = false },
                     modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = InfoSquircleShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = AppColors.onAccent),
                 ) { Text("Apply range", fontWeight = FontWeight.Bold) }
             }
@@ -2438,7 +2429,7 @@ private fun MizukiAnimeInfoLayout(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    contentPadding = PaddingValues(bottom = 52.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
                 ) {
                 // ── Cinema Hero ────────────────────────────────────────────
                 item(key = "info_hero") {
@@ -2637,9 +2628,8 @@ private fun MizukiAnimeInfoLayout(
                                             if (scoreDisplay != null) {
                                                 Row(
                                                     modifier = Modifier
-                                                        .clip(RoundedCornerShape(999.dp))
+                                                        .squircleClip(cornerRadius = 999.dp)
                                                         .background(AppColors.accent.copy(alpha = 0.20f))
-                                                        .border(1.dp, AppColors.accent.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
                                                         .padding(horizontal = 8.dp, vertical = 3.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -2917,8 +2907,8 @@ private fun AnimeInfoTopBar(
                 Row(
                     modifier = Modifier
                         .graphicsLayer { alpha = quickAlpha; scaleX = 0.96f + 0.04f * quickAlpha; scaleY = 0.96f + 0.04f * quickAlpha }
-                        .shadow(10.dp, RoundedCornerShape(999.dp), ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.45f))
-                        .clip(RoundedCornerShape(999.dp))
+                        .shadow(10.dp, InfoSquircleShape(999.dp), ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.45f))
+                        .squircleClip(cornerRadius = 999.dp)
                         .background(AppColors.accent)
                         .clickable(onClick = onQuickPlay)
                         .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -2934,7 +2924,7 @@ private fun AnimeInfoTopBar(
             if (!isDesktop) {
                 Box(
                     Modifier
-                        .size(40.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(
                             if (state.inWatchlist) AppColors.accent
@@ -2986,7 +2976,7 @@ private fun HeroPosterCard(
         animationSpec = tween(240),
         label = "heroPosterGlow",
     )
-    val shape = RoundedCornerShape(if (width >= 180.dp) 20.dp else 15.dp)
+    val shape = InfoSquircleShape(if (width >= 180.dp) 20.dp else 15.dp)
     Box(
         modifier = Modifier
             .size(width, height)
@@ -3010,7 +3000,7 @@ private fun HeroPosterCard(
                     alpha = glowAlpha
                 }
                 .blur(32.dp)
-                .clip(shape),
+                .squircleClip(cornerRadius = if (width >= 180.dp) 20.dp else 15.dp),
             contentScale = ContentScale.Crop,
         )
         Box(
@@ -3022,7 +3012,7 @@ private fun HeroPosterCard(
                     ambientColor = Color.Black,
                     spotColor = Color.Black,
                 )
-                .clip(shape)
+                .squircleClip(cornerRadius = if (width >= 180.dp) 20.dp else 15.dp)
                 .background(AppColors.surface)
                 .hoverable(interactionSource)
                 .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
@@ -3033,17 +3023,6 @@ private fun HeroPosterCard(
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )
-            if (hovered) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .border(
-                            width = 1.dp,
-                            color = Color.White.copy(alpha = 0.40f),
-                            shape = shape,
-                        ),
-                )
-            }
         }
     }
 }
@@ -3062,7 +3041,7 @@ private fun HeroEyebrowRow(
         if (scoreDisplay != null) {
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(Color.White.copy(alpha = 0.18f))
                     .padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -3075,7 +3054,7 @@ private fun HeroEyebrowRow(
         if (statusLabel != null) {
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(Color.Black.copy(alpha = 0.36f))
                     .padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -3088,7 +3067,7 @@ private fun HeroEyebrowRow(
         if (seasonLabel != null) {
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(Color.Black.copy(alpha = 0.36f))
                     .padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -3116,28 +3095,21 @@ private fun HeroWatchlistButton(
     }
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val reduceMotion = rememberMizukiReduceMotion()
+    val chipBg by animateColorAsState(
         targetValue = when {
-            pressed -> 0.94f
-            hovered -> 1.035f
-            else -> 1f
+            inWatchlist -> Color.White.copy(alpha = if (hovered) 0.28f else 0.22f)
+            else -> Color.White.copy(alpha = if (hovered) 0.20f else 0.13f)
         },
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 400f),
-        label = "heroWatchlistScale",
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "heroWatchlistBg",
     )
-    val shape = RoundedCornerShape(999.dp)
     Row(
         modifier = Modifier
             .height(48.dp)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(shape)
-            .background(
-                when {
-                    inWatchlist -> Color.White.copy(alpha = if (hovered) 0.28f else 0.22f)
-                    else -> Color.White.copy(alpha = if (hovered) 0.20f else 0.13f)
-                },
-            )
+            .mizukiPressFeedback(interactionSource, pressedScale = 0.94f, hoveredScale = 1.035f, reduceMotion = reduceMotion)
+            .squircleClip(cornerRadius = 999.dp)
+            .background(chipBg)
             .hoverable(interactionSource)
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(horizontal = 18.dp),
@@ -3183,19 +3155,21 @@ private fun MizukiInfoSegmentedTabs(
         )
     }
     val selectedIndex = tabs.indexOf(selected).coerceAtLeast(0)
+    val reduceMotion = rememberMizukiReduceMotion()
 
     BoxWithConstraints(
         modifier = modifier
             .height(44.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .background(AppColors.surfaceVariant)
+            .mizukiCardEntrance(0, reduceMotion = reduceMotion)
+            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 16.dp)
+            .squircleClip(cornerRadius = 16.dp)
             .padding(4.dp),
     ) {
         val tabWidth = maxWidth / tabs.size
         val showInlineCounts = tabWidth >= 106.dp
         val indicatorOffset by animateDpAsState(
             targetValue = tabWidth * selectedIndex,
-            animationSpec = spring(dampingRatio = 0.76f, stiffness = 400f),
+            animationSpec = MizukiOpenUiMotion.dpSpring(reduceMotion),
             label = "infoTabIndicator",
         )
         Box(
@@ -3203,11 +3177,11 @@ private fun MizukiInfoSegmentedTabs(
                 .offset(x = indicatorOffset)
                 .width(tabWidth)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(999.dp))
-                .background(
-                    if (AppColors.isDark) Color.White.copy(alpha = 0.16f)
-                    else AppColors.surface,
-                ),
+                .squircleBackground(
+                    color = if (AppColors.isDark) Color.White.copy(alpha = 0.16f) else AppColors.surface,
+                    cornerRadius = 12.dp,
+                )
+                .squircleClip(cornerRadius = 12.dp),
         )
         Row(Modifier.fillMaxSize()) {
             tabs.forEach { tab ->
@@ -3218,13 +3192,19 @@ private fun MizukiInfoSegmentedTabs(
                     else -> null
                 } else null
                 val label = if (tab == MizukiInfoTab.Music) "Music" else tab.label
+                val tabInteraction = remember { MutableInteractionSource() }
+                val tabFg by animateColorAsState(
+                    targetValue = if (active) AppColors.text else AppColors.textMuted,
+                    animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                    label = "infoTabFg",
+                )
                 Row(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(999.dp))
+                        .mizukiPressFeedback(tabInteraction, pressedScale = 0.97f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
                         .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
+                            interactionSource = tabInteraction,
                             indication = null,
                         ) { onSelected(tab) }
                         .padding(horizontal = 4.dp),
@@ -3233,7 +3213,7 @@ private fun MizukiInfoSegmentedTabs(
                 ) {
                     Text(
                         text = label,
-                        color = if (active) AppColors.text else AppColors.textMuted,
+                        color = tabFg,
                         fontSize = if (showInlineCounts) 13.sp else 12.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
@@ -3304,7 +3284,7 @@ private fun OverviewTabContent(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
+                        .squircleClip(cornerRadius = 6.dp)
                         .clickable(onClick = onToggleStory)
                         .padding(vertical = 2.dp),
                 )
@@ -3366,7 +3346,7 @@ private fun OverviewTabContent(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .squircleClip(cornerRadius = 8.dp)
                             .clickable(onClick = onOpenEpisodesTab)
                             .padding(horizontal = 6.dp, vertical = 4.dp),
                     )
@@ -3414,7 +3394,7 @@ private fun OverviewTabContent(
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .squircleClip(cornerRadius = 6.dp)
                             .clickable(onClick = onOpenMusicTab)
                             .padding(horizontal = 4.dp, vertical = 2.dp),
                     )
@@ -3425,7 +3405,7 @@ private fun OverviewTabContent(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .squircleClip(cornerRadius = 10.dp)
                                 .clickable(onClick = onOpenMusicTab)
                                 .padding(vertical = 9.dp, horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -3569,7 +3549,7 @@ private fun EpisodesTabContent(
                     Row(
                         Modifier
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(999.dp))
+                            .squircleClip(cornerRadius = 999.dp)
                             .background(AppColors.surfaceVariant)
                             .clickable(onClick = onOpenRangeSheet)
                             .padding(horizontal = 16.dp),
@@ -3599,13 +3579,13 @@ private fun EpisodesTabContent(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(999.dp),
+                    shape = InfoSquircleShape(999.dp),
                     colors = mizukiInfoTextFieldColors(),
                 )
                 Row(
                     Modifier
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(999.dp))
+                        .squircleClip(cornerRadius = 999.dp)
                         .background(AppColors.surfaceVariant)
                         .clickable(onClick = onToggleSort)
                         .padding(horizontal = 16.dp),
@@ -3618,7 +3598,7 @@ private fun EpisodesTabContent(
                 OutlinedButton(
                     onClick = onBatchDownload,
                     enabled = state.episodes.isNotEmpty(),
-                    shape = RoundedCornerShape(999.dp),
+                    shape = InfoSquircleShape(999.dp),
                     border = null,
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = AppColors.surfaceVariant,
@@ -3647,7 +3627,7 @@ private fun EpisodesTabContent(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(999.dp),
+                shape = InfoSquircleShape(999.dp),
                 colors = mizukiInfoTextFieldColors(),
             )
             Row(
@@ -3658,8 +3638,8 @@ private fun EpisodesTabContent(
                 if (totalEpisodes > 100) {
                     Row(
                         Modifier
-                            .height(40.dp)
-                            .clip(RoundedCornerShape(999.dp))
+                            .height(44.dp)
+                            .squircleClip(cornerRadius = 999.dp)
                             .background(AppColors.surfaceVariant)
                             .clickable(onClick = onOpenRangeSheet)
                             .padding(horizontal = 14.dp),
@@ -3677,11 +3657,11 @@ private fun EpisodesTabContent(
                 }
                 Row(
                     Modifier
-                        .height(40.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(AppColors.surfaceVariant)
-                        .clickable(onClick = onToggleSort)
-                        .padding(horizontal = 14.dp),
+                            .height(44.dp)
+                            .squircleClip(cornerRadius = 999.dp)
+                            .background(AppColors.surfaceVariant)
+                            .clickable(onClick = onToggleSort)
+                            .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
@@ -3692,13 +3672,13 @@ private fun EpisodesTabContent(
                 OutlinedButton(
                     onClick = onBatchDownload,
                     enabled = state.episodes.isNotEmpty(),
-                    shape = RoundedCornerShape(999.dp),
+                    shape = InfoSquircleShape(999.dp),
                     border = null,
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = AppColors.surfaceVariant,
                         contentColor = AppColors.text,
                     ),
-                    modifier = Modifier.height(40.dp),
+                    modifier = Modifier.height(44.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp),
                 ) {
                     Icon(if (isPremiumUser) Lucide.Download else Lucide.Lock, null, Modifier.size(15.dp))
@@ -3744,7 +3724,7 @@ private fun EpisodesTabContent(
                 }
             }
         } else {
-            val episodeColumns = if (isDesktop) 3 else 1
+            val episodeColumns = if (isDesktop) 2 else 1
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 visibleEpisodes.chunked(episodeColumns).forEach { rowEpisodes ->
                     Row(
@@ -3834,6 +3814,7 @@ private fun InfoInsetCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .mizukiCardEntrance(0)
             .squircleBackground(color = AppColors.surface, cornerRadius = 20.dp)
             .squircleClip(cornerRadius = 20.dp)
             .padding(20.dp),
@@ -3900,7 +3881,7 @@ private fun InfoGenreChip(
         fontSize = 12.sp,
         fontWeight = FontWeight.Medium,
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
+            .squircleClip(cornerRadius = 999.dp)
             .background(
                 if (hovered) Color.White.copy(alpha = if (AppColors.isDark) 0.16f else 0.10f)
                 else AppColors.surfaceVariant,
@@ -3928,7 +3909,7 @@ private fun MizukiInfoCircleButton(
     IconButton(
         onClick = onClick,
         modifier = Modifier
-            .size(40.dp)
+            .size(44.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(CircleShape)
             .background(Color.White.copy(alpha = if (hovered) 0.20f else 0.12f))
@@ -4055,11 +4036,11 @@ private fun MizukiInfoWatchButton(
             }
             .shadow(
                 elevation = if (isHovered) 16.dp else 10.dp,
-                shape = RoundedCornerShape(999.dp),
+                shape = InfoSquircleShape(999.dp),
                 ambientColor = Color.Black.copy(alpha = 0.50f),
                 spotColor = Color.Black.copy(alpha = 0.50f),
             ),
-        shape = RoundedCornerShape(999.dp),
+        shape = InfoSquircleShape(999.dp),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = AppColors.accent,
@@ -4118,7 +4099,7 @@ private fun MizukiInfoWatchButton(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(3.dp)
-                            .clip(RoundedCornerShape(999.dp)),
+                            .squircleClip(cornerRadius = 999.dp),
                         color = AppColors.onAccent,
                         trackColor = AppColors.onAccent.copy(alpha = 0.25f),
                     )
@@ -4156,7 +4137,7 @@ private fun MizukiInfoSecondaryButton(
         modifier = modifier
             .height(48.dp)
             .graphicsLayer { scaleX = btnScale; scaleY = btnScale }
-            .clip(RoundedCornerShape(999.dp))
+            .squircleClip(cornerRadius = 999.dp)
             .background(Color.White.copy(alpha = if (isHovered) 0.20f else 0.13f))
             .hoverable(interactionSource)
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
@@ -4189,17 +4170,19 @@ private fun MizukiInfoEpisodeRow(
         "${minutes}m"
     } ?: episode.aired?.take(10)
 
-    val cardScale by animateFloatAsState(
-        targetValue = if (hovered) 1.012f else 1f,
-        animationSpec = spring(dampingRatio = 0.80f, stiffness = 420f),
-        label = "episodeCardScale",
+    val reduceMotion = rememberMizukiReduceMotion()
+    val cardBg by animateColorAsState(
+        targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surface,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "episodeCardBg",
     )
     Row(
         modifier = modifier
             .heightIn(min = 84.dp)
-            .graphicsLayer { scaleX = cardScale; scaleY = cardScale }
+            .mizukiCardEntrance(episode.number % 7, key = episode.number, reduceMotion = reduceMotion)
+            .mizukiPressFeedback(interactionSource, pressedScale = 0.985f, hoveredScale = 1.012f, reduceMotion = reduceMotion)
             .squircleBackground(
-                color = if (hovered) AppColors.surfaceVariant else AppColors.surface,
+                color = cardBg,
                 cornerRadius = 16.dp,
             )
             .squircleClip(cornerRadius = 16.dp)
@@ -4243,7 +4226,7 @@ private fun MizukiInfoEpisodeRow(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(4.dp)
-                    .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(5.dp))
+                    .squircleBackground(color = Color.Black.copy(alpha = 0.78f), cornerRadius = 5.dp).squircleClip(cornerRadius = 5.dp)
                     .padding(horizontal = 5.dp, vertical = 1.5.dp),
             )
             if (progressValue > 0f) {
@@ -4301,7 +4284,7 @@ private fun MizukiInfoEpisodeRow(
         IconButton(
             onClick = onDownload,
             modifier = Modifier
-                .size(34.dp)
+                .size(44.dp)
                 .clip(CircleShape)
                 .background(AppColors.text.copy(alpha = 0.06f)),
         ) {
@@ -4330,9 +4313,8 @@ private fun MizukiInfoDetails(
         ) {
             (anime.score ?: anime.malScore)?.takeIf { it > 0 }?.let { score ->
                 Row(
-                    Modifier.clip(RoundedCornerShape(999.dp))
+                    Modifier.squircleClip(cornerRadius = 999.dp)
                         .background(AppColors.accent.copy(alpha = 0.14f))
-                        .border(1.dp, AppColors.accent.copy(alpha = 0.36f), RoundedCornerShape(999.dp))
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -4344,7 +4326,7 @@ private fun MizukiInfoDetails(
             }
             anime.favourites?.takeIf { it > 0 }?.let { favs ->
                 Row(
-                    Modifier.clip(RoundedCornerShape(999.dp))
+                    Modifier.squircleClip(cornerRadius = 999.dp)
                         .background(AppColors.surfaceVariant)
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -4357,7 +4339,7 @@ private fun MizukiInfoDetails(
             }
             anime.popularity?.takeIf { it > 0 }?.let { pop ->
                 Row(
-                    Modifier.clip(RoundedCornerShape(999.dp))
+                    Modifier.squircleClip(cornerRadius = 999.dp)
                         .background(AppColors.surfaceVariant)
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -4369,7 +4351,7 @@ private fun MizukiInfoDetails(
             }
             if (anime.subbed > 0 || anime.dubbed > 0) {
                 Row(
-                    Modifier.clip(RoundedCornerShape(999.dp))
+                    Modifier.squircleClip(cornerRadius = 999.dp)
                         .background(AppColors.surfaceVariant)
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -4602,11 +4584,11 @@ private fun SeasonBatchPickerDialog(
         modifier = Modifier.fillMaxWidth().widthIn(max = 760.dp),
         containerColor = AppColors.surface,
         scrimColor = Color.Black.copy(alpha = 0.68f),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        shape = InfoSquircleShape(24.dp),
         dragHandle = { BottomSheetDefaults.DragHandle(color = AppColors.textDim) },
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -4633,11 +4615,19 @@ private fun SeasonBatchPickerDialog(
                         0 -> false
                         else -> selectedNumbers.size == sortedEpisodes.size && !showRangePicker
                     }
+                    val batchReduceMotion = rememberMizukiReduceMotion()
+                    val batchInteraction = remember { MutableInteractionSource() }
+                    val batchBg by animateColorAsState(
+                        targetValue = if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else AppColors.text.copy(alpha = 0.055f),
+                        animationSpec = MizukiOpenUiMotion.colorSpec(batchReduceMotion),
+                        label = "batchChipBg",
+                    )
                     Box(
-                        Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(999.dp))
-                            .background(if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else AppColors.text.copy(alpha = 0.055f))
-                            .border(1.dp, if (active) MizukiInfoTokens.Amber.copy(alpha = 0.55f) else MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
-                            .clickable {
+                        Modifier.weight(1f).height(44.dp)
+                            .mizukiPressFeedback(batchInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = batchReduceMotion)
+                            .squircleBackground(color = batchBg, cornerRadius = 12.dp)
+                            .squircleClip(cornerRadius = 12.dp)
+                            .clickable(interactionSource = batchInteraction, indication = null) {
                                 showRangePicker = false
                                 when (count) {
                                     0 -> selectedNumbers = emptySet()
@@ -4653,11 +4643,19 @@ private fun SeasonBatchPickerDialog(
                     }
                 }
 
+                val rangePickerReduceMotion = rememberMizukiReduceMotion()
+                val rangePickerInteraction = remember { MutableInteractionSource() }
+                val rangePickerBg by animateColorAsState(
+                    targetValue = if (showRangePicker) MizukiInfoTokens.Amber.copy(alpha = 0.22f) else AppColors.text.copy(alpha = 0.055f),
+                    animationSpec = MizukiOpenUiMotion.colorSpec(rangePickerReduceMotion),
+                    label = "rangePickerBg",
+                )
                 Box(
-                    Modifier.weight(1.15f).height(38.dp).clip(RoundedCornerShape(999.dp))
-                        .background(if (showRangePicker) MizukiInfoTokens.Amber.copy(alpha = 0.22f) else AppColors.text.copy(alpha = 0.055f))
-                        .border(1.dp, if (showRangePicker) MizukiInfoTokens.Amber else MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
-                        .clickable { showRangePicker = !showRangePicker },
+                    Modifier.weight(1.15f).height(44.dp)
+                        .mizukiPressFeedback(rangePickerInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = rangePickerReduceMotion)
+                        .squircleBackground(color = rangePickerBg, cornerRadius = 12.dp)
+                        .squircleClip(cornerRadius = 12.dp)
+                        .clickable(interactionSource = rangePickerInteraction, indication = null) { showRangePicker = !showRangePicker },
                     contentAlignment = Alignment.Center,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -4674,9 +4672,8 @@ private fun SeasonBatchPickerDialog(
             ) {
                 Column(
                     Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(AppColors.surfaceVariant)
-                        .border(1.dp, AppColors.accent.copy(alpha = 0.42f), RoundedCornerShape(16.dp))
+                        .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 16.dp)
+                        .squircleClip(cornerRadius = 16.dp)
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -4693,7 +4690,7 @@ private fun SeasonBatchPickerDialog(
                             onValueChange = { rangeFromText = it.filter(Char::isDigit) },
                             modifier = Modifier.weight(1f).height(46.dp),
                             singleLine = true,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = InfoSquircleShape(10.dp),
                             colors = mizukiInfoTextFieldColors(),
                         )
                         Text("To", color = MizukiInfoTokens.Secondary, fontSize = 12.sp)
@@ -4702,7 +4699,7 @@ private fun SeasonBatchPickerDialog(
                             onValueChange = { rangeToText = it.filter(Char::isDigit) },
                             modifier = Modifier.weight(1f).height(46.dp),
                             singleLine = true,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = InfoSquircleShape(10.dp),
                             colors = mizukiInfoTextFieldColors(),
                         )
                         Button(
@@ -4712,7 +4709,7 @@ private fun SeasonBatchPickerDialog(
                                 selectRange(from, to)
                             },
                             modifier = Modifier.height(46.dp),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = InfoSquircleShape(10.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = AppColors.onAccent),
                         ) {
                             Text("Select", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
@@ -4725,9 +4722,8 @@ private fun SeasonBatchPickerDialog(
                             items(episodeChunks) { (start, end) ->
                                 val isChunkSelected = sortedEpisodes.filter { it.number in start..end }.all { it.number in selectedNumbers }
                                 Box(
-                                    Modifier.height(30.dp).clip(RoundedCornerShape(8.dp))
+                                    Modifier.height(44.dp).squircleClip(cornerRadius = 12.dp)
                                         .background(if (isChunkSelected) MizukiInfoTokens.Amber.copy(alpha = 0.25f) else AppColors.text.copy(alpha = 0.06f))
-                                        .border(1.dp, if (isChunkSelected) MizukiInfoTokens.Amber else MizukiInfoTokens.Border, RoundedCornerShape(8.dp))
                                         .clickable {
                                             rangeFromText = start.toString()
                                             rangeToText = end.toString()
@@ -4766,14 +4762,14 @@ private fun SeasonBatchPickerDialog(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = InfoSquircleShape(14.dp),
                 colors = mizukiInfoTextFieldColors(),
             )
 
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 280.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(AppColors.surfaceVariant.copy(alpha = 0.65f)),
+                    .squircleBackground(color = AppColors.surfaceVariant.copy(alpha = 0.65f), cornerRadius = 16.dp)
+                    .squircleClip(cornerRadius = 16.dp),
             ) {
                 items(filteredEpisodes, key = { it.number }) { episode ->
                     val checked = episode.number in selectedNumbers
@@ -4790,8 +4786,7 @@ private fun SeasonBatchPickerDialog(
                     ) {
                         Box(
                             Modifier.size(22.dp).clip(CircleShape)
-                                .background(if (checked) AppColors.accent else AppColors.text.copy(alpha = 0.06f))
-                                .border(1.5.dp, if (checked) AppColors.accent else AppColors.text.copy(alpha = 0.25f), CircleShape),
+                                .background(if (checked) AppColors.accent else AppColors.text.copy(alpha = 0.06f)),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (checked) Icon(Lucide.Check, "Selected", tint = AppColors.onAccent, modifier = Modifier.size(14.dp))
@@ -4809,11 +4804,19 @@ private fun SeasonBatchPickerDialog(
                 val dubSupported = selectedServerInfo?.supportsDub != false
                 listOf(false to "Sub", true to "Dub").forEach { (dub, label) ->
                     val active = preferDub == dub
+                    val dubReduceMotion = rememberMizukiReduceMotion()
+                    val dubInteraction = remember { MutableInteractionSource() }
+                    val dubBg by animateColorAsState(
+                        targetValue = if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else AppColors.text.copy(alpha = 0.055f),
+                        animationSpec = MizukiOpenUiMotion.colorSpec(dubReduceMotion),
+                        label = "batchDubBg",
+                    )
                     Box(
-                        Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(14.dp))
-                            .background(if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else AppColors.text.copy(alpha = 0.055f))
-                            .border(1.dp, if (active) MizukiInfoTokens.Amber.copy(alpha = 0.55f) else MizukiInfoTokens.Border, RoundedCornerShape(14.dp))
-                            .then(if (!dub || dubSupported) Modifier.clickable { preferDub = dub } else Modifier)
+                        Modifier.weight(1f).height(42.dp)
+                            .mizukiPressFeedback(dubInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = dubReduceMotion)
+                            .squircleBackground(color = dubBg, cornerRadius = 14.dp)
+                            .squircleClip(cornerRadius = 14.dp)
+                            .then(if (!dub || dubSupported) Modifier.clickable(interactionSource = dubInteraction, indication = null) { preferDub = dub } else Modifier)
                             .alpha(if (!dub || dubSupported) 1f else 0.35f),
                         contentAlignment = Alignment.Center,
                     ) { Text(label, color = if (active) MizukiInfoTokens.AmberLight else AppColors.text, fontWeight = FontWeight.Bold) }
@@ -4832,11 +4835,19 @@ private fun SeasonBatchPickerDialog(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(batchServers, key = { it.id }) { server ->
                         val active = server.id.equals(selectedServer, ignoreCase = true)
+                        val serverReduceMotion = rememberMizukiReduceMotion()
+                        val serverInteraction = remember { MutableInteractionSource() }
+                        val serverBg by animateColorAsState(
+                            targetValue = if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else AppColors.text.copy(alpha = 0.055f),
+                            animationSpec = MizukiOpenUiMotion.colorSpec(serverReduceMotion),
+                            label = "batchServerBg",
+                        )
                         Box(
-                            Modifier.height(38.dp).clip(RoundedCornerShape(12.dp))
-                                .background(if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else AppColors.text.copy(alpha = 0.055f))
-                                .border(1.dp, if (active) MizukiInfoTokens.Amber.copy(alpha = 0.55f) else MizukiInfoTokens.Border, RoundedCornerShape(12.dp))
-                                .clickable { selectedServer = server.id }.padding(horizontal = 14.dp),
+                            Modifier.height(44.dp)
+                                .mizukiPressFeedback(serverInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = serverReduceMotion)
+                                .squircleBackground(color = serverBg, cornerRadius = 12.dp)
+                                .squircleClip(cornerRadius = 12.dp)
+                                .clickable(interactionSource = serverInteraction, indication = null) { selectedServer = server.id }.padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -4858,7 +4869,7 @@ private fun SeasonBatchPickerDialog(
                     enabled = selectedEpisodes.isNotEmpty(),
                     onClick = { onConfirm(selectedEpisodes, selectedServer, preferDub) },
                     modifier = Modifier.weight(1f).height(50.dp),
-                    shape = RoundedCornerShape(999.dp),
+                    shape = InfoSquircleShape(999.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = AppColors.text,
                         contentColor = AppColors.background,
@@ -4894,7 +4905,7 @@ private fun ExtensionMappingChip(
     Box(
         modifier = Modifier
             .wrapContentWidth()
-            .clip(RoundedCornerShape(999.dp))
+            .squircleClip(cornerRadius = 999.dp)
             .background(AppColors.surface)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 7.dp),
@@ -4917,7 +4928,7 @@ private fun ExtensionMappingChip(
 private fun ProgressBadge(text: String) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
+            .squircleClip(cornerRadius = 999.dp)
             .background(AppColors.surfaceVariant)
             .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
@@ -4998,6 +5009,7 @@ private fun FullScreenImagePreview(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(16.dp)
+                .size(44.dp)
                 .background(Color.Black.copy(alpha = 0.5f), CircleShape),
         ) {
             Icon(
@@ -5011,8 +5023,9 @@ private fun FullScreenImagePreview(
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
                 .padding(bottom = 32.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .squircleClip(cornerRadius = 12.dp)
                 .background(Color.Black.copy(alpha = 0.6f))
                 .clickable(enabled = !isSaving) {
                     scope.launch {
@@ -5067,5 +5080,26 @@ private fun FullScreenImagePreview(
                 fontSize = 14.sp,
             )
         }
+    }
+}
+
+private data class InfoSquircleShape(val cornerRadius: androidx.compose.ui.unit.Dp) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val radius = with(density) { cornerRadius.toPx() }
+            .coerceAtMost(minOf(size.width, size.height) / 2f)
+        val path = Path().apply {
+            addSquircleRect(
+                width = size.width,
+                height = size.height,
+                cornerRadius = radius,
+                extension = SquircleDefaults.Extension,
+                squircleEnabled = true,
+            )
+        }
+        return Outline.Generic(path)
     }
 }

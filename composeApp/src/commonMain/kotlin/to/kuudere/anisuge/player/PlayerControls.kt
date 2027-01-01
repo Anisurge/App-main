@@ -1,11 +1,10 @@
 package com.r3ap3redit.anisurgex.player
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -20,9 +19,6 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.*
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,15 +31,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -55,12 +47,46 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.data.models.SkipData
 import com.r3ap3redit.anisurgex.data.models.StreamingData
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.Bookmark
+import com.composables.icons.lucide.Bug
+import com.composables.icons.lucide.Captions
+import com.composables.icons.lucide.Cast
+import com.composables.icons.lucide.FastForward
+import com.composables.icons.lucide.List
+import com.composables.icons.lucide.Lock
+import com.composables.icons.lucide.LockOpen
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Maximize2
+import com.composables.icons.lucide.MessageCircle
+import com.composables.icons.lucide.MessageSquare
+import com.composables.icons.lucide.Minimize2
+import com.composables.icons.lucide.MonitorSmartphone
+import com.composables.icons.lucide.Pause
+import com.composables.icons.lucide.PictureInPicture2
+import com.composables.icons.lucide.Play
+import com.composables.icons.lucide.Rewind
+import com.composables.icons.lucide.RotateCcw
+import com.composables.icons.lucide.RotateCw
+import com.composables.icons.lucide.Settings
+import com.composables.icons.lucide.SkipBack
+import com.composables.icons.lucide.SkipForward
+import com.composables.icons.lucide.Volume2
+import com.composables.icons.lucide.VolumeX
+import com.composables.icons.lucide.X
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
 import com.r3ap3redit.anisurgex.ui.TvTheme
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -547,10 +573,8 @@ fun PlayerControls(
             Box(
                 Modifier
                     .mizukiGlass(
-                        shape = RoundedCornerShape(12.dp),
+                        cornerRadius = 12.dp,
                         fill = Color.Black.copy(alpha = 0.62f),
-                        topBorderAlpha = 0.22f,
-                        bottomBorderAlpha = 0.06f,
                     )
                     .padding(horizontal = 18.dp, vertical = 10.dp)
             ) {
@@ -615,41 +639,29 @@ fun PlayerControls(
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                // Mizuki liquid-glass back / close circle
-                                Box(
-                                    modifier = Modifier
-                                        .size(
-                                            when {
-                                                simple -> 48.dp
-                                                compactControls -> 40.dp
-                                                else -> 42.dp
-                                            }
-                                        )
-                                        .mizukiGlass(shape = CircleShape)
-                                        .chromeActivate(
-                                            tv = simple,
-                                            focusRequester = frClose,
-                                            focusProps = {
-                                                // Top row: Close ←→ Settings (far ends of bar).
-                                                right = frSettings
-                                                down = frSeekBack
-                                                left = FocusRequester.Cancel
-                                                up = FocusRequester.Cancel
-                                            },
-                                            onClick = {
-                                                recordInteraction(forceShow = false)
-                                                onBack()
-                                            },
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        if (compactControls) Icons.AutoMirrored.Filled.ArrowBack else Icons.Default.Close,
-                                        contentDescription = "Back",
-                                        tint = chromeIcon,
-                                        modifier = Modifier.size(if (simple) 24.dp else 20.dp),
-                                    )
-                                }
+                                HudGlassButton(
+                                    icon = if (compactControls) Lucide.ArrowLeft else Lucide.X,
+                                    contentDescription = "Back",
+                                    size = when {
+                                        simple -> 48.dp
+                                        compactControls -> 44.dp
+                                        else -> 44.dp
+                                    },
+                                    iconSize = if (simple) 24.dp else 20.dp,
+                                    tv = simple,
+                                    focusRequester = frClose,
+                                    focusProps = {
+                                        // Top row: Close ←→ Settings (far ends of bar).
+                                        right = frSettings
+                                        down = frSeekBack
+                                        left = FocusRequester.Cancel
+                                        up = FocusRequester.Cancel
+                                    },
+                                    onClick = {
+                                        recordInteraction(forceShow = false)
+                                        onBack()
+                                    },
+                                )
 
                                 if (title.isNotBlank() || metaLine.isNotBlank()) {
                                     if (compactControls) {
@@ -721,33 +733,32 @@ fun PlayerControls(
                                         // Mizuki landscape: single liquid-glass utility dock pill.
                                         Modifier
                                             .mizukiGlass(
-                                                shape = RoundedCornerShape(999.dp),
+                                                cornerRadius = 16.dp,
                                                 fill = MizukiChrome.GlassCard,
-                                                topBorderAlpha = 0.30f,
                                             )
                                             .padding(horizontal = 6.dp, vertical = 4.dp)
                                     } else Modifier,
                                 ) {
                                 if ((isFullscreen || com.r3ap3redit.anisurgex.platform.isDesktopPlatform) && !simple && pipManager?.isAvailable == true) {
-                                    IconButton(
+                                    HudGlassButton(
+                                        icon = Lucide.PictureInPicture2,
+                                        contentDescription = "Picture in picture",
+                                        size = 44.dp,
+                                        iconSize = 18.dp,
                                         onClick = { pipManager.requestPip.invoke(16, 9); recordInteraction(forceShow = false) },
-                                        modifier = Modifier.size(34.dp),
-                                    ) {
-                                        Icon(getPictureInPictureIcon(), "Picture in picture", tint = chromeIcon, modifier = Modifier.size(18.dp))
-                                    }
+                                    )
                                 }
                                 if ((isFullscreen || com.r3ap3redit.anisurgex.platform.isDesktopPlatform) && !simple && castManager?.isAvailable == true && onCastClick != null) {
-                                    IconButton(
+                                    val castActive = castSession.isConnected || castSession.isCasting
+                                    HudGlassButton(
+                                        icon = Lucide.Cast,
+                                        contentDescription = "Cast",
+                                        size = 44.dp,
+                                        iconSize = 18.dp,
+                                        active = castActive,
+                                        tint = if (castActive) MizukiChrome.AmberLight else chromeIcon,
                                         onClick = { onCastClick(); recordInteraction(forceShow = false) },
-                                        modifier = Modifier.size(34.dp),
-                                    ) {
-                                        Icon(
-                                            if (castSession.isConnected || castSession.isCasting) Icons.Default.CastConnected else Icons.Default.Cast,
-                                            "Cast",
-                                            tint = if (castSession.isConnected || castSession.isCasting) MizukiChrome.AmberLight else chromeIcon,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
+                                    )
                                 }
 
 
@@ -767,21 +778,17 @@ fun PlayerControls(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                                         modifier = Modifier,
                                     ) {
-                                        IconButton(
+                                        HudGlassButton(
+                                            icon = if (playerState.isMuted || playerState.volume <= 0.0) Lucide.VolumeX
+                                            else Lucide.Volume2,
+                                            contentDescription = "Volume",
+                                            size = 44.dp,
+                                            iconSize = 18.dp,
                                             onClick = {
                                                 desktopVolumeExpanded = !desktopVolumeExpanded
                                                 recordInteraction(forceShow = false)
                                             },
-                                            modifier = Modifier.size(34.dp),
-                                        ) {
-                                            Icon(
-                                                if (playerState.isMuted || playerState.volume <= 0.0) Icons.AutoMirrored.Filled.VolumeOff
-                                                else Icons.AutoMirrored.Filled.VolumeUp,
-                                                contentDescription = "Volume",
-                                                tint = chromeIcon,
-                                                modifier = Modifier.size(18.dp),
-                                            )
-                                        }
+                                        )
                                         // Mini volume track
                                         if (animatedVolumeTrackWidth > 0.dp) {
                                             Box(
@@ -837,90 +844,54 @@ fun PlayerControls(
                                 }
 
                                 if (onHandoffClick != null) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(if (simple) 48.dp else if (compactControls) 40.dp else 34.dp)
-                                            .clip(CircleShape)
-                                            .chromeActivate(tv = simple, onClick = {
-                                                recordInteraction(forceShow = false)
-                                                onHandoffClick()
-                                            }),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Devices,
-                                            contentDescription = com.r3ap3redit.anisurgex.i18n.LocalAppStrings.current.viewing.handoffAction,
-                                            tint = chromeIcon,
-                                            modifier = Modifier.size(if (simple) 22.dp else 18.dp),
-                                        )
-                                    }
+                                    HudGlassButton(
+                                        icon = Lucide.MonitorSmartphone,
+                                        contentDescription = com.r3ap3redit.anisurgex.i18n.LocalAppStrings.current.viewing.handoffAction,
+                                        size = if (simple) 48.dp else 44.dp,
+                                        iconSize = if (simple) 22.dp else 18.dp,
+                                        tv = simple,
+                                        onClick = {
+                                            recordInteraction(forceShow = false)
+                                            onHandoffClick()
+                                        },
+                                    )
                                 }
 
                                 if (onReportClick != null && !simple) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(if (compactControls) 40.dp else 34.dp)
-                                            .then(
-                                                if (compactControls) Modifier.mizukiGlass(shape = CircleShape, topBorderAlpha = 0.35f)
-                                                else Modifier.clip(CircleShape)
-                                            )
-                                            .chromeActivate(
-                                                tv = false,
-                                                onClick = {
-                                                    recordInteraction(forceShow = false)
-                                                    onReportClick()
-                                                },
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            Icons.Default.BugReport,
-                                            contentDescription = "Report a playback problem",
-                                            tint = chromeIcon,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .size(
-                                            when {
-                                                simple -> 48.dp
-                                                compactControls -> 40.dp
-                                                else -> 34.dp
-                                            }
-                                        )
-                                        .then(
-                                            // Landscape sits inside the dock pill, so it needs no
-                                            // second glass ring; portrait/TV stay standalone.
-                                            if (compactControls || simple) {
-                                                Modifier.mizukiGlass(shape = CircleShape, topBorderAlpha = 0.35f)
-                                            } else Modifier.clip(CircleShape)
-                                        )
-                                        .chromeActivate(
-                                            tv = simple,
-                                            focusRequester = frSettings,
-                                            focusProps = {
-                                                left = frClose
-                                                down = frSeekFwd
-                                                right = FocusRequester.Cancel
-                                                up = FocusRequester.Cancel
-                                            },
-                                            onClick = {
-                                                recordInteraction(forceShow = false)
-                                                onSettingsClick()
-                                            },
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Default.Settings,
-                                        contentDescription = "Settings",
-                                        tint = chromeIcon,
-                                        modifier = Modifier.size(if (simple) 22.dp else 18.dp),
+                                    HudGlassButton(
+                                        icon = Lucide.Bug,
+                                        contentDescription = "Report a playback problem",
+                                        size = 44.dp,
+                                        iconSize = 18.dp,
+                                        onClick = {
+                                            recordInteraction(forceShow = false)
+                                            onReportClick()
+                                        },
                                     )
                                 }
+
+                                HudGlassButton(
+                                    icon = Lucide.Settings,
+                                    contentDescription = "Settings",
+                                    size = when {
+                                        simple -> 48.dp
+                                        compactControls -> 44.dp
+                                        else -> 44.dp
+                                    },
+                                    iconSize = if (simple) 22.dp else 18.dp,
+                                    tv = simple,
+                                    focusRequester = frSettings,
+                                    focusProps = {
+                                        left = frClose
+                                        down = frSeekFwd
+                                        right = FocusRequester.Cancel
+                                        up = FocusRequester.Cancel
+                                    },
+                                    onClick = {
+                                        recordInteraction(forceShow = false)
+                                        onSettingsClick()
+                                    },
+                                )
                                 }
                                 if (!simple) {
                                     // Flat chrome: no dark pill over the top gradient (reads as a
@@ -994,173 +965,116 @@ fun PlayerControls(
                                         }
                                     ),
                                 ) {
-                                    // Replay 10s — Frosted Liquid Glass circle
-                                    Box(
-                                        modifier = Modifier
-                                            .size(if (simple) 56.dp else 48.dp)
-                                            .mizukiGlass(
-                                                shape = CircleShape,
-                                                fill = MizukiChrome.GlassElevated,
-                                                topBorderAlpha = 0.35f,
-                                                bottomBorderAlpha = 0.08f,
-                                            )
-                                            .chromeActivate(
-                                                tv = simple,
-                                                focusRequester = frSeekBack,
-                                                focusProps = {
-                                                    right = frPlay
-                                                    up = frClose
-                                                    // TV: down → Episodes row (not scrub seek).
-                                                    down = if (simple) frEpisodes else frScrub
-                                                    left = FocusRequester.Cancel
-                                                },
-                                                onClick = {
-                                                    expectedPosition = playerState.seekBy(-10.0)
-                                                    recordInteraction(forceShow = false)
-                                                },
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Replay10,
-                                            contentDescription = "Back 10s",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(
-                                                when {
-                                                    simple -> 32.dp
-                                                    compactControls -> 26.dp
-                                                    else -> 30.dp
-                                                }
-                                            ),
-                                        )
-                                    }
+                                    HudGlassButton(
+                                        icon = Lucide.RotateCcw,
+                                        contentDescription = "Back 10s",
+                                        size = if (simple) 56.dp else 48.dp,
+                                        iconSize = when {
+                                            simple -> 32.dp
+                                            compactControls -> 26.dp
+                                            else -> 30.dp
+                                        },
+                                        cornerRadius = 14.dp,
+                                        fill = MizukiChrome.GlassElevated,
+                                        tint = Color.White,
+                                        tv = simple,
+                                        focusRequester = frSeekBack,
+                                        focusProps = {
+                                            right = frPlay
+                                            up = frClose
+                                            // TV: down → Episodes row (not scrub seek).
+                                            down = if (simple) frEpisodes else frScrub
+                                            left = FocusRequester.Cancel
+                                        },
+                                        onClick = {
+                                            expectedPosition = playerState.seekBy(-10.0)
+                                            recordInteraction(forceShow = false)
+                                        },
+                                    )
 
-                                    // Mizuki large liquid-glass play/pause
-                                    Box(
-                                        modifier = Modifier
-                                            .size(
-                                                when {
-                                                    simple -> 76.dp
-                                                    compactControls -> 60.dp
-                                                    else -> 68.dp
-                                                }
-                                            )
-                                            .mizukiGlass(
-                                                shape = CircleShape,
-                                                fill = MizukiChrome.GlassElevated,
-                                                topBorderAlpha = 0.50f,
-                                                bottomBorderAlpha = 0.12f,
-                                            )
-                                            .chromeActivate(
-                                                tv = simple,
-                                                focusRequester = frPlay,
-                                                focusProps = {
-                                                    left = frSeekBack
-                                                    right = frSeekFwd
-                                                    // Prefer Settings only from +10; Play goes to Close.
-                                                    up = frClose
-                                                    down = if (simple) frEpisodes else frScrub
-                                                },
-                                                onClick = {
-                                                    if (castSession.isCasting) {
-                                                        playerState.pauseRequested = playerState.isPlaying
-                                                    } else {
-                                                        playerState.pauseRequested = !playerState.isPaused
-                                                    }
-                                                    recordInteraction(forceShow = false)
-                                                },
-                                            ),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            if (showPlayIcon) Icons.Default.PlayArrow else Icons.Default.Pause,
-                                            contentDescription = if (showPlayIcon) "Play" else "Pause",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(
-                                                when {
-                                                    simple -> 42.dp
-                                                    compactControls -> 28.dp
-                                                    else -> 34.dp
-                                                }
-                                            ),
-                                        )
-                                    }
+                                    HudGlassButton(
+                                        icon = if (showPlayIcon) Lucide.Play else Lucide.Pause,
+                                        contentDescription = if (showPlayIcon) "Play" else "Pause",
+                                        size = when {
+                                            simple -> 76.dp
+                                            compactControls -> 60.dp
+                                            else -> 68.dp
+                                        },
+                                        iconSize = when {
+                                            simple -> 42.dp
+                                            compactControls -> 28.dp
+                                            else -> 34.dp
+                                        },
+                                        cornerRadius = 18.dp,
+                                        fill = MizukiChrome.GlassElevated,
+                                        tint = Color.White,
+                                        tv = simple,
+                                        focusRequester = frPlay,
+                                        focusProps = {
+                                            left = frSeekBack
+                                            right = frSeekFwd
+                                            // Prefer Settings only from +10; Play goes to Close.
+                                            up = frClose
+                                            down = if (simple) frEpisodes else frScrub
+                                        },
+                                        onClick = {
+                                            if (castSession.isCasting) {
+                                                playerState.pauseRequested = playerState.isPlaying
+                                            } else {
+                                                playerState.pauseRequested = !playerState.isPaused
+                                            }
+                                            recordInteraction(forceShow = false)
+                                        },
+                                    )
 
-                                    // Forward 10s — Frosted Liquid Glass circle
-                                    Box(
-                                        modifier = Modifier
-                                            .size(if (simple) 56.dp else 48.dp)
-                                            .mizukiGlass(
-                                                shape = CircleShape,
-                                                fill = MizukiChrome.GlassElevated,
-                                                topBorderAlpha = 0.35f,
-                                                bottomBorderAlpha = 0.08f,
-                                            )
-                                            .chromeActivate(
-                                                tv = simple,
-                                                focusRequester = frSeekFwd,
-                                                focusProps = {
-                                                    left = frPlay
-                                                    up = frSettings
-                                                    down = if (simple) frEpisodes else frScrub
-                                                    right = if (isFullscreen) frSkip85 else FocusRequester.Cancel
-                                                },
-                                                onClick = {
-                                                    expectedPosition = playerState.seekBy(10.0)
-                                                    recordInteraction(forceShow = false)
-                                                },
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Forward10,
-                                            contentDescription = "Forward 10s",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(
-                                                when {
-                                                    simple -> 32.dp
-                                                    compactControls -> 26.dp
-                                                    else -> 30.dp
-                                                }
-                                            ),
-                                        )
-                                    }
+                                    HudGlassButton(
+                                        icon = Lucide.RotateCw,
+                                        contentDescription = "Forward 10s",
+                                        size = if (simple) 56.dp else 48.dp,
+                                        iconSize = when {
+                                            simple -> 32.dp
+                                            compactControls -> 26.dp
+                                            else -> 30.dp
+                                        },
+                                        cornerRadius = 14.dp,
+                                        fill = MizukiChrome.GlassElevated,
+                                        tint = Color.White,
+                                        tv = simple,
+                                        focusRequester = frSeekFwd,
+                                        focusProps = {
+                                            left = frPlay
+                                            up = frSettings
+                                            down = if (simple) frEpisodes else frScrub
+                                            right = if (isFullscreen) frSkip85 else FocusRequester.Cancel
+                                        },
+                                        onClick = {
+                                            expectedPosition = playerState.seekBy(10.0)
+                                            recordInteraction(forceShow = false)
+                                        },
+                                    )
 
                                     if (isFullscreen) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(if (simple) 56.dp else 48.dp)
-                                                .mizukiGlass(
-                                                    shape = CircleShape,
-                                                    fill = MizukiChrome.GlassElevated,
-                                                    topBorderAlpha = 0.35f,
-                                                    bottomBorderAlpha = 0.08f,
-                                                )
-                                                .chromeActivate(
-                                                    tv = simple,
-                                                    focusRequester = frSkip85,
-                                                    focusProps = {
-                                                        left = frSeekFwd
-                                                        up = frSettings
-                                                        down = if (simple) frEpisodes else frScrub
-                                                        right = FocusRequester.Cancel
-                                                    },
-                                                    onClick = {
-                                                        val nPos = manualSkipPosition(playerState.position, duration)
-                                                        playerState.seekTarget = nPos
-                                                        expectedPosition = nPos
-                                                        recordInteraction(forceShow = false)
-                                                    },
-                                                ),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Text(
-                                                "+85s",
-                                                color = Color.White,
-                                                fontSize = if (simple) 13.sp else 12.sp,
-                                                fontWeight = FontWeight.Bold,
-                                            )
-                                        }
+                                        HudGlassTextButton(
+                                            label = "+85s",
+                                            size = if (simple) 56.dp else 48.dp,
+                                            fontSize = if (simple) 13.sp else 12.sp,
+                                            cornerRadius = 14.dp,
+                                            fill = MizukiChrome.GlassElevated,
+                                            tv = simple,
+                                            focusRequester = frSkip85,
+                                            focusProps = {
+                                                left = frSeekFwd
+                                                up = frSettings
+                                                down = if (simple) frEpisodes else frScrub
+                                                right = FocusRequester.Cancel
+                                            },
+                                            onClick = {
+                                                val nPos = manualSkipPosition(playerState.position, duration)
+                                                playerState.seekTarget = nPos
+                                                expectedPosition = nPos
+                                                recordInteraction(forceShow = false)
+                                            },
+                                        )
                                     }
                                 }
                             }
@@ -1189,28 +1103,23 @@ fun PlayerControls(
                             Modifier.fillMaxWidth().padding(24.dp),
                             horizontalArrangement = Arrangement.Start,
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .mizukiGlass(shape = CircleShape)
-                                    .clickable {
-                                        playerState.isLocked = false
-                                        recordInteraction(forceShow = false)
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    Icons.Default.Lock,
-                                    contentDescription = "Unlock controls",
-                                    tint = MizukiChrome.AmberLight,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
+                            HudGlassButton(
+                                icon = Lucide.Lock,
+                                contentDescription = "Unlock controls",
+                                size = 44.dp,
+                                iconSize = 20.dp,
+                                tint = MizukiChrome.AmberLight,
+                                onClick = {
+                                    playerState.isLocked = false
+                                    recordInteraction(forceShow = false)
+                                },
+                            )
                         }
                     } else {
                         Column(
                             Modifier
                                 .fillMaxWidth()
+                                .navigationBarsPadding()
                                 .padding(horizontal = if (compactControls) 14.dp else 24.dp)
                                 .padding(
                                     bottom = if (compactControls) 10.dp else 16.dp,
@@ -1458,7 +1367,7 @@ fun PlayerControls(
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         if (onChatClick != null) {
                                             MizukiGlassIconButton(
-                                                icon = Icons.AutoMirrored.Filled.Chat,
+                                                icon = Lucide.MessageCircle,
                                                 contentDescription = if (chatActive) "Hide chat" else "Show chat",
                                                 active = chatActive,
                                                 iconSize = 18.dp,
@@ -1466,7 +1375,7 @@ fun PlayerControls(
                                             )
                                         }
                                         MizukiGlassIconButton(
-                                            icon = getCCIcon(),
+                                            icon = Lucide.Captions,
                                             contentDescription = "Captions",
                                             active = captionsActive,
                                             iconSize = 18.dp,
@@ -1474,11 +1383,7 @@ fun PlayerControls(
                                         )
                                         if (castManager?.isAvailable == true && onCastClick != null) {
                                             MizukiGlassIconButton(
-                                                icon = if (castSession.isConnected || castSession.isCasting) {
-                                                    Icons.Default.CastConnected
-                                                } else {
-                                                    Icons.Default.Cast
-                                                },
+                                                icon = Lucide.Cast,
                                                 contentDescription = "Cast to TV",
                                                 active = castSession.isConnected || castSession.isCasting,
                                                 iconSize = 18.dp,
@@ -1487,7 +1392,7 @@ fun PlayerControls(
                                         }
                                         if (showFullscreenButton) {
                                             MizukiGlassIconButton(
-                                                icon = if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                                                icon = if (isFullscreen) Lucide.Minimize2 else Lucide.Maximize2,
                                                 contentDescription = "Fullscreen",
                                                 iconSize = 18.dp,
                                                 onClick = { onFullscreenToggle(); recordInteraction(forceShow = false) },
@@ -1603,43 +1508,43 @@ fun PlayerControls(
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         if (onChatClick != null) {
                                             MizukiGlassIconButton(
-                                                icon = Icons.AutoMirrored.Filled.Chat,
+                                                icon = Lucide.MessageCircle,
                                                 contentDescription = if (chatActive) "Hide chat" else "Show chat",
                                                 active = chatActive,
-                                                buttonSize = 38.dp,
+                                                buttonSize = 44.dp,
                                                 iconSize = 18.dp,
                                                 onClick = { onChatClick(); recordInteraction(forceShow = false) },
                                             )
                                         }
                                         MizukiGlassIconButton(
-                                            icon = getCCIcon(),
+                                            icon = Lucide.Captions,
                                             contentDescription = "Captions",
                                             active = captionsActive,
-                                            buttonSize = 38.dp,
+                                            buttonSize = 44.dp,
                                             iconSize = 18.dp,
                                             onClick = { onCaptionsClick(); recordInteraction(forceShow = false) },
                                         )
                                         if (!isOffline) {
                                             MizukiGlassIconButton(
-                                                icon = Icons.Default.ChatBubbleOutline,
+                                                icon = Lucide.MessageSquare,
                                                 contentDescription = "Comments",
-                                                buttonSize = 38.dp,
+                                                buttonSize = 44.dp,
                                                 iconSize = 18.dp,
                                                 onClick = { onCommentsClick(); recordInteraction(forceShow = false) },
                                             )
                                             MizukiGlassIconButton(
-                                                icon = if (isInWatchlist) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                                icon = Lucide.Bookmark,
                                                 contentDescription = if (isInWatchlist) "Saved" else "Bookmark",
                                                 active = isInWatchlist,
-                                                buttonSize = 38.dp,
+                                                buttonSize = 44.dp,
                                                 iconSize = 18.dp,
                                                 onClick = { onWatchlistClick(); recordInteraction(forceShow = false) },
                                             )
                                         }
                                         MizukiGlassIconButton(
-                                            icon = Icons.Default.LockOpen,
+                                            icon = Lucide.LockOpen,
                                             contentDescription = "Screen lock",
-                                            buttonSize = 38.dp,
+                                            buttonSize = 44.dp,
                                             iconSize = 18.dp,
                                             onClick = {
                                                 playerState.isLocked = true
@@ -1648,9 +1553,9 @@ fun PlayerControls(
                                         )
                                         if (showFullscreenButton) {
                                             MizukiGlassIconButton(
-                                                icon = if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                                                icon = if (isFullscreen) Lucide.Minimize2 else Lucide.Maximize2,
                                                 contentDescription = if (isFullscreen) "Exit fullscreen" else "Enter fullscreen",
-                                                buttonSize = 38.dp,
+                                                buttonSize = 44.dp,
                                                 iconSize = 18.dp,
                                                 onClick = {
                                                     onFullscreenToggle()
@@ -1670,116 +1575,204 @@ fun PlayerControls(
     }
 }
 
-/**
- * TV / touch activator for liquid-glass chrome circles.
- * On TV: focus ring + OK/Enter; elsewhere: plain clickable.
- */
-private fun Modifier.chromeActivate(
-    tv: Boolean,
-    focusRequester: FocusRequester? = null,
-    focusProps: (FocusProperties.() -> Unit)? = null,
-    shape: Shape = CircleShape,
-    onClick: () -> Unit,
-): Modifier = if (tv) {
-    tvFocusableClick(
-        shape = shape,
-        focusRequester = focusRequester,
-        focusProps = focusProps,
-        scaleOnFocus = 1.1f,
-        borderWidth = TvTheme.focusBorder,
-        onClick = onClick,
-    )
-} else {
-    clickable(onClick = onClick)
-}
-
 /** Mizuki liquid-glass player HUD tokens (OLED black + amber, zero purple). */
 private object MizukiChrome {
-    val Amber = Color(0xFFF59E0B)
-    val AmberLight = Color(0xFFFBBF24)
-    val AmberGlass = Color(0xFFF59E0B).copy(alpha = 0.22f)
-    val AmberBorder = Color(0xFFF59E0B).copy(alpha = 0.45f)
-    val TextSecondary = Color(0xFF94A3B8)
-    val TextMuted = Color(0xFF64748B)
+    val Amber: Color get() = AppColors.accent
+    val AmberLight: Color get() = AppColors.accent
+    val AmberGlass: Color get() = AppColors.accent.copy(alpha = 0.22f)
+    val TextSecondary = Color.White.copy(alpha = 0.72f)
+    val TextMuted = Color.White.copy(alpha = 0.50f)
     val GlassBase = Color(0x66101014)
     val GlassCard = Color(0x8C121218)
     val GlassElevated = Color(0xB314141C)
 }
 
-/**
- * Optical-refraction glass surface: soft fill + top-bright / bottom-dim border,
- * matching `--border-glass-regular` + `--glass-inner-highlight` in the design.
- */
-private fun Modifier.mizukiGlass(
-    shape: Shape = CircleShape,
-    fill: Color = MizukiChrome.GlassBase,
-    topBorderAlpha: Float = 0.38f,
-    bottomBorderAlpha: Float = 0.08f,
-): Modifier = clip(shape)
-    .background(
-        Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = 0.09f),
-                fill,
-            )
-        )
-    )
-    .border(
-        BorderStroke(
-            width = 1.dp,
-            brush = Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = topBorderAlpha),
-                    Color.White.copy(alpha = bottomBorderAlpha),
-                )
-            ),
-        ),
-        shape,
-    )
-
-/** Round glass HUD button (portrait utility row + landscape bottom-right dock). */
+/** Borderless Miuix squircle fill for HUD chrome. */
 @Composable
-private fun MizukiGlassIconButton(
+private fun Modifier.mizukiGlass(
+    cornerRadius: Dp = 12.dp,
+    fill: Color = MizukiChrome.GlassBase,
+): Modifier = squircleBackground(color = fill, cornerRadius = cornerRadius)
+    .squircleClip(cornerRadius = cornerRadius)
+
+@Composable
+private fun HudGlassButton(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
-    buttonSize: Dp = 34.dp,
-    iconSize: Dp = 17.dp,
+    size: Dp = 44.dp,
+    iconSize: Dp = 20.dp,
+    cornerRadius: Dp = 12.dp,
+    fill: Color = MizukiChrome.GlassBase,
+    tint: Color? = null,
     active: Boolean = false,
     enabled: Boolean = true,
-    tint: Color? = null,
+    tv: Boolean = false,
+    focusRequester: FocusRequester? = null,
+    focusProps: (FocusProperties.() -> Unit)? = null,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val idleFill = when {
+        !enabled -> Color.White.copy(alpha = 0.04f)
+        active -> MizukiChrome.AmberGlass
+        else -> fill
+    }
+    val bg by animateColorAsState(
+        targetValue = when {
+            hovered && enabled && !tv && active -> MizukiChrome.Amber.copy(alpha = 0.32f)
+            hovered && enabled && !tv -> Color.White.copy(alpha = 0.16f)
+            else -> idleFill
+        },
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "hudGlassBtnBg",
+    )
+    val iconTint by animateColorAsState(
+        targetValue = tint ?: when {
+            !enabled -> Color.White.copy(alpha = 0.22f)
+            active -> MizukiChrome.AmberLight
+            else -> Color.White.copy(alpha = 0.92f)
+        },
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "hudGlassBtnFg",
+    )
+    val focusShape = RoundedCornerShape(cornerRadius)
     Box(
         modifier = Modifier
-            .size(buttonSize)
-            .mizukiGlass(
-                shape = CircleShape,
-                fill = when {
-                    !enabled -> Color.White.copy(alpha = 0.04f)
-                    active -> MizukiChrome.AmberGlass
-                    else -> MizukiChrome.GlassBase
-                },
-                topBorderAlpha = if (active) 0.40f else 0.30f,
-            )
+            .size(size)
             .then(
-                if (active) {
-                    Modifier.border(1.dp, MizukiChrome.AmberBorder, CircleShape)
-                } else Modifier
+                if (tv) {
+                    Modifier
+                } else {
+                    Modifier.mizukiPressFeedback(
+                        interaction,
+                        pressedScale = 0.94f,
+                        hoveredScale = 1.03f,
+                        reduceMotion = reduceMotion,
+                    )
+                }
             )
-            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
+            .mizukiGlass(cornerRadius = cornerRadius, fill = bg)
+            .hoverable(interaction)
+            .then(
+                when {
+                    !enabled -> Modifier
+                    tv -> Modifier.tvFocusableClick(
+                        shape = focusShape,
+                        focusRequester = focusRequester,
+                        focusProps = focusProps,
+                        scaleOnFocus = 1.1f,
+                        borderWidth = TvTheme.focusBorder,
+                        onClick = onClick,
+                    )
+                    else -> Modifier.clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        onClick = onClick,
+                    )
+                }
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             icon,
             contentDescription = contentDescription,
-            tint = tint ?: when {
-                !enabled -> Color.White.copy(alpha = 0.22f)
-                active -> MizukiChrome.AmberLight
-                else -> Color.White.copy(alpha = 0.92f)
-            },
+            tint = iconTint,
             modifier = Modifier.size(iconSize),
         )
     }
+}
+
+@Composable
+private fun HudGlassTextButton(
+    label: String,
+    onClick: () -> Unit,
+    size: Dp,
+    fontSize: TextUnit,
+    cornerRadius: Dp = 14.dp,
+    fill: Color = MizukiChrome.GlassElevated,
+    tv: Boolean = false,
+    focusRequester: FocusRequester? = null,
+    focusProps: (FocusProperties.() -> Unit)? = null,
+) {
+    val reduceMotion = rememberMizukiReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = if (hovered && !tv) Color.White.copy(alpha = 0.16f) else fill,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "hudGlassTextBg",
+    )
+    val focusShape = RoundedCornerShape(cornerRadius)
+    Box(
+        modifier = Modifier
+            .size(size)
+            .then(
+                if (tv) {
+                    Modifier
+                } else {
+                    Modifier.mizukiPressFeedback(
+                        interaction,
+                        pressedScale = 0.94f,
+                        hoveredScale = 1.03f,
+                        reduceMotion = reduceMotion,
+                    )
+                }
+            )
+            .mizukiGlass(cornerRadius = cornerRadius, fill = bg)
+            .hoverable(interaction)
+            .then(
+                if (tv) {
+                    Modifier.tvFocusableClick(
+                        shape = focusShape,
+                        focusRequester = focusRequester,
+                        focusProps = focusProps,
+                        scaleOnFocus = 1.1f,
+                        borderWidth = TvTheme.focusBorder,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier.clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        onClick = onClick,
+                    )
+                }
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            color = Color.White,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+/** Squircle HUD button (portrait utility row + landscape bottom-right dock). */
+@Composable
+private fun MizukiGlassIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    buttonSize: Dp = 44.dp,
+    iconSize: Dp = 17.dp,
+    active: Boolean = false,
+    enabled: Boolean = true,
+    tint: Color? = null,
+) {
+    HudGlassButton(
+        icon = icon,
+        contentDescription = contentDescription,
+        onClick = onClick,
+        size = buttonSize,
+        iconSize = iconSize,
+        active = active,
+        enabled = enabled,
+        tint = tint,
+    )
 }
 
 @Composable
@@ -1792,25 +1785,35 @@ private fun OutlinedPlayerChip(
     focusRequester: FocusRequester? = null,
     focusProps: (FocusProperties.() -> Unit)? = null,
 ) {
-    val desktop = com.r3ap3redit.anisurgex.platform.isDesktopPlatform && !tv
+    val reduceMotion = rememberMizukiReduceMotion()
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
-
-    val bgAlpha by animateFloatAsState(
-        targetValue = if (hovered && enabled) 0.16f else if (enabled) 0.09f else 0.04f,
-        animationSpec = tween(160),
-        label = "chip_bg"
+    val bg by animateColorAsState(
+        targetValue = when {
+            !enabled -> Color.White.copy(alpha = 0.04f)
+            hovered && !tv -> Color.White.copy(alpha = 0.16f)
+            else -> Color.White.copy(alpha = 0.09f)
+        },
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "chip_bg",
     )
-    val pill = RoundedCornerShape(999.dp)
+    val pill = RoundedCornerShape(16.dp)
 
     Box(
         Modifier
-            .mizukiGlass(
-                shape = pill,
-                fill = Color.White.copy(alpha = bgAlpha),
-                topBorderAlpha = if (enabled) 0.30f else 0.10f,
-                bottomBorderAlpha = if (enabled) 0.08f else 0.03f,
+            .then(
+                if (tv) {
+                    Modifier
+                } else {
+                    Modifier.mizukiPressFeedback(
+                        inter,
+                        pressedScale = 0.96f,
+                        hoveredScale = 1.02f,
+                        reduceMotion = reduceMotion,
+                    )
+                }
             )
+            .mizukiGlass(cornerRadius = 16.dp, fill = bg)
             .hoverable(inter)
             .then(
                 when {
@@ -1823,7 +1826,11 @@ private fun OutlinedPlayerChip(
                         scaleOnFocus = 1.06f,
                         onClick = onClick,
                     )
-                    else -> Modifier.clickable(onClick = onClick)
+                    else -> Modifier.clickable(
+                        interactionSource = inter,
+                        indication = null,
+                        onClick = onClick,
+                    )
                 }
             )
             .padding(
@@ -1838,16 +1845,16 @@ private fun OutlinedPlayerChip(
                     contentDescription = null,
                     modifier = Modifier
                         .size(width = 28.dp, height = 18.dp)
-                        .clip(RoundedCornerShape(4.dp)),
+                        .squircleClip(cornerRadius = 4.dp),
                     contentScale = ContentScale.Crop,
                 )
             } else if (!tv) {
                 Icon(
                     when (label) {
-                        "Episodes" -> Icons.AutoMirrored.Filled.List
-                        "Previous" -> Icons.Default.SkipPrevious
-                        "Next Episode" -> Icons.Default.SkipNext
-                        else -> Icons.Default.PlayArrow
+                        "Episodes" -> Lucide.List
+                        "Previous" -> Lucide.SkipBack
+                        "Next Episode" -> Lucide.SkipForward
+                        else -> Lucide.Play
                     },
                     contentDescription = null,
                     tint = Color.White.copy(alpha = if (enabled) 0.88f else 0.28f),
@@ -1953,7 +1960,7 @@ private fun DoubleTapSeekOverlay(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(horizontalArrangement = Arrangement.Center) {
-                val icon = if (isLeft) Icons.Default.FastRewind else Icons.Default.FastForward
+                val icon = if (isLeft) Lucide.Rewind else Lucide.FastForward
                 Icon(icon, null, tint = Color.White.copy(alpha = arrow1Alpha.value), modifier = Modifier.size(24.dp))
                 Icon(icon, null, tint = Color.White.copy(alpha = arrow2Alpha.value), modifier = Modifier.size(24.dp))
                 Icon(icon, null, tint = Color.White.copy(alpha = arrow3Alpha.value), modifier = Modifier.size(24.dp))
@@ -1970,69 +1977,3 @@ private fun DoubleTapSeekOverlay(
 }
 
 private fun formatDuration(seconds: Double): String = com.r3ap3redit.anisurgex.utils.formatDuration(seconds)
-
-private fun getPictureInPictureIcon(): ImageVector {
-    return ImageVector.Builder(
-        name = "PictureInPictureCustom",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f
-    ).apply {
-        path(
-            stroke = SolidColor(Color.White),
-            strokeLineWidth = 2f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round
-        ) {
-            moveTo(4f, 6f)
-            horizontalLineTo(20f)
-            arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 2f, 2f)
-            verticalLineTo(16f)
-            arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, -2f, 2f)
-            horizontalLineTo(4f)
-            arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, -2f, -2f)
-            verticalLineTo(8f)
-            arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 2f, -2f)
-            close()
-            moveTo(13f, 12f)
-            horizontalLineTo(19f)
-            verticalLineTo(16f)
-            horizontalLineTo(13f)
-            close()
-        }
-    }.build()
-}
-
-private fun getCCIcon(): ImageVector {
-    return ImageVector.Builder(
-        name = "ClosedCaption",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f
-    ).apply {
-        path(
-            stroke = SolidColor(Color.White),
-            strokeLineWidth = 2f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round
-        ) {
-            moveTo(10f, 9.17f)
-            arcToRelative(3f, 3f, 0f, isMoreThanHalf = true, isPositiveArc = false, 0f, 5.66f)
-            moveTo(17f, 9.17f)
-            arcToRelative(3f, 3f, 0f, isMoreThanHalf = true, isPositiveArc = false, 0f, 5.66f)
-
-            moveTo(4f, 5f)
-            horizontalLineToRelative(16f)
-            arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 2f, 2f)
-            verticalLineToRelative(10f)
-            arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, -2f, 2f)
-            horizontalLineToRelative(-16f)
-            arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, -2f, -2f)
-            verticalLineToRelative(-10f)
-            arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 2f, -2f)
-            close()
-        }
-    }.build()
-}

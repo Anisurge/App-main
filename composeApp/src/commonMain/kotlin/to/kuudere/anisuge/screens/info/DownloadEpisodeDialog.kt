@@ -5,20 +5,24 @@ import com.r3ap3redit.anisurgex.utils.rememberDownloadDirectoryPicker
 import com.r3ap3redit.anisurgex.utils.urlHost
 import com.r3ap3redit.anisurgex.utils.urlSchemeHost
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,7 +56,18 @@ import io.ktor.client.request.header
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.platform.PlatformName
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.utils.DownloadManager
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.X
+import top.yukonga.miuix.kmp.squircle.SquircleDefaults
+import top.yukonga.miuix.kmp.squircle.addSquircleRect
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -611,16 +626,16 @@ fun DownloadEpisodeDialog(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        modifier = Modifier.fillMaxWidth().widthIn(max = 760.dp),
+        modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
         containerColor = AppColors.surface.copy(alpha = 0.95f),
         scrimColor = Color.Black.copy(alpha = 0.68f),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        shape = DownloadSquircleShape(24.dp),
         dragHandle = {
             Box(
                 Modifier
                     .padding(top = 10.dp, bottom = 4.dp)
                     .size(width = 36.dp, height = 4.dp)
-                    .clip(RoundedCornerShape(2.dp))
+                    .squircleClip(cornerRadius = 2.dp)
                     .background(AppColors.text.copy(alpha = 0.18f)),
             )
         },
@@ -638,14 +653,15 @@ fun DownloadEpisodeDialog(
                 .fillMaxWidth()
                 .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .navigationBarsPadding()
+                .padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(
-                    Modifier.size(48.dp).clip(RoundedCornerShape(15.dp))
-                        .background(AppColors.text.copy(alpha = 0.08f))
-                        .border(1.dp, AppColors.text.copy(alpha = 0.14f), RoundedCornerShape(15.dp)),
+                    Modifier.size(48.dp)
+                        .squircleBackground(color = AppColors.text.copy(alpha = 0.08f), cornerRadius = 15.dp)
+                        .squircleClip(cornerRadius = 15.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("↓", color = AppColors.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
@@ -667,10 +683,17 @@ fun DownloadEpisodeDialog(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                val closeInteraction = remember { MutableInteractionSource() }
+                val reduceMotion = rememberMizukiReduceMotion()
                 IconButton(
                     onClick = onDismiss,
-                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(50)).background(AppColors.text.copy(alpha = 0.07f)),
-                ) { Icon(Icons.Default.Close, "Close", tint = AppColors.text) }
+                    interactionSource = closeInteraction,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .mizukiPressFeedback(closeInteraction, pressedScale = 0.92f, hoveredScale = 1.04f, reduceMotion = reduceMotion)
+                        .squircleBackground(color = AppColors.text.copy(alpha = 0.07f), cornerRadius = 14.dp)
+                        .squircleClip(cornerRadius = 14.dp),
+                ) { Icon(Lucide.X, "Close", tint = AppColors.text) }
             }
 
             Text(
@@ -740,8 +763,8 @@ fun DownloadEpisodeDialog(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(AppColors.text.copy(alpha = 0.04f))
+                        .squircleBackground(color = AppColors.text.copy(alpha = 0.04f), cornerRadius = 12.dp)
+                        .squircleClip(cornerRadius = 12.dp)
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -865,16 +888,26 @@ fun DownloadEpisodeDialog(
                         Column(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(AppColors.text.copy(alpha = 0.04f))
-                                .border(1.dp, AppColors.text.copy(alpha = 0.06f), RoundedCornerShape(14.dp)),
+                                .mizukiCardEntrance(2)
+                                .squircleBackground(color = AppColors.text.copy(alpha = 0.04f), cornerRadius = 14.dp)
+                                .squircleClip(cornerRadius = 14.dp),
                         ) {
                             availableSubtitles.forEachIndexed { i, sub ->
                                 val checked = sub in selectedSubtitleLabels
+                                val subInteraction = remember { MutableInteractionSource() }
+                                val reduceMotion = rememberMizukiReduceMotion()
+                                val rowBg by animateColorAsState(
+                                    targetValue = if (checked) AppColors.accent.copy(alpha = 0.12f) else Color.Transparent,
+                                    animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                                    label = "dlSubRow",
+                                )
                                 Row(
                                     Modifier
                                         .fillMaxWidth()
-                                        .clickable {
+                                        .mizukiPressFeedback(subInteraction, pressedScale = 0.985f, hoveredScale = 1.0f, reduceMotion = reduceMotion)
+                                        .background(rowBg)
+                                        .hoverable(subInteraction)
+                                        .clickable(interactionSource = subInteraction, indication = null) {
                                             selectedSubtitleLabels = if (checked) {
                                                 selectedSubtitleLabels - sub
                                             } else {
@@ -885,23 +918,21 @@ fun DownloadEpisodeDialog(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
+                                    val checkBg by animateColorAsState(
+                                        targetValue = if (checked) AppColors.text else Color.Transparent,
+                                        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                                        label = "dlSubCheck",
+                                    )
                                     Box(
                                         Modifier
                                             .size(22.dp)
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(
-                                                if (checked) AppColors.text else Color.Transparent,
-                                            )
-                                            .border(
-                                                1.dp,
-                                                if (checked) AppColors.text else AppColors.text.copy(alpha = 0.22f),
-                                                RoundedCornerShape(6.dp),
-                                            ),
+                                            .squircleBackground(color = checkBg, cornerRadius = 6.dp)
+                                            .squircleClip(cornerRadius = 6.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         if (checked) {
                                             Icon(
-                                                Icons.Default.Check,
+                                                Lucide.Check,
                                                 null,
                                                 tint = Color.Black,
                                                 modifier = Modifier.size(14.dp),
@@ -937,9 +968,9 @@ fun DownloadEpisodeDialog(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(AppColors.text.copy(alpha = 0.04f))
-                        .border(1.dp, AppColors.text.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
+                        .mizukiCardEntrance(3)
+                        .squircleBackground(color = AppColors.text.copy(alpha = 0.04f), cornerRadius = 12.dp)
+                        .squircleClip(cornerRadius = 12.dp)
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -962,8 +993,8 @@ fun DownloadEpisodeDialog(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(AppColors.text)
+                                .squircleBackground(color = AppColors.text, cornerRadius = 8.dp)
+                                .squircleClip(cornerRadius = 8.dp)
                                 .clickable { launchDirectoryPicker() }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                         )
@@ -972,9 +1003,10 @@ fun DownloadEpisodeDialog(
             }
 
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                    .background(AppColors.text.copy(alpha = 0.05f))
-                    .border(1.dp, AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+                Modifier.fillMaxWidth()
+                    .mizukiCardEntrance(4)
+                    .squircleBackground(color = AppColors.text.copy(alpha = 0.05f), cornerRadius = 14.dp)
+                    .squircleClip(cornerRadius = 14.dp)
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -998,11 +1030,12 @@ fun DownloadEpisodeDialog(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            if (isFailed) AppColors.error.copy(alpha = 0.12f)
+                        .squircleBackground(
+                            color = if (isFailed) AppColors.error.copy(alpha = 0.12f)
                             else AppColors.surfaceVariant,
+                            cornerRadius = 14.dp,
                         )
+                        .squircleClip(cornerRadius = 14.dp)
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -1024,7 +1057,7 @@ fun DownloadEpisodeDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(4.dp)
-                                .clip(RoundedCornerShape(999.dp)),
+                                .squircleClip(cornerRadius = 999.dp),
                             color = AppColors.accent,
                             trackColor = AppColors.text.copy(alpha = 0.12f),
                         )
@@ -1048,7 +1081,7 @@ fun DownloadEpisodeDialog(
                         colors = ButtonDefaults.buttonColors(
                             containerColor = AppColors.text.copy(alpha = 0.08f),
                         ),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = DownloadSquircleShape(14.dp),
                     ) {
                         Text("Delete", color = AppColors.error, fontWeight = FontWeight.SemiBold)
                     }
@@ -1056,7 +1089,7 @@ fun DownloadEpisodeDialog(
                         onClick = onDismiss,
                         modifier = Modifier.weight(1f).height(52.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = AppColors.text),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = DownloadSquircleShape(14.dp),
                     ) {
                         Text(strings.downloaded, color = Color.Black, fontWeight = FontWeight.Bold)
                     }
@@ -1076,7 +1109,7 @@ fun DownloadEpisodeDialog(
                                 containerColor = AppColors.text,
                                 disabledContainerColor = AppColors.text.copy(alpha = 0.22f),
                             ),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = DownloadSquircleShape(14.dp),
                         ) {
                             when {
                                 isLoadingSubs -> {
@@ -1130,7 +1163,7 @@ fun DownloadEpisodeDialog(
                                     containerColor = AppColors.text.copy(alpha = 0.10f),
                                     disabledContainerColor = AppColors.text.copy(alpha = 0.06f),
                                 ),
-                                shape = RoundedCornerShape(14.dp),
+                                shape = DownloadSquircleShape(14.dp),
                             ) {
                                 Text(
                                     "Download subtitles only",
@@ -1167,12 +1200,31 @@ private fun DlChoiceChip(
     modifier: Modifier = Modifier,
     tall: Boolean = false,
 ) {
-    val chipShape = RoundedCornerShape(if (tall) 14.dp else 12.dp)
+    val reduceMotion = rememberMizukiReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val chipRadius = if (tall) 14.dp else 12.dp
+    val chipBg by animateColorAsState(
+        targetValue = when {
+            selected -> AppColors.accent.copy(alpha = 0.22f)
+            hovered -> AppColors.surfaceVariant.copy(alpha = 0.92f)
+            else -> AppColors.surfaceVariant
+        },
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "dlChipBg",
+    )
+    val chipFg by animateColorAsState(
+        targetValue = if (selected) AppColors.accent else AppColors.text.copy(alpha = 0.88f),
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "dlChipFg",
+    )
     Box(
         modifier = modifier
-            .clip(chipShape)
-            .background(if (selected) AppColors.accent.copy(alpha = 0.22f) else AppColors.surfaceVariant)
-            .clickable(onClick = onClick)
+            .mizukiPressFeedback(interaction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+            .squircleBackground(color = chipBg, cornerRadius = chipRadius)
+            .squircleClip(cornerRadius = chipRadius)
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(
                 horizontal = if (tall) 12.dp else 14.dp,
                 vertical = if (tall) 14.dp else 10.dp,
@@ -1182,7 +1234,7 @@ private fun DlChoiceChip(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 label,
-                color = if (selected) AppColors.accent else AppColors.text.copy(alpha = 0.88f),
+                color = chipFg,
                 fontSize = if (tall) 15.sp else 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -1258,4 +1310,25 @@ private fun isLikelyLanguageLabel(label: String): Boolean {
     // Known non-language values that appear in sub_N query params
     if (cleaned in setOf("home", "default", "auto", "none", "na")) return false
     return true
+}
+
+private data class DownloadSquircleShape(val cornerRadius: androidx.compose.ui.unit.Dp) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val radius = with(density) { cornerRadius.toPx() }
+            .coerceAtMost(minOf(size.width, size.height) / 2f)
+        val path = Path().apply {
+            addSquircleRect(
+                width = size.width,
+                height = size.height,
+                cornerRadius = radius,
+                extension = SquircleDefaults.Extension,
+                squircleEnabled = true,
+            )
+        }
+        return Outline.Generic(path)
+    }
 }

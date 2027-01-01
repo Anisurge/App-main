@@ -1,11 +1,35 @@
 package com.r3ap3redit.anisurgex.screens.watch
 
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.foundation.BorderStroke
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.AudioLines
+import com.composables.icons.lucide.Bookmark
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.ChevronUp
+import com.composables.icons.lucide.CircleCheck
+import com.composables.icons.lucide.Download
+import com.composables.icons.lucide.Ellipsis
+import com.composables.icons.lucide.ExternalLink
+import com.composables.icons.lucide.HardDrive
+import com.composables.icons.lucide.Hd
+import com.composables.icons.lucide.Heart
+import com.composables.icons.lucide.Info
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.MessageCircle
+import com.composables.icons.lucide.Play
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.Server
+import com.composables.icons.lucide.Settings
+import com.composables.icons.lucide.Share2
+import com.composables.icons.lucide.SkipForward
+import com.composables.icons.lucide.X
 import androidx.compose.foundation.background
 import com.r3ap3redit.anisurgex.theme.AppColors
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,13 +40,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.automirrored.filled.Comment
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.*
 import kotlin.math.roundToInt
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
@@ -53,7 +70,11 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import com.r3ap3redit.anisurgex.ui.SafeRequestFocusEffect
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.r3ap3redit.anisurgex.ui.AppToastHost
 import com.r3ap3redit.anisurgex.ui.AppToastKind
 import com.r3ap3redit.anisurgex.ui.showAppToast
@@ -182,7 +203,7 @@ fun WatchScreen(
                                     AsyncImage(
                                         model = it,
                                         contentDescription = null,
-                                        modifier = Modifier.size(46.dp, 64.dp).clip(RoundedCornerShape(6.dp)),
+                                        modifier = Modifier.size(46.dp, 64.dp).squircleClip(cornerRadius = 6.dp),
                                         contentScale = ContentScale.Crop,
                                     )
                                 }
@@ -449,7 +470,7 @@ fun WatchScreen(
                                     )
                                     .fillMaxHeight()
                                     .padding(vertical = 12.dp, horizontal = 8.dp)
-                                    .clip(RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp))
+                                    .squircleClip(cornerRadius = 22.dp)
                                     .background(AppColors.surface.copy(alpha = 0.94f))
                             ) {
                                 SidePanelContent(uiState, viewModel, animeId)
@@ -476,8 +497,8 @@ fun ActionButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: S
     TextButton(
         onClick = onClick,
         colors = ButtonDefaults.textButtonColors(contentColor = AppColors.text),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.background(Color(0xFF000000).copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+        shape = MizukiSquircleShape(20.dp),
+        modifier = Modifier.squircleBackground(color = Color(0xFF000000).copy(alpha = 0.5f), cornerRadius = 20.dp).squircleClip(cornerRadius = 20.dp)
     ) {
         Icon(icon, null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
@@ -582,7 +603,7 @@ private fun WatchLoadingChrome(
                     ),
                     modifier = Modifier.heightIn(min = MizukiPlayerTokens.TouchTarget),
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Lucide.RefreshCw, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Try this source again", fontWeight = FontWeight.SemiBold)
                 }
@@ -597,9 +618,20 @@ private fun WatchLoadingChrome(
                 .padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
+            val hudReduceMotion = rememberMizukiReduceMotion()
+            val backInteraction = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .mizukiPressFeedback(backInteraction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = hudReduceMotion)
+                    .squircleBackground(color = Color.Black.copy(alpha = 0.28f), cornerRadius = 12.dp)
+                    .squircleClip(cornerRadius = 12.dp)
+                    .hoverable(backInteraction)
+                    .clickable(interactionSource = backInteraction, indication = null, onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
-                    Icons.Default.Close,
+                    Lucide.X,
                     contentDescription = "Close",
                     tint = Color.White.copy(alpha = 0.92f),
                     modifier = Modifier.size(20.dp),
@@ -607,9 +639,19 @@ private fun WatchLoadingChrome(
             }
             Spacer(Modifier.weight(1f))
             if (showSettings) {
-                IconButton(onClick = onSettings, modifier = Modifier.size(36.dp)) {
+                val settingsInteraction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .mizukiPressFeedback(settingsInteraction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = hudReduceMotion)
+                        .squircleBackground(color = Color.Black.copy(alpha = 0.28f), cornerRadius = 12.dp)
+                        .squircleClip(cornerRadius = 12.dp)
+                        .hoverable(settingsInteraction)
+                        .clickable(interactionSource = settingsInteraction, indication = null, onClick = onSettings),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(
-                        Icons.Default.Settings,
+                        Lucide.Settings,
                         contentDescription = "Settings",
                         tint = Color.White.copy(alpha = 0.55f),
                         modifier = Modifier.size(18.dp),
@@ -658,20 +700,8 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
             // Segmented Glass Tab Capsule
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(AppColors.text.copy(alpha = 0.08f))
-                    .border(
-                        BorderStroke(
-                            width = 1.dp,
-                            brush = Brush.verticalGradient(
-                                listOf(
-                                    AppColors.text.copy(alpha = 0.22f),
-                                    AppColors.text.copy(alpha = 0.05f)
-                                )
-                            )
-                        ),
-                        shape = RoundedCornerShape(999.dp)
-                    )
                     .padding(3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -679,21 +709,10 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                 val isEpActive = activePanel == "episodes"
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
+                        .squircleClip(cornerRadius = 999.dp)
                         .background(if (isEpActive) AppColors.text.copy(alpha = 0.14f) else Color.Transparent)
                         .then(
-                            if (isEpActive) Modifier.border(
-                                BorderStroke(
-                                    width = 1.dp,
-                                    brush = Brush.verticalGradient(
-                                        listOf(
-                                        Color(0xFFF59E0B).copy(alpha = 0.55f),
-                                            AppColors.text.copy(alpha = 0.10f)
-                                        )
-                                    )
-                                ),
-                                shape = RoundedCornerShape(999.dp)
-                            ) else Modifier
+                            if (isEpActive) Modifier else Modifier
                         )
                         .tvFocusableClick(
                             shape = RoundedCornerShape(999.dp),
@@ -714,21 +733,10 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                 val isInfoActive = activePanel == "info"
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
+                        .squircleClip(cornerRadius = 999.dp)
                         .background(if (isInfoActive) AppColors.text.copy(alpha = 0.14f) else Color.Transparent)
                         .then(
-                            if (isInfoActive) Modifier.border(
-                                BorderStroke(
-                                    width = 1.dp,
-                                    brush = Brush.verticalGradient(
-                                        listOf(
-                                        Color(0xFFF59E0B).copy(alpha = 0.55f),
-                                            AppColors.text.copy(alpha = 0.10f)
-                                        )
-                                    )
-                                ),
-                                shape = RoundedCornerShape(999.dp)
-                            ) else Modifier
+                            if (isInfoActive) Modifier else Modifier
                         )
                         .tvFocusableClick(
                             shape = RoundedCornerShape(999.dp),
@@ -756,30 +764,18 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
             }
             Box(
                 modifier = Modifier
-                    .size(if (isAndroidTvPlatform) 44.dp else 32.dp)
-                    .clip(CircleShape)
-                    .background(AppColors.text.copy(alpha = 0.12f))
-                    .border(
-                        BorderStroke(
-                            width = 1.dp,
-                            brush = Brush.verticalGradient(
-                                listOf(
-                                    AppColors.text.copy(alpha = 0.38f),
-                                    AppColors.text.copy(alpha = 0.08f)
-                                )
-                            )
-                        ),
-                        shape = CircleShape
-                    )
+                    .size(44.dp)
+                    .squircleBackground(color = AppColors.text.copy(alpha = 0.12f), cornerRadius = 12.dp)
+                    .squircleClip(cornerRadius = 12.dp)
                     .tvFocusableClick(
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(12.dp),
                         focusRequester = panelCloseFocus,
                         onClick = { viewModel.toggleSidePanel(null) },
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.Default.Close,
+                    Lucide.X,
                     contentDescription = "Close",
                     tint = AppColors.text.copy(alpha = 0.90f),
                     modifier = Modifier.size(if (isAndroidTvPlatform) 20.dp else 16.dp)
@@ -884,9 +880,9 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                 modifier = Modifier
                                                     .width(posterWidth)
                                                     .height(posterHeight)
-                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .squircleClip(cornerRadius = 12.dp)
                                                     .background(AppColors.text.copy(alpha = 0.06f))
-                                                    .border(1.dp, AppColors.text.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+                                                    
                                             )
                                             Spacer(Modifier.width(16.dp))
                                             Column(Modifier.weight(1f)) {
@@ -903,17 +899,16 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
 
                                                 Box(
                                                     Modifier
-                                                        .clip(RoundedCornerShape(999.dp))
-                                                        .background(Color(0xFFF59E0B).copy(alpha = 0.10f))
-                                                        .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.38f), RoundedCornerShape(999.dp))
+                                                        .squircleClip(cornerRadius = 999.dp)
+                                                        .background(AppColors.accent.copy(alpha = 0.10f))
                                                         .clickable { showWatchlistSheet = true }
                                                         .padding(horizontal = 14.dp, vertical = 8.dp)
                                                 ) {
                                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                                         Icon(
-                                                            if (episodeData?.folder != null) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                                            if (episodeData?.folder != null) Lucide.Heart else Lucide.Heart,
                                                             null,
-                                                            tint = Color(0xFFF59E0B),
+                                                            tint = AppColors.accent,
                                                             modifier = Modifier.size(15.dp)
                                                         )
                                                         Spacer(Modifier.width(6.dp))
@@ -943,13 +938,8 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                 infoChips.forEach { chip ->
                                                     Box(
                                                         modifier = Modifier
-                                                            .clip(RoundedCornerShape(999.dp))
+                                                            .squircleClip(cornerRadius = 999.dp)
                                                             .background(AppColors.text.copy(alpha = 0.06f))
-                                                            .border(
-                                                                width = 0.5.dp,
-                                                                color = AppColors.text.copy(alpha = 0.1f),
-                                                                shape = RoundedCornerShape(999.dp)
-                                                            )
                                                             .padding(horizontal = 10.dp, vertical = 5.dp)
                                                     ) {
                                                         Text(
@@ -983,13 +973,8 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                 anime.genres.forEach { genre ->
                                                     Box(
                                                         modifier = Modifier
-                                                            .clip(RoundedCornerShape(6.dp))
+                                                            .squircleClip(cornerRadius = 6.dp)
                                                             .background(AppColors.text.copy(alpha = 0.045f))
-                                                            .border(
-                                                                width = 1.dp,
-                                                                color = AppColors.text.copy(alpha = 0.10f),
-                                                                shape = RoundedCornerShape(6.dp)
-                                                            )
                                                             .padding(horizontal = 10.dp, vertical = 6.dp)
                                                     ) {
                                                         Text(
@@ -1161,20 +1146,8 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                                 (posRoot.y - outerBoxOffset.y).toInt()
                                                             )
                                                         }
-                                                        .clip(RoundedCornerShape(16.dp))
+                                                        .squircleClip(cornerRadius = 16.dp)
                                                         .background(AppColors.text.copy(alpha = 0.045f))
-                                                        .border(
-                                                            BorderStroke(
-                                                                width = 1.dp,
-                                                                brush = Brush.verticalGradient(
-                                                                    listOf(
-                                                                        AppColors.text.copy(alpha = 0.16f),
-                                                                        AppColors.text.copy(alpha = 0.06f)
-                                                                    )
-                                                                )
-                                                            ),
-                                                            shape = RoundedCornerShape(16.dp)
-                                                        )
                                                         .clickable(enabled = searchQuery.isBlank() && pageGroups.size > 1) {
                                                             isPageDropdownExpanded = !isPageDropdownExpanded
                                                         }
@@ -1211,20 +1184,8 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                             Box(
                                                                 modifier = Modifier
                                                                     .padding(start = 8.dp)
-                                                                    .clip(RoundedCornerShape(999.dp))
+                                                                    .squircleClip(cornerRadius = 999.dp)
                                                                     .background(AppColors.text.copy(alpha = 0.12f))
-                                                                    .border(
-                                                                        BorderStroke(
-                                                                            width = 1.dp,
-                                                                            brush = Brush.verticalGradient(
-                                                                                listOf(
-                                                                                    AppColors.text.copy(alpha = 0.35f),
-                                                                                    AppColors.text.copy(alpha = 0.08f)
-                                                                                )
-                                                                            )
-                                                                        ),
-                                                                        shape = RoundedCornerShape(999.dp)
-                                                                    )
                                                                     .clickable { viewModel.switchAudioLang(if (activeWatchLang.lowercase() == "dub") "sub" else "dub") }
                                                                     .padding(horizontal = 11.dp, vertical = 5.dp),
                                                             ) {
@@ -1239,7 +1200,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                                         fontWeight = FontWeight.Bold,
                                                                     )
                                                                     Icon(
-                                                                        Icons.Default.KeyboardArrowDown,
+                                                                        Lucide.ChevronDown,
                                                                         contentDescription = "Switch sub/dub",
                                                                         tint = AppColors.text.copy(alpha = 0.70f),
                                                                         modifier = Modifier.size(14.dp),
@@ -1250,7 +1211,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
 
                                                         if (searchQuery.isBlank() && pageGroups.size > 1) {
                                                             Icon(
-                                                                imageVector = if (isPageDropdownExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                                                imageVector = if (isPageDropdownExpanded) Lucide.ChevronUp else Lucide.ChevronDown,
                                                                 contentDescription = "Select range",
                                                                 tint = AppColors.text.copy(alpha = 0.70f)
                                                             )
@@ -1282,7 +1243,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         },
                                                         leadingIcon = {
                                                             Icon(
-                                                                Icons.Default.Search,
+                                                                Lucide.Search,
                                                                 null,
                                                                 tint = AppColors.text.copy(alpha = 0.45f),
                                                                 modifier = Modifier.size(18.dp)
@@ -1292,7 +1253,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                             if (searchQuery.isNotEmpty()) {
                                                                 IconButton(onClick = { searchQuery = "" }) {
                                                                     Icon(
-                                                                        Icons.Default.Clear,
+                                                                        Lucide.X,
                                                                         null,
                                                                         tint = AppColors.text.copy(alpha = 0.60f),
                                                                         modifier = Modifier.size(16.dp)
@@ -1309,32 +1270,20 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                             unfocusedTextColor = AppColors.text,
                                                             cursorColor = AppColors.text
                                                         ),
-                                                        shape = RoundedCornerShape(14.dp),
+                                                        shape = MizukiSquircleShape(14.dp),
                                                         singleLine = true
                                                     )
 
                                                     Box(
                                                         modifier = Modifier
                                                             .size(44.dp)
-                                                            .clip(RoundedCornerShape(14.dp))
+                                                            .squircleClip(cornerRadius = 14.dp)
                                                             .background(AppColors.text.copy(alpha = 0.04f))
-                                                            .border(
-                                                                BorderStroke(
-                                                                    width = 1.dp,
-                                                                    brush = Brush.verticalGradient(
-                                                                        listOf(
-                                                                            AppColors.text.copy(alpha = 0.22f),
-                                                                            AppColors.text.copy(alpha = 0.05f)
-                                                                        )
-                                                                    )
-                                                                ),
-                                                                shape = RoundedCornerShape(14.dp)
-                                                            )
                                                             .clickable { isAscending = !isAscending },
                                                         contentAlignment = Alignment.Center
                                                     ) {
                                                         Icon(
-                                                            imageVector = if (isAscending) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                                            imageVector = if (isAscending) Lucide.ChevronUp else Lucide.ChevronDown,
                                                             contentDescription = if (isAscending) "Ascending" else "Descending",
                                                             tint = AppColors.text.copy(alpha = 0.85f),
                                                             modifier = Modifier.size(20.dp)
@@ -1366,26 +1315,13 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                             Row(
                                                 Modifier
                                                     .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .squircleClip(cornerRadius = 14.dp)
                                                     .background(
-                                                        if (isSelected) Color(0xFFF59E0B).copy(alpha = 0.09f)
+                                                        if (isSelected) AppColors.accent.copy(alpha = 0.09f)
                                                         else AppColors.text.copy(alpha = 0.035f)
                                                     )
-                                                    .border(
-                                                        BorderStroke(
-                                                            width = if (isSelected) 1.2.dp else 1.dp,
-                                                            brush = Brush.verticalGradient(
-                                                                listOf(
-                                                                    if (isSelected) Color(0xFFF59E0B).copy(alpha = 0.65f)
-                                                                    else AppColors.text.copy(alpha = 0.13f),
-                                                                    AppColors.text.copy(alpha = if (isSelected) 0.10f else 0.03f)
-                                                                )
-                                                            )
-                                                        ),
-                                                        shape = RoundedCornerShape(14.dp)
-                                                    )
                                                     .tvFocusableClick(
-                                                        shape = RoundedCornerShape(14.dp),
+                                                        shape = MizukiSquircleShape(14.dp),
                                                         onClick = { viewModel.onEpisodeSelected(episode.number) },
                                                     )
                                                     .padding(8.dp),
@@ -1398,7 +1334,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         modifier = Modifier
                                                             .width(92.dp)
                                                             .aspectRatio(16f / 9f)
-                                                            .clip(RoundedCornerShape(10.dp)),
+                                                            .squircleClip(cornerRadius = 10.dp),
                                                         contentScale = ContentScale.Crop
                                                     )
                                                 } else {
@@ -1406,7 +1342,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         modifier = Modifier
                                                             .width(92.dp)
                                                             .aspectRatio(16f / 9f)
-                                                            .clip(RoundedCornerShape(10.dp))
+                                                            .squircleClip(cornerRadius = 10.dp)
                                                             .background(
                                                                 Brush.linearGradient(
                                                                     listOf(Color(0xFF1E1E2E), Color(0xFF161626))
@@ -1448,7 +1384,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                     Spacer(Modifier.width(8.dp))
                                                     Text(
                                                         "NOW",
-                                                        color = Color(0xFFF59E0B),
+                                                        color = AppColors.accent,
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         letterSpacing = 0.6.sp,
@@ -1478,7 +1414,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                         }
                                         .width(with(density) { pageDropdownAnchorSize.width.toDp() })
                                         .heightIn(max = pageDropdownItemHeight * pageDropdownVisibleItems)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .squircleClip(cornerRadius = 12.dp)
                                         .background(MizukiPlayerTokens.Glass),
                                     verticalArrangement = Arrangement.spacedBy(0.dp)
                                 ) {
@@ -1505,7 +1441,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                             )
                                             if (isSelected) {
                                                 Icon(
-                                                    Icons.Default.Check,
+                                                    Lucide.Check,
                                                     null,
                                                     tint = AppColors.text,
                                                     modifier = Modifier.size(18.dp)
@@ -1544,9 +1480,8 @@ private fun MizukiDesktopSidePanel(
         ) {
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(AppColors.text.copy(alpha = 0.06f))
-                    .border(1.dp, AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(999.dp))
                     .padding(3.dp),
             ) {
                 DesktopPanelTab("Episodes", activePanel == "episodes") {
@@ -1557,15 +1492,19 @@ private fun MizukiDesktopSidePanel(
                 }
             }
             Spacer(Modifier.weight(1f))
-            IconButton(
-                onClick = { viewModel.toggleSidePanel(null) },
+            val panelCloseInteraction = remember { MutableInteractionSource() }
+            val panelCloseReduceMotion = rememberMizukiReduceMotion()
+            Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(AppColors.text.copy(alpha = 0.07f))
-                    .border(1.dp, AppColors.text.copy(alpha = 0.13f), CircleShape),
+                    .size(44.dp)
+                    .mizukiPressFeedback(panelCloseInteraction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = panelCloseReduceMotion)
+                    .squircleBackground(color = AppColors.text.copy(alpha = 0.07f), cornerRadius = 12.dp)
+                    .squircleClip(cornerRadius = 12.dp)
+                    .hoverable(panelCloseInteraction)
+                    .clickable(interactionSource = panelCloseInteraction, indication = null) { viewModel.toggleSidePanel(null) },
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Default.Close, "Close panel", tint = AppColors.text, modifier = Modifier.size(18.dp))
+                Icon(Lucide.X, "Close panel", tint = AppColors.text, modifier = Modifier.size(18.dp))
             }
         }
         HorizontalDivider(color = AppColors.text.copy(alpha = 0.08f))
@@ -1595,14 +1534,10 @@ private fun MizukiDesktopSidePanel(
 private fun DesktopPanelTab(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .clip(RoundedCornerShape(999.dp))
+            .squircleClip(cornerRadius = 999.dp)
             .background(if (selected) AppColors.text.copy(alpha = 0.16f) else Color.Transparent)
             .then(
-                if (selected) Modifier.border(
-                    1.dp,
-                    MizukiPlayerTokens.Amber.copy(alpha = 0.38f),
-                    RoundedCornerShape(999.dp),
-                ) else Modifier
+                if (selected) Modifier else Modifier
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 8.dp),
@@ -1668,9 +1603,8 @@ private fun MizukiDesktopInfoPanel(uiState: WatchUiState, viewModel: WatchViewMo
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(width = 96.dp, height = 140.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(AppColors.text.copy(alpha = 0.05f))
-                            .border(1.dp, AppColors.text.copy(alpha = 0.16f), RoundedCornerShape(14.dp)),
+                            .squircleClip(cornerRadius = 14.dp)
+                            .background(AppColors.text.copy(alpha = 0.05f)),
                     )
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f).padding(bottom = 8.dp)) {
@@ -1687,12 +1621,11 @@ private fun MizukiDesktopInfoPanel(uiState: WatchUiState, viewModel: WatchViewMo
                         OutlinedButton(
                             onClick = { showWatchlistSheet = true },
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = AppColors.text),
-                            border = BorderStroke(1.dp, MizukiPlayerTokens.Amber.copy(alpha = 0.45f)),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                            modifier = Modifier.height(38.dp),
+                            modifier = Modifier.height(44.dp),
                         ) {
                             Icon(
-                                if (episodeData?.folder != null) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                if (episodeData?.folder != null) Lucide.Heart else Lucide.Heart,
                                 null,
                                 tint = MizukiPlayerTokens.Amber,
                                 modifier = Modifier.size(15.dp),
@@ -1748,9 +1681,8 @@ private fun MizukiDesktopInfoPanel(uiState: WatchUiState, viewModel: WatchViewMo
 private fun MizukiInfoChip(text: String) {
     Box(
         Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .squircleClip(cornerRadius = 10.dp)
             .background(AppColors.text.copy(alpha = 0.045f))
-            .border(1.dp, AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
             .padding(horizontal = 10.dp, vertical = 7.dp),
     ) {
         Text(text, color = MizukiPlayerTokens.TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
@@ -1805,9 +1737,8 @@ private fun AndroidWatchPageLayout(
                         Modifier
                             .fillMaxWidth()
                             .heightIn(max = 260.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .squircleClip(cornerRadius = 12.dp)
                             .background(Color.Black.copy(alpha = 0.4f))
-                            .border(1.dp, MizukiPlayerTokens.Border, RoundedCornerShape(12.dp))
                             .verticalScroll(rememberScrollState())
                             .padding(10.dp),
                     ) {
@@ -1865,7 +1796,7 @@ private fun AndroidWatchPageLayout(
         val useLandscapeTabs = !uiState.isFullscreen &&
                 uiState.offlinePath == null &&
                 allowLandscapeTabs &&
-                maxWidth > maxHeight
+                (maxWidth > maxHeight || maxWidth >= 720.dp)
 
         // Keep the player at a fixed position in the composition tree so it is never
         // unmounted/remounted when fullscreen or orientation changes (which would destroy
@@ -2169,11 +2100,10 @@ private fun ServerChipRow(
                 } else {
                     !autoServerMode && server.id.equals(currentServerId, ignoreCase = true)
                 }
-                val chipShape = RoundedCornerShape(50)
                 val activeAccent = MizukiPlayerTokens.Amber
                 Box(
                     modifier = Modifier
-                        .clip(chipShape)
+                        .squircleClip(cornerRadius = 999.dp)
                         .background(
                             if (isSelected) {
                                 Brush.horizontalGradient(
@@ -2182,11 +2112,6 @@ private fun ServerChipRow(
                             } else {
                                 SolidColor(MizukiPlayerTokens.GlassLight)
                             }
-                        )
-                        .border(
-                            width = 1.dp,
-                            color = if (isSelected) AppColors.text.copy(alpha = 0.4f) else MizukiPlayerTokens.Border,
-                            shape = chipShape,
                         )
                         .clickable { onServerSelected(server.id) }
                         .padding(horizontal = 18.dp, vertical = 8.dp),
@@ -2236,6 +2161,7 @@ private fun WatchCommentsBottomSheet(
             onDismiss()
         },
         sheetState = sheetState,
+        shape = MizukiSquircleShape(22.dp),
         containerColor = Color.Transparent,
         dragHandle = null,
         scrimColor = Color.Black.copy(alpha = 0.32f),
@@ -2244,18 +2170,21 @@ private fun WatchCommentsBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = if (isDesktopPlatform) 24.dp else 0.dp)
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(bottom = if (isDesktopPlatform) 20.dp else 8.dp),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            val sheetHeight = if (isDesktopPlatform) {
-                (maxHeight * 0.82f).coerceIn(420.dp, 560.dp)
+            val wideSheet = isDesktopPlatform || maxWidth >= 720.dp
+            val sheetHeight = if (wideSheet) {
+                (maxHeight * 0.82f).coerceAtMost(maxHeight).coerceAtMost(560.dp)
+                    .coerceAtLeast(minOf(320.dp, maxHeight))
             } else {
-                // Material's partially-expanded anchor is the initial one; the taller content
-                // gives the user a real second anchor that expands to almost full safe height.
-                (maxHeight * 0.96f).coerceAtLeast(420.dp)
+                (maxHeight * 0.92f).coerceAtMost(maxHeight)
+                    .coerceAtLeast(minOf(280.dp, maxHeight))
             }
-            val sheetWidth = if (isDesktopPlatform) {
-                maxWidth.coerceAtMost(520.dp)
+            val sheetWidth = if (wideSheet) {
+                maxWidth.coerceAtMost(640.dp)
             } else {
                 maxWidth
             }
@@ -2263,14 +2192,7 @@ private fun WatchCommentsBottomSheet(
                 modifier = Modifier
                     .width(sheetWidth)
                     .height(sheetHeight)
-                    .clip(
-                        RoundedCornerShape(
-                            topStart = 22.dp,
-                            topEnd = 22.dp,
-                            bottomStart = if (isDesktopPlatform) 22.dp else 0.dp,
-                            bottomEnd = if (isDesktopPlatform) 22.dp else 0.dp,
-                        ),
-                    )
+                    .squircleClip(cornerRadius = 22.dp)
                     .background(AppColors.surface.copy(alpha = 0.94f)),
             ) {
                 // Drag affordance
@@ -2284,7 +2206,7 @@ private fun WatchCommentsBottomSheet(
                         Modifier
                             .width(36.dp)
                             .height(4.dp)
-                            .clip(RoundedCornerShape(999.dp))
+                            .squircleClip(cornerRadius = 999.dp)
                             .background(AppColors.text.copy(alpha = 0.18f)),
                     )
                 }
@@ -2345,14 +2267,12 @@ private fun WatchEpisodeActionButton(
     onClick: () -> Unit,
 ) {
     val activeProgress = progress?.takeIf { it in 0f..1f && it < 1f }
-    val buttonShape = RoundedCornerShape(50)
     val accent = MizukiPlayerTokens.Amber
     Box(
         modifier = modifier
             .height(if (compact) 44.dp else 48.dp)
-            .clip(buttonShape)
+            .squircleClip(cornerRadius = 999.dp)
             .background(MizukiPlayerTokens.GlassLight)
-            .border(1.dp, accent.copy(alpha = 0.35f), buttonShape)
             .clickable(onClick = onClick),
     ) {
         activeProgress?.let { fraction ->
@@ -2526,9 +2446,11 @@ private fun WatchEpisodeDownloadSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MizukiPlayerTokens.Glass,
+        shape = MizukiSquircleShape(24.dp),
+        containerColor = AppColors.surface,
         scrimColor = Color.Black.copy(alpha = 0.62f),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = MizukiPlayerTokens.TextTertiary) },
+        dragHandle = { BottomSheetDefaults.DragHandle(color = AppColors.textDim) },
+        modifier = Modifier.widthIn(max = 640.dp),
     ) {
         val sheetScroll = rememberScrollState()
         Column(
@@ -2536,13 +2458,14 @@ private fun WatchEpisodeDownloadSheet(
                 .fillMaxWidth()
                 .verticalScroll(sheetScroll)
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .navigationBarsPadding()
+                .padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             MizukiSheetHeader(
                 title = "Download Episode ${uiState.currentEpisodeNumber}",
                 subtitle = displayTitle,
-                icon = Icons.Default.Download,
+                icon = Lucide.Download,
                 onClose = onDismiss,
             )
             Text(
@@ -2569,13 +2492,13 @@ private fun WatchEpisodeDownloadSheet(
 
             Text("Audio", color = MizukiPlayerTokens.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(AppColors.surfaceVariant).padding(horizontal = 14.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().squircleClip(cornerRadius = 14.dp).background(AppColors.surfaceVariant).padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Default.GraphicEq, null, tint = MizukiPlayerTokens.TextSecondary)
+                Icon(Lucide.AudioLines, null, tint = MizukiPlayerTokens.TextSecondary)
                 Spacer(Modifier.width(12.dp))
                 Text(if (audioMode == "dub") "English" else "Japanese", color = AppColors.text, modifier = Modifier.weight(1f))
-                Icon(Icons.Default.CheckCircle, "Selected", tint = MizukiPlayerTokens.Amber)
+                Icon(Lucide.CircleCheck, "Selected", tint = MizukiPlayerTokens.Amber)
             }
 
             Text("Subtitles", color = MizukiPlayerTokens.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -2590,10 +2513,10 @@ private fun WatchEpisodeDownloadSheet(
             )
 
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(AppColors.surfaceVariant).padding(14.dp),
+                Modifier.fillMaxWidth().squircleClip(cornerRadius = 14.dp).background(AppColors.surfaceVariant).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Default.Storage, null, tint = MizukiPlayerTokens.TextSecondary)
+                Icon(Lucide.HardDrive, null, tint = MizukiPlayerTokens.TextSecondary)
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(
@@ -2639,7 +2562,7 @@ private fun WatchEpisodeDownloadSheet(
                     !uiState.currentServer.isAutoServer(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = AppColors.text),
-                shape = RoundedCornerShape(16.dp),
+                shape = MizukiSquircleShape(16.dp),
             ) {
                 Text(
                     text = "Download episode",
@@ -2791,7 +2714,13 @@ private fun EpisodeListContent(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = listState,
-            contentPadding = PaddingValues(if (compactMobileList) 12.dp else 16.dp),
+            contentPadding = PaddingValues(
+                start = if (compactMobileList) 12.dp else 16.dp,
+                end = if (compactMobileList) 12.dp else 16.dp,
+                top = if (compactMobileList) 12.dp else 16.dp,
+                bottom = (if (compactMobileList) 12.dp else 16.dp) +
+                    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+            ),
             verticalArrangement = Arrangement.spacedBy(if (compactMobileList) 8.dp else 12.dp),
         ) {
             if (totalEpisodes == 0) {
@@ -2901,6 +2830,7 @@ private fun EpisodeListContent(
         if (searchQuery.isBlank() && isPageDropdownExpanded && pageGroups.size > 1) {
             ModalBottomSheet(
                 onDismissRequest = { isPageDropdownExpanded = false },
+                shape = MizukiSquircleShape(24.dp),
                 containerColor = MizukiPlayerTokens.Glass,
                 scrimColor = Color.Black.copy(alpha = 0.62f),
                 dragHandle = { BottomSheetDefaults.DragHandle(color = MizukiPlayerTokens.TextTertiary) },
@@ -2942,7 +2872,7 @@ private fun EpisodeListContent(
             AlertDialog(
                 onDismissRequest = { detailsEpisode = null },
                 containerColor = AppColors.surface,
-                shape = RoundedCornerShape(24.dp),
+                shape = MizukiSquircleShape(24.dp),
                 tonalElevation = 0.dp,
                 title = { Text(title, color = AppColors.text, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 text = {
@@ -3024,19 +2954,19 @@ private fun PortraitPlaybackOverview(
 
         MizukiQuickDock(
             actions = listOf(
-                MizukiDockAction("Source", sourceLabel, Icons.Default.Dns, onSourceClick),
-                MizukiDockAction("Quality", qualityLabel, Icons.Default.HighQuality, onQualityClick),
-                MizukiDockAction("Audio", audioLabel, Icons.Default.GraphicEq, onAudioClick),
-                MizukiDockAction("More", "Settings", Icons.Default.MoreHoriz, onMoreClick),
+                MizukiDockAction("Source", sourceLabel, Lucide.Server, onSourceClick),
+                MizukiDockAction("Quality", qualityLabel, Lucide.Hd, onQualityClick),
+                MizukiDockAction("Audio", audioLabel, Lucide.AudioLines, onAudioClick),
+                MizukiDockAction("More", "Settings", Lucide.Ellipsis, onMoreClick),
             ),
         )
 
         MizukiActionRow(
             actions = listOf(
-                MizukiDockAction("Comments", "", Icons.AutoMirrored.Filled.Comment, onCommentsClick) to false,
-                MizukiDockAction("Share", "", Icons.Default.Share, onShareClick) to false,
-                MizukiDockAction("Download", "", Icons.Default.Download, onDownloadClick) to false,
-                MizukiDockAction("Save", "", Icons.Default.BookmarkBorder, onSaveClick) to
+                MizukiDockAction("Comments", "", Lucide.MessageCircle, onCommentsClick) to false,
+                MizukiDockAction("Share", "", Lucide.Share2, onShareClick) to false,
+                MizukiDockAction("Download", "", Lucide.Download, onDownloadClick) to false,
+                MizukiDockAction("Save", "", Lucide.Bookmark, onSaveClick) to
                     (uiState.episodeData?.folder != null),
             ),
         )
@@ -3108,7 +3038,7 @@ private fun EpisodeListHeader(
                 },
                 leadingIcon = {
                     Icon(
-                        Icons.Default.Search,
+                        Lucide.Search,
                         null,
                         tint = MizukiPlayerTokens.TextSecondary,
                         modifier = Modifier.size(18.dp),
@@ -3118,7 +3048,7 @@ private fun EpisodeListHeader(
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { onSearchQueryChange("") }) {
                             Icon(
-                                Icons.Default.Clear,
+                                Lucide.X,
                                 null,
                                 tint = AppColors.text.copy(alpha = 0.6f),
                                 modifier = Modifier.size(18.dp),
@@ -3135,7 +3065,7 @@ private fun EpisodeListHeader(
                     unfocusedTextColor = AppColors.text,
                     cursorColor = MizukiPlayerTokens.Amber,
                 ),
-                shape = RoundedCornerShape(50),
+                shape = MizukiSquircleShape(999.dp),
                 singleLine = true,
             )
 
@@ -3143,14 +3073,14 @@ private fun EpisodeListHeader(
                 modifier = Modifier
                     .width(94.dp)
                     .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(999.dp))
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(AppColors.surface.copy(alpha = 0.90f))
                     .clickable(enabled = canPickRange, onClick = onPageDropdownClick),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("$currentPageStart–$rangeEnd", color = MizukiPlayerTokens.TextSecondary, fontSize = 12.sp, maxLines = 1)
-                    Icon(Icons.Default.KeyboardArrowDown, "Select episode range", tint = MizukiPlayerTokens.TextSecondary, modifier = Modifier.size(16.dp))
+                    Icon(Lucide.ChevronDown, "Select episode range", tint = MizukiPlayerTokens.TextSecondary, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -3199,13 +3129,8 @@ private fun EpisodeListRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(cardShape)
+            .squircleClip(cornerRadius = 16.dp)
             .background(AppColors.text.copy(alpha = if (isSelected) 0.09f else 0.04f))
-            .border(
-                width = 1.dp,
-                color = if (isSelected) accent.copy(alpha = 0.35f) else Color.Transparent,
-                shape = cardShape,
-            )
             .tvFocusableClick(shape = cardShape, onClick = onClick),
     ) {
         Row(
@@ -3226,7 +3151,7 @@ private fun EpisodeListRow(
             Box(
                 Modifier
                     .size(width = 92.dp, height = 56.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .squircleClip(cornerRadius = 10.dp)
                     .background(MizukiPlayerTokens.GlassLight),
             ) {
                 if (thumbnail != null) {
@@ -3309,7 +3234,7 @@ private fun EpisodeListRow(
                             Modifier
                                 .weight(1f)
                                 .height(3.dp)
-                                .clip(RoundedCornerShape(99.dp))
+                                .squircleClip(cornerRadius = 99.dp)
                                 .background(AppColors.text.copy(alpha = 0.16f)),
                         ) {
                             Box(
@@ -3350,7 +3275,7 @@ private fun EpisodeListRow(
                     modifier = Modifier.size(44.dp),
                 ) {
                     Icon(
-                        Icons.Default.MoreHoriz,
+                        Lucide.Ellipsis,
                         contentDescription = "Episode ${episode.number} actions",
                         tint = MizukiPlayerTokens.TextSecondary,
                         modifier = Modifier.size(22.dp),
@@ -3363,27 +3288,27 @@ private fun EpisodeListRow(
                 ) {
                     DropdownMenuItem(
                         text = { Text("Play episode", color = AppColors.text) },
-                        leadingIcon = { Icon(Icons.Default.PlayArrow, null, tint = MizukiPlayerTokens.Amber) },
+                        leadingIcon = { Icon(Lucide.Play, null, tint = MizukiPlayerTokens.Amber) },
                         onClick = { menuExpanded = false; onClick() },
                     )
                     onDownload?.let { download ->
                         DropdownMenuItem(
                             text = { Text("Download", color = AppColors.text) },
-                            leadingIcon = { Icon(Icons.Default.Download, null, tint = MizukiPlayerTokens.TextSecondary) },
+                            leadingIcon = { Icon(Lucide.Download, null, tint = MizukiPlayerTokens.TextSecondary) },
                             onClick = { menuExpanded = false; download() },
                         )
                     }
                     onMarkWatched?.let { markWatched ->
                         DropdownMenuItem(
                             text = { Text("Mark watched", color = AppColors.text) },
-                            leadingIcon = { Icon(Icons.Default.CheckCircleOutline, null, tint = MizukiPlayerTokens.TextSecondary) },
+                            leadingIcon = { Icon(Lucide.CircleCheck, null, tint = MizukiPlayerTokens.TextSecondary) },
                             onClick = { menuExpanded = false; markWatched() },
                         )
                     }
                     onDetails?.let { details ->
                         DropdownMenuItem(
                             text = { Text("Episode details", color = AppColors.text) },
-                            leadingIcon = { Icon(Icons.Default.Info, null, tint = MizukiPlayerTokens.TextSecondary) },
+                            leadingIcon = { Icon(Lucide.Info, null, tint = MizukiPlayerTokens.TextSecondary) },
                             onClick = { menuExpanded = false; details() },
                         )
                     }
@@ -3415,17 +3340,16 @@ private fun WatchProgressBadge(text: String) {
             accent.copy(alpha = 0.4f)
         )
         else -> Triple(
-            Color(0xFFF59E0B).copy(alpha = 0.15f),
-            Color(0xFFFBBF24),
-            Color(0xFFF59E0B).copy(alpha = 0.35f)
+            accent.copy(alpha = 0.15f),
+            accent,
+            accent.copy(alpha = 0.35f)
         )
     }
 
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
+            .squircleClip(cornerRadius = 999.dp)
             .background(bgColor)
-            .border(1.dp, borderColor, RoundedCornerShape(999.dp))
             .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
         Text(
@@ -3765,9 +3689,20 @@ fun WatchVideoPlayer(
                         .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
+                    val embedHudReduceMotion = rememberMizukiReduceMotion()
+                    val embedBackInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .mizukiPressFeedback(embedBackInteraction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = embedHudReduceMotion)
+                            .squircleBackground(color = Color.Black.copy(alpha = 0.28f), cornerRadius = 12.dp)
+                            .squircleClip(cornerRadius = 12.dp)
+                            .hoverable(embedBackInteraction)
+                            .clickable(interactionSource = embedBackInteraction, indication = null, onClick = onBack),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
-                            Icons.Default.Close,
+                            Lucide.X,
                             contentDescription = "Close",
                             tint = Color.White.copy(alpha = 0.92f),
                             modifier = Modifier.size(20.dp),
@@ -3775,29 +3710,53 @@ fun WatchVideoPlayer(
                     }
                     if (embedServerLabel != null) {
                         Spacer(Modifier.width(8.dp))
+                        val embedServerInteraction = remember { MutableInteractionSource() }
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Color.Black.copy(alpha = 0.65f))
-                                .clickable { viewModel.toggleSettingsOverlay() }
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                .mizukiPressFeedback(embedServerInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = embedHudReduceMotion)
+                                .squircleBackground(color = Color.Black.copy(alpha = 0.65f), cornerRadius = 12.dp)
+                                .squircleClip(cornerRadius = 12.dp)
+                                .hoverable(embedServerInteraction)
+                                .clickable(interactionSource = embedServerInteraction, indication = null) { viewModel.toggleSettingsOverlay() }
+                                .heightIn(min = 44.dp)
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
                         ) {
                             Text(embedServerLabel, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     Spacer(Modifier.weight(1f))
                     val uriHandler = LocalUriHandler.current
-                    IconButton(onClick = { uriHandler.openUri(embedUrl) }, modifier = Modifier.size(36.dp)) {
+                    val embedOpenInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .mizukiPressFeedback(embedOpenInteraction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = embedHudReduceMotion)
+                            .squircleBackground(color = Color.Black.copy(alpha = 0.28f), cornerRadius = 12.dp)
+                            .squircleClip(cornerRadius = 12.dp)
+                            .hoverable(embedOpenInteraction)
+                            .clickable(interactionSource = embedOpenInteraction, indication = null) { uriHandler.openUri(embedUrl) },
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
-                            Icons.AutoMirrored.Filled.OpenInNew,
+                            Lucide.ExternalLink,
                             contentDescription = "Open in Browser",
                             tint = Color.White.copy(alpha = 0.85f),
                             modifier = Modifier.size(18.dp),
                         )
                     }
-                    IconButton(onClick = { viewModel.toggleSettingsOverlay() }, modifier = Modifier.size(36.dp)) {
+                    val embedSettingsInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .mizukiPressFeedback(embedSettingsInteraction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = embedHudReduceMotion)
+                            .squircleBackground(color = Color.Black.copy(alpha = 0.28f), cornerRadius = 12.dp)
+                            .squircleClip(cornerRadius = 12.dp)
+                            .hoverable(embedSettingsInteraction)
+                            .clickable(interactionSource = embedSettingsInteraction, indication = null) { viewModel.toggleSettingsOverlay() },
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
-                            Icons.Default.Settings,
+                            Lucide.Settings,
                             contentDescription = "Settings",
                             tint = Color.White.copy(alpha = 0.85f),
                             modifier = Modifier.size(18.dp),
@@ -5336,7 +5295,7 @@ fun WatchVideoPlayer(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .padding(top = 72.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .squircleClip(cornerRadius = 8.dp)
                             .background(Color.Black.copy(alpha = 0.85f))
                             .clickable { playerState.error = null }
                             .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -5352,7 +5311,7 @@ fun WatchVideoPlayer(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
+                                    .squircleClip(cornerRadius = 999.dp)
                                     .background(Color(0xFFFFB74D))
                                     .clickable { viewModel.openPlaybackReport() }
                                     .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -5470,16 +5429,15 @@ fun WatchVideoPlayer(
                         modifier = Modifier.fillMaxSize().padding(bottom = 132.dp, end = 12.dp),
                         contentAlignment = Alignment.BottomEnd
                     ) {
+                        val nextInteraction = remember { MutableInteractionSource() }
+                        val nextReduceMotion = rememberMizukiReduceMotion()
                         androidx.compose.foundation.layout.Row(
                             modifier = Modifier
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
-                                .border(
-                                    1.dp,
-                                    Color.White.copy(alpha = 0.3f),
-                                    androidx.compose.foundation.shape.RoundedCornerShape(4.dp)
-                                )
-                                .background(Color.Black.copy(alpha = 0.8f))
-                                .clickable {
+                                .mizukiPressFeedback(nextInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = nextReduceMotion)
+                                .squircleBackground(color = Color.Black.copy(alpha = 0.8f), cornerRadius = 12.dp)
+                                .squircleClip(cornerRadius = 12.dp)
+                                .hoverable(nextInteraction)
+                                .clickable(interactionSource = nextInteraction, indication = null) {
                                     val nextEp =
                                         uiState.episodeData?.episodes?.filter { it.number > uiState.currentEpisodeNumber }
                                             ?.minByOrNull { it.number }
@@ -5504,7 +5462,7 @@ fun WatchVideoPlayer(
                             }
                             Spacer(modifier = Modifier.width(6.dp))
                             Icon(
-                                androidx.compose.material.icons.Icons.Default.SkipNext,
+                                Lucide.SkipForward,
                                 contentDescription = "Next",
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp)
@@ -5535,7 +5493,9 @@ fun WatchVideoPlayer(
                             .padding(bottom = if (tvSimple) 100.dp else 88.dp, start = 12.dp),
                         contentAlignment = Alignment.BottomStart
                     ) {
-                        val skipShape = RoundedCornerShape(if (tvSimple) 10.dp else 4.dp)
+                        val skipShape = RoundedCornerShape(if (tvSimple) 10.dp else 12.dp)
+                        val skipIntroInteraction = remember { MutableInteractionSource() }
+                        val skipIntroReduceMotion = rememberMizukiReduceMotion()
                         fun doSkipIntro() {
                             val target = skipSeekTargetForPosition(
                                 intro,
@@ -5551,23 +5511,25 @@ fun WatchVideoPlayer(
                         }
                         Box(
                             modifier = Modifier
-                                .clip(skipShape)
-                                .border(
-                                    if (tvSimple) 2.dp else 0.8.dp,
-                                    Color.White.copy(alpha = 0.9f),
-                                    skipShape,
-                                )
-                                .background(Color.Black.copy(alpha = 0.75f))
                                 .then(
                                     if (tvSimple) {
-                                        Modifier.tvFocusableClick(
-                                            shape = skipShape,
-                                            focusRequester = skipIntroFocus,
-                                            scaleOnFocus = 1.06f,
-                                            onClick = { doSkipIntro() },
-                                        )
+                                        Modifier
+                                            .squircleClip(cornerRadius = if (tvSimple) 10.dp else 12.dp)
+                                            .border(2.dp, Color.White.copy(alpha = 0.9f), skipShape)
+                                            .background(Color.Black.copy(alpha = 0.75f))
+                                            .tvFocusableClick(
+                                                shape = skipShape,
+                                                focusRequester = skipIntroFocus,
+                                                scaleOnFocus = 1.06f,
+                                                onClick = { doSkipIntro() },
+                                            )
                                     } else {
-                                        Modifier.clickable { doSkipIntro() }
+                                        Modifier
+                                            .mizukiPressFeedback(skipIntroInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = skipIntroReduceMotion)
+                                            .squircleBackground(color = Color.Black.copy(alpha = 0.75f), cornerRadius = 12.dp)
+                                            .squircleClip(cornerRadius = 12.dp)
+                                            .hoverable(skipIntroInteraction)
+                                            .clickable(interactionSource = skipIntroInteraction, indication = null) { doSkipIntro() }
                                     }
                                 )
                         ) {
@@ -5581,7 +5543,7 @@ fun WatchVideoPlayer(
                                 "Skip Intro",
                                 modifier = Modifier.padding(
                                     horizontal = if (tvSimple) 20.dp else 14.dp,
-                                    vertical = if (tvSimple) 12.dp else 6.dp,
+                                    vertical = 12.dp,
                                 ),
                                 color = Color.White,
                                 fontWeight = FontWeight.SemiBold,
@@ -5615,7 +5577,9 @@ fun WatchVideoPlayer(
                             .padding(bottom = if (tvSimple) 100.dp else 88.dp, end = 12.dp),
                         contentAlignment = Alignment.BottomEnd
                     ) {
-                        val skipShape = RoundedCornerShape(if (tvSimple) 10.dp else 4.dp)
+                        val skipShape = RoundedCornerShape(if (tvSimple) 10.dp else 12.dp)
+                        val skipOutroInteraction = remember { MutableInteractionSource() }
+                        val skipOutroReduceMotion = rememberMizukiReduceMotion()
                         fun doSkipOutro() {
                             val target = skipSeekTargetForPosition(
                                 null,
@@ -5631,23 +5595,25 @@ fun WatchVideoPlayer(
                         }
                         Box(
                             modifier = Modifier
-                                .clip(skipShape)
-                                .border(
-                                    if (tvSimple) 2.dp else 0.8.dp,
-                                    Color.White.copy(alpha = 0.9f),
-                                    skipShape,
-                                )
-                                .background(Color.Black.copy(alpha = 0.75f))
                                 .then(
                                     if (tvSimple) {
-                                        Modifier.tvFocusableClick(
-                                            shape = skipShape,
-                                            focusRequester = skipOutroFocus,
-                                            scaleOnFocus = 1.06f,
-                                            onClick = { doSkipOutro() },
-                                        )
+                                        Modifier
+                                            .squircleClip(cornerRadius = if (tvSimple) 10.dp else 12.dp)
+                                            .border(2.dp, Color.White.copy(alpha = 0.9f), skipShape)
+                                            .background(Color.Black.copy(alpha = 0.75f))
+                                            .tvFocusableClick(
+                                                shape = skipShape,
+                                                focusRequester = skipOutroFocus,
+                                                scaleOnFocus = 1.06f,
+                                                onClick = { doSkipOutro() },
+                                            )
                                     } else {
-                                        Modifier.clickable { doSkipOutro() }
+                                        Modifier
+                                            .mizukiPressFeedback(skipOutroInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = skipOutroReduceMotion)
+                                            .squircleBackground(color = Color.Black.copy(alpha = 0.75f), cornerRadius = 12.dp)
+                                            .squircleClip(cornerRadius = 12.dp)
+                                            .hoverable(skipOutroInteraction)
+                                            .clickable(interactionSource = skipOutroInteraction, indication = null) { doSkipOutro() }
                                     }
                                 )
                         ) {
@@ -5661,7 +5627,7 @@ fun WatchVideoPlayer(
                                 "Skip Outro",
                                 modifier = Modifier.padding(
                                     horizontal = if (tvSimple) 20.dp else 14.dp,
-                                    vertical = if (tvSimple) 12.dp else 6.dp,
+                                    vertical = 12.dp,
                                 ),
                                 color = Color.White,
                                 fontWeight = FontWeight.SemiBold,
@@ -5748,21 +5714,29 @@ fun WatchVideoPlayer(
                     Button(
                         onClick = { viewModel.toggleSettingsOverlay() },
                         colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                        shape = RoundedCornerShape(8.dp)
+                        shape = MizukiSquircleShape(14.dp)
                     ) {
                         Text("Change Server", color = Color.Black, fontWeight = FontWeight.SemiBold)
                     }
                 }
 
-                IconButton(
-                    onClick = onBack,
+                val missingStreamBackInteraction = remember { MutableInteractionSource() }
+                val missingStreamReduceMotion = rememberMizukiReduceMotion()
+                Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .windowInsetsPadding(WindowInsets.safeDrawing)
                         .padding(16.dp)
+                        .size(44.dp)
+                        .mizukiPressFeedback(missingStreamBackInteraction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = missingStreamReduceMotion)
+                        .squircleBackground(color = Color.Black.copy(alpha = 0.28f), cornerRadius = 14.dp)
+                        .squircleClip(cornerRadius = 14.dp)
+                        .hoverable(missingStreamBackInteraction)
+                        .clickable(interactionSource = missingStreamBackInteraction, indication = null, onClick = onBack),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
+                        Lucide.ArrowLeft,
                         contentDescription = "Back",
                         tint = Color.White,
                         modifier = Modifier.size(28.dp)

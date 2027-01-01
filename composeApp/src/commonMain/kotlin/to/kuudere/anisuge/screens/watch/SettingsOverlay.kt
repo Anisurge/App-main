@@ -7,13 +7,12 @@ import androidx.compose.animation.core.*
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import com.r3ap3redit.anisurgex.theme.AppUiMetrics
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,9 +20,35 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.*
-import androidx.compose.material.icons.filled.*
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.Bookmark
+import com.composables.icons.lucide.Bug
+import com.composables.icons.lucide.Camera
+import com.composables.icons.lucide.Captions
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.CirclePlay
+import com.composables.icons.lucide.Ellipsis
+import com.composables.icons.lucide.Eye
+import com.composables.icons.lucide.FastForward
+import com.composables.icons.lucide.Hand
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Minus
+import com.composables.icons.lucide.Moon
+import com.composables.icons.lucide.Paintbrush
+import com.composables.icons.lucide.Palette
+import com.composables.icons.lucide.Play
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Ratio
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.RotateCcw
+import com.composables.icons.lucide.Settings2
+import com.composables.icons.lucide.SkipForward
+import com.composables.icons.lucide.SlidersHorizontal
+import com.composables.icons.lucide.Timer
+import com.composables.icons.lucide.WandSparkles
+import com.composables.icons.lucide.Wrench
+import com.composables.icons.lucide.X
 import androidx.compose.material3.*
 import com.r3ap3redit.anisurgex.theme.AppColors
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
@@ -55,8 +80,13 @@ import com.r3ap3redit.anisurgex.player.PlayerUtilitySettings
 import com.r3ap3redit.anisurgex.platform.isAndroidPlatform
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
 import com.r3ap3redit.anisurgex.ui.TvTheme
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -82,13 +112,13 @@ private val settingsPopSpring = spring<Float>(
 )
 
 // macOS / Apple TV settings sheet tokens
-private val SettingsPanel = Color(0xE00E0E12)
-private val SettingsPanelSolid = Color(0xFF0E0E12)
-private val SettingsHairline = Color.White.copy(alpha = 0.08f)
-private val SettingsLabel = Color.White
-private val SettingsSecondary = Color(0xFF94A3B8)
-private val SettingsIcon = Color.White.copy(alpha = 0.82f)
-private val SettingsHover = Color.White.copy(alpha = 0.08f)
+private val SettingsPanel get() = AppColors.surface.copy(alpha = 0.88f)
+private val SettingsPanelSolid get() = AppColors.surface
+private val SettingsHairline get() = AppColors.border
+private val SettingsLabel get() = AppColors.text
+private val SettingsSecondary get() = AppColors.textMuted
+private val SettingsIcon get() = AppColors.text.copy(alpha = 0.82f)
+private val SettingsHover get() = AppColors.text.copy(alpha = 0.08f)
 private val SettingsRowRadius = 12.dp
 
 @Composable
@@ -96,12 +126,21 @@ fun AnimatedWatchSettingsOverlay(
     visible: Boolean,
     content: @Composable () -> Unit,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     AnimatedVisibility(
         visible = visible,
-        enter = scaleIn(initialScale = 0.86f, animationSpec = settingsPopSpring) +
-                fadeIn(animationSpec = tween(70)),
-        exit = scaleOut(targetScale = 0.80f, animationSpec = settingsOverlayExitAnim) +
-                fadeOut(animationSpec = tween(55)),
+        enter = if (reduceMotion) {
+            EnterTransition.None
+        } else {
+            fadeIn(animationSpec = tween(MizukiOpenUiMotion.FadeEnterMs, easing = MizukiOpenUiMotion.DecelEasing)) +
+                scaleIn(initialScale = 0.96f, animationSpec = tween(MizukiOpenUiMotion.FadeEnterMs, easing = MizukiOpenUiMotion.DecelEasing))
+        },
+        exit = if (reduceMotion) {
+            ExitTransition.None
+        } else {
+            fadeOut(animationSpec = tween(MizukiOpenUiMotion.FadeExitMs, easing = MizukiOpenUiMotion.ExitEasing)) +
+                scaleOut(targetScale = 0.98f, animationSpec = tween(MizukiOpenUiMotion.FadeExitMs, easing = MizukiOpenUiMotion.ExitEasing))
+        },
     ) {
         content()
     }
@@ -176,11 +215,6 @@ fun SettingsOverlay(
         animationSpec = tween(durationMillis = 150)
     )
     val isLandscape = uiState.isFullscreen || isDesktopPlatform
-    val sheetShape = if (isLandscape) {
-        RoundedCornerShape(24.dp)
-    } else {
-        RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
-    }
 
     Box(
         modifier = Modifier
@@ -196,7 +230,7 @@ fun SettingsOverlay(
         pendingHeavyShader?.let { preset ->
             AlertDialog(
                 onDismissRequest = { pendingHeavyShader = null },
-                shape = RoundedCornerShape(24.dp),
+                shape = MizukiSquircleShape(24.dp),
                 containerColor = AppColors.surface,
                 titleContentColor = AppColors.text,
                 textContentColor = AppColors.textMuted,
@@ -221,20 +255,20 @@ fun SettingsOverlay(
                 .then(
                     if (isLandscape) {
                         Modifier
-                            .widthIn(max = 680.dp)
+                            .widthIn(max = 760.dp)
                             .fillMaxWidth(0.94f)
                             .heightIn(max = 480.dp)
                             .fillMaxHeight(0.92f)
                     } else {
                         Modifier
-                            .widthIn(max = 540.dp)
+                            .widthIn(max = 720.dp)
                             .fillMaxWidth()
-                            .fillMaxHeight(0.85f)
+                            .fillMaxHeight(0.92f)
                     }
                 )
                 .graphicsLayer { alpha = panelAlpha }
-                .clip(sheetShape)
-                .background(AppColors.surface.copy(alpha = 0.94f))
+                .squircleClip(cornerRadius = if (isLandscape) 24.dp else 22.dp)
+                .squircleBackground(color = AppColors.surface.copy(alpha = 0.94f), cornerRadius = if (isLandscape) 24.dp else 22.dp)
                 .clickable(enabled = false, onClick = {}) // block touch propagation
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(vertical = if (isLandscape) 0.dp else 8.dp)
@@ -332,13 +366,13 @@ fun SettingsOverlay(
                                 if (enhancementsSupported) {
                                     val activeShader = ShaderPreset.fromId(uiState.playerEnhancements.shaderPreset)
                                     SettingsMenuItem(
-                                        icon = { Icon(Icons.Default.AutoFixHigh, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                                        icon = { Icon(Lucide.WandSparkles, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
                                         title = "Video Enhancements",
                                         subtitle = activeShader.label,
                                         onClick = { currentPage = SettingsMenuPage.ENHANCEMENTS },
                                     )
                                     SettingsMenuItem(
-                                        icon = { Icon(Icons.Default.Build, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                                        icon = { Icon(Lucide.Wrench, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
                                         title = "Player Utilities",
                                         subtitle = "Sync, Subtitle Style, Sleep timer",
                                         onClick = { currentPage = SettingsMenuPage.UTILITIES },
@@ -346,20 +380,20 @@ fun SettingsOverlay(
                                 }
                                 onReportPlayback?.let { report ->
                                     SettingsMenuItem(
-                                        icon = { Icon(Icons.Default.BugReport, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                                        icon = { Icon(Lucide.Bug, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
                                         title = "Report a playback problem",
                                         subtitle = "Copy or send a sanitized diagnostics report",
                                         onClick = report,
                                     )
                                 }
                                 SettingsMenuItem(
-                                    icon = { Icon(Icons.Default.TouchApp, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                                    icon = { Icon(Lucide.Hand, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
                                     title = "Double-tap seek",
                                     subtitle = "${uiState.playerUtilities.doubleTapSeekSeconds} seconds",
                                     onClick = { currentPage = SettingsMenuPage.SEEK_DURATION },
                                 )
                                 SettingsMenuItem(
-                                    icon = { Icon(Icons.Default.Bedtime, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                                    icon = { Icon(Lucide.Moon, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
                                     title = "Sleep timer",
                                     subtitle = when {
                                         uiState.sleepAfterEpisode -> "End of episode"
@@ -369,7 +403,7 @@ fun SettingsOverlay(
                                     onClick = { currentPage = SettingsMenuPage.SLEEP_TIMER },
                                 )
                                 SettingsMenuItem(
-                                    icon = { Icon(Icons.Default.PhotoCamera, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                                    icon = { Icon(Lucide.Camera, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
                                     title = "Screenshot",
                                     subtitle = "Video + subtitles",
                                     onClick = {
@@ -379,7 +413,7 @@ fun SettingsOverlay(
                                 )
                                 if (onPlayExternal != null) {
                                     SettingsMenuItem(
-                                        icon = { Icon(Icons.Default.PlayArrow, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                                        icon = { Icon(Lucide.Play, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
                                         title = "Open in external player",
                                         subtitle = "VLC, MPV, Just Player",
                                         onClick = { onPlayExternal(); onDismiss() },
@@ -754,7 +788,7 @@ fun SettingsOverlay(
                                     ToggleMenuItem(
                                         icon = {
                                             Icon(
-                                                Icons.Default.PlayCircleFilled,
+                                                Lucide.CirclePlay,
                                                 contentDescription = null,
                                                 tint = Color.White
                                             )
@@ -769,7 +803,7 @@ fun SettingsOverlay(
                                     ToggleMenuItem(
                                         icon = {
                                             Icon(
-                                                Icons.Default.SkipNext,
+                                                Lucide.SkipForward,
                                                 contentDescription = null,
                                                 tint = Color.White
                                             )
@@ -783,7 +817,7 @@ fun SettingsOverlay(
                                     ToggleMenuItem(
                                         icon = {
                                             Icon(
-                                                Icons.Default.FastForward,
+                                                Lucide.FastForward,
                                                 contentDescription = null,
                                                 tint = Color.White
                                             )
@@ -797,7 +831,7 @@ fun SettingsOverlay(
                                     ToggleMenuItem(
                                         icon = {
                                             Icon(
-                                                Icons.Default.FastForward,
+                                                Lucide.FastForward,
                                                 contentDescription = null,
                                                 tint = Color.White
                                             )
@@ -827,7 +861,7 @@ fun SettingsOverlay(
                                 SettingsMenuItem(
                                     icon = {
                                         Icon(
-                                            Icons.Default.Visibility,
+                                            Lucide.Eye,
                                             null,
                                             tint = SettingsIcon,
                                             modifier = Modifier.size(20.dp),
@@ -843,7 +877,7 @@ fun SettingsOverlay(
                                 SettingsMenuItem(
                                     icon = {
                                         Icon(
-                                            Icons.Default.Palette,
+                                            Lucide.Palette,
                                             null,
                                             tint = SettingsIcon,
                                             modifier = Modifier.size(20.dp),
@@ -856,7 +890,7 @@ fun SettingsOverlay(
                                 SettingsMenuItem(
                                     icon = {
                                         Icon(
-                                            Icons.Default.Tune,
+                                            Lucide.SlidersHorizontal,
                                             null,
                                             tint = SettingsIcon,
                                             modifier = Modifier.size(20.dp),
@@ -869,7 +903,7 @@ fun SettingsOverlay(
                                 SettingsMenuItem(
                                     icon = {
                                         Icon(
-                                            Icons.Default.SettingsSuggest,
+                                            Lucide.Settings2,
                                             null,
                                             tint = SettingsIcon,
                                             modifier = Modifier.size(20.dp),
@@ -887,7 +921,7 @@ fun SettingsOverlay(
                                         contentColor = SettingsSecondary,
                                     ),
                                 ) {
-                                    Icon(Icons.Default.RestartAlt, null, modifier = Modifier.size(16.dp))
+                                    Icon(Lucide.RotateCcw, null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Reset enhancements", fontSize = 13.sp)
                                 }
@@ -1135,7 +1169,7 @@ fun SettingsOverlay(
                                     .verticalScroll(rememberScrollState()),
                             ) {
                                 SettingsMenuItem(
-                                    icon = { Icon(Icons.Default.Sync, null, tint = Color.White) },
+                                    icon = { Icon(Lucide.RefreshCw, null, tint = Color.White) },
                                     title = "Audio & subtitle sync",
                                     subtitle = "${signedDelay(uiState.playerUtilities.subtitleDelaySeconds)}s",
                                     focusRequester = pageFirstFocus,
@@ -1145,7 +1179,7 @@ fun SettingsOverlay(
                                     },
                                 )
                                 SettingsMenuItem(
-                                    icon = { Icon(Icons.Default.Subtitles, null, tint = Color.White) },
+                                    icon = { Icon(Lucide.Captions, null, tint = Color.White) },
                                     title = "Subtitle style",
                                     subtitle = uiState.playerUtilities.subtitleFont,
                                     onClick = {
@@ -1154,7 +1188,7 @@ fun SettingsOverlay(
                                     },
                                 )
                                 SettingsMenuItem(
-                                    icon = { Icon(Icons.Default.TouchApp, null, tint = Color.White) },
+                                    icon = { Icon(Lucide.Hand, null, tint = Color.White) },
                                     title = "Double-tap seek",
                                     subtitle = "${uiState.playerUtilities.doubleTapSeekSeconds} seconds",
                                     onClick = { currentPage = SettingsMenuPage.SEEK_DURATION },
@@ -1176,7 +1210,7 @@ fun SettingsOverlay(
                                     )
                                 }
                                 SettingsMenuItem(
-                                    icon = { Icon(Icons.Default.Bedtime, null, tint = Color.White) },
+                                    icon = { Icon(Lucide.Moon, null, tint = Color.White) },
                                     title = "Sleep timer",
                                     subtitle = when {
                                         uiState.sleepAfterEpisode -> "End of episode"
@@ -1186,7 +1220,7 @@ fun SettingsOverlay(
                                     onClick = { currentPage = SettingsMenuPage.SLEEP_TIMER },
                                 )
                                 SettingsMenuItem(
-                                    icon = { Icon(Icons.Default.PhotoCamera, null, tint = Color.White) },
+                                    icon = { Icon(Lucide.Camera, null, tint = Color.White) },
                                     title = "Screenshot",
                                     subtitle = "Video + subtitles",
                                     onClick = {
@@ -1198,7 +1232,7 @@ fun SettingsOverlay(
                                     onClick = { onPlayerUtilitiesChanged(PlayerUtilitySettings.DEFAULT) },
                                     modifier = Modifier.align(Alignment.CenterHorizontally),
                                 ) {
-                                    Icon(Icons.Default.RestartAlt, null)
+                                    Icon(Lucide.RotateCcw, null)
                                     Spacer(Modifier.width(8.dp))
                                     Text("Reset player utilities")
                                 }
@@ -1318,7 +1352,7 @@ fun SettingsOverlay(
                                     onClick = { onPlayerUtilitiesChanged(value.resetSubtitleAppearance()) },
                                     modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 44.dp),
                                 ) {
-                                    Icon(Icons.Default.RestartAlt, null, modifier = Modifier.size(17.dp))
+                                    Icon(Lucide.RotateCcw, null, modifier = Modifier.size(17.dp))
                                     Spacer(Modifier.width(7.dp))
                                     Text("Reset subtitle appearance")
                                 }
@@ -1408,7 +1442,7 @@ private fun MizukiDesktopVisualSettings(
     Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 18.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 44.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Icon(Lucide.ArrowLeft, null, tint = Color.White, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(7.dp))
                 Text("Enhancements", color = Color.White, fontWeight = FontWeight.SemiBold)
             }
@@ -1422,10 +1456,9 @@ private fun MizukiDesktopVisualSettings(
                 onClick = onDone,
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(Color.White.copy(alpha = 0.07f))
-                    .border(1.dp, Color.White.copy(alpha = 0.13f), androidx.compose.foundation.shape.CircleShape),
-            ) { Icon(Icons.Default.Close, "Close settings", tint = Color.White, modifier = Modifier.size(19.dp)) }
+                    .squircleBackground(color = Color.White.copy(alpha = 0.07f), cornerRadius = 14.dp)
+                    .squircleClip(cornerRadius = 14.dp),
+            ) { Icon(Lucide.X, "Close settings", tint = Color.White, modifier = Modifier.size(19.dp)) }
         }
 
         Spacer(Modifier.height(18.dp))
@@ -1443,7 +1476,7 @@ private fun MizukiDesktopVisualSettings(
                 DesktopVisualSlider("Hue", value.hue) { newValue -> update { copy(hue = newValue) } }
                 Spacer(Modifier.height(4.dp))
                 SettingsMenuItem(
-                    icon = { Icon(Icons.Default.Palette, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                    icon = { Icon(Lucide.Palette, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
                     title = "Color presets",
                     subtitle = ColorPreset.fromId(value.colorPreset).label,
                     onClick = onPresets,
@@ -1464,7 +1497,7 @@ private fun MizukiDesktopVisualSettings(
                 onClick = { onValueChanged(PlayerEnhancementSettings.DEFAULT) },
                 modifier = Modifier.heightIn(min = 44.dp),
             ) {
-                Icon(Icons.Default.RestartAlt, null, tint = SettingsSecondary, modifier = Modifier.size(18.dp))
+                Icon(Lucide.RotateCcw, null, tint = SettingsSecondary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Reset visual settings", color = SettingsSecondary)
             }
@@ -1473,7 +1506,6 @@ private fun MizukiDesktopVisualSettings(
                 onClick = onDone,
                 modifier = Modifier.width(190.dp).height(46.dp),
                 colors = ButtonDefaults.buttonColors(Color.White.copy(alpha = 0.17f)),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
             ) { Text("Done", color = Color.White, fontWeight = FontWeight.SemiBold) }
         }
     }
@@ -1484,9 +1516,8 @@ private fun DesktopVisualSlider(label: String, value: Int, onValueChange: (Int) 
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .squircleClip(cornerRadius = 14.dp)
             .background(Color.White.copy(alpha = 0.04f))
-            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(14.dp))
             .padding(horizontal = 14.dp, vertical = 9.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1576,12 +1607,11 @@ private fun MizukiDesktopSettingsMainPage(
                 onClick = onDismiss,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .size(32.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .border(1.dp, Color.White.copy(alpha = 0.15f), androidx.compose.foundation.shape.CircleShape),
+                    .size(44.dp)
+                    .squircleBackground(color = Color.White.copy(alpha = 0.08f), cornerRadius = 12.dp)
+                    .squircleClip(cornerRadius = 12.dp),
             ) {
-                Icon(Icons.Default.Close, "Close settings", tint = Color.White, modifier = Modifier.size(15.dp))
+                Icon(Lucide.X, "Close settings", tint = Color.White, modifier = Modifier.size(15.dp))
             }
         }
 
@@ -1616,7 +1646,7 @@ private fun MizukiDesktopSettingsMainPage(
                     )
                 }
                 SettingsMenuItem(
-                    icon = { Icon(Icons.Default.PlayCircleFilled, null, tint = SettingsIcon, modifier = Modifier.size(17.dp)) },
+                    icon = { Icon(Lucide.CirclePlay, null, tint = SettingsIcon, modifier = Modifier.size(17.dp)) },
                     title = "Playback",
                     subtitle = if (autoplayOn) "Autoplay On" else "Autoplay Off",
                     onClick = { onNavigate(SettingsMenuPage.AUTOPLAY) },
@@ -1629,7 +1659,7 @@ private fun MizukiDesktopSettingsMainPage(
                 )
                 if (onPlayExternal != null) {
                     SettingsMenuItem(
-                        icon = { Icon(Icons.Default.PlayArrow, null, tint = SettingsIcon, modifier = Modifier.size(17.dp)) },
+                        icon = { Icon(Lucide.Play, null, tint = SettingsIcon, modifier = Modifier.size(17.dp)) },
                         title = "Open in",
                         subtitle = "External player",
                         onClick = { onPlayExternal(); onDismiss() },
@@ -1648,21 +1678,21 @@ private fun MizukiDesktopSettingsMainPage(
                     onClick = { onNavigate(SettingsMenuPage.SPEED) },
                 )
                 SettingsMenuItem(
-                    icon = { Icon(Icons.Default.AspectRatio, null, tint = SettingsIcon, modifier = Modifier.size(17.dp)) },
+                    icon = { Icon(Lucide.Ratio, null, tint = SettingsIcon, modifier = Modifier.size(17.dp)) },
                     title = "Screen",
                     subtitle = when (uiState.videoScaleMode) { "Zoom" -> "Fill"; "Stretch" -> "Stretch"; else -> "Fit" },
                     onClick = { onNavigate(SettingsMenuPage.SCALE) },
                 )
                 if (enhancementsSupported) {
                     SettingsMenuItem(
-                        icon = { Icon(Icons.Default.AutoFixHigh, null, tint = SettingsIcon, modifier = Modifier.size(17.dp)) },
+                        icon = { Icon(Lucide.WandSparkles, null, tint = SettingsIcon, modifier = Modifier.size(17.dp)) },
                         title = "Enhancements",
                         subtitle = ShaderPreset.fromId(uiState.playerEnhancements.shaderPreset).label,
                         onClick = { onNavigate(SettingsMenuPage.ENHANCEMENTS) },
                     )
                 }
                 SettingsMenuItem(
-                    icon = { Icon(Icons.Default.Timer, null, tint = SettingsIcon, modifier = Modifier.size(17.dp)) },
+                    icon = { Icon(Lucide.Timer, null, tint = SettingsIcon, modifier = Modifier.size(17.dp)) },
                     title = "Seek interval",
                     subtitle = "${uiState.playerUtilities.doubleTapSeekSeconds} seconds",
                     onClick = { onNavigate(SettingsMenuPage.SEEK_DURATION) },
@@ -1672,7 +1702,7 @@ private fun MizukiDesktopSettingsMainPage(
                     SettingsMenuItem(
                         icon = {
                             Icon(
-                                if (isWatchlistAdded) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                if (isWatchlistAdded) Lucide.Bookmark else Lucide.Bookmark,
                                 null,
                                 tint = if (isWatchlistAdded) MizukiPlayerTokens.Amber else SettingsIcon,
                                 modifier = Modifier.size(17.dp),
@@ -1685,7 +1715,7 @@ private fun MizukiDesktopSettingsMainPage(
                     )
                 } else {
                     SettingsMenuItem(
-                        icon = { Icon(Icons.Default.Tune, null, tint = SettingsIcon, modifier = Modifier.size(17.dp)) },
+                        icon = { Icon(Lucide.SlidersHorizontal, null, tint = SettingsIcon, modifier = Modifier.size(17.dp)) },
                         title = "Player utilities",
                         subtitle = "Sync, subtitles, sleep timer",
                         onClick = { onNavigate(SettingsMenuPage.UTILITIES) },
@@ -1701,32 +1731,31 @@ private fun MizukiDesktopSettingsMainPage(
         ) {
             TextButton(
                 onClick = onReset,
-                modifier = Modifier.heightIn(min = 34.dp),
+                modifier = Modifier.heightIn(min = 44.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp),
             ) {
-                Icon(Icons.Default.RestartAlt, null, tint = SettingsSecondary, modifier = Modifier.size(15.dp))
+                Icon(Lucide.RotateCcw, null, tint = SettingsSecondary, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Reset", color = SettingsSecondary, fontSize = 12.5.sp)
             }
             TextButton(
                 onClick = { onNavigate(SettingsMenuPage.MORE) },
-                modifier = Modifier.heightIn(min = 34.dp),
+                modifier = Modifier.heightIn(min = 44.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp),
             ) {
-                Icon(Icons.Default.MoreHoriz, null, tint = SettingsSecondary, modifier = Modifier.size(15.dp))
+                Icon(Lucide.Ellipsis, null, tint = SettingsSecondary, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("More settings", color = SettingsSecondary, fontSize = 12.5.sp)
             }
             Spacer(Modifier.weight(1f))
             Button(
                 onClick = onDismiss,
-                modifier = Modifier.width(100.dp).height(34.dp),
-                shape = RoundedCornerShape(17.dp),
+                modifier = Modifier.width(108.dp).height(44.dp),
+                shape = MizukiSquircleShape(17.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.White.copy(alpha = 0.18f),
                     contentColor = Color.White,
                 ),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
             ) { Text("Done", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold) }
         }
     }
@@ -1814,16 +1843,11 @@ private fun MizukiSettingsMainPage(
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(Color.White.copy(alpha = 0.07f))
-                    .border(
-                        1.dp,
-                        Color.White.copy(alpha = 0.12f),
-                        androidx.compose.foundation.shape.CircleShape,
-                    ),
+                    .size(44.dp)
+                    .squircleBackground(color = Color.White.copy(alpha = 0.07f), cornerRadius = 14.dp)
+                    .squircleClip(cornerRadius = 14.dp),
             ) {
-                Icon(Icons.Default.Close, "Close settings", tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(Lucide.X, "Close settings", tint = Color.White, modifier = Modifier.size(18.dp))
             }
         }
 
@@ -1855,7 +1879,7 @@ private fun MizukiSettingsMainPage(
         }
 
         SettingsMenuItem(
-            icon = { Icon(Icons.Default.PlayCircleFilled, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+            icon = { Icon(Lucide.CirclePlay, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
             title = "Playback",
             subtitle = if (autoplayOn) "Autoplay On" else "Autoplay Off",
             onClick = { onNavigate(SettingsMenuPage.AUTOPLAY) },
@@ -1876,7 +1900,7 @@ private fun MizukiSettingsMainPage(
         )
 
         SettingsMenuItem(
-            icon = { Icon(Icons.Default.AspectRatio, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+            icon = { Icon(Lucide.Ratio, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
             title = "Screen",
             subtitle = when (uiState.videoScaleMode) { "Zoom" -> "Fill"; "Stretch" -> "Stretch"; else -> "Fit" },
             onClick = { onNavigate(SettingsMenuPage.SCALE) },
@@ -1885,13 +1909,13 @@ private fun MizukiSettingsMainPage(
         if (enhancementsSupported) {
             val activeShader = ShaderPreset.fromId(uiState.playerEnhancements.shaderPreset)
             SettingsMenuItem(
-                icon = { Icon(Icons.Default.AutoFixHigh, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                icon = { Icon(Lucide.WandSparkles, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
                 title = "Enhancements",
                 subtitle = activeShader.label,
                 onClick = { onNavigate(SettingsMenuPage.ENHANCEMENTS) },
             )
             SettingsMenuItem(
-                icon = { Icon(Icons.Default.Build, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                icon = { Icon(Lucide.Wrench, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
                 title = "Utilities",
                 subtitle = "${uiState.playerUtilities.doubleTapSeekSeconds}s seek",
                 onClick = { onNavigate(SettingsMenuPage.UTILITIES) },
@@ -1900,7 +1924,7 @@ private fun MizukiSettingsMainPage(
 
         if (onPlayExternal != null) {
             SettingsMenuItem(
-                icon = { Icon(Icons.Default.PlayArrow, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                icon = { Icon(Lucide.Play, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
                 title = "Open in",
                 subtitle = "External player",
                 onClick = { onPlayExternal(); onDismiss() },
@@ -1910,7 +1934,7 @@ private fun MizukiSettingsMainPage(
         SettingsMenuItem(
             icon = {
                 Icon(
-                    if (uiState.episodeData?.folder != null) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                    if (uiState.episodeData?.folder != null) Lucide.Bookmark else Lucide.Bookmark,
                     null,
                     tint = if (uiState.episodeData?.folder != null) MizukiPlayerTokens.Amber else SettingsIcon,
                     modifier = Modifier.size(20.dp),
@@ -1923,7 +1947,7 @@ private fun MizukiSettingsMainPage(
         )
 
         SettingsMenuItem(
-            icon = { Icon(Icons.Default.MoreHoriz, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+            icon = { Icon(Lucide.Ellipsis, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
             title = "More Settings",
             subtitle = "Advanced video & buffer options",
             onClick = { onNavigate(SettingsMenuPage.MORE) },
@@ -1941,14 +1965,14 @@ private fun CompactCaptionSettingsRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         SettingsMenuItem(
-            icon = { Icon(Icons.Default.FormatPaint, null, tint = SettingsIcon, modifier = Modifier.size(18.dp)) },
+            icon = { Icon(Lucide.Paintbrush, null, tint = SettingsIcon, modifier = Modifier.size(18.dp)) },
             title = "Appearance",
             subtitle = "Style",
             onClick = onAppearance,
             modifier = Modifier.weight(1f),
         )
         SettingsMenuItem(
-            icon = { Icon(Icons.Default.Sync, null, tint = SettingsIcon, modifier = Modifier.size(18.dp)) },
+            icon = { Icon(Lucide.RefreshCw, null, tint = SettingsIcon, modifier = Modifier.size(18.dp)) },
             title = "Timing",
             subtitle = "Sync",
             onClick = onTiming,
@@ -1978,7 +2002,7 @@ private fun SubtitleStylePreview(value: PlayerUtilitySettings) {
             .fillMaxWidth()
             .padding(horizontal = 18.dp, vertical = 6.dp)
             .height(74.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .squircleClip(cornerRadius = 12.dp)
             .background(Color(0xFF20242B))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.BottomCenter,
@@ -1992,7 +2016,7 @@ private fun SubtitleStylePreview(value: PlayerUtilitySettings) {
                 lineHeight = (18f + value.subtitleLineSpacing).coerceAtLeast(10f).sp,
                 textAlign = textAlign,
                 modifier = Modifier
-                    .background(previewBackground, RoundedCornerShape(4.dp))
+                    .squircleBackground(color = previewBackground, cornerRadius = 4.dp).squircleClip(cornerRadius = 4.dp)
                     .padding(horizontal = 5.dp, vertical = 2.dp),
             )
         }
@@ -2156,7 +2180,7 @@ private fun EnhancementSlider(
                 if (isTv) {
                     // L/R nudge value; ↑↓ leave free for focus between sliders.
                     Modifier
-                        .clip(shape)
+                        .squircleClip(cornerRadius = SettingsRowRadius)
                         .onPreviewKeyEvent { event ->
                             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                             when (event.key) {
@@ -2208,14 +2232,14 @@ private fun EnhancementSlider(
                     .fillMaxWidth()
                     .padding(top = 8.dp)
                     .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
+                    .squircleClip(cornerRadius = 2.dp)
                     .background(Color.White.copy(alpha = 0.16f)),
             ) {
                 Box(
                     Modifier
                         .fillMaxWidth(t)
                         .fillMaxHeight()
-                        .background(Color.White, RoundedCornerShape(2.dp)),
+                        .squircleBackground(color = Color.White, cornerRadius = 2.dp).squircleClip(cornerRadius = 2.dp),
                 )
             }
         }
@@ -2230,7 +2254,7 @@ private fun EnhancementToggle(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     ToggleMenuItem(
-        icon = { Icon(Icons.Default.Tune, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+        icon = { Icon(Lucide.SlidersHorizontal, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
         title = label,
         isChecked = checked,
         onToggle = onCheckedChange,
@@ -2259,7 +2283,7 @@ private fun EnhancementChoice(
     var expanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         SettingsMenuItem(
-            icon = { Icon(Icons.Default.Tune, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+            icon = { Icon(Lucide.SlidersHorizontal, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
             title = label,
             subtitle = values[selected] ?: selected,
             focusRequester = focusRequester,
@@ -2270,7 +2294,7 @@ private fun EnhancementChoice(
                 Modifier
                     .fillMaxWidth()
                     .padding(start = 12.dp, end = 12.dp, bottom = 6.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .squircleClip(cornerRadius = 12.dp)
                     .background(Color.White.copy(alpha = 0.04f))
                     .padding(vertical = 4.dp),
             ) {
@@ -2302,13 +2326,14 @@ private fun SettingsMenuItem(
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isDesktop = isDesktopPlatform
+    val reduceMotion = rememberMizukiReduceMotion()
     val bgColor by animateColorAsState(
         targetValue = when {
             isHovered -> Color.White.copy(alpha = 0.12f)
             isDesktop -> Color.White.copy(alpha = 0.06f)
             else -> Color.Transparent
         },
-        animationSpec = tween(durationMillis = 140)
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
     )
     val shape = RoundedCornerShape(SettingsRowRadius)
     val isTv = com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
@@ -2317,17 +2342,16 @@ private fun SettingsMenuItem(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = if (isDesktop) 8.dp else 10.dp, vertical = if (isDesktop) 1.5.dp else 2.dp)
-            .clip(shape)
-            .background(bgColor)
             .then(
-                if (isDesktop) {
-                    Modifier.border(
-                        1.dp,
-                        Color.White.copy(alpha = if (isHovered) 0.20f else 0.08f),
-                        shape,
-                    )
-                } else Modifier
+                if (isTv) Modifier else Modifier.mizukiPressFeedback(
+                    interactionSource,
+                    pressedScale = 0.98f,
+                    hoveredScale = 1.01f,
+                    reduceMotion = reduceMotion,
+                )
             )
+            .squircleBackground(color = bgColor, cornerRadius = SettingsRowRadius)
+            .squircleClip(cornerRadius = SettingsRowRadius)
             .then(
                 if (isTv) {
                     Modifier.tvFocusableClick(
@@ -2336,11 +2360,13 @@ private fun SettingsMenuItem(
                         onClick = onClick,
                     )
                 } else {
-                    Modifier.clickable(
-                        interactionSource = interactionSource,
-                        indication = ripple(color = Color.White.copy(alpha = 0.25f)),
-                        onClick = onClick,
-                    )
+                    Modifier
+                        .hoverable(interactionSource)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onClick = onClick,
+                        )
                 }
             )
     ) {
@@ -2376,7 +2402,7 @@ private fun SettingsMenuItem(
             )
             Spacer(modifier = Modifier.width(if (isDesktop) 6.dp else 4.dp))
             Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                Lucide.ChevronRight,
                 contentDescription = null,
                 tint = SettingsSecondary.copy(alpha = 0.7f),
                 modifier = Modifier.size(if (isDesktop) 16.dp else 18.dp)
@@ -2417,9 +2443,8 @@ private fun ColumnScope.PlaybackSpeedSettingsPage(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFF13151F))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+                    .squircleClip(cornerRadius = 16.dp)
+                    .background(AppColors.surfaceVariant)
                     .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -2432,15 +2457,14 @@ private fun ColumnScope.PlaybackSpeedSettingsPage(
                     val (statusText, statusBg, statusFg) = when {
                         abs(currentSpeed - 1.0) < 0.01 -> Triple("NORMAL", Color(0xFF22C55E).copy(alpha = 0.15f), Color(0xFF22C55E))
                         currentSpeed < 1.0 -> Triple("SLOW MOTION", Color(0xFF0EA5E9).copy(alpha = 0.15f), Color(0xFF38BDF8))
-                        currentSpeed in 1.01..2.0 -> Triple("FAST", Color(0xFFF59E0B).copy(alpha = 0.15f), Color(0xFFF59E0B))
-                        currentSpeed in 2.01..2.99 -> Triple("DOUBLE SPEED", Color(0xFFF59E0B).copy(alpha = 0.20f), Color(0xFFFBBF24))
+                        currentSpeed in 1.01..2.0 -> Triple("FAST", AppColors.accent.copy(alpha = 0.15f), AppColors.accent)
+                        currentSpeed in 2.01..2.99 -> Triple("DOUBLE SPEED", AppColors.accent.copy(alpha = 0.20f), AppColors.accent)
                         else -> Triple("3X+ REWATCH SPEED", Color(0xFFEF4444).copy(alpha = 0.20f), Color(0xFFF87171))
                     }
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .squircleClip(cornerRadius = 6.dp)
                             .background(statusBg)
-                            .border(0.5.dp, statusFg.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
@@ -2455,7 +2479,7 @@ private fun ColumnScope.PlaybackSpeedSettingsPage(
                     if (abs(currentSpeed - 1.0) >= 0.01) {
                         Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
+                                .squircleClip(cornerRadius = 999.dp)
                                 .background(Color.White.copy(alpha = 0.10f))
                                 .clickable { onSpeedSelected(1.0) }
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -2463,7 +2487,7 @@ private fun ColumnScope.PlaybackSpeedSettingsPage(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Icon(
-                                Icons.Default.Refresh,
+                                Lucide.RefreshCw,
                                 contentDescription = "Reset",
                                 tint = Color.White.copy(alpha = 0.9f),
                                 modifier = Modifier.size(13.dp)
@@ -2506,7 +2530,7 @@ private fun ColumnScope.PlaybackSpeedSettingsPage(
                     // [-] 0.05x Stepper
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.12f))
                             .clickable {
@@ -2516,7 +2540,7 @@ private fun ColumnScope.PlaybackSpeedSettingsPage(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.Remove,
+                            Lucide.Minus,
                             contentDescription = "Decrease speed",
                             tint = Color.White,
                             modifier = Modifier.size(18.dp)
@@ -2535,7 +2559,7 @@ private fun ColumnScope.PlaybackSpeedSettingsPage(
                                 valueRange = 0.25f..4.00f,
                                 colors = SliderDefaults.colors(
                                     thumbColor = Color.White,
-                                    activeTrackColor = Color(0xFFF59E0B),
+                                    activeTrackColor = AppColors.accent,
                                     inactiveTrackColor = Color.White.copy(alpha = 0.18f)
                                 ),
                                 modifier = Modifier.fillMaxWidth()
@@ -2581,7 +2605,7 @@ private fun ColumnScope.PlaybackSpeedSettingsPage(
                     // [+] 0.05x Stepper
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.12f))
                             .clickable {
@@ -2591,7 +2615,7 @@ private fun ColumnScope.PlaybackSpeedSettingsPage(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.Add,
+                            Lucide.Plus,
                             contentDescription = "Increase speed",
                             tint = Color.White,
                             modifier = Modifier.size(18.dp)
@@ -2654,23 +2678,19 @@ private fun ColumnScope.PlaybackSpeedSettingsPage(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .squircleClip(cornerRadius = 10.dp)
                                         .background(
-                                            if (isSelected) Color(0xFFF59E0B)
+                                            if (isSelected) AppColors.accent
                                             else Color.White.copy(alpha = 0.08f)
                                         )
-                                        .border(
-                                            width = 0.5.dp,
-                                            color = if (isSelected) Color(0xFFF59E0B) else Color.White.copy(alpha = 0.12f),
-                                            shape = RoundedCornerShape(10.dp)
-                                        )
                                         .clickable { onSpeedSelected(speed) }
+                                        .heightIn(min = 44.dp)
                                         .padding(vertical = 10.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = label,
-                                        color = if (isSelected) Color.Black else Color.White,
+                                        color = if (isSelected) AppColors.onAccent else AppColors.text,
                                         fontSize = 12.sp,
                                         fontWeight = if (isSelected) FontWeight.Black else FontWeight.SemiBold,
                                         maxLines = 1,
@@ -2691,8 +2711,7 @@ private fun ColumnScope.PlaybackSpeedSettingsPage(
                     containerColor = Color.White.copy(alpha = 0.14f),
                     contentColor = Color.White
                 ),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.20f)),
+                shape = MizukiSquircleShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -2739,7 +2758,7 @@ private fun SubMenuHeader(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
+                    Lucide.ArrowLeft,
                     contentDescription = "Back",
                     tint = SettingsLabel,
                     modifier = Modifier.size(18.dp)
@@ -2748,10 +2767,10 @@ private fun SubMenuHeader(
         } else {
             IconButton(
                 onClick = onBack,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(44.dp)
             ) {
                 Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
+                    Lucide.ArrowLeft,
                     contentDescription = "Back",
                     tint = SettingsLabel,
                     modifier = Modifier.size(18.dp)
@@ -2781,7 +2800,7 @@ private fun SubMenuHeader(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Default.Close,
+                    Lucide.X,
                     contentDescription = "Close settings",
                     tint = SettingsSecondary,
                     modifier = Modifier.size(16.dp),
@@ -2790,10 +2809,10 @@ private fun SubMenuHeader(
         } else {
             IconButton(
                 onClick = onClose,
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(44.dp),
             ) {
                 Icon(
-                    Icons.Default.Close,
+                    Lucide.X,
                     contentDescription = "Close settings",
                     tint = SettingsSecondary,
                     modifier = Modifier.size(16.dp),
@@ -2813,6 +2832,7 @@ private fun SubMenuItem(
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isTv = isAndroidTvPlatform
+    val reduceMotion = rememberMizukiReduceMotion()
     val shape = RoundedCornerShape(SettingsRowRadius)
     val bgColor by animateColorAsState(
         targetValue = when {
@@ -2820,15 +2840,23 @@ private fun SubMenuItem(
             isHovered -> SettingsHover
             else -> Color.Transparent
         },
-        animationSpec = tween(durationMillis = 140)
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
     )
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 1.dp)
-            .clip(shape)
-            .background(bgColor)
+            .then(
+                if (isTv) Modifier else Modifier.mizukiPressFeedback(
+                    interactionSource,
+                    pressedScale = 0.98f,
+                    hoveredScale = 1.01f,
+                    reduceMotion = reduceMotion,
+                )
+            )
+            .squircleBackground(color = bgColor, cornerRadius = SettingsRowRadius)
+            .squircleClip(cornerRadius = SettingsRowRadius)
             .then(
                 if (isTv) {
                     Modifier.tvFocusableClick(
@@ -2838,11 +2866,13 @@ private fun SubMenuItem(
                         onClick = onClick,
                     )
                 } else {
-                    Modifier.clickable(
-                        interactionSource = interactionSource,
-                        indication = ripple(color = Color.White.copy(alpha = 0.25f)),
-                        onClick = onClick
-                    )
+                    Modifier
+                        .hoverable(interactionSource)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onClick = onClick
+                        )
                 }
             )
     ) {
@@ -2854,7 +2884,7 @@ private fun SubMenuItem(
         ) {
             if (isSelected) {
                 Icon(
-                    Icons.Default.Check,
+                    Lucide.Check,
                     contentDescription = null,
                     tint = SettingsLabel,
                     modifier = Modifier.size(18.dp)
@@ -2885,18 +2915,27 @@ private fun ToggleMenuItem(
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isTv = isAndroidTvPlatform
+    val reduceMotion = rememberMizukiReduceMotion()
     val shape = RoundedCornerShape(SettingsRowRadius)
     val bgColor by animateColorAsState(
         targetValue = if (isHovered) SettingsHover else Color.Transparent,
-        animationSpec = tween(durationMillis = 140)
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
     )
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 1.dp)
-            .clip(shape)
-            .background(bgColor)
+            .then(
+                if (isTv) Modifier else Modifier.mizukiPressFeedback(
+                    interactionSource,
+                    pressedScale = 0.98f,
+                    hoveredScale = 1.01f,
+                    reduceMotion = reduceMotion,
+                )
+            )
+            .squircleBackground(color = bgColor, cornerRadius = SettingsRowRadius)
+            .squircleClip(cornerRadius = SettingsRowRadius)
             .then(
                 if (isTv) {
                     Modifier.tvFocusableClick(
@@ -2906,11 +2945,13 @@ private fun ToggleMenuItem(
                         onClick = { onToggle(!isChecked) },
                     )
                 } else {
-                    Modifier.clickable(
-                        interactionSource = interactionSource,
-                        indication = ripple(color = Color.White.copy(alpha = 0.25f)),
-                        onClick = { onToggle(!isChecked) }
-                    )
+                    Modifier
+                        .hoverable(interactionSource)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onClick = { onToggle(!isChecked) }
+                        )
                 }
             )
     ) {
@@ -3089,5 +3130,5 @@ private fun getServerIcon(): ImageVector {
 }
 
 private fun getBookmarkIcon(isFilled: Boolean): ImageVector {
-    return if (isFilled) Icons.Default.Bookmark else Icons.Default.BookmarkBorder
+    return if (isFilled) Lucide.Bookmark else Lucide.Bookmark
 }

@@ -1,27 +1,40 @@
 package com.r3ap3redit.anisurgex.screens.watch
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
+import com.composables.icons.lucide.CircleAlert
+import com.composables.icons.lucide.CircleCheck
+import com.composables.icons.lucide.Info
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Monitor
+import com.composables.icons.lucide.MonitorSmartphone
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.Smartphone
+import com.composables.icons.lucide.Tablet
+import com.composables.icons.lucide.Tv
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.r3ap3redit.anisurgex.AppComponent
@@ -33,8 +46,11 @@ import com.r3ap3redit.anisurgex.platform.AppLockController
 import com.r3ap3redit.anisurgex.platform.randomInstallUuid
 import com.r3ap3redit.anisurgex.player.VideoPlayerState
 import com.r3ap3redit.anisurgex.theme.AppColors
-import com.r3ap3redit.anisurgex.theme.MizukiUi
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -273,35 +289,43 @@ internal fun HandoffSenderPresentation(
 ) {
     val appStrings = LocalAppStrings.current
     val strings = appStrings.viewing
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.widthIn(max = 520.dp),
-        shape = MizukiUi.CornerContainer,
-        containerColor = MizukiUi.SurfaceGrouped,
-        titleContentColor = MizukiUi.LabelPrimary,
-        textContentColor = MizukiUi.LabelSecondary,
-        title = { Text(if (state.sentDevice != null) strings.handoffSent else strings.handoffTitle, fontWeight = FontWeight.SemiBold) },
-        text = {
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 640.dp)
+                .fillMaxWidth()
+                .heightIn(max = 560.dp)
+                .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
+                .squircleClip(cornerRadius = 24.dp)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                if (state.sentDevice != null) strings.handoffSent else strings.handoffTitle,
+                color = AppColors.text,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 20.sp,
+            )
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 HandoffPlaybackPreview(title, episode, position, duration)
                 val sentDevice = state.sentDevice
                 if (sentDevice != null) {
-                    HandoffNotice(strings.handoffSentTo(sentDevice.deviceName), icon = Icons.Rounded.CheckCircle)
-                    Text(strings.handoffConfirmOnDevice)
+                    HandoffNotice(strings.handoffSentTo(sentDevice.deviceName), icon = Lucide.CircleCheck)
+                    Text(strings.handoffConfirmOnDevice, color = AppColors.textMuted)
                 } else {
-                    Text(strings.handoffDeviceHint)
+                    Text(strings.handoffDeviceHint, color = AppColors.textMuted)
                     if (state.loading) {
-                        Text(strings.loading, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                        LinearProgressIndicator(Modifier.fillMaxWidth(), color = MizukiUi.Blue, trackColor = MizukiUi.SurfaceInteractive)
+                        Text(strings.loading, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = AppColors.textMuted)
+                        LinearProgressIndicator(Modifier.fillMaxWidth(), color = AppColors.accent, trackColor = AppColors.surfaceVariant)
                     }
                     state.error?.let { HandoffNotice(it, isError = true) }
                     if (!state.terminal) {
                         state.failedDevice?.let { device ->
                             HandoffActionButton(strings.retry, { onSend(device) }, Modifier.fillMaxWidth(),
-                                enabled = !state.busy, icon = Icons.Rounded.Refresh, supportingText = device.deviceName)
+                                enabled = !state.busy, icon = Lucide.RefreshCw, supportingText = device.deviceName)
                         }
                         if (!state.busy && state.error == null && state.devices.isEmpty()) {
-                            HandoffNotice(strings.handoffNoDevices, icon = Icons.Rounded.Devices)
+                            HandoffNotice(strings.handoffNoDevices, icon = Lucide.MonitorSmartphone)
                         }
                         state.devices.forEach { device ->
                             key(device.id) {
@@ -324,17 +348,20 @@ internal fun HandoffSenderPresentation(
                     }
                 }
             }
-        },
-        confirmButton = { HandoffActionButton(if (state.sentDevice != null) strings.done else strings.close, onDismiss) },
-        dismissButton = {
-            if (state.sentDevice == null && !state.terminal) {
-                HandoffActionButton(
-                    if (state.error != null && state.failedDevice == null) strings.retry else appStrings.refresh,
-                    onRefresh, enabled = !state.busy, icon = Icons.Rounded.Refresh,
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+            ) {
+                if (state.sentDevice == null && !state.terminal) {
+                    HandoffActionButton(
+                        if (state.error != null && state.failedDevice == null) strings.retry else appStrings.refresh,
+                        onRefresh, enabled = !state.busy, icon = Lucide.RefreshCw,
+                    )
+                }
+                HandoffActionButton(if (state.sentDevice != null) strings.done else strings.close, onDismiss, primary = true)
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -343,17 +370,18 @@ internal fun HandoffPlaybackPreview(title: String, episode: Int, position: Doubl
     Column(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
             .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 18.dp)
+            .squircleClip(cornerRadius = 18.dp)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(title, color = MizukiUi.LabelPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Text(strings.episodeShort(episode), color = MizukiUi.LabelSecondary)
-        Text(strings.viewing.handoffResumeAt(handoffPlaybackTime(position)), color = MizukiUi.LabelPrimary)
+        Text(title, color = AppColors.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(strings.episodeShort(episode), color = AppColors.textMuted)
+        Text(strings.viewing.handoffResumeAt(handoffPlaybackTime(position)), color = AppColors.text)
         if (validHandoffPosition(position, duration)) {
             LinearProgressIndicator(
                 progress = { (position / duration).toFloat().coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
-                color = MizukiUi.Blue, trackColor = MizukiUi.SurfaceInteractive,
+                color = AppColors.accent, trackColor = AppColors.surfaceVariant,
             )
         }
     }
@@ -368,38 +396,53 @@ internal fun HandoffActionButton(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val hovered by interaction.collectIsHoveredAsState()
-    Button(
-        onClick = onClick, enabled = enabled, interactionSource = interaction,
+    val reduceMotion = rememberMizukiReduceMotion()
+    val bg by animateColorAsState(
+        targetValue = when {
+            !enabled -> AppColors.surfaceVariant
+            primary -> AppColors.accent
+            hovered -> AppColors.surfaceVariant
+            else -> AppColors.surfaceVariant
+        },
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "handoffActionBg",
+    )
+    val fg = when {
+        !enabled -> AppColors.textMuted
+        primary -> AppColors.onAccent
+        else -> AppColors.text
+    }
+    Row(
         modifier = modifier
-            .border(2.dp, if (enabled && focused) MizukiUi.Blue else Color.Transparent, MizukiUi.CornerCard)
-            .padding(4.dp).heightIn(min = 48.dp),
-        shape = MizukiUi.CornerInput,
-        border = BorderStroke(1.dp, if (enabled && hovered) MizukiUi.Blue else MizukiUi.HairlineBorder),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (primary) MizukiUi.Blue else if (enabled && hovered) MizukiUi.SurfaceInteractive else MizukiUi.SurfaceElevated,
-            contentColor = if (primary) AppColors.onAccent else MizukiUi.LabelPrimary,
-            disabledContainerColor = MizukiUi.SurfaceElevated, disabledContentColor = MizukiUi.LabelSecondary,
-        ),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            .border(2.dp, if (enabled && focused) AppColors.accent else Color.Transparent, RoundedCornerShape(14.dp))
+            .padding(4.dp)
+            .heightIn(min = 48.dp)
+            .mizukiPressFeedback(interaction, pressedScale = 0.97f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
+            .squircleBackground(color = bg, cornerRadius = 14.dp)
+            .squircleClip(cornerRadius = 14.dp)
+            .hoverable(interaction)
+            .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
-        else icon?.let { Icon(it, contentDescription = null, modifier = Modifier.size(24.dp)) }
+        if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = fg)
+        else icon?.let { Icon(it, contentDescription = null, modifier = Modifier.size(24.dp), tint = fg) }
         if (busy || icon != null) Spacer(Modifier.width(10.dp))
         Column(if (supportingText != null) Modifier.weight(1f) else Modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-            supportingText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MizukiUi.LabelSecondary) }
+            Text(label, color = fg, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            supportingText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AppColors.textMuted) }
         }
     }
 }
 
 @Composable
-internal fun HandoffNotice(text: String, isError: Boolean = false, icon: ImageVector = Icons.Rounded.Info) {
+internal fun HandoffNotice(text: String, isError: Boolean = false, icon: ImageVector = Lucide.Info) {
     Row(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
     ) {
-        Icon(if (isError) Icons.Rounded.ErrorOutline else icon, null, Modifier.size(22.dp), tint = if (isError) AppColors.error else MizukiUi.Blue)
-        Text(text, color = if (isError) AppColors.error else MizukiUi.LabelPrimary, style = MaterialTheme.typography.bodyMedium)
+        Icon(if (isError) Lucide.CircleAlert else icon, null, Modifier.size(22.dp), tint = if (isError) AppColors.error else AppColors.accent)
+        Text(text, color = if (isError) AppColors.error else AppColors.text, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -428,11 +471,11 @@ internal fun handoffDeviceKind(platform: String, name: String): HandoffDeviceKin
 }
 
 internal fun handoffDeviceIcon(kind: HandoffDeviceKind): ImageVector = when (kind) {
-    HandoffDeviceKind.Tv -> Icons.Rounded.Tv
-    HandoffDeviceKind.Desktop -> Icons.Rounded.DesktopWindows
-    HandoffDeviceKind.Phone -> Icons.Rounded.Smartphone
-    HandoffDeviceKind.Tablet -> Icons.Rounded.Tablet
-    HandoffDeviceKind.Other -> Icons.Rounded.Devices
+    HandoffDeviceKind.Tv -> Lucide.Tv
+    HandoffDeviceKind.Desktop -> Lucide.Monitor
+    HandoffDeviceKind.Phone -> Lucide.Smartphone
+    HandoffDeviceKind.Tablet -> Lucide.Tablet
+    HandoffDeviceKind.Other -> Lucide.MonitorSmartphone
 }
 
 @Composable

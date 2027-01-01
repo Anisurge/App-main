@@ -1,30 +1,39 @@
 package com.r3ap3redit.anisurgex.screens.watch
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.extensions.ExtensionVideo
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,17 +45,21 @@ fun ExtensionStreamPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val reduceMotion = rememberMizukiReduceMotion()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = MizukiSquircleShape(24.dp),
         containerColor = AppColors.surface,
+        modifier = Modifier.widthIn(max = 640.dp),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp),
+                .navigationBarsPadding()
+                .padding(bottom = 16.dp),
         ) {
             Text(
                 "Choose stream quality",
@@ -79,16 +92,25 @@ fun ExtensionStreamPickerSheet(
             } else {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     videos.forEach { video ->
                         val isHls = video.url.contains(".m3u8", ignoreCase = true)
-                        HorizontalDivider(color = AppColors.border)
+                        val interaction = remember { MutableInteractionSource() }
+                        val bg by animateColorAsState(
+                            targetValue = AppColors.surfaceVariant,
+                            animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                            label = "streamPickerBg",
+                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onSelect(video) }
-                                .padding(vertical = 14.dp),
+                                .mizukiPressFeedback(interaction, pressedScale = 0.98f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
+                                .squircleBackground(color = bg, cornerRadius = 14.dp)
+                                .squircleClip(cornerRadius = 14.dp)
+                                .hoverable(interaction)
+                                .clickable(interactionSource = interaction, indication = null) { onSelect(video) }
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -105,7 +127,8 @@ fun ExtensionStreamPickerSheet(
                                         color = AppColors.accent,
                                         fontSize = 12.sp,
                                         modifier = Modifier
-                                            .padding(top = 4.dp)
+                                            .padding(top = 6.dp)
+                                            .squircleBackground(color = AppColors.accent.copy(alpha = 0.14f), cornerRadius = 8.dp)
                                             .padding(horizontal = 8.dp, vertical = 2.dp),
                                     )
                                 }

@@ -1,9 +1,12 @@
 package com.r3ap3redit.anisurgex.screens.watch
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,17 +16,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.X
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,7 +33,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -43,7 +42,12 @@ import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.platform.PlatformName
 import com.r3ap3redit.anisurgex.player.ExternalPlayer
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 @Composable
 fun rememberExternalPlayerLauncher(
@@ -99,13 +103,14 @@ private fun ExternalPlayerHintDialog(
         )
     }
 
+    val reduceMotion = rememberMizukiReduceMotion()
     Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFF161616))
-                .border(1.dp, AppColors.text.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
+                .widthIn(max = 560.dp)
+                .squircleBackground(color = AppColors.surface, cornerRadius = 20.dp)
+                .squircleClip(cornerRadius = 20.dp)
                 .padding(18.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -116,14 +121,24 @@ private fun ExternalPlayerHintDialog(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                Icon(
-                    Icons.Default.Close,
-                    contentDescription = "Close",
-                    tint = AppColors.text.copy(alpha = 0.7f),
+                val closeInteraction = remember { MutableInteractionSource() }
+                Box(
                     modifier = Modifier
-                        .size(22.dp)
-                        .clickable(onClick = onDismiss),
-                )
+                        .size(44.dp)
+                        .mizukiPressFeedback(closeInteraction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
+                        .squircleBackground(color = AppColors.text.copy(alpha = 0.08f), cornerRadius = 12.dp)
+                        .squircleClip(cornerRadius = 12.dp)
+                        .hoverable(closeInteraction)
+                        .clickable(interactionSource = closeInteraction, indication = null, onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Lucide.X,
+                        contentDescription = "Close",
+                        tint = AppColors.text.copy(alpha = 0.7f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
             Spacer(Modifier.height(6.dp))
             Text(
@@ -136,7 +151,7 @@ private fun ExternalPlayerHintDialog(
             if (!anyInstalled) {
                 Text(
                     "No apps installed",
-                    color = Color(0xFFFF8A80),
+                    color = AppColors.error,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -152,26 +167,29 @@ private fun ExternalPlayerHintDialog(
                 ) {
                     apps.forEach { app ->
                         val selected = app.installed && app.id == selectedId
+                        val interaction = remember { MutableInteractionSource() }
+                        val bg by animateColorAsState(
+                            targetValue = when {
+                                selected -> AppColors.text.copy(alpha = 0.16f)
+                                app.installed -> AppColors.text.copy(alpha = 0.08f)
+                                else -> AppColors.text.copy(alpha = 0.03f)
+                            },
+                            animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                            label = "externalPlayerRowBg",
+                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    when {
-                                        selected -> AppColors.text.copy(alpha = 0.16f)
-                                        app.installed -> AppColors.text.copy(alpha = 0.08f)
-                                        else -> AppColors.text.copy(alpha = 0.03f)
-                                    },
-                                )
-                                .border(
-                                    1.dp,
-                                    if (selected) AppColors.text else Color.Transparent,
-                                    RoundedCornerShape(10.dp),
-                                )
                                 .then(
-                                    if (app.installed) Modifier.clickable { selectedId = app.id }
-                                    else Modifier,
+                                    if (app.installed) {
+                                        Modifier
+                                            .mizukiPressFeedback(interaction, pressedScale = 0.98f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
+                                            .hoverable(interaction)
+                                            .clickable(interactionSource = interaction, indication = null) { selectedId = app.id }
+                                    } else Modifier,
                                 )
+                                .squircleBackground(color = bg, cornerRadius = 12.dp)
+                                .squircleClip(cornerRadius = 12.dp)
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -198,30 +216,33 @@ private fun ExternalPlayerHintDialog(
                 }
             }
             Spacer(Modifier.height(14.dp))
+            val dontShowInteraction = remember { MutableInteractionSource() }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { dontShowAgain = !dontShowAgain }
+                    .mizukiPressFeedback(dontShowInteraction, pressedScale = 0.98f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
+                    .hoverable(dontShowInteraction)
+                    .clickable(interactionSource = dontShowInteraction, indication = null) { dontShowAgain = !dontShowAgain }
                     .padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val boxShape = RoundedCornerShape(6.dp)
-                androidx.compose.foundation.layout.Box(
+                Box(
                     modifier = Modifier
                         .size(20.dp)
-                        .clip(boxShape)
-                        .background(if (dontShowAgain) AppColors.text else Color.Transparent)
-                        .border(
-                            1.dp,
-                            if (dontShowAgain) AppColors.text else AppColors.text.copy(alpha = 0.35f),
-                            boxShape,
+                        .squircleBackground(
+                            color = if (dontShowAgain) AppColors.text else Color.Transparent,
+                            cornerRadius = 6.dp,
+                        )
+                        .squircleClip(cornerRadius = 6.dp)
+                        .then(
+                            if (dontShowAgain) Modifier
+                            else Modifier.background(AppColors.text.copy(alpha = 0.08f)),
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (dontShowAgain) {
                         Icon(
-                            Icons.Default.Check,
+                            Lucide.Check,
                             contentDescription = null,
                             tint = Color.Black,
                             modifier = Modifier.size(14.dp),
@@ -240,23 +261,36 @@ private fun ExternalPlayerHintDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
+                val cancelInteraction = remember { MutableInteractionSource() }
+                val playInteraction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .mizukiPressFeedback(cancelInteraction, pressedScale = 0.97f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
+                        .squircleBackground(color = AppColors.text.copy(alpha = 0.08f), cornerRadius = 12.dp)
+                        .squircleClip(cornerRadius = 12.dp)
+                        .hoverable(cancelInteraction)
+                        .clickable(interactionSource = cancelInteraction, indication = null, onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text("Cancel", color = AppColors.text.copy(alpha = 0.75f))
+                    Text("Cancel", color = AppColors.text.copy(alpha = 0.75f), fontWeight = FontWeight.SemiBold)
                 }
-                Button(
-                    onClick = {
-                        if (anyInstalled) onPlay(selectedId, dontShowAgain) else onDismiss()
-                    },
-                    enabled = anyInstalled,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AppColors.text,
-                        disabledContainerColor = AppColors.text.copy(alpha = 0.18f),
-                    ),
-                    shape = RoundedCornerShape(12.dp),
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .mizukiPressFeedback(playInteraction, pressedScale = 0.97f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
+                        .squircleBackground(
+                            color = if (anyInstalled) AppColors.text else AppColors.text.copy(alpha = 0.18f),
+                            cornerRadius = 12.dp,
+                        )
+                        .squircleClip(cornerRadius = 12.dp)
+                        .hoverable(playInteraction)
+                        .clickable(interactionSource = playInteraction, indication = null) {
+                            if (anyInstalled) onPlay(selectedId, dontShowAgain) else onDismiss()
+                        },
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         if (anyInstalled) "Play" else "Close",
