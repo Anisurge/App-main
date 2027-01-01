@@ -96,6 +96,7 @@ data class LiveChatUiState(
     val stickers: List<Sticker> = emptyList(),
     val stickerCoins: Int = 0,
     val isPremium: Boolean = false,
+    val canUseChatWallpapers: Boolean = false,
     val isLoadingStickers: Boolean = false,
     val stickerError: String? = null,
     val purchasingStickerId: String? = null,
@@ -192,6 +193,7 @@ class LiveChatViewModel(
     private var hasInitialized = false
     private var lastSentAtMs: Long = 0L
     private var isCurrentUserPremium: Boolean = false
+    private var canCurrentUserUseWallpapers: Boolean = false
     private var isCurrentUserStaff: Boolean = false
     private var lastTypingSentMs: Long = 0L
     private var isTyping: Boolean = false
@@ -779,6 +781,7 @@ class LiveChatViewModel(
 
     private fun applyCurrentUserProfile(profile: UserProfile?) {
         isCurrentUserPremium = profile?.isPremium == true
+        canCurrentUserUseWallpapers = profile?.canUseChatWallpapers() == true
         prefetchChatFrameEntries(
             ChatFramePrefetch.entriesFromProfile(
                 frameUrl = profile?.equippedFrameUrl,
@@ -787,7 +790,7 @@ class LiveChatViewModel(
             ),
         )
         // Premium: hydrate wallpaper from account so devices stay in sync.
-        if (profile?.isPremium == true) {
+        if (profile?.canUseChatWallpapers() == true) {
             val remotePreset = profile.chatWallpaperPreset?.trim().orEmpty()
             val remoteUrl = profile.chatWallpaperUrl?.trim().orEmpty()
             if (remotePreset.isNotEmpty()) {
@@ -815,6 +818,7 @@ class LiveChatViewModel(
                 currentUserRankTitle = profile?.rankTitle,
                 currentUserRankTier = profile?.rankTier,
                 isPremium = profile?.isPremium == true,
+                canUseChatWallpapers = profile?.canUseChatWallpapers() == true,
                 isCurrentUserStaff = staff,
                 isCurrentUserDev = dev,
                 canSendChatImages = canImages,
@@ -1867,8 +1871,8 @@ class LiveChatViewModel(
 
     private suspend fun applyChatWallpaper(preset: String, customUrl: String? = null) {
         val id = preset.trim().ifBlank { "default" }
-        if (id != "default" && !isCurrentUserPremium && !_uiState.value.isPremium) {
-            _uiState.update { it.copy(wallpaperSaving = false, wallpaperNotice = "Custom chat wallpapers are a Premium perk") }
+        if (id != "default" && !canCurrentUserUseWallpapers && !_uiState.value.canUseChatWallpapers) {
+            _uiState.update { it.copy(wallpaperSaving = false, wallpaperNotice = "Custom chat wallpapers need Premium or a background trial") }
             return
         }
         if (id == "custom" && customUrl.isNullOrBlank()) {
@@ -1879,7 +1883,7 @@ class LiveChatViewModel(
         val url = if (id == "custom") customUrl?.trim() else null
         AppComponent.settingsStore.setChatWallpaper(id, url)
         _uiState.update { it.copy(wallpaperPreset = id, wallpaperUrl = url, wallpaperSaving = false) }
-        if (_uiState.value.isPremium || isCurrentUserPremium) {
+        if (_uiState.value.canUseChatWallpapers || canCurrentUserUseWallpapers) {
             AppComponent.bffMeService.updateChatWallpaper(id, url).onFailure { e ->
                 _uiState.update { it.copy(wallpaperNotice = e.message ?: "Saved on this device; account sync failed") }
             }
@@ -1887,8 +1891,8 @@ class LiveChatViewModel(
     }
 
     fun setCustomChatWallpaperFromPick(pick: ChatImagePick) {
-        if (!isCurrentUserPremium && !_uiState.value.isPremium) {
-            _uiState.update { it.copy(wallpaperNotice = "Custom chat wallpapers are a Premium perk") }
+        if (!canCurrentUserUseWallpapers && !_uiState.value.canUseChatWallpapers) {
+            _uiState.update { it.copy(wallpaperNotice = "Custom chat wallpapers need Premium or a background trial") }
             return
         }
         viewModelScope.launch {

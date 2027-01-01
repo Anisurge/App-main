@@ -138,6 +138,8 @@ data class UserProfile(
     val chatWallpaperPreset: String? = null,
     /** Premium custom wallpaper image URL when preset is `custom`. */
     val chatWallpaperUrl: String? = null,
+    /** ISO expiry for a berry-paid chat wallpaper trial. */
+    val chatWallpaperTrialExpiresAt: String? = null,
     val nameColor: String? = null,
     val xp: Long = 0,
     val level: Int = 1,
@@ -162,6 +164,15 @@ data class UserProfile(
         return runCatching {
             val ms = kotlin.time.Instant.parse(exp).toEpochMilliseconds()
             ms > kotlin.time.Clock.System.now().toEpochMilliseconds()
+        }.getOrDefault(false)
+    }
+
+    fun canUseChatWallpapers(): Boolean {
+        if (hasActivePremium()) return true
+        val exp = chatWallpaperTrialExpiresAt?.trim()?.takeIf { it.isNotEmpty() } ?: return false
+        return runCatching {
+            kotlin.time.Instant.parse(exp).toEpochMilliseconds() >
+                kotlin.time.Clock.System.now().toEpochMilliseconds()
         }.getOrDefault(false)
     }
 }

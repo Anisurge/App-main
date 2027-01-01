@@ -158,6 +158,9 @@ fun BffPublicUser.toUserProfile(): UserProfile {
     val chatWallpaperUrl =
         (profileExtra?.get("chatWallpaperUrl") as? JsonPrimitive)?.contentOrNull
             ?.trim()?.takeIf { it.isNotEmpty() }
+    val chatWallpaperTrialExpiresAt =
+        (profileExtra?.get("chatWallpaperTrialExpiresAt") as? JsonPrimitive)?.contentOrNull
+            ?.trim()?.takeIf { it.isNotEmpty() }
     val resolvedAvatar = customPfpUrl?.takeIf { it.isNotBlank() } ?: avatarUrl
     val equippedMap = equipped
     val frameUrl = equippedMap.stringField("chatAvatarFrame")
@@ -202,6 +205,7 @@ fun BffPublicUser.toUserProfile(): UserProfile {
         chatProfilePrivate = chatProfilePrivate,
         chatWallpaperPreset = chatWallpaperPreset,
         chatWallpaperUrl = chatWallpaperUrl,
+        chatWallpaperTrialExpiresAt = chatWallpaperTrialExpiresAt,
         xp = xp,
         level = level,
         xpToNext = xpToNext,

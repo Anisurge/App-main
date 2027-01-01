@@ -693,13 +693,13 @@ fun LiveChatScreen(
 
     // Free users always see default art; premium may use presets / custom image.
     val effectiveWallpaperPreset =
-        if (state.isPremium) state.wallpaperPreset else "default"
+        if (state.canUseChatWallpapers) state.wallpaperPreset else "default"
     val effectiveWallpaperUrl =
-        if (state.isPremium && state.wallpaperPreset == "custom") state.wallpaperUrl else null
+        if (state.canUseChatWallpapers && state.wallpaperPreset == "custom") state.wallpaperUrl else null
 
     if (showWallpaperSheet) {
         ChatWallpaperSheet(
-            isPremium = state.isPremium,
+            isPremium = state.canUseChatWallpapers,
             selectedPreset = effectiveWallpaperPreset,
             customUrl = state.wallpaperUrl,
             isSaving = state.wallpaperSaving,

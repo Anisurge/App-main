@@ -34,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +55,13 @@ fun BerriesSettingsTab(
     onRedeem: () -> Unit,
     onClaimDaily: () -> Unit,
     onBuyPremium: () -> Unit,
+    onBuyPremiumTrial: () -> Unit = {},
+    onBuyWallpaperTrial: () -> Unit = {},
+    onSaveStreak: () -> Unit = {},
+    onRestoreStreak: () -> Unit = {},
+    onGiftUsernameChange: (String) -> Unit = {},
+    onGiftKindChange: (String) -> Unit = {},
+    onGiftItem: (String) -> Unit = {},
     showPageHeader: Boolean = false,
 ) {
     val reduceMotion = rememberSettingsReduceMotion()
@@ -92,7 +98,8 @@ fun BerriesSettingsTab(
             )
         }
 
-        // Hero card: Balance & Daily Claim
+        SettingsAdaptiveColumns(
+            left = {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -133,8 +140,8 @@ fun BerriesSettingsTab(
                     if (uiState.rewardsLoginStreak > 0) {
                         Box(
                             modifier = Modifier
-                                .clip(MizukiShape.Pill)
-                                .background(AppColors.accent.copy(alpha = 0.16f))
+                                .squircleBackground(color = AppColors.accent.copy(alpha = 0.16f), cornerRadius = 999.dp)
+                                .squircleClip(cornerRadius = 999.dp)
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                         ) {
                             Text(
@@ -212,7 +219,8 @@ fun BerriesSettingsTab(
                 }
             }
         }
-
+            },
+            right = {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth < 520.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -316,6 +324,217 @@ fun BerriesSettingsTab(
                 }
             }
         }
+            },
+        )
+
+        BerriesSpendSection(
+            uiState = uiState,
+            onBuyPremiumTrial = onBuyPremiumTrial,
+            onBuyWallpaperTrial = onBuyWallpaperTrial,
+            onSaveStreak = onSaveStreak,
+            onRestoreStreak = onRestoreStreak,
+            onGiftUsernameChange = onGiftUsernameChange,
+            onGiftKindChange = onGiftKindChange,
+            onGiftItem = onGiftItem,
+        )
+    }
+}
+
+@Composable
+private fun BerriesSpendSection(
+    uiState: SettingsUiState,
+    onBuyPremiumTrial: () -> Unit,
+    onBuyWallpaperTrial: () -> Unit,
+    onSaveStreak: () -> Unit,
+    onRestoreStreak: () -> Unit,
+    onGiftUsernameChange: (String) -> Unit,
+    onGiftKindChange: (String) -> Unit,
+    onGiftItem: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Spend Berries", color = AppColors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Trials, gifts, streak save/restore, charged on the server.",
+            color = AppColors.textMuted,
+            fontSize = 12.sp,
+        )
+        BerrySpendButton(
+            title = "Premium trial · 1 day",
+            subtitle = "Unlocks Premium on your account for 24 hours",
+            cost = uiState.premiumTrialCost,
+            enabled = !uiState.isBuyingPremiumTrial && uiState.shopCoins >= uiState.premiumTrialCost,
+            busy = uiState.isBuyingPremiumTrial,
+            onClick = onBuyPremiumTrial,
+        )
+        BerrySpendButton(
+            title = "Chat background trial · 1 day",
+            subtitle = if (uiState.wallpaperTrialActive || uiState.userProfile?.canUseChatWallpapers() == true) {
+                "Chat backgrounds are already available"
+            } else {
+                "Use live chat backgrounds without full Premium"
+            },
+            cost = uiState.wallpaperTrialCost,
+            enabled = !uiState.isBuyingWallpaperTrial &&
+                uiState.userProfile?.isPremium != true &&
+                uiState.shopCoins >= uiState.wallpaperTrialCost,
+            busy = uiState.isBuyingWallpaperTrial,
+            onClick = onBuyWallpaperTrial,
+        )
+        BerrySpendButton(
+            title = "Save daily streak",
+            subtitle = if (uiState.canSaveStreak) {
+                "Keep the ${uiState.rewardsLoginStreak}-day streak after a missed day"
+            } else {
+                "Available when a streak of 2+ days is about to reset"
+            },
+            cost = uiState.streakSaveCost,
+            enabled = uiState.canSaveStreak && !uiState.isSavingStreak &&
+                uiState.shopCoins >= uiState.streakSaveCost,
+            busy = uiState.isSavingStreak,
+            onClick = onSaveStreak,
+        )
+        BerrySpendButton(
+            title = "Restore daily streak",
+            subtitle = when {
+                uiState.canRestoreStreak && uiState.previousStreak != null ->
+                    "Recover the ${uiState.previousStreak}-day streak from claim history"
+                !uiState.streakHistoryAvailable ->
+                    "Claim history does not store a previous streak"
+                else -> "No previous streak is available to restore"
+            },
+            cost = uiState.streakRestoreCost,
+            enabled = uiState.canRestoreStreak && !uiState.isRestoringStreak &&
+                uiState.shopCoins >= uiState.streakRestoreCost,
+            busy = uiState.isRestoringStreak,
+            onClick = onRestoreStreak,
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+                .squircleClip(cornerRadius = MizukiShape.CardRadius)
+                .padding(16.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Gift a sticker or frame", color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(
+                    "Pays the shop price and grants the item to the other account.",
+                    color = AppColors.textMuted,
+                    fontSize = 12.sp,
+                )
+                OutlinedTextField(
+                    value = uiState.giftUsernameDraft,
+                    onValueChange = onGiftUsernameChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Recipient username", color = AppColors.textDim, fontSize = 13.sp) },
+                    singleLine = true,
+                    enabled = uiState.giftPurchasingId == null,
+                    shape = SettingsFieldShape,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = AppColors.text,
+                        unfocusedTextColor = AppColors.text,
+                        focusedBorderColor = AppColors.accent,
+                        unfocusedBorderColor = Color.Transparent,
+                        cursorColor = AppColors.accent,
+                        focusedContainerColor = AppColors.surfaceVariant,
+                        unfocusedContainerColor = AppColors.surfaceVariant,
+                    ),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GiftKindChip("Frames", uiState.giftKind != "sticker") { onGiftKindChange("avatar_frame") }
+                    GiftKindChip("Stickers", uiState.giftKind == "sticker") { onGiftKindChange("sticker") }
+                }
+                if (uiState.isLoadingGiftCatalog) {
+                    CircularProgressIndicator(color = AppColors.accent, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else if (uiState.giftCatalog.isEmpty()) {
+                    Text("No giftable items loaded.", color = AppColors.textMuted, fontSize = 12.sp)
+                } else {
+                    uiState.giftCatalog.take(8).forEach { item ->
+                        val busy = uiState.giftPurchasingId == item.id
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(item.name, color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text("฿${item.priceCoins}", color = AppColors.textMuted, fontSize = 12.sp)
+                            }
+                            val canGift = uiState.giftUsernameDraft.isNotBlank() &&
+                                uiState.giftPurchasingId == null &&
+                                uiState.shopCoins >= item.priceCoins
+                            Text(
+                                if (busy) "Gifting…" else "Gift",
+                                color = if (canGift) AppColors.accent else AppColors.textDim,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                modifier = Modifier
+                                    .clickable(enabled = canGift, onClick = { onGiftItem(item.id) })
+                                    .padding(8.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BerrySpendButton(
+    title: String,
+    subtitle: String,
+    cost: Int,
+    enabled: Boolean,
+    busy: Boolean,
+    onClick: () -> Unit,
+) {
+    val inter = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (enabled) Modifier.settingsPressFeedback(inter, 0.98f, 1.01f) else Modifier)
+            .squircleBackground(
+                color = if (enabled) AppColors.surface else AppColors.surfaceVariant.copy(alpha = 0.7f),
+                cornerRadius = MizukiShape.CardRadius,
+            )
+            .squircleClip(cornerRadius = MizukiShape.CardRadius)
+            .hoverable(inter, enabled = enabled)
+            .clickable(enabled = enabled && !busy, interactionSource = inter, indication = null, onClick = onClick)
+            .padding(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(title, color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(subtitle, color = AppColors.textMuted, fontSize = 12.sp)
+            }
+            if (busy) {
+                CircularProgressIndicator(color = AppColors.accent, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            } else {
+                Text("฿$cost", color = AppColors.accent, fontWeight = FontWeight.Black, fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GiftKindChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .squircleBackground(
+                color = if (selected) AppColors.accent.copy(alpha = 0.18f) else AppColors.surfaceVariant,
+                cornerRadius = 999.dp,
+            )
+            .squircleClip(cornerRadius = 999.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        Text(label, color = if (selected) AppColors.accent else AppColors.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 

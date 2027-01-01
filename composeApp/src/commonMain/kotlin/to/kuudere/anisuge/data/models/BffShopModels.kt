@@ -47,6 +47,21 @@ data class BffShopPurchaseRequest(
 )
 
 @Serializable
+data class BffShopGiftRequest(
+    val itemId: String,
+    val username: String,
+    val kind: String = "avatar_frame",
+)
+
+@Serializable
+data class BffShopGiftResponse(
+    val coins: Int = 0,
+    val item: BffShopItem,
+    val recipientUsername: String = "",
+    val message: String? = null,
+)
+
+@Serializable
 data class BffShopPurchaseResponse(
     val coins: Int,
     val item: BffShopItem,

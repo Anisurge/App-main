@@ -244,6 +244,25 @@ data class SettingsUiState(
     val rewardsTodayWatch: Int = 0,
     val rewardsTodayWatchCap: Int = 12,
     val isClaimingDailyReward: Boolean = false,
+    val premiumTrialCost: Int = 50,
+    val wallpaperTrialCost: Int = 20,
+    val streakSaveCost: Int = 15,
+    val streakRestoreCost: Int = 25,
+    val usernameChangeCost: Int = 10,
+    val canSaveStreak: Boolean = false,
+    val canRestoreStreak: Boolean = false,
+    val previousStreak: Int? = null,
+    val streakHistoryAvailable: Boolean = false,
+    val wallpaperTrialActive: Boolean = false,
+    val isBuyingPremiumTrial: Boolean = false,
+    val isBuyingWallpaperTrial: Boolean = false,
+    val isSavingStreak: Boolean = false,
+    val isRestoringStreak: Boolean = false,
+    val giftUsernameDraft: String = "",
+    val giftKind: String = "avatar_frame",
+    val giftCatalog: List<BffShopItem> = emptyList(),
+    val isLoadingGiftCatalog: Boolean = false,
+    val giftPurchasingId: String? = null,
     val berryPacks: List<BffBerryPack> = emptyList(),
     val isLoadingBerryPacks: Boolean = false,
     val isConnectingReanime: Boolean = false,
@@ -1061,6 +1080,7 @@ class SettingsViewModel(
                 loadShopInventory(force = false)
                 loadRewardsStatus()
                 loadBerryPacks()
+                loadGiftCatalog()
             }
 
             is SettingsTab.Sync -> {
@@ -1814,6 +1834,7 @@ class SettingsViewModel(
                             isSavingUsername = false,
                             userProfile = profile,
                             usernameDraft = profile.username.orEmpty(),
+                            shopCoins = profile.coins,
                             successMessage = "Username updated",
                         )
                     }
@@ -1908,9 +1929,204 @@ class SettingsViewModel(
                         rewardsNextDaily = status.nextDailyReward,
                         rewardsTodayWatch = status.todayEarned.watch,
                         rewardsTodayWatchCap = status.todayEarned.watchCap,
+                        premiumTrialCost = status.premiumTrialCost,
+                        wallpaperTrialCost = status.wallpaperTrialCost,
+                        streakSaveCost = status.streakSaveCost,
+                        streakRestoreCost = status.streakRestoreCost,
+                        usernameChangeCost = status.usernameChangeCost,
+                        canSaveStreak = status.canSaveStreak,
+                        canRestoreStreak = status.canRestoreStreak,
+                        previousStreak = status.previousStreak,
+                        streakHistoryAvailable = status.streakHistoryAvailable,
+                        wallpaperTrialActive = status.wallpaperTrialActive,
                     )
                 }
             }
+        }
+    }
+
+    fun buyPremiumTrial() {
+        if (_uiState.value.isBuyingPremiumTrial) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBuyingPremiumTrial = true, errorMessage = null) }
+            bffRewardsService.buyPremiumTrial().fold(
+                onSuccess = { body ->
+                    _uiState.update {
+                        it.copy(
+                            isBuyingPremiumTrial = false,
+                            shopCoins = body.coins,
+                            successMessage = body.message ?: "Premium trial active for 1 day",
+                        )
+                    }
+                    loadUserProfile(force = true)
+                    loadRewardsStatus()
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            isBuyingPremiumTrial = false,
+                            errorMessage = e.message ?: "Could not start premium trial",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun buyWallpaperTrial() {
+        if (_uiState.value.isBuyingWallpaperTrial) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBuyingWallpaperTrial = true, errorMessage = null) }
+            bffRewardsService.buyWallpaperTrial().fold(
+                onSuccess = { body ->
+                    _uiState.update {
+                        it.copy(
+                            isBuyingWallpaperTrial = false,
+                            shopCoins = body.coins,
+                            wallpaperTrialActive = true,
+                            successMessage = body.message ?: "Chat background trial active for 1 day",
+                        )
+                    }
+                    loadUserProfile(force = true)
+                    loadRewardsStatus()
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            isBuyingWallpaperTrial = false,
+                            errorMessage = e.message ?: "Could not start chat background trial",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun saveLoginStreak() {
+        if (_uiState.value.isSavingStreak) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSavingStreak = true, errorMessage = null) }
+            bffRewardsService.saveStreak().fold(
+                onSuccess = { body ->
+                    _uiState.update {
+                        it.copy(
+                            isSavingStreak = false,
+                            shopCoins = body.coins,
+                            rewardsLoginStreak = body.loginStreak,
+                            successMessage = body.message ?: "Streak saved",
+                        )
+                    }
+                    loadRewardsStatus()
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            isSavingStreak = false,
+                            errorMessage = e.message ?: "Could not save streak",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun restoreLoginStreak() {
+        if (_uiState.value.isRestoringStreak) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRestoringStreak = true, errorMessage = null) }
+            bffRewardsService.restoreStreak().fold(
+                onSuccess = { body ->
+                    _uiState.update {
+                        it.copy(
+                            isRestoringStreak = false,
+                            shopCoins = body.coins,
+                            rewardsLoginStreak = body.loginStreak,
+                            successMessage = body.message ?: "Streak restored",
+                        )
+                    }
+                    loadRewardsStatus()
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            isRestoringStreak = false,
+                            errorMessage = e.message ?: "Could not restore streak",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun setGiftUsernameDraft(value: String) {
+        _uiState.update { it.copy(giftUsernameDraft = value.take(32)) }
+    }
+
+    fun setGiftKind(kind: String) {
+        val next = if (kind == "sticker") "sticker" else "avatar_frame"
+        if (_uiState.value.giftKind == next) return
+        _uiState.update { it.copy(giftKind = next) }
+        loadGiftCatalog()
+    }
+
+    fun loadGiftCatalog() {
+        viewModelScope.launch {
+            val kind = _uiState.value.giftKind
+            _uiState.update { it.copy(isLoadingGiftCatalog = true) }
+            val result = if (kind == "sticker") {
+                stickerService.fetchCatalog(catalogLimit = 25, sellOnly = true)
+            } else {
+                bffShopService.fetchShopMe(catalogLimit = 25, kind = kind)
+            }
+            result.fold(
+                onSuccess = { body ->
+                    _uiState.update {
+                        it.copy(
+                            isLoadingGiftCatalog = false,
+                            giftCatalog = body.catalog.filter { item ->
+                                item.accessMode.equals("sell", ignoreCase = true)
+                            },
+                            shopCoins = body.coins.takeIf { coins -> coins > 0 } ?: it.shopCoins,
+                        )
+                    }
+                },
+                onFailure = {
+                    _uiState.update { it.copy(isLoadingGiftCatalog = false) }
+                },
+            )
+        }
+    }
+
+    fun giftShopItem(itemId: String) {
+        val username = _uiState.value.giftUsernameDraft.trim().removePrefix("@")
+        if (username.isBlank()) {
+            _uiState.update { it.copy(errorMessage = "Enter a username to gift") }
+            return
+        }
+        if (_uiState.value.giftPurchasingId != null) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(giftPurchasingId = itemId, errorMessage = null) }
+            bffShopService.gift(itemId, username, _uiState.value.giftKind).fold(
+                onSuccess = { body ->
+                    _uiState.update {
+                        it.copy(
+                            giftPurchasingId = null,
+                            shopCoins = body.coins,
+                            successMessage = body.message
+                                ?: "Gifted ${body.item.name} to @${body.recipientUsername}",
+                        )
+                    }
+                    loadRewardsStatus()
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            giftPurchasingId = null,
+                            errorMessage = e.message ?: "Could not send gift",
+                        )
+                    }
+                },
+            )
         }
     }
 

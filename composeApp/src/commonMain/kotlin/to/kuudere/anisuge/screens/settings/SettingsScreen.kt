@@ -645,6 +645,13 @@ private fun MobileSettingsDetail(
                     onRedeem = viewModel::redeemShopCode,
                     onClaimDaily = viewModel::claimDailyReward,
                     onBuyPremium = { viewModel.startBerryPurchase(uriHandler::openUri) },
+                    onBuyPremiumTrial = viewModel::buyPremiumTrial,
+                    onBuyWallpaperTrial = viewModel::buyWallpaperTrial,
+                    onSaveStreak = viewModel::saveLoginStreak,
+                    onRestoreStreak = viewModel::restoreLoginStreak,
+                    onGiftUsernameChange = viewModel::setGiftUsernameDraft,
+                    onGiftKindChange = viewModel::setGiftKind,
+                    onGiftItem = viewModel::giftShopItem,
                     showPageHeader = false,
                 )
 
@@ -916,6 +923,13 @@ private fun SettingsContent(
                 onRedeem = viewModel::redeemShopCode,
                 onClaimDaily = viewModel::claimDailyReward,
                 onBuyPremium = { viewModel.startBerryPurchase(uriHandler::openUri) },
+                onBuyPremiumTrial = viewModel::buyPremiumTrial,
+                onBuyWallpaperTrial = viewModel::buyWallpaperTrial,
+                onSaveStreak = viewModel::saveLoginStreak,
+                onRestoreStreak = viewModel::restoreLoginStreak,
+                onGiftUsernameChange = viewModel::setGiftUsernameDraft,
+                onGiftKindChange = viewModel::setGiftKind,
+                onGiftItem = viewModel::giftShopItem,
             )
 
             is SettingsTab.Level -> LevelSettingsTab(

@@ -13,6 +13,8 @@ import kotlinx.serialization.json.Json
 import com.r3ap3redit.anisurgex.data.models.BffErrorResponse
 import com.r3ap3redit.anisurgex.data.models.BffShopDownloadAllResponse
 import com.r3ap3redit.anisurgex.data.models.BffShopMeResponse
+import com.r3ap3redit.anisurgex.data.models.BffShopGiftRequest
+import com.r3ap3redit.anisurgex.data.models.BffShopGiftResponse
 import com.r3ap3redit.anisurgex.data.models.BffShopPurchaseRequest
 import com.r3ap3redit.anisurgex.data.models.BffShopPurchaseResponse
 import com.r3ap3redit.anisurgex.data.models.BffShopRedeemRequest
@@ -66,6 +68,28 @@ class BffShopService(
                 applyAnisurgeAuth(stored)
                 contentType(ContentType.Application.Json)
                 setBody(BffShopPurchaseRequest(itemId))
+            }
+            if (response.status.isSuccess()) {
+                Result.success(response.body())
+            } else {
+                Result.failure(Exception(errorMessage(response.bodyAsText())))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun gift(
+        itemId: String,
+        username: String,
+        kind: String = "avatar_frame",
+    ): Result<BffShopGiftResponse> {
+        val stored = sessionStore.get() ?: return Result.failure(IllegalStateException("Not signed in"))
+        return try {
+            val response = httpClient.post("${AnisurgeApi.v1Base}/shop/gift") {
+                applyAnisurgeAuth(stored)
+                contentType(ContentType.Application.Json)
+                setBody(BffShopGiftRequest(itemId = itemId, username = username.trim(), kind = kind))
             }
             if (response.status.isSuccess()) {
                 Result.success(response.body())

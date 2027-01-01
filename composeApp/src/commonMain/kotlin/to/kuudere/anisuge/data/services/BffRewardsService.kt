@@ -13,6 +13,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import com.r3ap3redit.anisurgex.data.models.BffBerryCheckoutSessionResponse
 import com.r3ap3redit.anisurgex.data.models.BffBerryPacksResponse
+import com.r3ap3redit.anisurgex.data.models.BffBerrySpendResponse
 import com.r3ap3redit.anisurgex.data.models.BffDailyClaimResponse
 import com.r3ap3redit.anisurgex.data.models.BffErrorResponse
 import com.r3ap3redit.anisurgex.data.models.BffRewardsStatusResponse
@@ -50,10 +51,38 @@ class BffRewardsService(
         }
     }
 
+    suspend fun buyPremiumTrial(): Result<BffBerrySpendResponse> =
+        authedPost("/berries/premium-trial")
+
+    suspend fun buyWallpaperTrial(): Result<BffBerrySpendResponse> =
+        authedPost("/berries/wallpaper-trial")
+
+    suspend fun saveStreak(): Result<BffBerrySpendResponse> =
+        authedPost("/rewards/streak-save")
+
+    suspend fun restoreStreak(): Result<BffBerrySpendResponse> =
+        authedPost("/rewards/streak-restore")
+
     suspend fun claimDaily(): Result<BffDailyClaimResponse> {
         val stored = sessionStore.get() ?: return Result.failure(IllegalStateException("Not signed in"))
         return try {
             val response = httpClient.post("${AnisurgeApi.v1Base}/rewards/daily-claim") {
+                applyAnisurgeAuth(stored)
+            }
+            if (response.status.isSuccess()) {
+                Result.success(response.body())
+            } else {
+                Result.failure(Exception(errorMessage(response.bodyAsText())))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private suspend fun authedPost(path: String): Result<BffBerrySpendResponse> {
+        val stored = sessionStore.get() ?: return Result.failure(IllegalStateException("Not signed in"))
+        return try {
+            val response = httpClient.post("${AnisurgeApi.v1Base}$path") {
                 applyAnisurgeAuth(stored)
             }
             if (response.status.isSuccess()) {

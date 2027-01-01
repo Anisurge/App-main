@@ -18,6 +18,28 @@ data class BffRewardsStatusResponse(
     val dailyClaimedToday: Boolean = false,
     val todayEarned: BffRewardsTodayEarned = BffRewardsTodayEarned(),
     val nextDailyReward: Int = 0,
+    val premiumTrialCost: Int = 50,
+    val wallpaperTrialCost: Int = 20,
+    val streakSaveCost: Int = 15,
+    val streakRestoreCost: Int = 25,
+    val usernameChangeCost: Int = 10,
+    val canSaveStreak: Boolean = false,
+    val canRestoreStreak: Boolean = false,
+    val previousStreak: Int? = null,
+    val streakHistoryAvailable: Boolean = false,
+    val wallpaperTrialExpiresAt: String? = null,
+    val wallpaperTrialActive: Boolean = false,
+)
+
+@Serializable
+data class BffBerrySpendResponse(
+    val coins: Int = 0,
+    val message: String? = null,
+    val loginStreak: Int = 0,
+    val previousStreak: Int? = null,
+    val premiumPlan: String? = null,
+    val premiumExpiresAt: String? = null,
+    val wallpaperTrialExpiresAt: String? = null,
 )
 
 @Serializable

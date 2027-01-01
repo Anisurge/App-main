@@ -344,7 +344,7 @@ private fun ProfileAccountSection(
         ProfileSectionCard(
             icon = Lucide.User,
             title = "Username",
-            description = "Unique to this account — shown across chat, comments and your profile.",
+            description = "Unique to this account — shown across chat, comments and your profile. Changing it costs ${uiState.usernameChangeCost} Berries.",
             entranceIndex = 2,
         ) {
             Row(
