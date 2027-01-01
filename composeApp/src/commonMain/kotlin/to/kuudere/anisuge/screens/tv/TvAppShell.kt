@@ -1038,7 +1038,7 @@ private fun TvContinueWatchingCard(
                     modifier = Modifier
                         .fillMaxWidth(progressFrac)
                         .height(4.dp)
-                        .background(Color(0xFF0A84FF)),
+                        .background(AppColors.accent),
                 )
             }
             Text(

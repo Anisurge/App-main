@@ -39,7 +39,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,13 +64,16 @@ import com.r3ap3redit.anisurgex.platform.AppUpdateProgress
 import com.r3ap3redit.anisurgex.platform.AppUpdater
 import com.r3ap3redit.anisurgex.platform.BindAppUpdater
 import com.r3ap3redit.anisurgex.platform.UpdatePhase
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.theme.Muted
 import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
 import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import org.jetbrains.compose.resources.painterResource
@@ -516,7 +518,7 @@ private fun UpdateActions(
             Spacer(Modifier.height(16.dp))
         }
         progress.error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error)
+            Text(it, color = AppColors.error)
             Spacer(Modifier.height(16.dp))
         }
         if (!canDownload) {
@@ -531,11 +533,22 @@ private fun UpdateActions(
                 .squircleBackground(color = primaryBg, cornerRadius = 26.dp)
                 .squircleClip(cornerRadius = 26.dp)
                 .hoverable(primaryInteraction)
-                .clickable(
-                    enabled = primaryEnabled,
-                    interactionSource = primaryInteraction,
-                    indication = null,
-                    onClick = onUpdateNow,
+                .then(
+                    if (isAndroidTvPlatform) {
+                        Modifier.tvFocusableClick(
+                            enabled = primaryEnabled,
+                            shape = MizukiSquircleShape(26.dp),
+                            interactionSource = primaryInteraction,
+                            onClick = onUpdateNow,
+                        )
+                    } else {
+                        Modifier.clickable(
+                            enabled = primaryEnabled,
+                            interactionSource = primaryInteraction,
+                            indication = null,
+                            onClick = onUpdateNow,
+                        )
+                    },
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -581,11 +594,22 @@ private fun UpdateActions(
                     .squircleBackground(color = laterBg, cornerRadius = 23.dp)
                     .squircleClip(cornerRadius = 23.dp)
                     .hoverable(laterInteraction)
-                    .clickable(
-                        enabled = !isFinishing,
-                        interactionSource = laterInteraction,
-                        indication = null,
-                        onClick = onUpdateLater,
+                    .then(
+                        if (isAndroidTvPlatform) {
+                            Modifier.tvFocusableClick(
+                                enabled = !isFinishing,
+                                shape = MizukiSquircleShape(23.dp),
+                                interactionSource = laterInteraction,
+                                onClick = onUpdateLater,
+                            )
+                        } else {
+                            Modifier.clickable(
+                                enabled = !isFinishing,
+                                interactionSource = laterInteraction,
+                                indication = null,
+                                onClick = onUpdateLater,
+                            )
+                        },
                     ),
                 contentAlignment = Alignment.Center,
             ) {

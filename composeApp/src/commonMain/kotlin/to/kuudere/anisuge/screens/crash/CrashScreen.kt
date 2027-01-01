@@ -9,13 +9,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -110,8 +108,8 @@ fun CrashScreen(
                 Box(
                     modifier = Modifier
                         .size(64.dp)
-                        .clip(CircleShape)
-                        .background(AppColors.error.copy(alpha = 0.16f)),
+                        .squircleBackground(color = AppColors.error.copy(alpha = 0.16f), cornerRadius = 20.dp)
+                        .squircleClip(cornerRadius = 20.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(

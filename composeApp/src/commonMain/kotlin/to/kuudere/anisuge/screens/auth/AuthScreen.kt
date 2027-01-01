@@ -104,6 +104,7 @@ import com.r3ap3redit.anisurgex.ui.AppToastHost
 import com.r3ap3redit.anisurgex.ui.AppToastKind
 import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
 import com.r3ap3redit.anisurgex.ui.MizukiShape
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import com.r3ap3redit.anisurgex.ui.SafeRequestFocusEffect
 import com.r3ap3redit.anisurgex.ui.TvTheme
 import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
@@ -1011,7 +1012,16 @@ private fun NetflixQrSignInPanel(
                             textDecoration = TextDecoration.Underline,
                             modifier = Modifier
                                 .height(44.dp)
-                                .clickable { viewModel.startTvPairing() }
+                                .then(
+                                    if (isAndroidTvPlatform) {
+                                        Modifier.tvFocusableClick(
+                                            shape = MizukiSquircleShape(12.dp),
+                                            onClick = { viewModel.startTvPairing() },
+                                        )
+                                    } else {
+                                        Modifier.clickable { viewModel.startTvPairing() }
+                                    },
+                                )
                                 .padding(horizontal = 8.dp)
                         )
                     }
