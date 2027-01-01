@@ -309,6 +309,7 @@ fun SplashScreen(
                 )
             }
 
+            // Desktop and Android play splash.mp4; iOS still skips the clip.
             SplashVideoBackground(onVideoFinished = { videoFinished = true })
         }
     }

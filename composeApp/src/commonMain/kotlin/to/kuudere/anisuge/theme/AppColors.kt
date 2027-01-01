@@ -320,6 +320,138 @@ private val HighContrastPalette = AppPalette(
     ),
 )
 
+private val SunsetPalette = AppPalette(
+    isDark = true,
+    background = Color(0xFF0A0402),
+    surface = Color(0xFF160806),
+    surfaceVariant = Color(0xFF2A1208),
+    border = Color(0xFF4A2810),
+    text = Color(0xFFFFFFFF),
+    textMuted = Color(0xFFE8C9A8),
+    textDim = Color(0xFFA07A58),
+    accent = Color(0xFFFFB020),
+    onAccent = Color(0xFF1A0800),
+    error = Color(0xFFFF8A80),
+    backgroundGradient = Brush.verticalGradient(
+        listOf(
+            Color(0xFF3A0A08),
+            Color(0xFF2A1404),
+            Color(0xFF1A1004),
+            Color(0xFF000000),
+        )
+    ),
+)
+
+private val AuroraPalette = AppPalette(
+    isDark = true,
+    background = Color(0xFF04080C),
+    surface = Color(0xFF0A1218),
+    surfaceVariant = Color(0xFF14202C),
+    border = Color(0xFF2A3C4C),
+    text = Color(0xFFFFFFFF),
+    textMuted = Color(0xFFB7D4D0),
+    textDim = Color(0xFF7A9A98),
+    accent = Color(0xFF5EEAD4),
+    onAccent = Color(0xFF04201C),
+    error = Color(0xFFFF8A80),
+    backgroundGradient = Brush.verticalGradient(
+        listOf(
+            Color(0xFF0A2428),
+            Color(0xFF14102A),
+            Color(0xFF080814),
+            Color(0xFF000000),
+        )
+    ),
+)
+
+private val EmberPalette = AppPalette(
+    isDark = true,
+    background = Color(0xFF0A0408),
+    surface = Color(0xFF16080E),
+    surfaceVariant = Color(0xFF2A1018),
+    border = Color(0xFF4A2030),
+    text = Color(0xFFFFFFFF),
+    textMuted = Color(0xFFE8B8C8),
+    textDim = Color(0xFFA07888),
+    accent = Color(0xFFFB7185),
+    onAccent = Color(0xFF1A0408),
+    error = Color(0xFFFFB4AB),
+    backgroundGradient = Brush.verticalGradient(
+        listOf(
+            Color(0xFF2A1008),
+            Color(0xFF240818),
+            Color(0xFF10060C),
+            Color(0xFF000000),
+        )
+    ),
+)
+
+private val TidePalette = AppPalette(
+    isDark = true,
+    background = Color(0xFF03060E),
+    surface = Color(0xFF08101C),
+    surfaceVariant = Color(0xFF101A30),
+    border = Color(0xFF243454),
+    text = Color(0xFFFFFFFF),
+    textMuted = Color(0xFFB4C8E0),
+    textDim = Color(0xFF7890B0),
+    accent = Color(0xFF67E8F9),
+    onAccent = Color(0xFF04141C),
+    error = Color(0xFFFF8A80),
+    backgroundGradient = Brush.verticalGradient(
+        listOf(
+            Color(0xFF062030),
+            Color(0xFF0C1430),
+            Color(0xFF060814),
+            Color(0xFF000000),
+        )
+    ),
+)
+
+private val SakuraPalette = AppPalette(
+    isDark = true,
+    background = Color(0xFF0A0608),
+    surface = Color(0xFF160C10),
+    surfaceVariant = Color(0xFF2A161C),
+    border = Color(0xFF4A2834),
+    text = Color(0xFFFFFFFF),
+    textMuted = Color(0xFFE8C4C8),
+    textDim = Color(0xFFA08088),
+    accent = Color(0xFFF9A8D4),
+    onAccent = Color(0xFF1A0810),
+    error = Color(0xFFFF8A80),
+    backgroundGradient = Brush.verticalGradient(
+        listOf(
+            Color(0xFF2A1018),
+            Color(0xFF241410),
+            Color(0xFF10080A),
+            Color(0xFF000000),
+        )
+    ),
+)
+
+private val MeadowPalette = AppPalette(
+    isDark = true,
+    background = Color(0xFF040A06),
+    surface = Color(0xFF0A140C),
+    surfaceVariant = Color(0xFF142418),
+    border = Color(0xFF2A4430),
+    text = Color(0xFFFFFFFF),
+    textMuted = Color(0xFFC4D8B8),
+    textDim = Color(0xFF88A078),
+    accent = Color(0xFFBEF264),
+    onAccent = Color(0xFF0C1404),
+    error = Color(0xFFFF8A80),
+    backgroundGradient = Brush.verticalGradient(
+        listOf(
+            Color(0xFF142408),
+            Color(0xFF0A2018),
+            Color(0xFF06100A),
+            Color(0xFF000000),
+        )
+    ),
+)
+
 /** Resolve the palette for a [AppThemeId]. */
 fun paletteFor(themeId: AppThemeId): AppPalette = when (themeId) {
     AppThemeId.Light -> LightPalette
@@ -332,6 +464,12 @@ fun paletteFor(themeId: AppThemeId): AppPalette = when (themeId) {
     AppThemeId.HighContrast -> HighContrastPalette
     AppThemeId.Dantotsu -> DantotsuPalette
     AppThemeId.ReDantotsu -> ReDantotsuPalette
+    AppThemeId.Sunset -> SunsetPalette
+    AppThemeId.Aurora -> AuroraPalette
+    AppThemeId.Ember -> EmberPalette
+    AppThemeId.Tide -> TidePalette
+    AppThemeId.Sakura -> SakuraPalette
+    AppThemeId.Meadow -> MeadowPalette
 }
 
 /** Build a Material3 [ColorScheme] from an [AppPalette] so Material controls stay in sync. */

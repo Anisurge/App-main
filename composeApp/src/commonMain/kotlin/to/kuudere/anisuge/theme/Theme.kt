@@ -11,20 +11,36 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.darkColorScheme as miuixDarkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme as miuixLightColorScheme
 
-enum class AppThemeId(val id: String, val label: String, val description: String) {
-    Light("light", "Light", "Clean light theme"),
-    Default("default", "Mizuki", "Default Mizuki dark theme"),
-    Amoled("amoled", "AMOLED", "Pure black with soft gray surfaces"),
-    Purple("purple", "Purple", "Kuudere purple accent"),
-    Red("red", "Cinema Red", "Streaming-style red accent"),
-    Ocean("ocean", "Ocean", "Deep blue with cyan accent"),
-    Midnight("midnight", "Midnight", "Indigo night with soft violet accent"),
-    HighContrast("high_contrast", "High Contrast", "Brighter borders and controls"),
-    Dantotsu("dantotsu", "Dantotsu", "Dantotsu reference style with violet accent"),
-    ReDantotsu("redantotsu", "ReDantotsu", "ReDantotsu reference style with liquid glass and blue accent");
+enum class AppThemeId(
+    val id: String,
+    val label: String,
+    val description: String,
+    val preview: Color,
+    val previewEnd: Color? = null,
+) {
+    Light("light", "Light", "Clean light theme", Color(0xFFF5F6F8)),
+    Default("default", "Mizuki", "Default Mizuki dark theme", Color(0xFFFFFFFF)),
+    Amoled("amoled", "AMOLED", "Pure black with soft gray surfaces", Color(0xFF1E1E22)),
+    Purple("purple", "Purple", "Kuudere purple accent", Color(0xFFBF80FF)),
+    Red("red", "Cinema Red", "Streaming-style red accent", Color(0xFFE50914)),
+    Ocean("ocean", "Ocean", "Deep blue with cyan accent", Color(0xFF38BDF8)),
+    Midnight("midnight", "Midnight", "Indigo night with soft violet accent", Color(0xFF818CF8)),
+    HighContrast("high_contrast", "High Contrast", "Brighter borders and controls", Color(0xFFFFFF00)),
+    Dantotsu("dantotsu", "Dantotsu", "Dantotsu reference style with violet accent", Color(0xFF91A6FF)),
+    ReDantotsu("redantotsu", "ReDantotsu", "ReDantotsu reference style with liquid glass and blue accent", Color(0xFF0091FF)),
+    Sunset("sunset", "Sunset", "Red and gold blend", Color(0xFFE50914), Color(0xFFF5C542)),
+    Aurora("aurora", "Aurora", "Teal and violet blend", Color(0xFF2DD4BF), Color(0xFFA78BFA)),
+    Ember("ember", "Ember", "Orange and magenta blend", Color(0xFFF97316), Color(0xFFE879F9)),
+    Tide("tide", "Tide", "Cyan and indigo blend", Color(0xFF22D3EE), Color(0xFF6366F1)),
+    Sakura("sakura", "Sakura", "Pink and peach blend", Color(0xFFF472B6), Color(0xFFFDBA74)),
+    Meadow("meadow", "Meadow", "Lime and teal blend", Color(0xFFA3E635), Color(0xFF14B8A6));
+
+    val isBlend: Boolean get() = previewEnd != null
 
     companion object {
         fun fromId(id: String?): AppThemeId = entries.firstOrNull { it.id == id } ?: Default
+        val solidThemes: List<AppThemeId> get() = entries.filter { !it.isBlend }
+        val blendThemes: List<AppThemeId> get() = entries.filter { it.isBlend }
     }
 }
 

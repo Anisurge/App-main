@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
@@ -34,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -53,7 +55,6 @@ import com.r3ap3redit.anisurgex.platform.AppIconOptions
 import com.r3ap3redit.anisurgex.platform.AppIconVariant
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.theme.AppThemeId
-import com.r3ap3redit.anisurgex.ui.MizukiShape
 import org.jetbrains.compose.resources.painterResource
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -110,22 +111,33 @@ internal fun AppearanceTab(
                 val gap = 8.dp
                 val columns = if (maxWidth >= 520.dp) 2 else 1
                 Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                    AppThemeId.entries.chunked(columns).forEach { row ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(gap),
-                        ) {
-                            row.forEach { theme ->
-                                ThemePresetTile(
-                                    theme = theme,
-                                    selected = uiState.themeId == theme,
-                                    onClick = { onThemeSelected(theme) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                        }
-                    }
+                    ThemePresetGrid(
+                        themes = AppThemeId.solidThemes,
+                        selected = uiState.themeId,
+                        columns = columns,
+                        gap = gap,
+                        onThemeSelected = onThemeSelected,
+                    )
+                }
+            }
+        }
+
+        SettingCard(
+            title = "Blend themes",
+            description = "Two colors mixed into one theme, like Sunset red and gold",
+            modifier = cardMod.settingsCardEntrance(cardIndex++),
+        ) {
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                val gap = 8.dp
+                val columns = if (maxWidth >= 520.dp) 2 else 1
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    ThemePresetGrid(
+                        themes = AppThemeId.blendThemes,
+                        selected = uiState.themeId,
+                        columns = columns,
+                        gap = gap,
+                        onThemeSelected = onThemeSelected,
+                    )
                 }
             }
         }
@@ -233,14 +245,15 @@ internal fun AppearanceTab(
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
                                 .settingsPressFeedback(chipInteraction, pressedScale = 0.95f, hoveredScale = 1.02f)
-                                .clip(MizukiShape.Pill)
-                                .background(chipBg)
+                                .squircleBackground(color = chipBg, cornerRadius = 999.dp)
+                                .squircleClip(cornerRadius = 999.dp)
                                 .hoverable(chipInteraction)
                                 .clickable(
                                     interactionSource = chipInteraction,
                                     indication = null,
                                     onClick = { onHomeDesignChange(value) },
                                 )
+                                .heightIn(min = 44.dp)
                                 .padding(horizontal = 14.dp, vertical = 8.dp),
                         )
                     }
@@ -281,6 +294,7 @@ internal fun AppearanceTab(
                             indication = null,
                             onClick = onOpenHomeLayout,
                         )
+                        .heightIn(min = 44.dp)
                         .padding(horizontal = 4.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
@@ -361,6 +375,32 @@ internal fun AppearanceTab(
 }
 
 @Composable
+private fun ThemePresetGrid(
+    themes: List<AppThemeId>,
+    selected: AppThemeId,
+    columns: Int,
+    gap: Dp,
+    onThemeSelected: (AppThemeId) -> Unit,
+) {
+    themes.chunked(columns).forEach { row ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            row.forEach { theme ->
+                ThemePresetTile(
+                    theme = theme,
+                    selected = selected == theme,
+                    onClick = { onThemeSelected(theme) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+@Composable
 private fun ThemePresetTile(
     theme: AppThemeId,
     selected: Boolean,
@@ -390,6 +430,7 @@ private fun ThemePresetTile(
                 indication = null,
                 onClick = onClick,
             )
+            .heightIn(min = 44.dp)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -398,7 +439,7 @@ private fun ThemePresetTile(
             modifier = Modifier
                 .size(18.dp)
                 .clip(CircleShape)
-                .background(themePreviewColor(theme))
+                .background(themePreviewBrush(theme))
                 .border(1.dp, Color.Black.copy(alpha = 0.18f), CircleShape),
         )
         Column(Modifier.weight(1f)) {
@@ -425,17 +466,14 @@ private fun ThemePresetTile(
     }
 }
 
-private fun themePreviewColor(theme: AppThemeId): Color = when (theme) {
-    AppThemeId.Light -> Color(0xFFF5F6F8)
-    AppThemeId.Default -> AppColors.text
-    AppThemeId.Amoled -> AppColors.surfaceVariant
-    AppThemeId.Purple -> Color(0xFFBF80FF)
-    AppThemeId.Red -> Color(0xFFE50914)
-    AppThemeId.Ocean -> Color(0xFF38BDF8)
-    AppThemeId.Midnight -> Color(0xFF818CF8)
-    AppThemeId.HighContrast -> Color(0xFFFFFF00)
-    AppThemeId.Dantotsu -> Color(0xFF91A6FF)
-    AppThemeId.ReDantotsu -> Color(0xFF0091FF)
+private fun themePreviewBrush(theme: AppThemeId): Brush {
+    val start = when (theme) {
+        AppThemeId.Default -> AppColors.text
+        AppThemeId.Amoled -> AppColors.surfaceVariant
+        else -> theme.preview
+    }
+    val end = theme.previewEnd ?: start
+    return Brush.horizontalGradient(listOf(start, end))
 }
 
 @Composable
