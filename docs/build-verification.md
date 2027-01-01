@@ -10,10 +10,8 @@ Builds default to a 4 GiB heap, one worker, and in-process Kotlin compilation.
 Persistent Gradle daemons are disabled to release Java memory when a build finishes.
 
 Lint 9.5.1 is selected independently of AGP to understand Kotlin 2.4 metadata.
-R8 9.1.57 is pinned through pluginManagement.buildscript, following R8's official
-override mechanism and Android's Kotlin compatibility table. The embedded
-shrinker otherwise emits Kotlin metadata parsing warnings during release builds.
-AGP reports that this override is experimental; that build-tool notice is expected.
+AGP 9.3.1 ships R8 9.3.16, which already meets the Kotlin 2.4 metadata floor
+(R8 >= 9.1.29), so the previous pluginManagement R8 override is no longer needed.
 The previous analyzer produced incorrect Compose return-type findings.
 `kotlinx-datetime` is explicitly aligned to `0.8.0-0.6.x-compat`, which Android
 already resolved transitively, so desktop also supports `kotlin.time` without
