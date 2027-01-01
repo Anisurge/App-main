@@ -75,7 +75,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
-import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.navFocusChain
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import dev.chrisbanes.haze.HazeState
@@ -111,11 +110,11 @@ internal val NAV_DESTINATIONS = listOf(
     NavDestination(AnisugTab.Settings, "Settings", Icons.Outlined.Settings, Icons.Rounded.Settings),
 )
 
-/** Active icon color mapped to the current app theme accent. */
-internal val NAV_DOCK_SELECTED_INK: Color get() = AppColors.accent
+/** Crisp ink used for the active icon on the light frosted glass capsule. */
+internal val NAV_DOCK_SELECTED_INK = Color(0xFF0A0A0C)
 
-/** Idle icon color mapped to the current app theme muted text token. */
-internal val NAV_DOCK_ICON_IDLE: Color get() = AppColors.textMuted
+/** Refined charcoal line color for idle icons on the light frosted capsule. */
+internal val NAV_DOCK_ICON_IDLE = Color(0xFF1F1F23)
 
 /**
  * iOS 26 / Instagram-style Liquid Glass floating dock.
@@ -149,7 +148,6 @@ fun AnisugeNavBar(
 
     val focusRequesters = remember { List(NAV_DESTINATIONS.size) { FocusRequester() } }
     val density = LocalDensity.current
-    val dark = AppColors.isDark
 
     val pillShape = if (floating) {
         RoundedCornerShape(percent = 50)
@@ -213,13 +211,13 @@ fun AnisugeNavBar(
                     .width(pillWidth)
                     .height(barHeight)
                     .shadow(
-                        elevation = if (floating) (if (dark) 22.dp else 16.dp) else 0.dp,
+                        elevation = if (floating) 18.dp else 0.dp,
                         shape = pillShape,
-                        ambientColor = Color.Black.copy(alpha = if (dark) 0.50f else 0.16f),
-                        spotColor = Color.Black.copy(alpha = if (dark) 0.62f else 0.22f),
+                        ambientColor = Color.Black.copy(alpha = 0.22f),
+                        spotColor = Color.Black.copy(alpha = 0.28f),
                         clip = false,
                     )
-                    .themeFrostedGlassCapsule(shape = pillShape, hazeState = hazeState)
+                    .iosFrostedGlassCapsule(shape = pillShape, hazeState = hazeState)
                     .focusGroup()
                     .padding(horizontal = innerPad, vertical = 4.dp),
             ) {
@@ -303,8 +301,7 @@ fun AnisugeNavBar(
                         label = "dockLensScaleY",
                     )
 
-                    // Elongated translucent refraction lens pill mapped to active AppColors theme
-                    val accent = AppColors.accent
+                    // Elongated translucent refraction lens pill behind active icon
                     Box(
                         modifier = Modifier
                             .offset(x = lensLeft)
@@ -314,33 +311,26 @@ fun AnisugeNavBar(
                             .clip(CircleShape)
                             .background(
                                 Brush.verticalGradient(
-                                    if (dark) {
-                                        listOf(
-                                            accent.copy(alpha = if (isDragging) 0.28f else 0.20f),
-                                            Color.White.copy(alpha = if (isDragging) 0.14f else 0.09f),
-                                            AppColors.surfaceVariant.copy(alpha = 0.42f),
-                                        )
-                                    } else {
-                                        listOf(
-                                            Color.White.copy(alpha = if (isDragging) 0.88f else 0.72f),
-                                            accent.copy(alpha = if (isDragging) 0.18f else 0.11f),
-                                            Color.White.copy(alpha = 0.64f),
-                                        )
-                                    },
+                                    listOf(
+                                        Color(0xFFFFFFFF).copy(alpha = if (isDragging) 0.72f else 0.56f),
+                                        Color(0xFFDCDCE2).copy(alpha = if (isDragging) 0.68f else 0.58f),
+                                        Color(0xFFEAEAEF).copy(alpha = 0.64f),
+                                    ),
                                 ),
                             )
                             .drawWithCache {
                                 val r = CornerRadius(size.height / 2f, size.height / 2f)
-                                val stroke = with(density) { 0.85.dp.toPx() }
+                                val stroke = with(density) { 0.75.dp.toPx() }
+                                // Soft internal refraction tint — bright top crown, subtle cool depth
                                 val crown = Brush.verticalGradient(
-                                    0f to (if (dark) Color.White.copy(alpha = if (isDragging) 0.22f else 0.14f) else Color.White.copy(alpha = 0.78f)),
+                                    0f to Color.White.copy(alpha = if (isDragging) 0.85f else 0.65f),
                                     0.45f to Color.Transparent,
-                                    1f to Color.Black.copy(alpha = if (dark) 0.14f else 0.05f),
+                                    1f to Color.Black.copy(alpha = 0.06f),
                                 )
                                 val rim = Brush.verticalGradient(
-                                    0f to accent.copy(alpha = if (dark) 0.46f else 0.34f),
-                                    0.5f to AppColors.text.copy(alpha = if (dark) 0.08f else 0.04f),
-                                    1f to (if (dark) Color.Black.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.08f)),
+                                    0f to Color.White.copy(alpha = 0.72f),
+                                    0.5f to Color.Black.copy(alpha = 0.04f),
+                                    1f to Color.Black.copy(alpha = 0.10f),
                                 )
                                 onDrawWithContent {
                                     drawRoundRect(crown, cornerRadius = r)
@@ -387,25 +377,21 @@ fun AnisugeNavBar(
 }
 
 /**
- * Theme-aware iOS 26 frosted glass capsule. Mirrors the active [AppColors]
- * palette (surface, surfaceVariant, border, accent, dark/light) while letting
- * artwork colors refract cleanly through Haze blur.
+ * Bright translucent iOS 26 frosted glass capsule that refracts whatever artwork
+ * sits behind it while keeping dark monochrome icons ultra-sharp.
  */
 @Composable
-private fun Modifier.themeFrostedGlassCapsule(
+private fun Modifier.iosFrostedGlassCapsule(
     shape: Shape,
     hazeState: HazeState?,
 ): Modifier {
-    val dark = AppColors.isDark
-    val surface = AppColors.surface
-    val surfaceVariant = AppColors.surfaceVariant
     var frost = this.clip(shape)
     if (hazeState != null) {
         frost = frost.hazeEffect(
             state = hazeState,
             style = HazeStyle(
                 tints = listOf(
-                    HazeTint(surfaceVariant.copy(alpha = if (dark) 0.54f else 0.62f)),
+                    HazeTint(Color(0xFFF2F2F7).copy(alpha = 0.62f)),
                 ),
                 blurRadius = 32.dp,
                 noiseFactor = 0.018f,
@@ -415,33 +401,25 @@ private fun Modifier.themeFrostedGlassCapsule(
     return frost
         .background(
             Brush.verticalGradient(
-                if (dark) {
-                    listOf(
-                        AppColors.text.copy(alpha = 0.08f),
-                        surfaceVariant.copy(alpha = 0.72f),
-                        surface.copy(alpha = 0.84f),
-                    )
-                } else {
-                    listOf(
-                        surface.copy(alpha = 0.88f),
-                        surfaceVariant.copy(alpha = 0.76f),
-                        surface.copy(alpha = 0.82f),
-                    )
-                },
+                listOf(
+                    Color(0xFFFFFFFF).copy(alpha = 0.84f),
+                    Color(0xFFEEEEF2).copy(alpha = 0.78f),
+                    Color(0xFFE5E5EA).copy(alpha = 0.82f),
+                ),
             ),
         )
         .drawWithCache {
-            val stroke = 0.85.dp.toPx()
+            val stroke = 0.8.dp.toPx()
             val topMeniscus = Brush.horizontalGradient(
                 0f to Color.Transparent,
-                0.14f to AppColors.text.copy(alpha = if (dark) 0.28f else 0.85f),
-                0.86f to AppColors.text.copy(alpha = if (dark) 0.28f else 0.85f),
+                0.12f to Color.White.copy(alpha = 0.92f),
+                0.88f to Color.White.copy(alpha = 0.92f),
                 1f to Color.Transparent,
             )
             val rim = Brush.verticalGradient(
-                0f to AppColors.text.copy(alpha = if (dark) 0.22f else 0.80f),
-                0.55f to AppColors.border,
-                1f to (if (dark) Color.Black.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.08f)),
+                0f to Color.White.copy(alpha = 0.88f),
+                0.55f to Color.White.copy(alpha = 0.16f),
+                1f to Color.Black.copy(alpha = 0.08f),
             )
             onDrawWithContent {
                 drawContent()
@@ -486,8 +464,8 @@ private fun NavItem(
     val tint by animateColorAsState(
         targetValue = when {
             isSelected -> NAV_DOCK_SELECTED_INK
-            hovered -> AppColors.text.copy(alpha = 0.92f)
-            else -> NAV_DOCK_ICON_IDLE
+            hovered -> NAV_DOCK_SELECTED_INK.copy(alpha = 0.88f)
+            else -> NAV_DOCK_ICON_IDLE.copy(alpha = 0.78f)
         },
         animationSpec = tween(160),
         label = "navTint",
