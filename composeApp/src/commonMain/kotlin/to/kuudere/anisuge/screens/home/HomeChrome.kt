@@ -19,14 +19,14 @@ internal fun seasonalEffectsVisibleOn(tab: AnisugTab): Boolean =
 internal fun reelsOverlayBarInset(barDrawnOverContent: Boolean, barHeight: Dp): Dp =
     if (barDrawnOverContent) barHeight.coerceAtLeast(0.dp) else 0.dp
 
-/** Compact floating capsule. Labels sit inside this height with a small chip, not a tall oval. */
+/** Compact floating capsule. Icon-only, so the pill hugs the 44.dp tap targets. */
 internal val NAV_DOCK_FLOATING_PILL_HEIGHT = 52.dp
 
 /** Air above and below the floating capsule. Replaces the previous 16.dp vertical pad. */
 internal val NAV_DOCK_FLOATING_VERTICAL_PAD = 8.dp
 
-/** Docked bar height when floating navigation is off. */
-internal val NAV_DOCK_DOCKED_HEIGHT = 56.dp
+/** Docked bar height when floating navigation is off. Icon-only, same hug as the capsule. */
+internal val NAV_DOCK_DOCKED_HEIGHT = 52.dp
 
 /** Extra scroll room so the last row sits fully above the dock. */
 internal val NAV_DOCK_CONTENT_GAP = 10.dp

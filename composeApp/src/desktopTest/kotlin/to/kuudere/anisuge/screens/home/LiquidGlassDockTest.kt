@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -34,7 +35,7 @@ import kotlin.test.assertTrue
 class LiquidGlassDockTest {
     @Test fun darkGlassSelection() = render(AppThemeId.Default, 390, false)
     @Test fun lightGlassSelection() = render(AppThemeId.Light, 390, false)
-    @Test fun wideDockKeepsSixDestinationsAndLabels() = render(AppThemeId.Default, 900, false)
+    @Test fun wideDockKeepsSixDestinations() = render(AppThemeId.Default, 900, false)
     @Test fun narrowDockRetainsTouchTargetsAndReachesLastTab() = render(AppThemeId.Default, 288, false)
     @Test fun narrowRtlDockRetainsTouchTargetsAndReachesLastTab() = render(AppThemeId.Light, 288, true)
 
@@ -44,8 +45,9 @@ class LiquidGlassDockTest {
             listOf("Home", "Tsuki", "Search", "Chat", "Watchlist", "Settings"),
             NAV_DESTINATIONS.map { it.label },
         )
-        assertTrue(navDockShowsLabels(72.dp))
-        assertTrue(!navDockShowsLabels(40.dp))
+        NAV_DESTINATIONS.forEach { destination ->
+            assertTrue(destination.icon.name.isNotBlank())
+        }
     }
 
     private fun render(theme: AppThemeId, width: Int, rtl: Boolean) = runDesktopComposeUiTest(width = width, height = 220) {
@@ -83,6 +85,7 @@ class LiquidGlassDockTest {
             onNodeWithContentDescription(destination.label)
                 .assertIsDisplayed()
                 .assertHeightIsAtLeast(44.dp)
+                .assertWidthIsAtLeast(if (width >= 288) 44.dp else 0.dp)
         }
         runOnIdle { selected = AnisugTab.Settings }
         waitForIdle()

@@ -1,21 +1,15 @@
 package com.r3ap3redit.anisurgex.screens.home
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -23,22 +17,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bookmarks
-import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -47,7 +39,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -55,16 +49,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.r3ap3redit.anisurgex.theme.AppColors
-import com.r3ap3redit.anisurgex.ui.liquidGlassSurface
 import com.r3ap3redit.anisurgex.ui.navFocusChain
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 
 /**
  * One destination in [AnisugeNavBar]. The order of [NAV_DESTINATIONS] is the
@@ -87,15 +78,21 @@ internal val NAV_DESTINATIONS = listOf(
     NavDestination(AnisugTab.Home, "Home", Icons.Outlined.Home),
     NavDestination(AnisugTab.Reels, "Tsuki", Icons.Outlined.SmartDisplay),
     NavDestination(AnisugTab.Search, "Search", Icons.Outlined.Search),
-    NavDestination(AnisugTab.Chat, "Chat", Icons.Outlined.Forum),
-    NavDestination(AnisugTab.Bookmarks, "Watchlist", Icons.Outlined.Bookmarks),
+    NavDestination(AnisugTab.Chat, "Chat", Icons.Outlined.ChatBubbleOutline),
+    NavDestination(AnisugTab.Bookmarks, "Watchlist", Icons.Outlined.BookmarkBorder),
     NavDestination(AnisugTab.Settings, "Settings", Icons.Outlined.Settings),
 )
 
+/** iOS-like blue used for the selected dock icon and its circular glow. */
+internal val NAV_DOCK_SELECTED_BLUE = Color(0xFF007AFF)
+
+/** Quiet dark line color for unselected icons on the light frost. */
+internal val NAV_DOCK_ICON_IDLE = Color(0xFF2C2C2E)
+
 /**
- * Compact bottom dock. Six destinations sit in a short glass capsule.
- * The selected tab uses an accent chip plus a stronger icon/label tint so the
- * gear and label stay readable in light and dark themes.
+ * Compact bottom dock. Floating mode is a short light-frost capsule with
+ * icon-only tabs. The selected tab is a blue-tinted icon with a soft circular
+ * glow. Docked mode stays a bar, with the same selected treatment.
  */
 @Composable
 fun AnisugeNavBar(
@@ -110,7 +107,7 @@ fun AnisugeNavBar(
     val focusRequesters = remember { List(NAV_DESTINATIONS.size) { FocusRequester() } }
 
     val pillShape = if (floating) {
-        RoundedCornerShape(26.dp)
+        RoundedCornerShape(percent = 50)
     } else {
         RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
     }
@@ -132,84 +129,58 @@ fun AnisugeNavBar(
             .graphicsLayer { alpha = dockAlpha },
         contentAlignment = Alignment.Center,
     ) {
-        val compactDock = maxWidth < 480.dp
+        val compactDock = maxWidth < 360.dp
+        val outerPad = when {
+            !floating -> 0.dp
+            compactDock -> 4.dp
+            maxWidth < 480.dp -> 14.dp
+            else -> 22.dp
+        }
+        val available = (maxWidth - outerPad * 2).coerceAtLeast(0.dp)
+        val innerPad = when {
+            !floating -> 8.dp
+            compactDock -> 8.dp
+            else -> 16.dp
+        }
+        val hugWidth = innerPad * 2 + NAV_DOCK_TAP_SIZE * NAV_DESTINATIONS.size
+        val pillWidth = if (floating) {
+            available.coerceAtMost(hugWidth.coerceAtLeast(NAV_DOCK_TAP_SIZE * NAV_DESTINATIONS.size))
+        } else {
+            available
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    horizontal = when {
-                        !floating -> 0.dp
-                        compactDock -> 10.dp
-                        else -> 18.dp
-                    },
+                    horizontal = outerPad,
                     vertical = if (floating) NAV_DOCK_FLOATING_VERTICAL_PAD else 0.dp,
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            BoxWithConstraints(
+            Box(
                 modifier = Modifier
-                    .then(if (floating) Modifier.widthIn(max = 520.dp) else Modifier)
-                    .fillMaxWidth()
+                    .width(pillWidth)
                     .height(barHeight)
                     .shadow(
-                        elevation = if (floating) 14.dp else 0.dp,
+                        elevation = if (floating) 10.dp else 0.dp,
                         shape = pillShape,
-                        ambientColor = Color.Black.copy(alpha = 0.28f),
-                        spotColor = Color.Black.copy(alpha = 0.18f),
+                        ambientColor = Color.Black.copy(alpha = 0.12f),
+                        spotColor = Color.Black.copy(alpha = 0.10f),
                         clip = false,
                     )
-                    .liquidGlassSurface(
-                        shape = pillShape,
-                        hazeState = hazeState,
-                        fillAlpha = if (floating) 0.78f else 0.92f,
-                        specularAlpha = 0.10f,
-                        blurRadius = 18.dp,
-                    )
+                    .frostedLightDock(shape = pillShape, hazeState = hazeState)
                     .focusGroup()
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .padding(horizontal = innerPad),
             ) {
-                val edgeInset = if (floating) 6.dp else 4.dp
-                val itemWidth: Dp = (maxWidth - edgeInset * 2) / NAV_DESTINATIONS.size
-                val showLabels = navDockShowsLabels(itemWidth)
-                val chipWidth = (itemWidth - 4.dp).coerceAtLeast(36.dp)
-                val chipInset = (itemWidth - chipWidth) / 2
-                val indicatorOffset by animateDpAsState(
-                    targetValue = edgeInset + itemWidth * selectedIndex.coerceAtLeast(0) + chipInset,
-                    animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
-                    label = "navIndicator",
-                )
-                val dark = AppColors.isDark
-                val chipFill = AppColors.accent.copy(alpha = if (dark) 0.28f else 0.18f)
-                val chipStroke = AppColors.accent.copy(alpha = if (dark) 0.55f else 0.42f)
-
-                if (selectedIndex >= 0) {
-                    Box(
-                        modifier = Modifier
-                            .offset(x = indicatorOffset)
-                            .width(chipWidth)
-                            .fillMaxHeight()
-                            .padding(vertical = 3.dp, horizontal = 1.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(chipFill)
-                            .border(
-                                width = 1.dp,
-                                color = chipStroke,
-                                shape = RoundedCornerShape(14.dp),
-                            ),
-                    )
-                }
-
                 Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = edgeInset),
+                    modifier = Modifier.fillMaxSize(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     NAV_DESTINATIONS.forEachIndexed { index, destination ->
                         NavItem(
                             destination = destination,
                             isSelected = index == selectedIndex,
-                            showLabel = showLabels,
                             modifier = Modifier
                                 .weight(1f)
                                 .navFocusChain(index, focusRequesters, horizontal = true),
@@ -222,14 +193,39 @@ fun AnisugeNavBar(
     }
 }
 
-/** Phone docks are too narrow for six labels; hide them before "Watchlist" clips. */
-internal fun navDockShowsLabels(itemWidth: Dp): Boolean = itemWidth >= 62.dp
+@Composable
+private fun Modifier.frostedLightDock(
+    shape: Shape,
+    hazeState: HazeState?,
+): Modifier {
+    var frost = this.clip(shape)
+    if (hazeState != null) {
+        frost = frost.hazeEffect(
+            state = hazeState,
+            style = HazeStyle(
+                tints = listOf(
+                    HazeTint(Color.White.copy(alpha = 0.58f)),
+                ),
+                blurRadius = 28.dp,
+                noiseFactor = 0.02f,
+            ),
+        )
+    }
+    return frost.background(
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.78f),
+                Color(0xFFF4F5F7).copy(alpha = 0.70f),
+                Color(0xFFE8EAED).copy(alpha = 0.64f),
+            ),
+        ),
+    )
+}
 
 @Composable
 private fun NavItem(
     destination: NavDestination,
     isSelected: Boolean,
-    showLabel: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -237,12 +233,17 @@ private fun NavItem(
     val hovered by interaction.collectIsHoveredAsState()
     val tint by animateColorAsState(
         targetValue = when {
-            isSelected -> AppColors.text
-            hovered -> AppColors.text.copy(alpha = 0.92f)
-            else -> AppColors.textMuted
+            isSelected -> NAV_DOCK_SELECTED_BLUE
+            hovered -> NAV_DOCK_ICON_IDLE.copy(alpha = 0.78f)
+            else -> NAV_DOCK_ICON_IDLE
         },
         animationSpec = tween(180),
         label = "navTint",
+    )
+    val glowAlpha by animateFloatAsState(
+        targetValue = if (isSelected) 1f else 0f,
+        animationSpec = tween(180),
+        label = "navGlow",
     )
     val scale by animateFloatAsState(
         targetValue = when {
@@ -250,11 +251,11 @@ private fun NavItem(
             hovered -> 1.03f
             else -> 1f
         },
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = tween(160),
         label = "navScale",
     )
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxHeight()
             .hoverable(interaction)
@@ -267,33 +268,40 @@ private fun NavItem(
                 scaleX = scale
                 scaleY = scale
             }
-            .tvFocusableClick(shape = RoundedCornerShape(14.dp), onClick = onClick)
-            .padding(vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+            .tvFocusableClick(shape = CircleShape, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = destination.icon,
-            contentDescription = null,
-            tint = if (isSelected) AppColors.accent else tint,
-            modifier = Modifier.size(
-                when {
-                    !showLabel && isSelected -> 22.dp
-                    !showLabel -> 21.dp
-                    isSelected -> 20.dp
-                    else -> 19.dp
-                },
-            ),
-        )
-        if (showLabel) {
-            Text(
-                text = destination.label,
-                color = tint,
-                fontSize = 10.sp,
-                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        Box(
+            modifier = Modifier.size(NAV_DOCK_GLOW_SIZE),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(NAV_DOCK_GLOW_SIZE)
+                    .graphicsLayer { alpha = glowAlpha }
+                    .background(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                NAV_DOCK_SELECTED_BLUE.copy(alpha = 0.38f),
+                                NAV_DOCK_SELECTED_BLUE.copy(alpha = 0.16f),
+                                Color.Transparent,
+                            ),
+                        ),
+                        shape = CircleShape,
+                    ),
+            )
+            Icon(
+                imageVector = destination.icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(if (isSelected) 23.dp else 22.dp),
             )
         }
     }
 }
+
+/** Minimum tap target for each dock destination. */
+internal val NAV_DOCK_TAP_SIZE = 44.dp
+
+/** Soft circular glow drawn behind the selected icon. */
+internal val NAV_DOCK_GLOW_SIZE = 36.dp

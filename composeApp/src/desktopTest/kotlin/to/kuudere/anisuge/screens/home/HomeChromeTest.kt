@@ -16,9 +16,12 @@ class HomeChromeTest {
     }
 
     @Test
-    fun narrowDockHidesLabelsBeforeWatchlistClips() {
-        assertFalse(navDockShowsLabels(52.dp))
-        assertTrue(navDockShowsLabels(72.dp))
+    fun dockDestinationsStayIconOnlyWithSixTabs() {
+        assertEquals(
+            listOf("Home", "Tsuki", "Search", "Chat", "Watchlist", "Settings"),
+            NAV_DESTINATIONS.map { it.label },
+        )
+        assertEquals(44.dp, NAV_DOCK_TAP_SIZE)
     }
 
     @Test
@@ -32,7 +35,7 @@ class HomeChromeTest {
     @Test
     fun dockClearanceUsesMeasuredHeightPlusGapWhenTheBarOverlaysContent() {
         assertEquals(52.dp + 16.dp, navDockFallbackHeight(floating = true))
-        assertEquals(56.dp, navDockFallbackHeight(floating = false))
+        assertEquals(52.dp, navDockFallbackHeight(floating = false))
         assertEquals(
             78.dp,
             navDockContentClearance(
