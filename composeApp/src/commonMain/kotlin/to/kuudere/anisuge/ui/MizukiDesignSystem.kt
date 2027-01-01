@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.theme.AppColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -352,7 +353,18 @@ fun MizukiButton(
             .squircleBackground(color = bg, cornerRadius = 999.dp)
             .squircleClip(cornerRadius = 999.dp)
             .hoverable(interaction)
-            .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
+            .then(
+                if (isAndroidTvPlatform) {
+                    Modifier.tvFocusableClick(
+                        enabled = enabled,
+                        shape = MizukiSquircleShape(999.dp),
+                        interactionSource = interaction,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier.clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
+                },
+            )
             .padding(contentPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -409,7 +421,17 @@ fun MizukiChip(
             .squircleBackground(color = bg, cornerRadius = 14.dp)
             .squircleClip(cornerRadius = 14.dp)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .then(
+                if (isAndroidTvPlatform) {
+                    Modifier.tvFocusableClick(
+                        shape = MizukiSquircleShape(14.dp),
+                        interactionSource = interaction,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                },
+            )
             .padding(horizontal = 15.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),

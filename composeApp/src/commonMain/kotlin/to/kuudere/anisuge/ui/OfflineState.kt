@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.WifiOff
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.theme.AppColors
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -105,11 +106,22 @@ fun OfflineState(
                     .squircleBackground(color = retryBg, cornerRadius = 14.dp)
                     .squircleClip(cornerRadius = 14.dp)
                     .hoverable(retryInteraction)
-                    .clickable(
-                        enabled = !isLoading,
-                        interactionSource = retryInteraction,
-                        indication = null,
-                        onClick = onRetry,
+                    .then(
+                        if (isAndroidTvPlatform) {
+                            Modifier.tvFocusableClick(
+                                enabled = !isLoading,
+                                shape = MizukiSquircleShape(14.dp),
+                                interactionSource = retryInteraction,
+                                onClick = onRetry,
+                            )
+                        } else {
+                            Modifier.clickable(
+                                enabled = !isLoading,
+                                interactionSource = retryInteraction,
+                                indication = null,
+                                onClick = onRetry,
+                            )
+                        },
                     )
                     .heightIn(min = 44.dp)
                     .padding(horizontal = 32.dp, vertical = 12.dp),

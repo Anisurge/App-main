@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.Lucide
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.theme.AppColors
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -65,7 +66,17 @@ fun MizukiPageHeader(
                 .squircleBackground(color = backBg, cornerRadius = 14.dp)
                 .squircleClip(cornerRadius = 14.dp)
                 .hoverable(backInteraction)
-                .clickable(interactionSource = backInteraction, indication = null, onClick = onBack),
+                .then(
+                    if (isAndroidTvPlatform) {
+                        Modifier.tvFocusableClick(
+                            shape = MizukiSquircleShape(14.dp),
+                            interactionSource = backInteraction,
+                            onClick = onBack,
+                        )
+                    } else {
+                        Modifier.clickable(interactionSource = backInteraction, indication = null, onClick = onBack)
+                    },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

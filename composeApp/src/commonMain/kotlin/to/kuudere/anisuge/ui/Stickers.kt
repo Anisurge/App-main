@@ -50,6 +50,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.r3ap3redit.anisurgex.data.models.Sticker
 import com.r3ap3redit.anisurgex.data.models.StickerMessage
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.theme.AppColors
 
 internal enum class StickerPickerFilter(val label: String) {
@@ -62,6 +63,29 @@ internal fun Sticker.matchesPickerFilter(filter: StickerPickerFilter): Boolean =
     StickerPickerFilter.FREE -> accessMode.equals("free", ignoreCase = true)
     StickerPickerFilter.PAID -> accessMode.equals("sell", ignoreCase = true)
     StickerPickerFilter.PRO -> accessMode.equals("pro", ignoreCase = true)
+}
+
+private fun Modifier.stickerActivate(
+    enabled: Boolean = true,
+    interactionSource: MutableInteractionSource? = null,
+    cornerRadius: Dp = 12.dp,
+    onClick: () -> Unit,
+): Modifier = if (isAndroidTvPlatform) {
+    tvFocusableClick(
+        enabled = enabled,
+        shape = MizukiSquircleShape(cornerRadius),
+        interactionSource = interactionSource,
+        onClick = onClick,
+    )
+} else if (interactionSource != null) {
+    clickable(
+        enabled = enabled,
+        interactionSource = interactionSource,
+        indication = null,
+        onClick = onClick,
+    )
+} else {
+    clickable(enabled = enabled, onClick = onClick)
 }
 
 private val PickerSheet get() = AppColors.surface.copy(alpha = 0.95f)
@@ -211,10 +235,10 @@ fun StickerPickerDialog(
                             .squircleBackground(color = AppColors.text.copy(alpha = 0.06f), cornerRadius = 12.dp)
                             .squircleClip(cornerRadius = 12.dp)
                             .hoverable(refreshInteraction)
-                            .clickable(
+                            .stickerActivate(
                                 enabled = !isLoading,
                                 interactionSource = refreshInteraction,
-                                indication = null,
+                                cornerRadius = 12.dp,
                                 onClick = onRefresh,
                             ),
                         contentAlignment = Alignment.Center,
@@ -242,9 +266,9 @@ fun StickerPickerDialog(
                             .squircleBackground(color = AppColors.text.copy(alpha = 0.06f), cornerRadius = 12.dp)
                             .squircleClip(cornerRadius = 12.dp)
                             .hoverable(closeInteraction)
-                            .clickable(
+                            .stickerActivate(
                                 interactionSource = closeInteraction,
-                                indication = null,
+                                cornerRadius = 12.dp,
                                 onClick = onDismiss,
                             ),
                         contentAlignment = Alignment.Center,
@@ -399,9 +423,9 @@ internal fun StickerPickerTile(
             .hoverable(tileInteraction)
             .then(
                 if (canUse) {
-                    Modifier.clickable(
+                    Modifier.stickerActivate(
                         interactionSource = tileInteraction,
-                        indication = null,
+                        cornerRadius = 16.dp,
                         onClick = { onSelect(sticker) },
                     )
                 } else {
@@ -452,10 +476,10 @@ internal fun StickerPickerTile(
                     .squircleBackground(color = buyBg, cornerRadius = 10.dp)
                     .squircleClip(cornerRadius = 10.dp)
                     .hoverable(buyInteraction)
-                    .clickable(
+                    .stickerActivate(
                         enabled = buyEnabled,
                         interactionSource = buyInteraction,
-                        indication = null,
+                        cornerRadius = 10.dp,
                         onClick = { onPurchase(sticker) },
                     ),
                 contentAlignment = Alignment.Center,
@@ -511,7 +535,7 @@ internal fun StickerPickerFilterRow(
                     .squircleBackground(color = chipBg, cornerRadius = 9.dp)
                     .squircleClip(cornerRadius = 9.dp)
                     .hoverable(interaction)
-                    .clickable(interactionSource = interaction, indication = null) { onSelect(option) },
+                    .stickerActivate(interactionSource = interaction, cornerRadius = 9.dp) { onSelect(option) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

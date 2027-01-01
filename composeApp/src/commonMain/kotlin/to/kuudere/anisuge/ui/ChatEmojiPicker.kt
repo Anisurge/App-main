@@ -56,7 +56,6 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -78,17 +77,42 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.data.models.ChatEmojiCatalog
 import com.r3ap3redit.anisurgex.data.models.EmojiCategory
 import com.r3ap3redit.anisurgex.data.models.EmojiItem
 import com.r3ap3redit.anisurgex.data.models.Sticker
 import com.r3ap3redit.anisurgex.theme.AppColors
 import kotlinx.coroutines.launch
+
+private fun Modifier.pickerActivate(
+    enabled: Boolean = true,
+    interactionSource: MutableInteractionSource? = null,
+    cornerRadius: Dp = 14.dp,
+    onClick: () -> Unit,
+): Modifier = if (isAndroidTvPlatform) {
+    tvFocusableClick(
+        enabled = enabled,
+        shape = MizukiSquircleShape(cornerRadius),
+        interactionSource = interactionSource,
+        onClick = onClick,
+    )
+} else if (interactionSource != null) {
+    clickable(
+        enabled = enabled,
+        interactionSource = interactionSource,
+        indication = null,
+        onClick = onClick,
+    )
+} else {
+    clickable(enabled = enabled, onClick = onClick)
+}
 
 private val PickerSheetBg get() = AppColors.surface.copy(alpha = 0.95f)
 private val PickerElevatedBg get() = AppColors.surfaceVariant.copy(alpha = 0.90f)
@@ -231,12 +255,13 @@ fun ChatMediaPickerDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         if (activeTab == ChatMediaPickerTab.EMOJIS || isReactionPicker) {
-                            IconButton(
-                                onClick = { showCustomizeSheet = true },
+                            Box(
                                 modifier = Modifier
                                     .size(44.dp)
                                     .squircleBackground(color = AppColors.text.copy(alpha = 0.08f), cornerRadius = 14.dp)
-                                    .squircleClip(cornerRadius = 14.dp),
+                                    .squircleClip(cornerRadius = 14.dp)
+                                    .pickerActivate(cornerRadius = 14.dp) { showCustomizeSheet = true },
+                                contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     Lucide.Settings,
@@ -248,13 +273,17 @@ fun ChatMediaPickerDialog(
                         }
 
                         if (activeTab == ChatMediaPickerTab.STICKERS && !isReactionPicker) {
-                            IconButton(
-                                onClick = onRefreshStickers,
-                                enabled = !isLoadingStickers,
+                            Box(
                                 modifier = Modifier
                                     .size(44.dp)
                                     .squircleBackground(color = AppColors.text.copy(alpha = 0.06f), cornerRadius = 14.dp)
-                                    .squircleClip(cornerRadius = 14.dp),
+                                    .squircleClip(cornerRadius = 14.dp)
+                                    .pickerActivate(
+                                        enabled = !isLoadingStickers,
+                                        cornerRadius = 14.dp,
+                                        onClick = onRefreshStickers,
+                                    ),
+                                contentAlignment = Alignment.Center,
                             ) {
                                 if (isLoadingStickers) {
                                     CircularProgressIndicator(
@@ -273,12 +302,13 @@ fun ChatMediaPickerDialog(
                             }
                         }
 
-                        IconButton(
-                            onClick = onDismiss,
+                        Box(
                             modifier = Modifier
                                 .size(44.dp)
                                 .squircleBackground(color = AppColors.text.copy(alpha = 0.08f), cornerRadius = 14.dp)
-                                .squircleClip(cornerRadius = 14.dp),
+                                .squircleClip(cornerRadius = 14.dp)
+                                .pickerActivate(cornerRadius = 14.dp, onClick = onDismiss),
+                            contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 Lucide.X,
@@ -311,7 +341,7 @@ fun ChatMediaPickerDialog(
                                     )
                                     .squircleClip(cornerRadius = 14.dp)
                                     .hoverable(tabInteraction)
-                                    .clickable(interactionSource = tabInteraction, indication = null) { activeTab = tab }
+                                    .pickerActivate(interactionSource = tabInteraction, cornerRadius = 14.dp) { activeTab = tab }
                                     .padding(horizontal = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -378,7 +408,7 @@ fun ChatMediaPickerDialog(
                                     .squircleBackground(color = AppColors.accent, cornerRadius = 12.dp)
                                     .squircleClip(cornerRadius = 12.dp)
                                     .hoverable(insertInteraction)
-                                    .clickable(interactionSource = insertInteraction, indication = null) {
+                                    .pickerActivate(interactionSource = insertInteraction, cornerRadius = 12.dp) {
                                         val trimmed = customReactInput.trim()
                                         if (trimmed.isNotEmpty()) {
                                             scope.launch { settingsStore.addChatRecentEmoji(trimmed) }
@@ -518,7 +548,7 @@ private fun EmojiPickerTabContent(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clickable { onSearchQueryChange("") },
+                    .pickerActivate(cornerRadius = 12.dp) { onSearchQueryChange("") },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -561,7 +591,7 @@ private fun EmojiPickerTabContent(
                     .squircleBackground(color = AppColors.accent.copy(alpha = 0.12f), cornerRadius = 12.dp)
                     .squircleClip(cornerRadius = 12.dp)
                     .hoverable(customizeInteraction)
-                    .clickable(interactionSource = customizeInteraction, indication = null) { onOpenCustomize() }
+                    .pickerActivate(interactionSource = customizeInteraction, cornerRadius = 12.dp) { onOpenCustomize() }
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -597,7 +627,7 @@ private fun EmojiPickerTabContent(
                         )
                         .squircleClip(cornerRadius = 10.dp)
                         .hoverable(interactionSource)
-                        .clickable { onSelectEmoji(emoji) }
+                        .pickerActivate(interactionSource = interactionSource, cornerRadius = 10.dp) { onSelectEmoji(emoji) }
                         .padding(horizontal = 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -610,7 +640,7 @@ private fun EmojiPickerTabContent(
                         .size(44.dp)
                         .squircleBackground(color = AppColors.text.copy(alpha = 0.05f), cornerRadius = 10.dp)
                         .squircleClip(cornerRadius = 10.dp)
-                        .clickable { onOpenCustomize() },
+                        .pickerActivate(cornerRadius = 10.dp) { onOpenCustomize() },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -641,7 +671,7 @@ private fun EmojiPickerTabContent(
                             cornerRadius = 14.dp,
                         )
                         .squircleClip(cornerRadius = 14.dp)
-                        .clickable { onSelectCategory(null) }
+                        .pickerActivate(cornerRadius = 14.dp) { onSelectCategory(null) }
                         .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -665,7 +695,7 @@ private fun EmojiPickerTabContent(
                                 cornerRadius = 14.dp,
                             )
                             .squircleClip(cornerRadius = 14.dp)
-                            .clickable { onSelectCategory(EmojiCategory.RECENT) }
+                            .pickerActivate(cornerRadius = 14.dp) { onSelectCategory(EmojiCategory.RECENT) }
                             .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -696,7 +726,7 @@ private fun EmojiPickerTabContent(
                             cornerRadius = 14.dp,
                         )
                         .squircleClip(cornerRadius = 14.dp)
-                        .clickable { onSelectCategory(category) }
+                        .pickerActivate(cornerRadius = 14.dp) { onSelectCategory(category) }
                         .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -766,9 +796,17 @@ private fun EmojiPickerTabContent(
                             )
                             .squircleClip(cornerRadius = 12.dp)
                             .hoverable(interactionSource)
-                            .combinedClickable(
-                                onClick = { onSelectEmoji(item.emoji) },
-                                onLongClick = { menuExpanded = true },
+                            .then(
+                                if (isAndroidTvPlatform) {
+                                    Modifier.pickerActivate(interactionSource = interactionSource, cornerRadius = 12.dp) {
+                                        onSelectEmoji(item.emoji)
+                                    }
+                                } else {
+                                    Modifier.combinedClickable(
+                                        onClick = { onSelectEmoji(item.emoji) },
+                                        onLongClick = { menuExpanded = true },
+                                    )
+                                },
                             )
                             .padding(horizontal = 8.dp),
                         contentAlignment = Alignment.Center,
@@ -848,9 +886,17 @@ private fun EmojiPickerTabContent(
                             )
                             .squircleClip(cornerRadius = 10.dp)
                             .hoverable(interactionSource)
-                            .combinedClickable(
-                                onClick = { onSelectEmoji(item.emoji) },
-                                onLongClick = { menuExpanded = true },
+                            .then(
+                                if (isAndroidTvPlatform) {
+                                    Modifier.pickerActivate(interactionSource = interactionSource, cornerRadius = 10.dp) {
+                                        onSelectEmoji(item.emoji)
+                                    }
+                                } else {
+                                    Modifier.combinedClickable(
+                                        onClick = { onSelectEmoji(item.emoji) },
+                                        onLongClick = { menuExpanded = true },
+                                    )
+                                },
                             )
                             .padding(2.dp),
                         contentAlignment = Alignment.Center,
@@ -1100,12 +1146,13 @@ fun CustomizeEmojisDialog(
                             fontSize = 11.sp,
                         )
                     }
-                    IconButton(
-                        onClick = onDismiss,
+                    Box(
                         modifier = Modifier
                             .size(44.dp)
                             .squircleBackground(color = AppColors.text.copy(alpha = 0.08f), cornerRadius = 14.dp)
-                            .squircleClip(cornerRadius = 14.dp),
+                            .squircleClip(cornerRadius = 14.dp)
+                            .pickerActivate(cornerRadius = 14.dp, onClick = onDismiss),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Lucide.X,
@@ -1147,7 +1194,7 @@ fun CustomizeEmojisDialog(
                                 )
                                 .squircleClip(cornerRadius = 10.dp)
                                 .hoverable(tabInteraction)
-                                .clickable(interactionSource = tabInteraction, indication = null) { activeSubtab = index },
+                                .pickerActivate(interactionSource = tabInteraction, cornerRadius = 10.dp) { activeSubtab = index },
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -1208,10 +1255,10 @@ fun CustomizeEmojisDialog(
                             )
                             .squircleClip(cornerRadius = 12.dp)
                             .hoverable(addInteraction)
-                            .clickable(
+                            .pickerActivate(
                                 enabled = customInput.isNotBlank(),
                                 interactionSource = addInteraction,
-                                indication = null,
+                                cornerRadius = 12.dp,
                             ) {
                                 val trimmed = customInput.trim()
                                 if (trimmed.isNotEmpty()) {
@@ -1276,7 +1323,7 @@ fun CustomizeEmojisDialog(
                                             modifier = Modifier
                                                 .align(Alignment.TopEnd)
                                                 .size(44.dp)
-                                                .clickable {
+                                                .pickerActivate(cornerRadius = 10.dp) {
                                                     if (editableReactions.size > 1) {
                                                         editableReactions = editableReactions - emoji
                                                         onSaveReactions(editableReactions)
@@ -1350,7 +1397,7 @@ fun CustomizeEmojisDialog(
                                             cornerRadius = 10.dp,
                                         )
                                         .squircleClip(cornerRadius = 10.dp)
-                                        .clickable {
+                                        .pickerActivate(cornerRadius = 10.dp) {
                                             if (!alreadyIn && editableReactions.size < 8) {
                                                 editableReactions = editableReactions + sugg
                                                 onSaveReactions(editableReactions)
@@ -1372,7 +1419,7 @@ fun CustomizeEmojisDialog(
                                 .heightIn(min = 44.dp)
                                 .squircleBackground(color = AppColors.text.copy(alpha = 0.05f), cornerRadius = 12.dp)
                                 .squircleClip(cornerRadius = 12.dp)
-                                .clickable {
+                                .pickerActivate(cornerRadius = 12.dp) {
                                     onResetReactions()
                                     editableReactions = com.r3ap3redit.anisurgex.data.models.DEFAULT_CHAT_REACTIONS
                                 }
@@ -1423,7 +1470,7 @@ fun CustomizeEmojisDialog(
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
                                             .size(44.dp)
-                                            .clickable {
+                                            .pickerActivate(cornerRadius = 10.dp) {
                                                 editableFavorites = editableFavorites - emoji
                                                 onSaveFavorites(editableFavorites)
                                             },
@@ -1477,7 +1524,7 @@ fun CustomizeEmojisDialog(
                                             cornerRadius = 12.dp,
                                         )
                                         .squircleClip(cornerRadius = 12.dp)
-                                        .clickable {
+                                        .pickerActivate(cornerRadius = 12.dp) {
                                             if (!inReactions && editableReactions.size < 8) {
                                                 editableReactions = editableReactions + kaomoji
                                                 onSaveReactions(editableReactions)
@@ -1516,7 +1563,7 @@ fun CustomizeEmojisDialog(
                         .squircleBackground(color = AppColors.accent, cornerRadius = 14.dp)
                         .squircleClip(cornerRadius = 14.dp)
                         .hoverable(doneInteraction)
-                        .clickable(interactionSource = doneInteraction, indication = null, onClick = onDismiss),
+                        .pickerActivate(interactionSource = doneInteraction, cornerRadius = 14.dp, onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

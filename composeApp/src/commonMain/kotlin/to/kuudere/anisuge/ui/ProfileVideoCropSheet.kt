@@ -230,7 +230,7 @@ fun ProfileVideoCropSheet(
                                 }
                             }
                         }
-                        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                        error?.let { Text(it, color = AppColors.error, fontSize = 14.sp) }
                     }
                     HorizontalDivider(color = AppColors.text.copy(alpha = 0.12f))
                     Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

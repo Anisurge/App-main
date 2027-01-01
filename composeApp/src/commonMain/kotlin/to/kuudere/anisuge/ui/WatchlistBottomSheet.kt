@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.CircleCheck
@@ -21,7 +20,6 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -155,11 +153,12 @@ fun WatchlistBottomSheet(
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (isRemove) AppColors.error.copy(alpha = 0.14f)
-                                    else AppColors.text.copy(alpha = 0.10f)
-                                ),
+                                .squircleBackground(
+                                    color = if (isRemove) AppColors.error.copy(alpha = 0.14f)
+                                    else AppColors.text.copy(alpha = 0.10f),
+                                    cornerRadius = 10.dp,
+                                )
+                                .squircleClip(cornerRadius = 10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -287,7 +286,17 @@ fun AudioLangPickerDialog(
                         .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
                         .squircleClip(cornerRadius = 14.dp)
                         .hoverable(rememberInteraction)
-                        .clickable(interactionSource = rememberInteraction, indication = null) { savePreference = !savePreference }
+                        .then(
+                            if (isTv) {
+                                Modifier.tvFocusableClick(
+                                    shape = MizukiSquircleShape(14.dp),
+                                    interactionSource = rememberInteraction,
+                                    onClick = { savePreference = !savePreference },
+                                )
+                            } else {
+                                Modifier.clickable(interactionSource = rememberInteraction, indication = null) { savePreference = !savePreference }
+                            },
+                        )
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Start,
