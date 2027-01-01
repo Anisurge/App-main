@@ -56,6 +56,9 @@ class VideoPlayerState(config: VideoPlayerConfig) {
     var aspectRatio     by mutableStateOf("Fit") // Fit, Stretch, Zoom, 16:9, 4:3
     /** Reels fix the fit: mpv's panscan/keepaspect persist on the shared desktop renderer. */
     var lockAspectFit   by mutableStateOf(false)
+    /** Decoded frame size, used by Tsuki to match the cinematic stage to the real clip. */
+    var videoWidth      by mutableStateOf(0)
+    var videoHeight     by mutableStateOf(0)
     
     // Availability for next/prev buttons (controlled by screen logic)
     var hasNextEpisode  by mutableStateOf(false)
