@@ -2,7 +2,6 @@ package com.r3ap3redit.anisurgex.screens.watch
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -35,8 +34,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.MizukiShape
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import com.r3ap3redit.anisurgex.utils.DownloadTask
 import com.r3ap3redit.anisurgex.utils.formatBytesOneDecimal
 import dev.chrisbanes.haze.HazeState
@@ -64,9 +65,9 @@ internal object MizukiPlayerTokens {
     val Border: Color get() = AppColors.border
     val BorderBright: Color get() = if (AppColors.isDark) Color.White.copy(alpha = 0.22f) else AppColors.border.copy(alpha = 0.6f)
     val TouchTarget = 44.dp
-    val PanelRadius = 20.dp
+    val PanelRadius = MizukiShape.CardRadius
     val CardRadius = 16.dp
-    val ControlRadius = 12.dp
+    val ControlRadius = MizukiShape.ControlRadius
     val PanelShape: Shape = MizukiSquircleShape(PanelRadius)
     val CardShape: Shape = MizukiSquircleShape(CardRadius)
 }
@@ -126,7 +127,11 @@ internal fun MizukiQuickDock(
                     .heightIn(min = 72.dp)
                     .mizukiPressFeedback(interaction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
                     .hoverable(interaction)
-                    .clickable(interactionSource = interaction, indication = null, onClick = action.onClick)
+                    .tvFocusableClick(
+                        shape = MizukiSquircleShape(MizukiPlayerTokens.ControlRadius),
+                        interactionSource = interaction,
+                        onClick = action.onClick,
+                    )
                     .padding(horizontal = 4.dp, vertical = 9.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -184,7 +189,11 @@ internal fun MizukiActionRow(
                     .widthIn(min = MizukiPlayerTokens.TouchTarget)
                     .mizukiPressFeedback(interaction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
                     .hoverable(interaction)
-                    .clickable(interactionSource = interaction, indication = null, onClick = action.onClick)
+                    .tvFocusableClick(
+                        shape = MizukiSquircleShape(14.dp),
+                        interactionSource = interaction,
+                        onClick = action.onClick,
+                    )
                     .padding(vertical = 6.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -251,7 +260,11 @@ internal fun MizukiSegmentedSelector(
                     .squircleBackground(color = bg, cornerRadius = MizukiPlayerTokens.ControlRadius)
                     .squircleClip(cornerRadius = MizukiPlayerTokens.ControlRadius)
                     .hoverable(interaction)
-                    .clickable(interactionSource = interaction, indication = null) { onSelected(option) },
+                    .tvFocusableClick(
+                        shape = MizukiSquircleShape(MizukiPlayerTokens.ControlRadius),
+                        interactionSource = interaction,
+                        onClick = { onSelected(option) },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -317,7 +330,11 @@ internal fun MizukiSheetHeader(
                 .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
                 .squircleClip(cornerRadius = 14.dp)
                 .hoverable(closeInteraction)
-                .clickable(interactionSource = closeInteraction, indication = null, onClick = onClose),
+                .tvFocusableClick(
+                    shape = MizukiSquircleShape(14.dp),
+                    interactionSource = closeInteraction,
+                    onClick = onClose,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Lucide.X, "Close", tint = MizukiPlayerTokens.TextPrimary)
@@ -418,7 +435,11 @@ internal fun MizukiDownloadActivityPanel(
                     .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = MizukiPlayerTokens.ControlRadius)
                     .squircleClip(cornerRadius = MizukiPlayerTokens.ControlRadius)
                     .hoverable(pauseInteraction)
-                    .clickable(interactionSource = pauseInteraction, indication = null, onClick = onPauseResume),
+                    .tvFocusableClick(
+                        shape = MizukiSquircleShape(MizukiPlayerTokens.ControlRadius),
+                        interactionSource = pauseInteraction,
+                        onClick = onPauseResume,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {
@@ -434,7 +455,11 @@ internal fun MizukiDownloadActivityPanel(
                     .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = MizukiPlayerTokens.ControlRadius)
                     .squircleClip(cornerRadius = MizukiPlayerTokens.ControlRadius)
                     .hoverable(cancelInteraction)
-                    .clickable(interactionSource = cancelInteraction, indication = null, onClick = onCancel),
+                    .tvFocusableClick(
+                        shape = MizukiSquircleShape(MizukiPlayerTokens.ControlRadius),
+                        interactionSource = cancelInteraction,
+                        onClick = onCancel,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {
@@ -480,7 +505,11 @@ internal fun MizukiRangeGrid(
                             .squircleBackground(color = bg, cornerRadius = 14.dp)
                             .squircleClip(cornerRadius = 14.dp)
                             .hoverable(interaction)
-                            .clickable(interactionSource = interaction, indication = null) { onSelected(start) },
+                            .tvFocusableClick(
+                                shape = MizukiSquircleShape(14.dp),
+                                interactionSource = interaction,
+                                onClick = { onSelected(start) },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {

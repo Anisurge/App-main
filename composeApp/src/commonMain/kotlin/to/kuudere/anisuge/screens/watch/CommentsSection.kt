@@ -4,7 +4,6 @@ import com.r3ap3redit.anisurgex.theme.AppColors
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
@@ -44,6 +43,7 @@ import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiChevronRotation
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.ui.Alignment
@@ -491,7 +491,11 @@ fun CommentsSection(
                         .squircleBackground(color = AppColors.text.copy(alpha = 0.06f), cornerRadius = 14.dp)
                         .squircleClip(cornerRadius = 14.dp)
                         .hoverable(closeInteraction)
-                        .clickable(interactionSource = closeInteraction, indication = null, onClick = onClose),
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(14.dp),
+                            interactionSource = closeInteraction,
+                            onClick = onClose,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Lucide.X, "Close", tint = TextSec, modifier = Modifier.size(19.dp))
@@ -523,13 +527,14 @@ fun CommentsSection(
                             .squircleBackground(color = sortBg, cornerRadius = 12.dp)
                             .squircleClip(cornerRadius = 12.dp)
                             .hoverable(sortInteraction)
-                            .clickable(
+                            .tvFocusableClick(
                                 enabled = !isLoading || comments.isNotEmpty(),
+                                shape = MizukiSquircleShape(12.dp),
                                 interactionSource = sortInteraction,
-                                indication = null,
-                            ) {
-                                if (sortBy != key) sortBy = key
-                            },
+                                onClick = {
+                                    if (sortBy != key) sortBy = key
+                                },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -665,7 +670,11 @@ fun CommentsSection(
                                     .fillMaxWidth()
                                     .squircleClip(cornerRadius = 14.dp)
                                     .background(AppColors.text.copy(alpha = 0.04f))
-                                    .clickable(enabled = !isLoading) { loadComments(currentPage + 1) }
+                                    .tvFocusableClick(
+                                        enabled = !isLoading,
+                                        shape = MizukiSquircleShape(14.dp),
+                                        onClick = { loadComments(currentPage + 1) },
+                                    )
                                     .padding(vertical = 12.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -777,7 +786,7 @@ private fun CommentsEmptyState(
                 Modifier
                     .squircleClip(cornerRadius = 999.dp)
                     .background(AccentRed)
-                    .clickable(onClick = onCta)
+                    .tvFocusableClick(shape = MizukiSquircleShape(999.dp), onClick = onCta)
                     .padding(horizontal = 18.dp, vertical = 10.dp),
             ) {
                 Text(
@@ -943,7 +952,7 @@ private fun CommentsComposerBar(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier
-                                    .clickable(onClick = onCancel)
+                                    .tvFocusableClick(shape = MizukiSquircleShape(10.dp), onClick = onCancel)
                                     .padding(horizontal = 8.dp, vertical = 6.dp),
                             )
                             Spacer(Modifier.width(4.dp))
@@ -960,7 +969,12 @@ private fun CommentsComposerBar(
                                     )
                                     .squircleClip(cornerRadius = 12.dp)
                                     .hoverable(sendInteraction)
-                                    .clickable(enabled = canSend, interactionSource = sendInteraction, indication = null, onClick = onSend),
+                                    .tvFocusableClick(
+                                        enabled = canSend,
+                                        shape = MizukiSquircleShape(12.dp),
+                                        interactionSource = sendInteraction,
+                                        onClick = onSend,
+                                    ),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (isPosting) {
@@ -1165,7 +1179,11 @@ private fun CommentItem(
                             )
                             .squircleClip(cornerRadius = 999.dp)
                             .hoverable(likeInteraction)
-                            .clickable(interactionSource = likeInteraction, indication = null) { onVote(model, "like") }
+                            .tvFocusableClick(
+                                shape = MizukiSquircleShape(999.dp),
+                                interactionSource = likeInteraction,
+                                onClick = { onVote(model, "like") },
+                            )
                             .heightIn(min = 44.dp)
                             .padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1198,7 +1216,11 @@ private fun CommentItem(
                             )
                             .squircleClip(cornerRadius = 999.dp)
                             .hoverable(dislikeInteraction)
-                            .clickable(interactionSource = dislikeInteraction, indication = null) { onVote(model, "dislike") }
+                            .tvFocusableClick(
+                                shape = MizukiSquircleShape(999.dp),
+                                interactionSource = dislikeInteraction,
+                                onClick = { onVote(model, "dislike") },
+                            )
                             .heightIn(min = 44.dp)
                             .padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1224,7 +1246,11 @@ private fun CommentItem(
                             .mizukiPressFeedback(replyInteraction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = voteReduceMotion)
                             .squircleClip(cornerRadius = 999.dp)
                             .hoverable(replyInteraction)
-                            .clickable(interactionSource = replyInteraction, indication = null) { onReplyToggle(model.data.id) }
+                            .tvFocusableClick(
+                                shape = MizukiSquircleShape(999.dp),
+                                interactionSource = replyInteraction,
+                                onClick = { onReplyToggle(model.data.id) },
+                            )
                             .heightIn(min = 44.dp)
                             .padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1238,7 +1264,10 @@ private fun CommentItem(
 
                     Box {
                         Box(
-                            Modifier.size(44.dp).clickable { onDropdownToggle(model.data.id) },
+                            Modifier.size(44.dp).tvFocusableClick(
+                                shape = MizukiSquircleShape(12.dp),
+                                onClick = { onDropdownToggle(model.data.id) },
+                            ),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -1323,7 +1352,10 @@ private fun CommentItem(
                         contentPadding = PaddingValues(start = 24.dp, top = 4.dp, bottom = 4.dp)
                     ) {
                         Row(
-                            Modifier.heightIn(min = 44.dp).clickable { onToggleReplies(model) },
+                            Modifier.heightIn(min = 44.dp).tvFocusableClick(
+                                shape = MizukiSquircleShape(12.dp),
+                                onClick = { onToggleReplies(model) },
+                            ),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -1392,7 +1424,10 @@ private fun CommentItem(
 
                                     if (model.hasMoreReplies) {
                                         Row(
-                                            Modifier.clickable { onLoadMoreReplies(model) },
+                                            Modifier.tvFocusableClick(
+                                                shape = MizukiSquircleShape(12.dp),
+                                                onClick = { onLoadMoreReplies(model) },
+                                            ),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
@@ -1416,7 +1451,10 @@ private fun CommentItem(
                                         }
                                     } else {
                                         Row(
-                                            Modifier.clickable { onToggleReplies(model) },
+                                            Modifier.tvFocusableClick(
+                                                shape = MizukiSquircleShape(12.dp),
+                                                onClick = { onToggleReplies(model) },
+                                            ),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
@@ -1459,7 +1497,7 @@ private fun CommentContent(content: String, isSpoiler: Boolean) {
             Modifier
                 .squircleClip(cornerRadius = 4.dp)
                 .background(BgCard)
-                .clickable { revealed = true }
+                .tvFocusableClick(shape = MizukiSquircleShape(4.dp), onClick = { revealed = true })
                 .padding(horizontal = 6.dp, vertical = 3.dp)
         ) {
             Text(text, color = Color.Transparent, fontSize = 13.sp, lineHeight = 18.sp)
@@ -1558,12 +1596,10 @@ private fun StyledCommentText(text: String) {
         color = TextPrimary.copy(alpha = 0.9f),
         fontSize = 13.sp,
         lineHeight = 19.sp,
-        modifier = Modifier.clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null
-        ) {
-            inlineSpoilersRevealed = !inlineSpoilersRevealed
-        }
+        modifier = Modifier.tvFocusableClick(
+            shape = MizukiSquircleShape(8.dp),
+            onClick = { inlineSpoilersRevealed = !inlineSpoilersRevealed },
+        )
     )
 }
 
@@ -1646,7 +1682,9 @@ private fun ReplyEditor(
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.clickable { onCancel() }.padding(horizontal = 6.dp, vertical = 4.dp)
+                    modifier = Modifier
+                        .tvFocusableClick(shape = MizukiSquircleShape(8.dp), onClick = onCancel)
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
                 )
                 val replySendInteraction = remember { MutableInteractionSource() }
                 val replySendReduceMotion = rememberMizukiReduceMotion()
@@ -1659,11 +1697,12 @@ private fun ReplyEditor(
                         )
                         .squircleClip(cornerRadius = 10.dp)
                         .hoverable(replySendInteraction)
-                        .clickable(
+                        .tvFocusableClick(
                             enabled = text.isNotBlank() && !isSubmitting,
+                            shape = MizukiSquircleShape(10.dp),
                             interactionSource = replySendInteraction,
-                            indication = null,
-                        ) { onSubmit() }
+                            onClick = { onSubmit() },
+                        )
                         .heightIn(min = 44.dp)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
@@ -1699,7 +1738,7 @@ private fun ReplyEditor(
 private fun FormatButton(label: String, italic: Boolean = false, onClick: () -> Unit) {
     Box(
         Modifier.squircleClip(cornerRadius = 4.dp)
-            .clickable { onClick() }
+            .tvFocusableClick(shape = MizukiSquircleShape(4.dp), onClick = onClick)
             .padding(4.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -1729,7 +1768,11 @@ private fun FormatIconButton(
             )
             .squircleClip(cornerRadius = 8.dp)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .tvFocusableClick(
+                shape = MizukiSquircleShape(8.dp),
+                interactionSource = interaction,
+                onClick = onClick,
+            )
             .size(44.dp),
         contentAlignment = Alignment.Center
     ) {

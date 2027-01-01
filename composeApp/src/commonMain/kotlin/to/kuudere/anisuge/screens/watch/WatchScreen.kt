@@ -187,9 +187,12 @@ fun WatchScreen(
                     )
                     pending.candidates.forEach { (media, confidence) ->
                         Card(
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                AppComponent.extensionManager.choosePendingMatch(pending.requestId, media)
-                            },
+                            modifier = Modifier.fillMaxWidth().tvFocusableClick(
+                                shape = MizukiPlayerTokens.CardShape,
+                                onClick = {
+                                    AppComponent.extensionManager.choosePendingMatch(pending.requestId, media)
+                                },
+                            ),
                             shape = MizukiPlayerTokens.CardShape,
                             colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.08f)),
                         ) {
@@ -221,11 +224,17 @@ fun WatchScreen(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(
-                    onClick = {
-                        AppComponent.extensionManager.choosePendingMatch(pending.requestId, null)
-                    },
-                    shape = MizukiSquircleShape(12.dp),
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(12.dp),
+                            onClick = {
+                                AppComponent.extensionManager.choosePendingMatch(pending.requestId, null)
+                            },
+                        )
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
                 ) { Text("Cancel", color = MizukiPlayerTokens.TextSecondary) }
             },
         )
@@ -496,15 +505,18 @@ fun WatchScreen(
 
 @Composable
 fun ActionButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        colors = ButtonDefaults.textButtonColors(contentColor = AppColors.text),
-        shape = MizukiSquircleShape(20.dp),
-        modifier = Modifier.squircleBackground(color = Color(0xFF000000).copy(alpha = 0.5f), cornerRadius = 20.dp).squircleClip(cornerRadius = 20.dp)
+    Row(
+        modifier = Modifier
+            .heightIn(min = 44.dp)
+            .squircleBackground(color = Color(0xFF000000).copy(alpha = 0.5f), cornerRadius = 20.dp)
+            .squircleClip(cornerRadius = 20.dp)
+            .tvFocusableClick(shape = MizukiSquircleShape(20.dp), onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, modifier = Modifier.size(18.dp))
+        Icon(icon, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(label, fontWeight = FontWeight.Medium)
+        Text(label, color = AppColors.text, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -630,7 +642,11 @@ private fun WatchLoadingChrome(
                     .squircleBackground(color = Color.Black.copy(alpha = 0.28f), cornerRadius = 12.dp)
                     .squircleClip(cornerRadius = 12.dp)
                     .hoverable(backInteraction)
-                    .clickable(interactionSource = backInteraction, indication = null, onClick = onBack),
+                    .tvFocusableClick(
+                        shape = MizukiSquircleShape(12.dp),
+                        interactionSource = backInteraction,
+                        onClick = onBack,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -650,7 +666,11 @@ private fun WatchLoadingChrome(
                         .squircleBackground(color = Color.Black.copy(alpha = 0.28f), cornerRadius = 12.dp)
                         .squircleClip(cornerRadius = 12.dp)
                         .hoverable(settingsInteraction)
-                        .clickable(interactionSource = settingsInteraction, indication = null, onClick = onSettings),
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(12.dp),
+                            interactionSource = settingsInteraction,
+                            onClick = onSettings,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -904,7 +924,10 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                     Modifier
                                                         .squircleClip(cornerRadius = 999.dp)
                                                         .background(AppColors.accent.copy(alpha = 0.10f))
-                                                        .clickable { showWatchlistSheet = true }
+                                                        .tvFocusableClick(
+                                                            shape = MizukiSquircleShape(999.dp),
+                                                            onClick = { showWatchlistSheet = true },
+                                                        )
                                                         .heightIn(min = 44.dp)
                                                         .padding(horizontal = 14.dp, vertical = 8.dp)
                                                 ) {
@@ -1152,9 +1175,11 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         }
                                                         .squircleClip(cornerRadius = 16.dp)
                                                         .background(AppColors.text.copy(alpha = 0.045f))
-                                                        .clickable(enabled = searchQuery.isBlank() && pageGroups.size > 1) {
-                                                            isPageDropdownExpanded = !isPageDropdownExpanded
-                                                        }
+                                                        .tvFocusableClick(
+                                                            enabled = searchQuery.isBlank() && pageGroups.size > 1,
+                                                            shape = MizukiSquircleShape(16.dp),
+                                                            onClick = { isPageDropdownExpanded = !isPageDropdownExpanded },
+                                                        )
                                                         .padding(horizontal = 14.dp, vertical = 12.dp)
                                                 ) {
                                                     Row(
@@ -1190,7 +1215,10 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                                     .padding(start = 8.dp)
                                                                     .squircleClip(cornerRadius = 999.dp)
                                                                     .background(AppColors.text.copy(alpha = 0.12f))
-                                                                    .clickable { viewModel.switchAudioLang(if (activeWatchLang.lowercase() == "dub") "sub" else "dub") }
+                                                                    .tvFocusableClick(
+                                                                        shape = MizukiSquircleShape(999.dp),
+                                                                        onClick = { viewModel.switchAudioLang(if (activeWatchLang.lowercase() == "dub") "sub" else "dub") },
+                                                                    )
                                                                     .heightIn(min = 44.dp)
                                                                     .padding(horizontal = 11.dp, vertical = 5.dp),
                                                             ) {
@@ -1256,9 +1284,14 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         },
                                                         trailingIcon = {
                                                             if (searchQuery.isNotEmpty()) {
-                                                                IconButton(
-                                                                    onClick = { searchQuery = "" },
-                                                                    modifier = Modifier.size(44.dp),
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .size(44.dp)
+                                                                        .tvFocusableClick(
+                                                                            shape = MizukiSquircleShape(12.dp),
+                                                                            onClick = { searchQuery = "" },
+                                                                        ),
+                                                                    contentAlignment = Alignment.Center,
                                                                 ) {
                                                                     Icon(
                                                                         Lucide.X,
@@ -1287,7 +1320,10 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                             .size(44.dp)
                                                             .squircleClip(cornerRadius = 14.dp)
                                                             .background(AppColors.text.copy(alpha = 0.04f))
-                                                            .clickable { isAscending = !isAscending },
+                                                            .tvFocusableClick(
+                                                                shape = MizukiSquircleShape(14.dp),
+                                                                onClick = { isAscending = !isAscending },
+                                                            ),
                                                         contentAlignment = Alignment.Center
                                                     ) {
                                                         Icon(
@@ -1433,10 +1469,13 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .heightIn(min = pageDropdownItemHeight)
-                                                .clickable {
-                                                    currentPageStart = start
-                                                    isPageDropdownExpanded = false
-                                                }
+                                                .tvFocusableClick(
+                                                    shape = MizukiSquircleShape(12.dp),
+                                                    onClick = {
+                                                        currentPageStart = start
+                                                        isPageDropdownExpanded = false
+                                                    },
+                                                )
                                                 .padding(horizontal = 16.dp, vertical = 16.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.SpaceBetween
@@ -1481,6 +1520,7 @@ private fun MizukiDesktopSidePanel(
     currentLang: String,
     showLangSelector: Boolean,
 ) {
+    val panelSwitchReduceMotion = rememberMizukiReduceMotion()
     Column(Modifier.fillMaxSize().background(Color.Transparent)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
@@ -1509,7 +1549,11 @@ private fun MizukiDesktopSidePanel(
                     .squircleBackground(color = AppColors.text.copy(alpha = 0.07f), cornerRadius = 12.dp)
                     .squircleClip(cornerRadius = 12.dp)
                     .hoverable(panelCloseInteraction)
-                    .clickable(interactionSource = panelCloseInteraction, indication = null) { viewModel.toggleSidePanel(null) },
+                    .tvFocusableClick(
+                        shape = MizukiSquircleShape(12.dp),
+                        interactionSource = panelCloseInteraction,
+                        onClick = { viewModel.toggleSidePanel(null) },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Lucide.X, "Close panel", tint = AppColors.text, modifier = Modifier.size(18.dp))
@@ -1518,7 +1562,10 @@ private fun MizukiDesktopSidePanel(
         HorizontalDivider(color = AppColors.text.copy(alpha = 0.08f))
         AnimatedContent(
             targetState = activePanel,
-            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
+            transitionSpec = {
+                fadeIn(tween(if (panelSwitchReduceMotion) 0 else 160)) togetherWith
+                    fadeOut(tween(if (panelSwitchReduceMotion) 0 else 120))
+            },
             modifier = Modifier.weight(1f),
         ) { panel ->
             if (panel == "info") {
@@ -1547,7 +1594,7 @@ private fun DesktopPanelTab(label: String, selected: Boolean, onClick: () -> Uni
             .then(
                 if (selected) Modifier else Modifier
             )
-            .clickable(onClick = onClick)
+            .tvFocusableClick(shape = MizukiSquircleShape(999.dp), onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -1756,25 +1803,43 @@ private fun AndroidWatchPageLayout(
                 }
             },
             confirmButton = {
-                TextButton(
-                    onClick = { viewModel.submitPlaybackReport(reportText) },
-                    shape = MizukiSquircleShape(12.dp),
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(12.dp),
+                            onClick = { viewModel.submitPlaybackReport(reportText) },
+                        )
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text("Send", color = MizukiPlayerTokens.Amber, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
                 Row {
-                    TextButton(
-                        onClick = {
-                            com.r3ap3redit.anisurgex.platform.copyToClipboard(reportText)
-                            copied = true
-                        },
-                        shape = MizukiSquircleShape(12.dp),
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .tvFocusableClick(
+                                shape = MizukiSquircleShape(12.dp),
+                                onClick = {
+                                    com.r3ap3redit.anisurgex.platform.copyToClipboard(reportText)
+                                    copied = true
+                                },
+                            )
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
                     ) { Text(if (copied) "Copied" else "Copy", color = AppColors.text) }
-                    TextButton(
-                        onClick = viewModel::dismissPlaybackReport,
-                        shape = MizukiSquircleShape(12.dp),
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .tvFocusableClick(
+                                shape = MizukiSquircleShape(12.dp),
+                                onClick = viewModel::dismissPlaybackReport,
+                            )
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text("Cancel", color = MizukiPlayerTokens.TextSecondary)
                     }
@@ -1791,18 +1856,30 @@ private fun AndroidWatchPageLayout(
             title = { Text("Report MegaPlay", color = AppColors.text, fontWeight = FontWeight.Bold) },
             text = { Text("Is this anime/episode not playing on MegaPlay?", color = MizukiPlayerTokens.TextSecondary) },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        showMegaplayReportDialog = false
-                        viewModel.reportMegaplayNotPlaying()
-                    },
-                    shape = MizukiSquircleShape(12.dp),
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(12.dp),
+                            onClick = {
+                                showMegaplayReportDialog = false
+                                viewModel.reportMegaplayNotPlaying()
+                            },
+                        )
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
                 ) { Text("Yes, report", color = MizukiPlayerTokens.Amber, fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
-                TextButton(
-                    onClick = { showMegaplayReportDialog = false },
-                    shape = MizukiSquircleShape(12.dp),
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(12.dp),
+                            onClick = { showMegaplayReportDialog = false },
+                        )
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text("Cancel", color = MizukiPlayerTokens.TextSecondary)
                 }
@@ -2135,7 +2212,10 @@ private fun ServerChipRow(
                                 SolidColor(MizukiPlayerTokens.GlassLight)
                             }
                         )
-                        .clickable { onServerSelected(server.id) }
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(999.dp),
+                            onClick = { onServerSelected(server.id) },
+                        )
                         .padding(horizontal = 18.dp, vertical = 8.dp),
                 ) {
                     Text(
@@ -2295,7 +2375,7 @@ private fun WatchEpisodeActionButton(
             .height(if (compact) 44.dp else 48.dp)
             .squircleClip(cornerRadius = 999.dp)
             .background(MizukiPlayerTokens.GlassLight)
-            .clickable(onClick = onClick),
+            .tvFocusableClick(shape = MizukiSquircleShape(999.dp), onClick = onClick),
     ) {
         activeProgress?.let { fraction ->
             Box(
@@ -2875,10 +2955,16 @@ private fun EpisodeListContent(
                             isPageDropdownExpanded = false
                         },
                     )
-                    TextButton(
-                        onClick = { isPageDropdownExpanded = false },
-                        shape = MizukiSquircleShape(12.dp),
-                        modifier = Modifier.align(Alignment.End).heightIn(min = 44.dp),
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .heightIn(min = 44.dp)
+                            .tvFocusableClick(
+                                shape = MizukiSquircleShape(12.dp),
+                                onClick = { isPageDropdownExpanded = false },
+                            )
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text("Cancel", color = MizukiPlayerTokens.TextSecondary)
                     }
@@ -2910,18 +2996,30 @@ private fun EpisodeListContent(
                     )
                 },
                 confirmButton = {
-                    TextButton(
-                        onClick = {
-                            detailsEpisode = null
-                            viewModel.onEpisodeSelected(episode.number)
-                        },
-                        shape = MizukiSquircleShape(12.dp),
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .tvFocusableClick(
+                                shape = MizukiSquircleShape(12.dp),
+                                onClick = {
+                                    detailsEpisode = null
+                                    viewModel.onEpisodeSelected(episode.number)
+                                },
+                            )
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
                     ) { Text("Play", color = MizukiPlayerTokens.Amber) }
                 },
                 dismissButton = {
-                    TextButton(
-                        onClick = { detailsEpisode = null },
-                        shape = MizukiSquircleShape(12.dp),
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .tvFocusableClick(
+                                shape = MizukiSquircleShape(12.dp),
+                                onClick = { detailsEpisode = null },
+                            )
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text("Close", color = MizukiPlayerTokens.TextSecondary)
                     }
@@ -3038,10 +3136,17 @@ private fun EpisodeListHeader(
             Text("$totalEpisodes total", color = MizukiPlayerTokens.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 3.dp))
             Spacer(Modifier.weight(1f))
             if (showLangSelector && onLangChange != null) {
-                TextButton(
-                    onClick = { onLangChange(if (currentLang.equals("dub", true)) "sub" else "dub") },
-                    shape = MizukiSquircleShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .squircleBackground(color = MizukiPlayerTokens.Amber.copy(alpha = 0.14f), cornerRadius = 12.dp)
+                        .squircleClip(cornerRadius = 12.dp)
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(12.dp),
+                            onClick = { onLangChange(if (currentLang.equals("dub", true)) "sub" else "dub") },
+                        )
+                        .padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(currentLang.uppercase(), color = MizukiPlayerTokens.Amber, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
@@ -3074,9 +3179,14 @@ private fun EpisodeListHeader(
                 },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
-                        IconButton(
-                            onClick = { onSearchQueryChange("") },
-                            modifier = Modifier.size(44.dp),
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .tvFocusableClick(
+                                    shape = MizukiSquircleShape(12.dp),
+                                    onClick = { onSearchQueryChange("") },
+                                ),
+                            contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 Lucide.X,
@@ -3106,7 +3216,11 @@ private fun EpisodeListHeader(
                     .heightIn(min = 48.dp)
                     .squircleClip(cornerRadius = 999.dp)
                     .background(AppColors.surface.copy(alpha = 0.90f))
-                    .clickable(enabled = canPickRange, onClick = onPageDropdownClick),
+                    .tvFocusableClick(
+                        enabled = canPickRange,
+                        shape = MizukiSquircleShape(999.dp),
+                        onClick = onPageDropdownClick,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -3301,9 +3415,15 @@ private fun EpisodeListRow(
             }
 
             Box {
-                IconButton(
-                    onClick = { menuExpanded = true },
-                    modifier = Modifier.size(44.dp),
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .squircleClip(cornerRadius = 12.dp)
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(12.dp),
+                            onClick = { menuExpanded = true },
+                        ),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         Lucide.Ellipsis,
@@ -3729,7 +3849,11 @@ fun WatchVideoPlayer(
                             .squircleBackground(color = Color.Black.copy(alpha = 0.28f), cornerRadius = 12.dp)
                             .squircleClip(cornerRadius = 12.dp)
                             .hoverable(embedBackInteraction)
-                            .clickable(interactionSource = embedBackInteraction, indication = null, onClick = onBack),
+                            .tvFocusableClick(
+                                shape = MizukiSquircleShape(12.dp),
+                                interactionSource = embedBackInteraction,
+                                onClick = onBack,
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -3748,7 +3872,11 @@ fun WatchVideoPlayer(
                                 .squircleBackground(color = Color.Black.copy(alpha = 0.65f), cornerRadius = 12.dp)
                                 .squircleClip(cornerRadius = 12.dp)
                                 .hoverable(embedServerInteraction)
-                                .clickable(interactionSource = embedServerInteraction, indication = null) { viewModel.toggleSettingsOverlay() }
+                                .tvFocusableClick(
+                                    shape = MizukiSquircleShape(12.dp),
+                                    interactionSource = embedServerInteraction,
+                                    onClick = { viewModel.toggleSettingsOverlay() },
+                                )
                                 .heightIn(min = 44.dp)
                                 .padding(horizontal = 12.dp, vertical = 10.dp)
                         ) {
@@ -3765,7 +3893,11 @@ fun WatchVideoPlayer(
                             .squircleBackground(color = Color.Black.copy(alpha = 0.28f), cornerRadius = 12.dp)
                             .squircleClip(cornerRadius = 12.dp)
                             .hoverable(embedOpenInteraction)
-                            .clickable(interactionSource = embedOpenInteraction, indication = null) { uriHandler.openUri(embedUrl) },
+                            .tvFocusableClick(
+                                shape = MizukiSquircleShape(12.dp),
+                                interactionSource = embedOpenInteraction,
+                                onClick = { uriHandler.openUri(embedUrl) },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -3783,7 +3915,11 @@ fun WatchVideoPlayer(
                             .squircleBackground(color = Color.Black.copy(alpha = 0.28f), cornerRadius = 12.dp)
                             .squircleClip(cornerRadius = 12.dp)
                             .hoverable(embedSettingsInteraction)
-                            .clickable(interactionSource = embedSettingsInteraction, indication = null) { viewModel.toggleSettingsOverlay() },
+                            .tvFocusableClick(
+                                shape = MizukiSquircleShape(12.dp),
+                                interactionSource = embedSettingsInteraction,
+                                onClick = { viewModel.toggleSettingsOverlay() },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -5328,7 +5464,10 @@ fun WatchVideoPlayer(
                             .padding(top = 72.dp)
                             .squircleClip(cornerRadius = 8.dp)
                             .background(Color.Black.copy(alpha = 0.85f))
-                            .clickable { playerState.error = null }
+                            .tvFocusableClick(
+                                shape = MizukiSquircleShape(8.dp),
+                                onClick = { playerState.error = null },
+                            )
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                     ) {
                         Row(
@@ -5344,7 +5483,10 @@ fun WatchVideoPlayer(
                                 modifier = Modifier
                                     .squircleClip(cornerRadius = 999.dp)
                                     .background(Color(0xFFFFB74D))
-                                    .clickable { viewModel.openPlaybackReport() }
+                                    .tvFocusableClick(
+                                        shape = MizukiSquircleShape(999.dp),
+                                        onClick = { viewModel.openPlaybackReport() },
+                                    )
                                     .heightIn(min = 44.dp)
                                     .padding(horizontal = 10.dp, vertical = 4.dp),
                             )
@@ -5469,12 +5611,16 @@ fun WatchVideoPlayer(
                                 .squircleBackground(color = Color.Black.copy(alpha = 0.8f), cornerRadius = 12.dp)
                                 .squircleClip(cornerRadius = 12.dp)
                                 .hoverable(nextInteraction)
-                                .clickable(interactionSource = nextInteraction, indication = null) {
-                                    val nextEp =
-                                        uiState.episodeData?.episodes?.filter { it.number > uiState.currentEpisodeNumber }
-                                            ?.minByOrNull { it.number }
-                                    if (nextEp != null) viewModel.onEpisodeSelected(nextEp.number)
-                                }
+                                .tvFocusableClick(
+                                    shape = MizukiSquircleShape(12.dp),
+                                    interactionSource = nextInteraction,
+                                    onClick = {
+                                        val nextEp =
+                                            uiState.episodeData?.episodes?.filter { it.number > uiState.currentEpisodeNumber }
+                                                ?.minByOrNull { it.number }
+                                        if (nextEp != null) viewModel.onEpisodeSelected(nextEp.number)
+                                    },
+                                )
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -5561,7 +5707,11 @@ fun WatchVideoPlayer(
                                             .squircleBackground(color = Color.Black.copy(alpha = 0.75f), cornerRadius = 12.dp)
                                             .squircleClip(cornerRadius = 12.dp)
                                             .hoverable(skipIntroInteraction)
-                                            .clickable(interactionSource = skipIntroInteraction, indication = null) { doSkipIntro() }
+                                            .tvFocusableClick(
+                                                shape = skipShape,
+                                                interactionSource = skipIntroInteraction,
+                                                onClick = { doSkipIntro() },
+                                            )
                                     }
                                 )
                         ) {
@@ -5645,7 +5795,11 @@ fun WatchVideoPlayer(
                                             .squircleBackground(color = Color.Black.copy(alpha = 0.75f), cornerRadius = 12.dp)
                                             .squircleClip(cornerRadius = 12.dp)
                                             .hoverable(skipOutroInteraction)
-                                            .clickable(interactionSource = skipOutroInteraction, indication = null) { doSkipOutro() }
+                                            .tvFocusableClick(
+                                                shape = skipShape,
+                                                interactionSource = skipOutroInteraction,
+                                                onClick = { doSkipOutro() },
+                                            )
                                     }
                                 )
                         ) {
@@ -5764,7 +5918,11 @@ fun WatchVideoPlayer(
                         .squircleBackground(color = Color.Black.copy(alpha = 0.28f), cornerRadius = 14.dp)
                         .squircleClip(cornerRadius = 14.dp)
                         .hoverable(missingStreamBackInteraction)
-                        .clickable(interactionSource = missingStreamBackInteraction, indication = null, onClick = onBack),
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(14.dp),
+                            interactionSource = missingStreamBackInteraction,
+                            onClick = onBack,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(

@@ -6,7 +6,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -1657,17 +1656,13 @@ private fun HudGlassButton(
             .then(
                 when {
                     !enabled -> Modifier
-                    tv -> Modifier.tvFocusableClick(
+                    else -> Modifier.tvFocusableClick(
                         shape = focusShape,
-                        focusRequester = focusRequester,
-                        focusProps = focusProps,
-                        scaleOnFocus = 1.1f,
-                        borderWidth = TvTheme.focusBorder,
-                        onClick = onClick,
-                    )
-                    else -> Modifier.clickable(
+                        focusRequester = if (tv) focusRequester else null,
+                        focusProps = if (tv) focusProps else null,
+                        scaleOnFocus = if (tv) 1.1f else 1f,
+                        borderWidth = if (tv) TvTheme.focusBorder else 0.dp,
                         interactionSource = interaction,
-                        indication = null,
                         onClick = onClick,
                     )
                 }
@@ -1722,22 +1717,15 @@ private fun HudGlassTextButton(
             .mizukiGlass(cornerRadius = cornerRadius, fill = bg)
             .hoverable(interaction)
             .then(
-                if (tv) {
-                    Modifier.tvFocusableClick(
-                        shape = focusShape,
-                        focusRequester = focusRequester,
-                        focusProps = focusProps,
-                        scaleOnFocus = 1.1f,
-                        borderWidth = TvTheme.focusBorder,
-                        onClick = onClick,
-                    )
-                } else {
-                    Modifier.clickable(
-                        interactionSource = interaction,
-                        indication = null,
-                        onClick = onClick,
-                    )
-                }
+                Modifier.tvFocusableClick(
+                    shape = focusShape,
+                    focusRequester = if (tv) focusRequester else null,
+                    focusProps = if (tv) focusProps else null,
+                    scaleOnFocus = if (tv) 1.1f else 1f,
+                    borderWidth = if (tv) TvTheme.focusBorder else 0.dp,
+                    interactionSource = interaction,
+                    onClick = onClick,
+                )
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -1817,17 +1805,14 @@ private fun OutlinedPlayerChip(
             .then(
                 when {
                     !enabled -> Modifier
-                    tv -> Modifier.tvFocusableClick(
+                    else -> Modifier.tvFocusableClick(
                         enabled = true,
                         shape = pill,
-                        focusRequester = focusRequester,
-                        focusProps = focusProps,
-                        scaleOnFocus = 1.06f,
-                        onClick = onClick,
-                    )
-                    else -> Modifier.clickable(
+                        focusRequester = if (tv) focusRequester else null,
+                        focusProps = if (tv) focusProps else null,
+                        scaleOnFocus = if (tv) 1.06f else 1f,
+                        borderWidth = if (tv) TvTheme.focusBorder else 0.dp,
                         interactionSource = inter,
-                        indication = null,
                         onClick = onClick,
                     )
                 }
