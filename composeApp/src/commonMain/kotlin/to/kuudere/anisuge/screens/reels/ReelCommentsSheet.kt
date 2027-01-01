@@ -43,12 +43,12 @@ import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
 import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlinx.coroutines.launch
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -261,7 +261,11 @@ fun ReelCommentsSheet(
                         .clip(CircleShape)
                         .background(AppColors.surfaceVariant)
                         .hoverable(closeInteraction)
-                        .clickable(interactionSource = closeInteraction, indication = null, onClick = onDismiss),
+                        .tvFocusableClick(
+                            shape = CircleShape,
+                            interactionSource = closeInteraction,
+                            onClick = onDismiss,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Lucide.X, "Close comments", tint = AppColors.textMuted, modifier = Modifier.size(16.dp))
@@ -374,7 +378,12 @@ fun ReelCommentsSheet(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        IconButton(onClick = { replyTo = null }, modifier = Modifier.size(44.dp)) {
+                        Box(
+                            Modifier
+                                .size(44.dp)
+                                .tvFocusableClick(shape = CircleShape, onClick = { replyTo = null }),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Icon(Lucide.X, "Cancel reply", tint = AppColors.textMuted, modifier = Modifier.size(15.dp))
                         }
                     }
@@ -384,7 +393,12 @@ fun ReelCommentsSheet(
                         AsyncImage(model = url, contentDescription = "Attached image", modifier = Modifier.size(42.dp).squircleClip(cornerRadius = 10.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Image attached", color = AppColors.textMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { imageUrl = null }, modifier = Modifier.size(44.dp)) {
+                        Box(
+                            Modifier
+                                .size(44.dp)
+                                .tvFocusableClick(shape = CircleShape, onClick = { imageUrl = null }),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Icon(Lucide.X, "Remove image", tint = AppColors.textMuted, modifier = Modifier.size(15.dp))
                         }
                     }
@@ -394,10 +408,23 @@ fun ReelCommentsSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
                 ) {
-                    IconButton(onClick = { onLoadStickers(); showStickers = true }, modifier = Modifier.size(44.dp)) {
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .tvFocusableClick(
+                                shape = CircleShape,
+                                onClick = { onLoadStickers(); showStickers = true },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(Lucide.Smile, "Stickers", tint = AppColors.textMuted, modifier = Modifier.size(19.dp))
                     }
-                    IconButton(onClick = pickImage, modifier = Modifier.size(44.dp)) {
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .tvFocusableClick(shape = CircleShape, onClick = pickImage),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(Lucide.Image, "Image", tint = AppColors.textMuted, modifier = Modifier.size(19.dp))
                     }
                     OutlinedTextField(
@@ -430,10 +457,10 @@ fun ReelCommentsSheet(
                             .clip(CircleShape)
                             .background(sendBg)
                             .hoverable(sendInteraction)
-                            .clickable(
+                            .tvFocusableClick(
                                 enabled = !state.submitting,
+                                shape = CircleShape,
                                 interactionSource = sendInteraction,
-                                indication = null,
                                 onClick = send,
                             ),
                         contentAlignment = Alignment.Center,
@@ -563,7 +590,11 @@ private fun ReelCommentRow(
                         .size(44.dp)
                         .mizukiPressFeedback(likeInteraction, pressedScale = 0.88f, hoveredScale = 1.08f, reduceMotion = reduceMotion)
                         .hoverable(likeInteraction)
-                        .clickable(interactionSource = likeInteraction, indication = null) { onLike(comment.id) }
+                        .tvFocusableClick(
+                            shape = CircleShape,
+                            interactionSource = likeInteraction,
+                            onClick = { onLike(comment.id) },
+                        )
                         .padding(14.dp),
                 )
                 if (comment.likeCount > 0) {
@@ -581,13 +612,21 @@ private fun ReelCommentRow(
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier
                         .heightIn(min = 44.dp)
-                        .clickable { onReply(comment) }
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(12.dp),
+                            onClick = { onReply(comment) },
+                        )
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                 )
             }
         }
         if (comment.isMine) {
-            IconButton(onClick = { onDelete(comment.id) }, modifier = Modifier.size(44.dp)) {
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .tvFocusableClick(shape = CircleShape, onClick = { onDelete(comment.id) }),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
                     Lucide.Trash2,
                     "Delete comment",

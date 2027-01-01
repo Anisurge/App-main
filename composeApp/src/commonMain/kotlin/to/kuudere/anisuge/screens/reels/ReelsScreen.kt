@@ -45,6 +45,7 @@ import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
 import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.runtime.Composable
@@ -182,12 +183,17 @@ fun ReelsScreen(
                 Spacer(Modifier.height(20.dp))
                 Row(
                     modifier = Modifier
+                        .height(44.dp)
                         .mizukiPressFeedback(retryInteraction, reduceMotion = reduceMotion)
                         .squircleClip(cornerRadius = 999.dp)
                         .background(AppColors.accent)
                         .hoverable(retryInteraction)
-                        .clickable(interactionSource = retryInteraction, indication = null) { viewModel.reload() }
-                        .padding(horizontal = 20.dp, vertical = 11.dp),
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(999.dp),
+                            interactionSource = retryInteraction,
+                            onClick = { viewModel.reload() },
+                        )
+                        .padding(horizontal = 20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Lucide.RefreshCw, null, tint = AppColors.onAccent, modifier = Modifier.size(15.dp))
@@ -418,7 +424,11 @@ fun SharedReelScreen(
                 .clip(CircleShape)
                 .background(TsukiTokens.ControlScrim)
                 .hoverable(backInteraction)
-                .clickable(interactionSource = backInteraction, indication = null, onClick = onBack),
+                .tvFocusableClick(
+                    shape = CircleShape,
+                    interactionSource = backInteraction,
+                    onClick = onBack,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Lucide.ArrowLeft, "Back", tint = Color.White, modifier = Modifier.size(19.dp))
@@ -942,7 +952,11 @@ private fun TsukiShareMenu(
                         .clip(CircleShape)
                         .background(AppColors.surfaceVariant)
                         .hoverable(closeInteraction)
-                        .clickable(interactionSource = closeInteraction, indication = null, onClick = onDismiss),
+                        .tvFocusableClick(
+                            shape = CircleShape,
+                            interactionSource = closeInteraction,
+                            onClick = onDismiss,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Lucide.X, "Close", tint = AppColors.textMuted, modifier = Modifier.size(15.dp))
@@ -955,7 +969,11 @@ private fun TsukiShareMenu(
                     .squircleBackground(color = linkBg, cornerRadius = 14.dp)
                     .squircleClip(cornerRadius = 14.dp)
                     .hoverable(linkInteraction)
-                    .clickable(interactionSource = linkInteraction, indication = null, onClick = onShareLink)
+                    .tvFocusableClick(
+                        shape = MizukiSquircleShape(14.dp),
+                        interactionSource = linkInteraction,
+                        onClick = onShareLink,
+                    )
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -981,7 +999,11 @@ private fun TsukiShareMenu(
                     .squircleBackground(color = chatBg, cornerRadius = 14.dp)
                     .squircleClip(cornerRadius = 14.dp)
                     .hoverable(chatInteraction)
-                    .clickable(interactionSource = chatInteraction, indication = null, onClick = onShareChat)
+                    .tvFocusableClick(
+                        shape = MizukiSquircleShape(14.dp),
+                        interactionSource = chatInteraction,
+                        onClick = onShareChat,
+                    )
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -19,7 +19,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.hoverable
@@ -88,7 +87,9 @@ import com.r3ap3redit.anisurgex.data.models.ReelItem
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import org.jetbrains.compose.resources.painterResource
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -257,7 +258,11 @@ internal fun TsukiCornerHeader(
                         .hoverable(uploadHover)
                         .squircleClip(cornerRadius = 999.dp)
                         .background(uploadBg)
-                        .clickable(interactionSource = uploadHover, indication = null, onClick = onUpload)
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(999.dp),
+                            interactionSource = uploadHover,
+                            onClick = onUpload,
+                        )
                         .heightIn(min = 44.dp)
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -312,7 +317,11 @@ internal fun GlassPlayButton(
             .clip(CircleShape)
             .background(Color.Black.copy(alpha = 0.52f))
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .tvFocusableClick(
+                shape = CircleShape,
+                interactionSource = interaction,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -440,7 +449,12 @@ internal fun CreatorInfoOverlay(
                 maxLines = if (captionOpen) 6 else 2,
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(shadow = TsukiTokens.OverlayShadow),
-                modifier = Modifier.clickable(onClick = onToggleCaption),
+                modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .tvFocusableClick(
+                        shape = MizukiSquircleShape(12.dp),
+                        onClick = onToggleCaption,
+                    ),
             )
         }
     }
@@ -498,7 +512,7 @@ internal fun PlaybackProgress(
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(16.dp)
+                .height(44.dp)
                 .onSizeChanged { widthPx = it.width.coerceAtLeast(1) }
                 .hoverable(hoverSource)
                 .pointerInput(Unit) {
@@ -658,9 +672,9 @@ internal fun ReelActionRail(
             modifier = Modifier
                 .mizukiPressFeedback(volumeHover, pressedScale = 0.92f, hoveredScale = 1.06f, reduceMotion = reduceMotion)
                 .hoverable(volumeHover)
-                .clickable(
+                .tvFocusableClick(
+                    shape = CircleShape,
                     interactionSource = volumeHover,
-                    indication = null,
                     onClick = {
                         volumeOpen = !volumeOpen
                         onToggleSound()
@@ -717,7 +731,11 @@ private fun RailAction(
         modifier = Modifier
             .mizukiPressFeedback(interaction, pressedScale = 0.92f, hoveredScale = 1.06f, reduceMotion = reduceMotion)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .tvFocusableClick(
+                shape = CircleShape,
+                interactionSource = interaction,
+                onClick = onClick,
+            ),
     ) {
         Box(
             Modifier
@@ -754,7 +772,7 @@ private fun RailAction(
 private fun VolumeTrack(volume: Float, onVolume: (Float) -> Unit) {
     Box(
         Modifier
-            .width(18.dp)
+            .width(44.dp)
             .height(72.dp)
             .pointerInput(Unit) {
                 awaitEachGesture {

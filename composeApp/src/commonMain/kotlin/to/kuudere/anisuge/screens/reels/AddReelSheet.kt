@@ -60,6 +60,7 @@ import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
 import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
@@ -148,7 +149,11 @@ fun AddReelPage(
                         .clip(CircleShape)
                         .background(AppColors.surfaceVariant)
                         .hoverable(closeInteraction)
-                        .clickable(interactionSource = closeInteraction, indication = null, onClick = onDismiss),
+                        .tvFocusableClick(
+                            shape = CircleShape,
+                            interactionSource = closeInteraction,
+                            onClick = onDismiss,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Lucide.X, "Close upload", tint = AppColors.text, modifier = Modifier.size(16.dp))
@@ -219,11 +224,17 @@ fun AddReelPage(
                     .squircleClip(cornerRadius = 999.dp)
                     .background(importBg)
                     .hoverable(importInteraction)
-                    .clickable(enabled = enabled, interactionSource = importInteraction, indication = null) {
-                        val url = cleaned?.url ?: return@clickable
-                        onSubmit(url)
-                        raw = ""
-                    },
+                    .tvFocusableClick(
+                        enabled = enabled,
+                        shape = MizukiSquircleShape(999.dp),
+                        interactionSource = importInteraction,
+                        onClick = {
+                            cleaned?.url?.let { url ->
+                                onSubmit(url)
+                                raw = ""
+                            }
+                        },
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {
