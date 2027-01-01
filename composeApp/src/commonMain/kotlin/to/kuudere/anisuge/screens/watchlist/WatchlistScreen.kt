@@ -92,6 +92,8 @@ import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.mizukiWindowClass
 import com.r3ap3redit.anisurgex.ui.rememberBrowseGridState
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
@@ -101,6 +103,7 @@ fun WatchlistScreen(
     viewModel: WatchlistViewModel,
     onAnimeClick: (String) -> Unit,
     onExit: () -> Unit = {},
+    embeddedInHome: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsState()
     val reduceMotion = rememberMizukiReduceMotion()
@@ -143,7 +146,10 @@ fun WatchlistScreen(
     )
 
     BoxWithConstraints(
-        Modifier.fillMaxSize().background(AppColors.background).statusBarsPadding(),
+        Modifier
+            .fillMaxSize()
+            .background(AppColors.background)
+            .then(if (embeddedInHome) Modifier else Modifier.statusBarsPadding().navigationBarsPadding()),
     ) {
         val windowClass = mizukiWindowClass(maxWidth)
         val splitFolders = windowClass == MizukiWindowClass.Expanded
@@ -193,7 +199,11 @@ fun WatchlistScreen(
                         start = hPadding,
                         end = hPadding,
                         top = 12.dp,
-                        bottom = LocalNavDockLayout.current.contentClearance,
+                        bottom = if (embeddedInHome) {
+                            LocalNavDockLayout.current.contentClearance
+                        } else {
+                            24.dp
+                        },
                     ),
                     horizontalArrangement = Arrangement.spacedBy(itemSpacing),
                     verticalArrangement = Arrangement.spacedBy(itemSpacing),
@@ -388,7 +398,7 @@ private fun LibraryFolderRail(
                     .squircleBackground(color = bg, cornerRadius = 16.dp)
                     .squircleClip(cornerRadius = 16.dp)
                     .hoverable(inter)
-                    .clickable(interactionSource = inter, indication = null) { onFolderSelected(tab.key) }
+                    .tvFocusableClick(shape = MizukiSquircleShape(16.dp), interactionSource = inter, onClick = { onFolderSelected(tab.key) })
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -429,7 +439,7 @@ private fun LibraryFolderMosaic(
                             .squircleBackground(color = bg, cornerRadius = 18.dp)
                             .squircleClip(cornerRadius = 18.dp)
                             .hoverable(inter)
-                            .clickable(interactionSource = inter, indication = null) { onFolderSelected(tab.key) }
+                            .tvFocusableClick(shape = MizukiSquircleShape(18.dp), interactionSource = inter, onClick = { onFolderSelected(tab.key) })
                             .padding(12.dp),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
@@ -461,7 +471,7 @@ private fun LibraryListRow(item: AnimeItem, showFolder: Boolean, onClick: () -> 
             .squircleBackground(color = AppColors.surface, cornerRadius = 18.dp)
             .squircleClip(cornerRadius = 18.dp)
             .hoverable(inter)
-            .clickable(interactionSource = inter, indication = null, onClick = onClick)
+            .tvFocusableClick(shape = MizukiSquircleShape(18.dp), interactionSource = inter, onClick = onClick)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -533,9 +543,7 @@ private fun WatchlistSearchBar(
     )
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 0.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -570,7 +578,7 @@ private fun WatchlistSearchBar(
                             .size(44.dp)
                             .mizukiPressFeedback(interClear, pressedScale = 0.90f, hoveredScale = 1.06f, reduceMotion = reduceMotion)
                             .hoverable(interClear)
-                            .clickable(interactionSource = interClear, indication = null) { onValueChange("") },
+                            .tvFocusableClick(shape = CircleShape, interactionSource = interClear, onClick = { onValueChange("") }),
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(Modifier.size(28.dp).clip(CircleShape).background(AppColors.text.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
@@ -587,7 +595,7 @@ private fun WatchlistSearchBar(
                 .squircleBackground(color = filterBg, cornerRadius = 18.dp)
                 .squircleClip(cornerRadius = 18.dp)
                 .hoverable(interFilter)
-                .clickable(interactionSource = interFilter, indication = null, onClick = onOpenFilters)
+                .tvFocusableClick(shape = MizukiSquircleShape(18.dp), interactionSource = interFilter, onClick = onOpenFilters)
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -632,7 +640,7 @@ private fun FolderPillsRow(
                     .squircleClip(cornerRadius = 14.dp)
                     .heightIn(min = 44.dp)
                     .hoverable(inter)
-                    .clickable(interactionSource = inter, indication = null) { onFolderSelected(tab.key) }
+                    .tvFocusableClick(shape = MizukiSquircleShape(14.dp), interactionSource = inter, onClick = { onFolderSelected(tab.key) })
                     .padding(horizontal = 14.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -675,7 +683,7 @@ private fun ActiveWatchlistFilterChipsRow(state: WatchlistState, viewModel: Watc
                 .squircleBackground(color = AppColors.surface, cornerRadius = 12.dp)
                 .squircleClip(cornerRadius = 12.dp)
                 .hoverable(interClear)
-                .clickable(interactionSource = interClear, indication = null) { viewModel.resetAllFilters() }
+                .tvFocusableClick(shape = MizukiSquircleShape(12.dp), interactionSource = interClear, onClick = { viewModel.resetAllFilters() })
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -696,7 +704,7 @@ private fun ActiveWatchlistChip(label: String, reduceMotion: Boolean, onRemove: 
             .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 12.dp)
             .squircleClip(cornerRadius = 12.dp)
             .hoverable(inter)
-            .clickable(interactionSource = inter, indication = null, onClick = onRemove)
+            .tvFocusableClick(shape = MizukiSquircleShape(12.dp), interactionSource = inter, onClick = onRemove)
             .heightIn(min = 44.dp)
             .padding(start = 12.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -742,7 +750,7 @@ private fun WatchlistEmptyCard(
                     .squircleClip(cornerRadius = 14.dp)
                     .heightIn(min = 44.dp)
                     .hoverable(resetInter)
-                    .clickable(interactionSource = resetInter, indication = null, onClick = onReset)
+                    .tvFocusableClick(shape = MizukiSquircleShape(14.dp), interactionSource = resetInter, onClick = onReset)
                     .padding(horizontal = 22.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -800,7 +808,7 @@ private fun WatchlistFilterModalSheet(
                             .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 10.dp)
                             .squircleClip(cornerRadius = 10.dp)
                             .hoverable(resetInter)
-                            .clickable(interactionSource = resetInter, indication = null) { viewModel.resetAllFilters() }
+                            .tvFocusableClick(shape = MizukiSquircleShape(10.dp), interactionSource = resetInter, onClick = { viewModel.resetAllFilters() })
                             .padding(horizontal = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -845,7 +853,7 @@ private fun WatchlistFilterModalSheet(
                         .squircleBackground(color = AppColors.accent, cornerRadius = 15.dp)
                         .squircleClip(cornerRadius = 15.dp)
                         .hoverable(applyInter)
-                        .clickable(interactionSource = applyInter, indication = null, onClick = onDismiss),
+                        .tvFocusableClick(shape = MizukiSquircleShape(15.dp), interactionSource = applyInter, onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("Apply Filters", color = AppColors.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -880,7 +888,7 @@ private fun FilterSelectChip(label: String, isSelected: Boolean, reduceMotion: B
             .squircleClip(cornerRadius = MizukiShape.ControlRadius)
             .heightIn(min = 44.dp)
             .hoverable(inter)
-            .clickable(interactionSource = inter, indication = null, onClick = onClick)
+            .tvFocusableClick(shape = MizukiSquircleShape(MizukiShape.ControlRadius), interactionSource = inter, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Text(label, color = if (isSelected) AppColors.onAccent else AppColors.text, fontSize = 13.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)

@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
+import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.ChevronDown
 import com.composables.icons.lucide.Clock
 import com.composables.icons.lucide.Film
@@ -102,6 +103,8 @@ import com.r3ap3redit.anisurgex.ui.mizukiWindowClass
 import com.r3ap3redit.anisurgex.ui.rememberBrowseGridState
 import com.r3ap3redit.anisurgex.ui.rememberMizukiChevronRotation
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
@@ -112,6 +115,7 @@ fun SearchScreen(
     onAnimeClick: (String) -> Unit,
     onBack: () -> Unit = {},
     onExit: () -> Unit = {},
+    embeddedInHome: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsState()
     val strings = LocalAppStrings.current
@@ -133,12 +137,42 @@ fun SearchScreen(
         }
     }
 
-    BoxWithConstraints(
+    Column(
         Modifier
             .fillMaxSize()
             .background(AppColors.background)
-            .statusBarsPadding(),
+            .then(if (embeddedInHome) Modifier else Modifier.statusBarsPadding().navigationBarsPadding()),
     ) {
+        if (!embeddedInHome) {
+            val backInter = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
+                    .size(44.dp)
+                    .mizukiPressFeedback(backInter, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
+                    .squircleBackground(color = AppColors.surface, cornerRadius = 14.dp)
+                    .squircleClip(cornerRadius = 14.dp)
+                    .hoverable(backInter)
+                    .tvFocusableClick(
+                        shape = MizukiSquircleShape(14.dp),
+                        interactionSource = backInter,
+                        onClick = onBack,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Lucide.ArrowLeft,
+                    contentDescription = "Back",
+                    tint = AppColors.text,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+        }
+        BoxWithConstraints(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
         val windowClass = mizukiWindowClass(maxWidth)
         val splitFilters = windowClass == MizukiWindowClass.Expanded
         val columns = when (windowClass) {
@@ -173,7 +207,11 @@ fun SearchScreen(
                         start = hPadding,
                         end = hPadding,
                         top = 8.dp,
-                        bottom = LocalNavDockLayout.current.contentClearance,
+                        bottom = if (embeddedInHome) {
+                            LocalNavDockLayout.current.contentClearance
+                        } else {
+                            24.dp
+                        },
                     ),
                     horizontalArrangement = Arrangement.spacedBy(itemSpacing),
                     verticalArrangement = Arrangement.spacedBy(itemSpacing),
@@ -320,6 +358,7 @@ fun SearchScreen(
             )
         }
     }
+    }
 }
 
 @Composable
@@ -347,7 +386,7 @@ private fun SearchFilterRail(
                     .heightIn(min = 44.dp)
                     .mizukiPressFeedback(resetInter, reduceMotion = reduceMotion)
                     .hoverable(resetInter)
-                    .clickable(interactionSource = resetInter, indication = null) { viewModel.clearFilters() }
+                    .tvFocusableClick(shape = MizukiSquircleShape(12.dp), interactionSource = resetInter, onClick = { viewModel.clearFilters() })
                     .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -459,7 +498,7 @@ private fun SearchInputBar(
                             .size(44.dp)
                             .mizukiPressFeedback(interClear, pressedScale = 0.90f, hoveredScale = 1.06f, reduceMotion = reduceMotion)
                             .hoverable(interClear)
-                            .clickable(interactionSource = interClear, indication = null) { onValueChange("") },
+                            .tvFocusableClick(shape = CircleShape, interactionSource = interClear, onClick = { onValueChange("") }),
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(Modifier.size(28.dp).clip(CircleShape).background(AppColors.text.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
@@ -477,7 +516,7 @@ private fun SearchInputBar(
                     .squircleBackground(color = filterBg, cornerRadius = 18.dp)
                     .squircleClip(cornerRadius = 18.dp)
                     .hoverable(interFilter)
-                    .clickable(interactionSource = interFilter, indication = null, onClick = onOpenFilters)
+                    .tvFocusableClick(shape = MizukiSquircleShape(18.dp), interactionSource = interFilter, onClick = onOpenFilters)
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -542,7 +581,7 @@ private fun CategoryPillsRow(state: SearchUiState, viewModel: SearchViewModel, r
                     .squircleClip(cornerRadius = 14.dp)
                     .heightIn(min = 44.dp)
                     .hoverable(inter)
-                    .clickable(interactionSource = inter, indication = null) { applyCategoryFilter(cat, viewModel) }
+                    .tvFocusableClick(shape = MizukiSquircleShape(14.dp), interactionSource = inter, onClick = { applyCategoryFilter(cat, viewModel) })
                     .padding(horizontal = 14.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -707,7 +746,7 @@ private fun SearchIntentTile(
             .squircleBackground(color = bg, cornerRadius = 20.dp)
             .squircleClip(cornerRadius = 20.dp)
             .hoverable(inter)
-            .clickable(interactionSource = inter, indication = null, onClick = onClick)
+            .tvFocusableClick(shape = MizukiSquircleShape(20.dp), interactionSource = inter, onClick = onClick)
             .padding(14.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -740,7 +779,7 @@ private fun DiscoverSpotlightBanner(
                 .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
                 .squircleClip(cornerRadius = 24.dp)
                 .hoverable(inter)
-                .clickable(interactionSource = inter, indication = null, onClick = onClick),
+                .tvFocusableClick(shape = MizukiSquircleShape(24.dp), interactionSource = inter, onClick = onClick),
         ) {
             val url = when {
                 item.imageUrl.startsWith("http") -> item.imageUrl
@@ -791,7 +830,7 @@ private fun ActiveFilterChipsRow(state: SearchUiState, viewModel: SearchViewMode
                 .squircleBackground(color = AppColors.surface, cornerRadius = 12.dp)
                 .squircleClip(cornerRadius = 12.dp)
                 .hoverable(interClear)
-                .clickable(interactionSource = interClear, indication = null) { viewModel.clearFilters() }
+                .tvFocusableClick(shape = MizukiSquircleShape(12.dp), interactionSource = interClear, onClick = { viewModel.clearFilters() })
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -812,7 +851,7 @@ private fun ActiveChip(label: String, reduceMotion: Boolean, onRemove: () -> Uni
             .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 12.dp)
             .squircleClip(cornerRadius = 12.dp)
             .hoverable(inter)
-            .clickable(interactionSource = inter, indication = null, onClick = onRemove)
+            .tvFocusableClick(shape = MizukiSquircleShape(12.dp), interactionSource = inter, onClick = onRemove)
             .heightIn(min = 44.dp)
             .padding(start = 12.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -853,7 +892,7 @@ private fun SearchEmptyCard(
                 .squircleClip(cornerRadius = 14.dp)
                 .heightIn(min = 44.dp)
                 .hoverable(resetInter)
-                .clickable(interactionSource = resetInter, indication = null, onClick = onReset)
+                .tvFocusableClick(shape = MizukiSquircleShape(14.dp), interactionSource = resetInter, onClick = onReset)
                 .padding(horizontal = 22.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -917,7 +956,7 @@ private fun SearchFilterModalSheet(
                             .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 10.dp)
                             .squircleClip(cornerRadius = 10.dp)
                             .hoverable(resetInter)
-                            .clickable(interactionSource = resetInter, indication = null) { viewModel.clearFilters() }
+                            .tvFocusableClick(shape = MizukiSquircleShape(12.dp), interactionSource = resetInter, onClick = { viewModel.clearFilters() })
                             .padding(horizontal = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -981,7 +1020,7 @@ private fun SearchFilterModalSheet(
                                 .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 10.dp)
                                 .squircleClip(cornerRadius = 10.dp)
                                 .hoverable(expandYearsInter)
-                                .clickable(interactionSource = expandYearsInter, indication = null) { showEarlierYears = !showEarlierYears }
+                                .tvFocusableClick(shape = MizukiSquircleShape(10.dp), interactionSource = expandYearsInter, onClick = { showEarlierYears = !showEarlierYears })
                                 .padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1015,7 +1054,7 @@ private fun SearchFilterModalSheet(
                         .squircleBackground(color = AppColors.accent, cornerRadius = 15.dp)
                         .squircleClip(cornerRadius = 15.dp)
                         .hoverable(applyInter)
-                        .clickable(interactionSource = applyInter, indication = null, onClick = onDismiss),
+                        .tvFocusableClick(shape = MizukiSquircleShape(15.dp), interactionSource = applyInter, onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("Apply Filters", color = AppColors.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -1055,7 +1094,7 @@ private fun FilterSelectChip(label: String, isSelected: Boolean, reduceMotion: B
             .squircleClip(cornerRadius = MizukiShape.ControlRadius)
             .heightIn(min = 44.dp)
             .hoverable(inter)
-            .clickable(interactionSource = inter, indication = null, onClick = onClick)
+            .tvFocusableClick(shape = MizukiSquircleShape(MizukiShape.ControlRadius), interactionSource = inter, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {

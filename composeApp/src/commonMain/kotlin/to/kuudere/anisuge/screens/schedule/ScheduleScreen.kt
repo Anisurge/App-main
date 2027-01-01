@@ -7,7 +7,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -196,6 +195,7 @@ fun ScheduleScreen(
     onAnimeClick: (String) -> Unit,
     onExit: () -> Unit = {},
     contentFocus: FocusRequester? = null,
+    embeddedInHome: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsState()
     val reduceMotion = rememberMizukiReduceMotion()
@@ -215,7 +215,7 @@ fun ScheduleScreen(
         Modifier
             .fillMaxSize()
             .background(AppColors.background)
-            .then(if (isTv) Modifier else Modifier.statusBarsPadding())
+            .then(if (isTv || embeddedInHome) Modifier else Modifier.statusBarsPadding())
             .then(if (isTv) Modifier.focusGroup() else Modifier),
     ) {
         watchlistAnime?.let { anime ->
@@ -673,7 +673,7 @@ private fun ScheduleDayRail(
                         .squircleBackground(color = bg, cornerRadius = 16.dp)
                         .squircleClip(cornerRadius = 16.dp)
                         .hoverable(inter)
-                        .clickable(interactionSource = inter, indication = null) { onSelect(date) }
+                        .tvFocusableClick(shape = MizukiSquircleShape(16.dp), interactionSource = inter, onClick = { onSelect(date) })
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -818,7 +818,7 @@ private fun ScheduleNextUpHero(
                 .squircleBackground(color = Color.White.copy(alpha = 0.18f), cornerRadius = 14.dp)
                 .squircleClip(cornerRadius = 14.dp)
                 .hoverable(bookmarkInter)
-                .clickable(interactionSource = bookmarkInter, indication = null, onClick = onWatchlistClick),
+                .tvFocusableClick(shape = MizukiSquircleShape(14.dp), interactionSource = bookmarkInter, onClick = onWatchlistClick),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Lucide.Bookmark, "Watchlist", tint = Color.White, modifier = Modifier.size(16.dp))
@@ -861,7 +861,7 @@ private fun ScheduleViewModeToggle(
                 .squircleBackground(color = if (isGridView) AppColors.accent else Color.Transparent, cornerRadius = 11.dp)
                 .squircleClip(cornerRadius = 11.dp)
                 .hoverable(gridInter)
-                .clickable(interactionSource = gridInter, indication = null) { onSelectGrid(true) },
+                .tvFocusableClick(shape = MizukiSquircleShape(11.dp), interactionSource = gridInter, onClick = { onSelectGrid(true) }),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Lucide.LayoutGrid, "Grid View", tint = gridTint, modifier = Modifier.size(16.dp))
@@ -874,7 +874,7 @@ private fun ScheduleViewModeToggle(
                 .squircleBackground(color = if (!isGridView) AppColors.accent else Color.Transparent, cornerRadius = 11.dp)
                 .squircleClip(cornerRadius = 11.dp)
                 .hoverable(timelineInter)
-                .clickable(interactionSource = timelineInter, indication = null) { onSelectGrid(false) },
+                .tvFocusableClick(shape = MizukiSquircleShape(11.dp), interactionSource = timelineInter, onClick = { onSelectGrid(false) }),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Lucide.Rows3, "Timeline View", tint = timelineTint, modifier = Modifier.size(16.dp))
@@ -1005,7 +1005,7 @@ private fun SchedulePosterCard(
                             .squircleBackground(color = bookmarkBg, cornerRadius = 8.dp)
                             .squircleClip(cornerRadius = 8.dp)
                             .hoverable(bookmarkInter)
-                            .clickable(interactionSource = bookmarkInter, indication = null, onClick = onWatchlistClick),
+                            .tvFocusableClick(shape = MizukiSquircleShape(14.dp), interactionSource = bookmarkInter, onClick = onWatchlistClick),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Lucide.Bookmark, null, tint = Color.White, modifier = Modifier.size(12.dp))
@@ -1149,7 +1149,7 @@ private fun ScheduleTimelineCard(
                     .squircleBackground(color = bookmarkBg, cornerRadius = 12.dp)
                     .squircleClip(cornerRadius = 12.dp)
                     .hoverable(bookmarkInter)
-                    .clickable(interactionSource = bookmarkInter, indication = null, onClick = onWatchlistClick),
+                    .tvFocusableClick(shape = MizukiSquircleShape(14.dp), interactionSource = bookmarkInter, onClick = onWatchlistClick),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Lucide.Bookmark, "Watchlist", tint = bookmarkTint, modifier = Modifier.size(16.dp))
@@ -1399,7 +1399,7 @@ private fun ScheduleScrollToTopButton(reduceMotion: Boolean, onClick: () -> Unit
             .squircleBackground(color = bg, cornerRadius = 14.dp)
             .squircleClip(cornerRadius = 14.dp)
             .hoverable(inter)
-            .clickable(interactionSource = inter, indication = null, onClick = onClick),
+            .tvFocusableClick(shape = MizukiSquircleShape(14.dp), interactionSource = inter, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(Lucide.ChevronUp, null, tint = fg, modifier = Modifier.size(20.dp))
