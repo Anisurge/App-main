@@ -42,11 +42,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -65,7 +63,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -87,6 +87,18 @@ import com.r3ap3redit.anisurgex.ui.inferAppToastKind
 import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import com.r3ap3redit.anisurgex.ui.mizukiWindowClass
+import com.r3ap3redit.anisurgex.ui.MizukiWindowClass
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import top.yukonga.miuix.kmp.squircle.SquircleDefaults
+import top.yukonga.miuix.kmp.squircle.addSquircleRect
 import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -118,6 +130,39 @@ private object MizukiNotifTokens {
     val Primary: Color get() = AppColors.text
     val Secondary: Color get() = AppColors.textMuted
     val Muted: Color get() = AppColors.textDim
+}
+
+private data class NotifSquircleShape(val cornerRadius: Dp) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val radius = with(density) { cornerRadius.toPx() }
+            .coerceAtMost(minOf(size.width, size.height) / 2f)
+        val path = Path().apply {
+            addSquircleRect(
+                width = size.width,
+                height = size.height,
+                cornerRadius = radius,
+                extension = SquircleDefaults.Extension,
+                squircleEnabled = true,
+            )
+        }
+        return Outline.Generic(path)
+    }
+}
+
+@Composable
+private fun notifHorizontalPad(): Dp {
+    val width = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width.toDp()
+    }
+    return when (mizukiWindowClass(width)) {
+        MizukiWindowClass.Compact -> 16.dp
+        MizukiWindowClass.Medium -> 20.dp
+        MizukiWindowClass.Expanded -> 28.dp
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -215,7 +260,7 @@ fun AnnouncementsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = notifHorizontalPad(), vertical = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         MizukiNotificationTabs(
@@ -238,11 +283,11 @@ fun AnnouncementsScreen(
                             modifier = Modifier
                                 .height(44.dp)
                                 .mizukiPressFeedback(markReadInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
-                                .clip(MizukiShape.Pill)
+                                .squircleClip(cornerRadius = 999.dp)
                                 .hoverable(markReadInteraction)
-                                .clickable(
+                                .tvFocusableClick(
+                                    shape = NotifSquircleShape(999.dp),
                                     interactionSource = markReadInteraction,
-                                    indication = null,
                                     onClick = viewModel::markAllRead,
                                 )
                                 .padding(horizontal = 10.dp),
@@ -338,7 +383,7 @@ private fun NotificationInboxTopBar(
             Column(Modifier.weight(1f).widthIn(min = 0.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Notification",
+                        "Notifications",
                         color = AppColors.text,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = if (veryCompact) 16.sp else if (compact) 19.sp else 23.sp,
@@ -439,7 +484,11 @@ private fun HeaderIconButton(
             .clip(CircleShape)
             .background(bg)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .tvFocusableClick(
+                shape = CircleShape,
+                interactionSource = interaction,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -488,10 +537,15 @@ private fun MizukiNotifPillButton(
         modifier = modifier
             .height(height)
             .mizukiPressFeedback(interaction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
-            .clip(MizukiShape.Pill)
+            .squircleClip(cornerRadius = 999.dp)
             .background(bg)
             .hoverable(interaction)
-            .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
+            .tvFocusableClick(
+                enabled = enabled,
+                shape = NotifSquircleShape(999.dp),
+                interactionSource = interaction,
+                onClick = onClick,
+            )
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
@@ -597,7 +651,11 @@ private fun MizukiNotificationTabItem(
             .squircleBackground(color = containerColor, cornerRadius = 14.dp)
             .squircleClip(cornerRadius = 14.dp)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .tvFocusableClick(
+                shape = NotifSquircleShape(14.dp),
+                interactionSource = interaction,
+                onClick = onClick,
+            )
             .padding(horizontal = if (veryCompact) 5.dp else 10.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -678,7 +736,7 @@ private fun AnimeReleasesTabContent(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 LazyColumn(
                     modifier = Modifier.fillMaxHeight().widthIn(max = 920.dp).fillMaxWidth().navigationBarsPadding(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 24.dp),
+                    contentPadding = PaddingValues(start = notifHorizontalPad(), end = notifHorizontalPad(), top = 10.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     itemsIndexed(releases, key = { _, it -> "${it.animeId}-${it.episodeNumber}" }) { index, release ->
@@ -741,7 +799,11 @@ private fun AnimeReleaseMizukiCard(
                     .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = MizukiShape.MediaRadius)
                     .squircleClip(cornerRadius = MizukiShape.MediaRadius)
                     .hoverable(posterInteraction)
-                    .clickable(interactionSource = posterInteraction, indication = null, onClick = onInfo),
+                    .tvFocusableClick(
+                        shape = NotifSquircleShape(MizukiShape.MediaRadius),
+                        interactionSource = posterInteraction,
+                        onClick = onInfo,
+                    ),
             ) {
                 AsyncImage(
                     model = release.posterUrl,
@@ -758,7 +820,7 @@ private fun AnimeReleaseMizukiCard(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(5.dp)
-                        .clip(MizukiShape.Pill)
+                        .squircleClip(cornerRadius = 999.dp)
                         .background(MizukiNotifTokens.Amber)
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                 )
@@ -813,7 +875,11 @@ private fun AnimeReleaseMizukiCard(
                     modifier = Modifier
                         .mizukiPressFeedback(titleInteraction, pressedScale = 0.99f, hoveredScale = 1.0f, reduceMotion = reduceMotion)
                         .hoverable(titleInteraction)
-                        .clickable(interactionSource = titleInteraction, indication = null, onClick = onInfo),
+                        .tvFocusableClick(
+                            shape = NotifSquircleShape(8.dp),
+                            interactionSource = titleInteraction,
+                            onClick = onInfo,
+                        ),
                 )
 
                 Row(
@@ -844,7 +910,11 @@ private fun AnimeReleaseMizukiCard(
                             .clip(CircleShape)
                             .background(markReadBg)
                             .hoverable(markReadInteraction)
-                            .clickable(interactionSource = markReadInteraction, indication = null, onClick = onMarkRead),
+                            .tvFocusableClick(
+                                shape = CircleShape,
+                                interactionSource = markReadInteraction,
+                                onClick = onMarkRead,
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Lucide.Check, contentDescription = "Mark as read", tint = MizukiNotifTokens.Secondary, modifier = Modifier.size(16.dp))
@@ -887,7 +957,7 @@ private fun CommunityMentionsTabContent(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 LazyColumn(
                     modifier = Modifier.fillMaxHeight().widthIn(max = 920.dp).fillMaxWidth().navigationBarsPadding(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 24.dp),
+                    contentPadding = PaddingValues(start = notifHorizontalPad(), end = notifHorizontalPad(), top = 10.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     itemsIndexed(mentions, key = { _, it -> it.id }) { index, item ->
@@ -929,7 +999,11 @@ private fun CommunityMentionMizukiCard(
             .squircleBackground(color = cardBg, cornerRadius = MizukiShape.CardRadius)
             .squircleClip(cornerRadius = MizukiShape.CardRadius)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .tvFocusableClick(
+                shape = NotifSquircleShape(MizukiShape.CardRadius),
+                interactionSource = interaction,
+                onClick = onClick,
+            )
             .padding(14.dp),
     ) {
         val compact = maxWidth < 390.dp
@@ -1022,7 +1096,7 @@ private fun CommunityMentionMizukiCard(
                         modifier = Modifier
                             .width(3.dp)
                             .height(28.dp)
-                            .clip(MizukiShape.Pill)
+                            .squircleClip(cornerRadius = 999.dp)
                             .background(badgeColor),
                     )
                     Text(
@@ -1083,8 +1157,8 @@ private fun TeamAnnouncementsTabContent(
             LazyColumn(
                 modifier = Modifier.fillMaxSize().navigationBarsPadding(),
                 contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
+                    start = notifHorizontalPad(),
+                    end = notifHorizontalPad(),
                     top = 10.dp,
                     bottom = 24.dp,
                 ),
@@ -1125,9 +1199,9 @@ private fun TeamAnnouncementsTabContent(
                                 )
                                 .squircleClip(cornerRadius = 14.dp)
                                 .hoverable(loadMoreInteraction)
-                                .clickable(
+                                .tvFocusableClick(
+                                    shape = NotifSquircleShape(14.dp),
                                     interactionSource = loadMoreInteraction,
-                                    indication = null,
                                     onClick = viewModel::loadMore,
                                 ),
                             contentAlignment = Alignment.Center,
@@ -1249,7 +1323,11 @@ private fun AnnouncementMizukiCard(
                         .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = MizukiShape.MediaRadius)
                         .squircleClip(cornerRadius = MizukiShape.MediaRadius)
                         .hoverable(imageInteraction)
-                        .clickable(interactionSource = imageInteraction, indication = null) { onOpenUrl(url) },
+                        .tvFocusableClick(
+                            shape = NotifSquircleShape(MizukiShape.MediaRadius),
+                            interactionSource = imageInteraction,
+                            onClick = { onOpenUrl(url) },
+                        ),
                 )
             }
 
@@ -1267,7 +1345,11 @@ private fun AnnouncementMizukiCard(
                         .squircleBackground(color = videoBg, cornerRadius = MizukiShape.MediaRadius)
                         .squircleClip(cornerRadius = MizukiShape.MediaRadius)
                         .hoverable(videoInteraction)
-                        .clickable(interactionSource = videoInteraction, indication = null) { onOpenUrl(url) }
+                        .tvFocusableClick(
+                            shape = NotifSquircleShape(MizukiShape.MediaRadius),
+                            interactionSource = videoInteraction,
+                            onClick = { onOpenUrl(url) },
+                        )
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1288,10 +1370,15 @@ private fun AnnouncementMizukiCard(
                 Row(
                     modifier = Modifier
                         .mizukiPressFeedback(upvoteInteraction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
-                        .clip(MizukiShape.Pill)
+                        .squircleClip(cornerRadius = 999.dp)
                         .background(upvoteBg)
                         .hoverable(upvoteInteraction)
-                        .clickable(interactionSource = upvoteInteraction, indication = null, onClick = onUpvote)
+                        .heightIn(min = 44.dp)
+                        .tvFocusableClick(
+                            shape = NotifSquircleShape(999.dp),
+                            interactionSource = upvoteInteraction,
+                            onClick = onUpvote,
+                        )
                         .padding(horizontal = 14.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1376,7 +1463,12 @@ private fun AnnouncementPollOptionRow(
             .squircleBackground(color = optionBg, cornerRadius = 10.dp)
             .squircleClip(cornerRadius = 10.dp)
             .hoverable(optionInteraction)
-            .clickable(interactionSource = optionInteraction, indication = null, onClick = onClick)
+            .heightIn(min = 44.dp)
+            .tvFocusableClick(
+                shape = NotifSquircleShape(10.dp),
+                interactionSource = optionInteraction,
+                onClick = onClick,
+            )
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
@@ -1403,7 +1495,7 @@ private fun AnnouncementPollOptionRow(
         if (hasVoted) {
             LinearProgressIndicator(
                 progress = { percent },
-                modifier = Modifier.fillMaxWidth().height(4.dp).clip(MizukiShape.Pill),
+                modifier = Modifier.fillMaxWidth().height(4.dp).squircleClip(cornerRadius = 999.dp),
                 color = if (selected) MizukiNotifTokens.Amber else MizukiNotifTokens.Secondary.copy(alpha = 0.6f),
                 trackColor = AppColors.text.copy(alpha = 0.08f),
             )
@@ -1583,10 +1675,10 @@ private fun AnnouncementComposerDialog(
                             .squircleBackground(color = attachBg, cornerRadius = 14.dp)
                             .squircleClip(cornerRadius = 14.dp)
                             .hoverable(attachInteraction)
-                            .clickable(
+                            .tvFocusableClick(
                                 enabled = !state.uploadingImage,
+                                shape = NotifSquircleShape(14.dp),
                                 interactionSource = attachInteraction,
-                                indication = null,
                                 onClick = onPickImage,
                             ),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1615,7 +1707,9 @@ private fun AnnouncementComposerDialog(
                         Text("Poll", color = AppColors.text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         Text("Add 2–6 choices", color = MizukiNotifTokens.Secondary, fontSize = 11.sp)
                     }
-                    TextButton(
+                    MizukiNotifPillButton(
+                        label = if (state.pollOptions.isEmpty()) "Add poll" else "Add choice",
+                        icon = Lucide.Plus,
                         onClick = {
                             if (state.pollOptions.isEmpty()) {
                                 onAddPollOption()
@@ -1624,13 +1718,10 @@ private fun AnnouncementComposerDialog(
                                 onAddPollOption()
                             }
                         },
+                        reduceMotion = reduceMotion,
                         enabled = state.pollOptions.size < 6,
-                        modifier = Modifier.heightIn(min = 44.dp),
-                    ) {
-                        Icon(Lucide.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (state.pollOptions.isEmpty()) "Add poll" else "Add choice")
-                    }
+                        filled = false,
+                    )
                 }
                 if (state.pollOptions.isNotEmpty()) {
                     ComposerField(
@@ -1647,12 +1738,12 @@ private fun AnnouncementComposerDialog(
                                 label = "Choice ${index + 1}",
                                 modifier = Modifier.weight(1f),
                             )
-                            IconButton(
+                            HeaderIconButton(
+                                icon = Lucide.Trash2,
+                                description = "Remove choice",
                                 onClick = { onRemovePollOption(index) },
-                                modifier = Modifier.size(44.dp),
-                            ) {
-                                Icon(Lucide.Trash2, contentDescription = "Remove choice", tint = MizukiNotifTokens.Secondary)
-                            }
+                                reduceMotion = reduceMotion,
+                            )
                         }
                     }
                 }
@@ -1662,13 +1753,13 @@ private fun AnnouncementComposerDialog(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(
+                    MizukiNotifPillButton(
+                        label = "Cancel",
                         onClick = onDismiss,
+                        reduceMotion = reduceMotion,
                         enabled = !saving,
-                        modifier = Modifier.heightIn(min = 44.dp),
-                    ) {
-                        Text("Cancel", color = MizukiNotifTokens.Secondary)
-                    }
+                        filled = false,
+                    )
                     Spacer(Modifier.weight(1f))
                     Box(
                         modifier = Modifier
@@ -1677,10 +1768,10 @@ private fun AnnouncementComposerDialog(
                             .squircleBackground(color = saveBg, cornerRadius = 14.dp)
                             .squircleClip(cornerRadius = 14.dp)
                             .hoverable(saveInteraction)
-                            .clickable(
+                            .tvFocusableClick(
                                 enabled = canSave,
+                                shape = NotifSquircleShape(14.dp),
                                 interactionSource = saveInteraction,
-                                indication = null,
                                 onClick = onSave,
                             )
                             .padding(horizontal = 16.dp),
@@ -1751,7 +1842,11 @@ private fun IconButtonRemoveImage(
             .clip(CircleShape)
             .background(Color.Black.copy(alpha = 0.72f))
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .tvFocusableClick(
+                shape = CircleShape,
+                interactionSource = interaction,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(Lucide.X, contentDescription = "Remove image", tint = AppColors.text)

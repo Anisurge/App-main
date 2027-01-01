@@ -1,30 +1,38 @@
 package com.r3ap3redit.anisurgex.screens.splash
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,26 +43,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import anisurge.composeapp.generated.resources.Res
 import anisurge.composeapp.generated.resources.logo
+import com.r3ap3redit.anisurgex.platform.AppVersion
 import com.r3ap3redit.anisurgex.platform.DraggableWindowArea
 import com.r3ap3redit.anisurgex.theme.AppColors
-import com.r3ap3redit.anisurgex.ui.SantaHat
-import com.r3ap3redit.anisurgex.ui.SnowfallOverlay
-import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
-import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
+
+private val SplashOledBlack get() = AppColors.background
+private val SplashCrimson = Color(0xFFC81E2B)
+private val SplashSettleEasing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
 
 @Composable
 fun SplashScreen(
@@ -69,9 +81,10 @@ fun SplashScreen(
     var videoFinished by remember { mutableStateOf(false) }
     var minTimeElapsed by remember { mutableStateOf(false) }
     var hasNavigated by remember { mutableStateOf(false) }
+    var entered by remember { mutableStateOf(reduceMotion) }
 
-    // Minimum display time (1.2 seconds for snappy feel while still displaying the branded screen)
     LaunchedEffect(Unit) {
+        entered = true
         delay(1_200)
         minTimeElapsed = true
     }
@@ -95,33 +108,63 @@ fun SplashScreen(
         minTimeElapsed = true
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "splash_breath")
-    val logoScale by infiniteTransition.animateFloat(
-        initialValue = 0.98f,
-        targetValue = 1.03f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "logo_scale",
+    val enterAlpha by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 560, easing = SplashSettleEasing),
+        label = "splash_enter_alpha",
     )
-    val dotAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
+    val enterScale by animateFloatAsState(
+        targetValue = if (entered) 1f else 0.90f,
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 680, easing = SplashSettleEasing),
+        label = "splash_enter_scale",
+    )
+    val footerAlpha by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = if (reduceMotion) 0 else 480,
+            delayMillis = if (reduceMotion) 0 else 180,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "splash_footer_alpha",
+    )
+
+    val infinite = rememberInfiniteTransition(label = "splash_ambient")
+    val glowPulse by infinite.animateFloat(
+        initialValue = 0.72f,
         targetValue = 1.0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = LinearEasing),
+            animation = tween(2600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
-        label = "dot_alpha",
+        label = "glow_pulse",
     )
-    val brandScale = if (reduceMotion) 1f else logoScale
-    val statusDotAlpha = if (reduceMotion) 1f else dotAlpha
+    val ringProgress by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2800, easing = SplashSettleEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "ring_progress",
+    )
+    val sweepProgress by infinite.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1450, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "sweep_progress",
+    )
+
+    val effectiveGlow = if (reduceMotion) 0.85f else glowPulse
+    val effectiveSweep = if (reduceMotion) 0.5f else sweepProgress
 
     DraggableWindowArea(Modifier.fillMaxSize()) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .background(AppColors.background)
+                .background(SplashOledBlack)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -129,111 +172,144 @@ fun SplashScreen(
                     videoFinished = true
                     minTimeElapsed = true
                 },
-            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                AppColors.surfaceVariant,
-                                AppColors.background,
-                            ),
-                            radius = 1100f,
-                        )
-                    )
-            )
+            val isCompact = maxWidth < 600.dp
+            val emblemSize = if (isCompact) 224.dp else 256.dp
 
+            // Ambient crimson ink glow + expanding hairline pulse behind the seamless emblem
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val center = Offset(size.width / 2f, (size.height - 56.dp.toPx()) / 2f)
+                val baseRadius = (emblemSize.toPx() * 0.5f)
+                val auraRadius = baseRadius * (1.85f + 0.16f * effectiveGlow)
+
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            SplashCrimson.copy(alpha = 0.22f * effectiveGlow),
+                            SplashCrimson.copy(alpha = 0.08f * effectiveGlow),
+                            Color.Transparent,
+                        ),
+                        center = center,
+                        radius = auraRadius,
+                    ),
+                    radius = auraRadius,
+                    center = center,
+                )
+
+                // Soft top vignette sheen so OLED black has subtle cinematic depth
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.03f),
+                            Color.Transparent,
+                            SplashCrimson.copy(alpha = 0.035f * effectiveGlow),
+                        ),
+                    ),
+                )
+
+                if (!reduceMotion) {
+                    val pulseRadius = baseRadius * (0.92f + ringProgress * 0.82f)
+                    val pulseAlpha = ((1f - ringProgress) * 0.22f).coerceIn(0f, 0.22f)
+                    drawCircle(
+                        color = SplashCrimson.copy(alpha = pulseAlpha),
+                        radius = pulseRadius,
+                        center = center,
+                        style = Stroke(width = 1.dp.toPx()),
+                    )
+                }
+            }
+
+            // Borderless centered calligraphy artwork (pure black melts directly into canvas)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier
-                    .padding(horizontal = 24.dp)
+                    .fillMaxSize()
                     .statusBarsPadding()
-                    .mizukiCardEntrance(index = 0, key = "splashBrand", reduceMotion = reduceMotion),
+                    .navigationBarsPadding()
+                    .padding(bottom = 56.dp)
+                    .graphicsLayer {
+                        alpha = enterAlpha
+                        scaleX = enterScale
+                        scaleY = enterScale
+                    },
             ) {
-                Box(modifier = Modifier.scale(brandScale).size(108.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .squircleBackground(color = AppColors.surface, cornerRadius = 28.dp)
-                            .squircleClip(cornerRadius = 28.dp)
-                            .padding(18.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Image(
-                            painter = painterResource(Res.drawable.logo),
-                            contentDescription = "Anisurge",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Fit,
-                        )
-                    }
-                    SantaHat(
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(x = 10.dp, y = (-14).dp)
-                            .size(width = 70.dp, height = 50.dp),
-                    )
-                }
-
-                Spacer(Modifier.height(22.dp))
-
-                Text(
-                    text = "ANISURGE",
-                    color = AppColors.text,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 4.sp,
-                )
-
-                Spacer(Modifier.height(6.dp))
-
-                Text(
-                    text = "NEXT-GEN STREAMING",
-                    color = AppColors.textDim,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 2.sp,
+                Image(
+                    painter = painterResource(Res.drawable.logo),
+                    contentDescription = "Mizuki",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(emblemSize),
                 )
             }
 
-            Box(
+            // Minimal bottom loading bar + crossfading status + quiet version stamp
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
-                    .fillMaxSize()
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(bottom = 44.dp),
-                contentAlignment = Alignment.BottomCenter,
+                    .padding(horizontal = 32.dp)
+                    .padding(bottom = if (isCompact) 42.dp else 48.dp)
+                    .alpha(footerAlpha),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                // Razor-thin sweeping progress capsule
+                Box(
                     modifier = Modifier
-                        .mizukiCardEntrance(index = 1, key = "splashStatus", reduceMotion = reduceMotion)
-                        .squircleBackground(color = AppColors.surface.copy(alpha = 0.72f), cornerRadius = 999.dp)
+                        .width(if (isCompact) 96.dp else 112.dp)
+                        .height(2.5.dp)
                         .squircleClip(cornerRadius = 999.dp)
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .background(Color.White.copy(alpha = 0.12f)),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF30D158).copy(alpha = statusDotAlpha))
-                    )
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val segmentW = size.width * 0.42f
+                        val startX = (size.width * effectiveSweep) - segmentW / 2f
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    SplashCrimson.copy(alpha = 0.90f),
+                                    Color.White.copy(alpha = 0.95f),
+                                    Color.Transparent,
+                                ),
+                                startX = startX,
+                                endX = startX + segmentW,
+                            ),
+                        )
+                    }
+                }
 
-                    Spacer(Modifier.width(8.dp))
-
+                AnimatedContent(
+                    targetState = statusText.ifBlank { "Starting…" },
+                    transitionSpec = {
+                        (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 3 }) togetherWith
+                            (fadeOut(tween(160)) + slideOutVertically(tween(160)) { -it / 3 })
+                    },
+                    label = "splash_status",
+                ) { text ->
                     Text(
-                        text = statusText.ifBlank { "Starting…" },
-                        color = AppColors.textMuted,
+                        text = text,
+                        color = Color.White.copy(alpha = 0.62f),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.3.sp,
+                        textAlign = TextAlign.Center,
                     )
                 }
+
+                Spacer(Modifier.height(2.dp))
+
+                Text(
+                    text = "v$AppVersion",
+                    color = Color.White.copy(alpha = 0.24f),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 1.2.sp,
+                )
             }
 
             SplashVideoBackground(onVideoFinished = { videoFinished = true })
-
-            SnowfallOverlay(Modifier.fillMaxSize(), flakeCount = 45)
         }
     }
 }

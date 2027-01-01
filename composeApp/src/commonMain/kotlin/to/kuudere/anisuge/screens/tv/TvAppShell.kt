@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.tv
 
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -26,7 +27,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -389,7 +389,7 @@ private fun TvRailIconButton(
     var focused by remember { mutableStateOf(false) }
     val reduceMotion = rememberMizukiReduceMotion()
     val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = MizukiSquircleShape(14.dp)
     val bg by animateColorAsState(
         targetValue = when {
             focused -> Color.White.copy(alpha = 0.18f)
@@ -708,7 +708,7 @@ private fun TvHomeTab(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    val shape = RoundedCornerShape(TvTheme.pillRadius)
+                    val shape = MizukiSquircleShape(TvTheme.pillRadius)
                     Text(
                         "See all ›",
                         color = Color.White.copy(alpha = 0.75f),
@@ -813,7 +813,7 @@ private fun TvSectionLabel(
             letterSpacing = (-0.3).sp,
         )
         if (onSeeAll != null && !seeAllAfterCards) {
-            val shape = RoundedCornerShape(TvTheme.pillRadius)
+            val shape = MizukiSquircleShape(TvTheme.pillRadius)
             Row(
                 modifier = Modifier
                     .squircleBackground(color = Color.White.copy(alpha = 0.08f), cornerRadius = TvTheme.pillRadius)
@@ -854,7 +854,7 @@ private fun TvHero(
 ) {
     val bannerUrl = item.bannerUrl ?: item.imageUrl
     val title = item.displayTitle.ifBlank { item.english.ifBlank { item.romaji.ifBlank { "Anime" } } }
-    val shape = RoundedCornerShape(TvTheme.panelRadius)
+    val shape = MizukiSquircleShape(TvTheme.panelRadius)
     val epLabel = item.episode?.episodeNumber?.takeIf { it > 0 }?.let { "EP $it" }
         ?: item.epCount?.takeIf { it > 0 }?.let { "$it eps" }
     val metaBits = buildList {
@@ -978,7 +978,7 @@ private fun TvContinueWatchingCard(
 ) {
     val title = item.resolveDisplayTitle()
     val progressFrac = if (item.duration > 0) (item.progress / item.duration).toFloat().coerceIn(0f, 1f) else 0f
-    val shape = RoundedCornerShape(TvTheme.cardRadius)
+    val shape = MizukiSquircleShape(TvTheme.cardRadius)
 
     Column(
         modifier = Modifier
@@ -1159,7 +1159,7 @@ private fun TvFolderPill(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val reduceMotion = rememberMizukiReduceMotion()
-    val shape = RoundedCornerShape(TvTheme.pillRadius)
+    val shape = MizukiSquircleShape(TvTheme.pillRadius)
 
     val bgColor by animateColorAsState(
         targetValue = when {
@@ -1205,7 +1205,7 @@ private fun TvGenrePill(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val reduceMotion = rememberMizukiReduceMotion()
-    val shape = RoundedCornerShape(TvTheme.pillRadius)
+    val shape = MizukiSquircleShape(TvTheme.pillRadius)
 
     val bgColor by animateColorAsState(
         targetValue = when {
@@ -1304,7 +1304,7 @@ private fun TvSearchTab(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val fieldShape = RoundedCornerShape(18.dp)
+            val fieldShape = MizukiSquircleShape(18.dp)
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
@@ -1374,7 +1374,7 @@ private fun TvSearchTab(
                     .squircleBackground(color = Color.White, cornerRadius = 18.dp)
                     .squircleClip(cornerRadius = 18.dp)
                     .tvFocusableClick(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = MizukiSquircleShape(18.dp),
                         focusRequester = searchBtnFocus,
                         focusProps = {
                             left = contentFocus

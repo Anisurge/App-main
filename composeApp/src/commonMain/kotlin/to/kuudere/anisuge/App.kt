@@ -1,16 +1,20 @@
 package com.r3ap3redit.anisurgex
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,9 +29,23 @@ import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil3.compose.AsyncImage
+import com.composables.icons.lucide.Bell
+import com.composables.icons.lucide.Lucide
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
+import com.r3ap3redit.anisurgex.ui.MizukiButtonVariant
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import androidx.compose.foundation.hoverable
+import androidx.compose.material3.Icon
 import androidx.compose.ui.zIndex
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -120,8 +138,7 @@ import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.ui.ConfirmDialog
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import com.r3ap3redit.anisurgex.ui.MizukiButton
 import androidx.savedstate.SavedState
 import androidx.savedstate.read
 import com.r3ap3redit.anisurgex.navigation.NavigationForwardStack
@@ -768,26 +785,14 @@ fun App(
                 }
 
                 notificationDialog?.let { launch ->
-                    val openUrl = launch.actionUrl?.takeIf { it.startsWith("http", ignoreCase = true) }
-                        ?: launch.mediaUrl?.takeIf { it.startsWith("http", ignoreCase = true) }
-                    val mediaLabel = when (launch.mediaType?.lowercase()) {
-                        "video" -> "Open video"
-                        "audio" -> "Open audio"
-                        "image" -> "Open image"
-                        "link" -> "Open link"
-                        else -> "Open"
-                    }
-                    ConfirmDialog(
-                        title = launch.title,
-                        message = launch.body.ifBlank { "Open this notification from Mizuki." },
-                        confirmLabel = if (openUrl != null) launch.actionLabel ?: mediaLabel else "OK",
-                        dismissLabel = appStrings.close,
-                        isDanger = false,
-                        onConfirm = {
-                            openUrl?.let { uriHandler.openUri(it) }
+                    NotificationLaunchDialog(
+                        launch = launch,
+                        closeLabel = appStrings.close,
+                        onOpen = { url ->
+                            url?.let { uriHandler.openUri(it) }
                             notificationDialog = null
                         },
-                        onDismiss = { notificationDialog = null }
+                        onDismiss = { notificationDialog = null },
                     )
                 }
 
@@ -1489,16 +1494,139 @@ private fun AppLockOverlay(onUnlock: () -> Unit) {
                 fontSize = 14.sp,
             )
             Spacer(Modifier.height(24.dp))
-            Button(
+            MizukiButton(
+                label = if (unlocking) "Waiting…" else "Unlock",
                 onClick = { tryUnlock() },
                 enabled = !unlocking,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AppColors.accent,
-                    contentColor = AppColors.onAccent,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NotificationLaunchDialog(
+    launch: NotificationLaunch,
+    closeLabel: String,
+    onOpen: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val openUrl = launch.actionUrl?.takeIf { it.startsWith("http", ignoreCase = true) }
+        ?: launch.mediaUrl?.takeIf { it.startsWith("http", ignoreCase = true) }
+    val mediaLabel = when (launch.mediaType?.lowercase()) {
+        "video" -> "Open video"
+        "audio" -> "Open audio"
+        "image" -> "Open image"
+        "link" -> "Open link"
+        else -> "Open"
+    }
+    val previewUrl = launch.imageUrl?.takeIf { it.isNotBlank() }
+        ?: launch.mediaUrl?.takeIf {
+            it.startsWith("http", ignoreCase = true) &&
+                (launch.mediaType.equals("image", ignoreCase = true) ||
+                    it.substringBefore('?').lowercase().let { path ->
+                        path.endsWith(".png") || path.endsWith(".jpg") || path.endsWith(".jpeg") ||
+                            path.endsWith(".webp") || path.endsWith(".gif")
+                    })
+        }
+    val reduceMotion = rememberMizukiReduceMotion()
+    val dismissInteraction = remember { MutableInteractionSource() }
+    val confirmInteraction = remember { MutableInteractionSource() }
+
+    PlatformBackHandler(enabled = true, onBack = onDismiss)
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.78f))
+                .navigationBarsPadding()
+                .clickable(
+                    onClick = onDismiss,
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() },
                 ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 400.dp)
+                    .padding(horizontal = 24.dp)
+                    .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
+                    .squircleClip(cornerRadius = 24.dp)
+                    .padding(22.dp)
+                    .clickable(
+                        onClick = {},
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() },
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(if (unlocking) "Waiting…" else "Unlock")
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .squircleBackground(color = AppColors.accent.copy(alpha = 0.16f), cornerRadius = 14.dp)
+                        .squircleClip(cornerRadius = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Lucide.Bell, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(22.dp))
+                }
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = launch.title,
+                    color = AppColors.text,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = launch.body.ifBlank { "Open this notification from Mizuki." },
+                    color = AppColors.textMuted,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    textAlign = TextAlign.Center,
+                )
+                if (previewUrl != null) {
+                    Spacer(Modifier.height(14.dp))
+                    AsyncImage(
+                        model = previewUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(148.dp)
+                            .squircleClip(cornerRadius = 16.dp)
+                            .background(AppColors.surfaceVariant),
+                    )
+                }
+                Spacer(Modifier.height(20.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MizukiButton(
+                        label = closeLabel,
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .weight(1f)
+                            .mizukiPressFeedback(dismissInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                            .hoverable(dismissInteraction),
+                        variant = MizukiButtonVariant.Secondary,
+                    )
+                    MizukiButton(
+                        label = if (openUrl != null) launch.actionLabel ?: mediaLabel else "OK",
+                        onClick = { onOpen(openUrl) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .mizukiPressFeedback(confirmInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                            .hoverable(confirmInteraction),
+                        variant = MizukiButtonVariant.Primary,
+                    )
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.crash
 
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,7 +10,6 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -174,7 +174,7 @@ fun CrashScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Copy button
-                val copyShape = RoundedCornerShape(14.dp)
+                val copyShape = MizukiSquircleShape(14.dp)
                 val copyInteraction = remember { MutableInteractionSource() }
                 val isCopyHovered by copyInteraction.collectIsHoveredAsState()
                 var isCopyFocused by remember { mutableStateOf(false) }
@@ -225,7 +225,7 @@ fun CrashScreen(
                 }
 
                 // Send button
-                val sendShape = RoundedCornerShape(14.dp)
+                val sendShape = MizukiSquircleShape(14.dp)
                 val sendInteraction = remember { MutableInteractionSource() }
                 val isSendHovered by sendInteraction.collectIsHoveredAsState()
                 var isSendFocused by remember { mutableStateOf(false) }
@@ -294,7 +294,7 @@ fun CrashScreen(
                 }
 
                 // Restart button (Primary CTA)
-                val restartShape = RoundedCornerShape(14.dp)
+                val restartShape = MizukiSquircleShape(14.dp)
                 val restartInteraction = remember { MutableInteractionSource() }
                 var isRestartFocused by remember { mutableStateOf(false) }
                 val restartBg by animateColorAsState(
