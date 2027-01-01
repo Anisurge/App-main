@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.app.Application
 import android.content.ComponentCallbacks2
 import coil3.ImageLoader
+import coil3.request.crossfade
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.SingletonImageLoader
@@ -68,6 +69,7 @@ class AnisurgeApplication : Application() {
             .memoryCache(memoryCache)
             .diskCache(diskCache)
             .allowRgb565(true)
+            .crossfade(220)
             .build()
         SingletonImageLoader.setUnsafe(coilImageLoader)
 

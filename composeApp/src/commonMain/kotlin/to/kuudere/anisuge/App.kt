@@ -797,24 +797,24 @@ fun App(
                     navController = navController,
                     startDestination = navStartDestination,
                     enterTransition = {
-                        fadeIn(tween(260, easing = FastOutSlowInEasing)) +
-                            slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 4 } +
-                            scaleIn(initialScale = 0.98f, animationSpec = tween(280, easing = FastOutSlowInEasing))
+                        fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 10 } +
+                            scaleIn(initialScale = 0.99f, animationSpec = tween(240, easing = FastOutSlowInEasing))
                     },
                     exitTransition = {
-                        fadeOut(tween(180, easing = FastOutLinearInEasing)) +
-                            slideOutHorizontally(tween(200, easing = FastOutLinearInEasing)) { -it / 6 } +
-                            scaleOut(targetScale = 0.98f, animationSpec = tween(200, easing = FastOutLinearInEasing))
+                        fadeOut(tween(150, easing = FastOutLinearInEasing)) +
+                            slideOutHorizontally(tween(170, easing = FastOutLinearInEasing)) { -it / 16 } +
+                            scaleOut(targetScale = 0.99f, animationSpec = tween(170, easing = FastOutLinearInEasing))
                     },
                     popEnterTransition = {
-                        fadeIn(tween(240, easing = FastOutSlowInEasing)) +
-                            slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 6 } +
-                            scaleIn(initialScale = 0.98f, animationSpec = tween(260, easing = FastOutSlowInEasing))
+                        fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 12 } +
+                            scaleIn(initialScale = 0.99f, animationSpec = tween(220, easing = FastOutSlowInEasing))
                     },
                     popExitTransition = {
-                        fadeOut(tween(180, easing = FastOutLinearInEasing)) +
-                            slideOutHorizontally(tween(220, easing = FastOutLinearInEasing)) { it / 4 } +
-                            scaleOut(targetScale = 0.98f, animationSpec = tween(220, easing = FastOutLinearInEasing))
+                        fadeOut(tween(150, easing = FastOutLinearInEasing)) +
+                            slideOutHorizontally(tween(180, easing = FastOutLinearInEasing)) { it / 10 } +
+                            scaleOut(targetScale = 0.99f, animationSpec = tween(180, easing = FastOutLinearInEasing))
                     },
                 ) {
                     composable(Screen.Splash.route) {

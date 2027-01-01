@@ -33,8 +33,9 @@ import com.r3ap3redit.anisurgex.data.models.PlaybackHandoff
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.platform.AppLockController
 import com.r3ap3redit.anisurgex.screens.watch.handoffPlaybackTime
-import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
+import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.theme.MizukiUi
+import top.yukonga.miuix.kmp.squircle.squircleBackground
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -133,7 +134,9 @@ fun HandoffReceiver(
         title = { Text(strings.handoffTitle, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
-                Modifier.fillMaxWidth().mizukiGlass(shape = MizukiUi.CornerCard).padding(16.dp),
+                Modifier.fillMaxWidth()
+                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 18.dp)
+                    .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(pending.title, color = MizukiUi.LabelPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

@@ -45,6 +45,8 @@ import com.r3ap3redit.anisurgex.data.models.AnimeItem
 import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.theme.MizukiUi
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 /**
  * Pure, pristine, ultra-minimalist Apple-style Anime Card across Phone, Desktop, and TV.
@@ -111,9 +113,9 @@ fun AnimeCard(
 
     val posterShape = MizukiUi.CornerCard
     val posterBorder = if (hovered) {
-        BorderStroke(2.dp, Color.White.copy(alpha = 0.78f))
+        BorderStroke(2.dp, Color.White.copy(alpha = 0.80f))
     } else {
-        BorderStroke(0.5.dp, MizukiUi.Separator)
+        null
     }
 
     Column(
@@ -154,9 +156,9 @@ fun AnimeCard(
                     ambientColor = Color.Black.copy(alpha = 0.5f),
                     spotColor = Color.Black.copy(alpha = 0.7f),
                 )
-                .clip(posterShape)
-                .background(MizukiUi.SurfaceGrouped)
-                .border(posterBorder, posterShape)
+                .squircleBackground(color = MizukiUi.SurfaceGrouped, cornerRadius = 14.dp)
+                .squircleClip(cornerRadius = 14.dp)
+                .then(if (posterBorder != null) Modifier.border(posterBorder, posterShape) else Modifier)
         ) {
             val url = when {
                 item.imageUrl.startsWith("http") -> item.imageUrl

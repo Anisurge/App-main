@@ -52,7 +52,6 @@ import io.ktor.client.request.header
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.platform.PlatformName
 import com.r3ap3redit.anisurgex.theme.AppColors
-import com.r3ap3redit.anisurgex.ui.liquidGlassEdgeBrush
 import com.r3ap3redit.anisurgex.utils.DownloadManager
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1172,11 +1171,7 @@ private fun DlChoiceChip(
     Box(
         modifier = modifier
             .clip(chipShape)
-            .background(if (selected) AppColors.accent.copy(alpha = 0.16f) else AppColors.surfaceVariant.copy(alpha = 0.72f))
-            .then(
-                if (selected) Modifier.border(1.dp, AppColors.accent.copy(alpha = 0.58f), chipShape)
-                else Modifier.border(1.dp, liquidGlassEdgeBrush, chipShape),
-            )
+            .background(if (selected) AppColors.accent.copy(alpha = 0.22f) else AppColors.surfaceVariant)
             .clickable(onClick = onClick)
             .padding(
                 horizontal = if (tall) 12.dp else 14.dp,

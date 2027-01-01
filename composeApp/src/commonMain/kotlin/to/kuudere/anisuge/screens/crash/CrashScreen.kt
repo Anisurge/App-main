@@ -1,6 +1,5 @@
 package com.r3ap3redit.anisurgex.screens.crash
 
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,11 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,6 +29,11 @@ import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.platform.copyToClipboard
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Bug
+import com.composables.icons.lucide.Copy
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.Send
 
 @Serializable
 data class CrashReportData(
@@ -97,15 +96,14 @@ fun CrashScreen(
                 modifier = Modifier
                     .size(64.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFFF453A).copy(alpha = 0.15f))
-                    .border(1.dp, Color(0xFFFF453A).copy(alpha = 0.30f), CircleShape),
+                    .background(AppColors.error.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Default.BugReport,
+                    Lucide.Bug,
                     contentDescription = null,
-                    tint = Color(0xFFFF453A),
-                    modifier = Modifier.size(32.dp),
+                    tint = AppColors.error,
+                    modifier = Modifier.size(30.dp),
                 )
             }
 
@@ -191,7 +189,7 @@ fun CrashScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(Icons.Default.ContentCopy, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
+                        Icon(Lucide.Copy, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
                         Text(if (copied) "Copied ✓" else "Copy Log", color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                 }
@@ -239,7 +237,7 @@ fun CrashScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Send, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
+                        Icon(Lucide.Send, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
                         Text(
                             text = when (sentState) {
                                 null -> "Send Report"
@@ -284,7 +282,7 @@ fun CrashScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(Icons.Default.Refresh, null, tint = if (isRestartFocused) AppColors.text else Color.Black, modifier = Modifier.size(20.dp))
+                        Icon(Lucide.RefreshCw, null, tint = if (isRestartFocused) AppColors.text else Color.Black, modifier = Modifier.size(20.dp))
                         Text("Restart App", color = if (isRestartFocused) AppColors.text else Color.Black, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     }
                 }

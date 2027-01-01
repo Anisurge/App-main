@@ -42,20 +42,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.VolumeOff
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.FileUpload
-import androidx.compose.material.icons.outlined.IosShare
-import androidx.compose.material.icons.outlined.ModeComment
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,39 +55,61 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.composables.icons.lucide.Download
+import com.composables.icons.lucide.Heart
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.MessageCircle
+import com.composables.icons.lucide.Play
+import com.composables.icons.lucide.Share2
+import com.composables.icons.lucide.ThumbsDown
+import com.composables.icons.lucide.Upload
+import com.composables.icons.lucide.User
+import com.composables.icons.lucide.Volume2
+import com.composables.icons.lucide.VolumeX
 import com.r3ap3redit.anisurgex.data.models.ReelItem
-import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
-import com.r3ap3redit.anisurgex.ui.liquidGlassSurface
+import com.r3ap3redit.anisurgex.theme.AppColors
 import org.jetbrains.compose.resources.painterResource
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlin.math.roundToInt
 
+/**
+ * Tsuki design tokens — Borderless Dark Cinema + Miuix squircles + Lucide icons.
+ */
 internal object TsukiTokens {
-    val Void = Color(0xFF040405)
+    val Void = Color(0xFF000000)
+    val Surface get() = AppColors.surface
+    val SurfaceLift get() = AppColors.surfaceVariant
+    val ControlScrim = Color.Black.copy(alpha = 0.48f)
+    val ControlScrimHover = Color.Black.copy(alpha = 0.66f)
     val Like = Color(0xFFFF4D6D)
+    val DislikeActive = Color(0xFFF5C77E)
     val Text = Color.White
-    val Muted = Color.White.copy(alpha = 0.62f)
-    val StageRadius = 24.dp
-    val ActionSize = 48.dp
-    val IconSize = 24.dp
-    val OverlayShadow = Shadow(Color.Black.copy(alpha = 0.78f), Offset(0f, 1.2f), 10f)
+    val Muted = Color.White.copy(alpha = 0.64f)
+    val StageRadius: Dp = 26.dp
+    val ActionSize: Dp = 46.dp
+    val IconSize: Dp = 20.dp
+    val OverlayShadow = Shadow(Color.Black.copy(alpha = 0.76f), Offset(0f, 1.5f), 12f)
 }
 
 @Composable
@@ -106,7 +118,7 @@ internal fun AmbientVideoBackground(
     modifier: Modifier = Modifier,
 ) {
     val desaturate = remember {
-        ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.78f) })
+        ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.72f) })
     }
     Box(modifier.background(TsukiTokens.Void)) {
         AnimatedContent(
@@ -124,11 +136,11 @@ internal fun AmbientVideoBackground(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                scaleX = 1.22f
-                                scaleY = 1.22f
-                                alpha = 0.58f
+                                scaleX = 1.24f
+                                scaleY = 1.24f
+                                alpha = 0.50f
                             }
-                            .blur(72.dp),
+                            .blur(78.dp),
                     )
                 }
             }
@@ -140,8 +152,8 @@ internal fun AmbientVideoBackground(
                     Brush.radialGradient(
                         colors = listOf(
                             Color.Transparent,
-                            Color.Black.copy(alpha = 0.28f),
-                            Color.Black.copy(alpha = 0.72f),
+                            Color.Black.copy(alpha = 0.32f),
+                            Color.Black.copy(alpha = 0.78f),
                         ),
                     ),
                 ),
@@ -149,7 +161,7 @@ internal fun AmbientVideoBackground(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.28f)),
+                .background(Color.Black.copy(alpha = 0.34f)),
         )
     }
 }
@@ -161,9 +173,10 @@ internal fun TsukiCornerHeader(
     chromeAlpha: Float,
     onUpload: () -> Unit,
     compact: Boolean = false,
+    leadingInset: Dp = 0.dp,
+    badgeLabel: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    val haze = LocalMizukiHazeState.current
     Box(
         modifier
             .fillMaxWidth()
@@ -172,10 +185,10 @@ internal fun TsukiCornerHeader(
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(if (compact) 92.dp else 108.dp)
+                .height(if (compact) 88.dp else 104.dp)
                 .background(
                     Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = if (compact) 0.58f else 0.42f),
+                        0f to Color.Black.copy(alpha = if (compact) 0.62f else 0.48f),
                         1f to Color.Transparent,
                     ),
                 ),
@@ -185,80 +198,94 @@ internal fun TsukiCornerHeader(
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(
-                    horizontal = if (compact) 14.dp else 24.dp,
-                    vertical = if (compact) 10.dp else 18.dp,
+                    start = (if (compact) 14.dp else 24.dp) + leadingInset,
+                    end = if (compact) 14.dp else 24.dp,
+                    top = if (compact) 10.dp else 16.dp,
+                    bottom = 10.dp,
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-        Image(
-            painter = painterResource(Res.drawable.logo),
-            contentDescription = "Mizuki",
-            modifier = Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(8.dp)),
-        )
-        Spacer(Modifier.width(10.dp))
-        Column {
-            Text(
-                "Tsuki",
-                color = TsukiTokens.Text,
-                fontSize = if (compact) 17.sp else 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.3).sp,
-                style = androidx.compose.ui.text.TextStyle(shadow = TsukiTokens.OverlayShadow),
+            Image(
+                painter = painterResource(Res.drawable.logo),
+                contentDescription = "Mizuki",
+                modifier = Modifier
+                    .size(28.dp)
+                    .squircleClip(cornerRadius = 9.dp),
             )
-            if (!compact) {
-                Text(
-                    "Reels",
-                    color = TsukiTokens.Muted,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-        }
-        Spacer(Modifier.weight(1f))
-        if (showUpload) {
-            val uploadHover = remember { MutableInteractionSource() }
-            val hovered by uploadHover.collectIsHoveredAsState()
-            Row(
-                Modifier
-                    .hoverable(uploadHover)
-                    .liquidGlassSurface(
-                        shape = RoundedCornerShape(18.dp),
-                        hazeState = haze,
-                        fillAlpha = if (hovered) 0.82f else 0.68f,
-                        specularAlpha = 0.14f,
-                        blurRadius = 22.dp,
-                    )
-                    .clickable(onClick = onUpload)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(Icons.Outlined.FileUpload, "Upload a reel", tint = Color.White, modifier = Modifier.size(16.dp))
-                Text("Upload", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            }
             Spacer(Modifier.width(10.dp))
-        }
-        Box(
-            Modifier
-                .size(if (compact) 34.dp else 32.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.10f))
-                .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (!avatarUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = avatarUrl,
-                    contentDescription = "Profile",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    "Tsuki",
+                    color = TsukiTokens.Text,
+                    fontSize = if (compact) 18.sp else 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.4).sp,
+                    style = TextStyle(shadow = TsukiTokens.OverlayShadow),
                 )
-            } else {
-                Icon(Icons.Outlined.Person, "Profile", tint = Color.White.copy(alpha = 0.82f), modifier = Modifier.size(16.dp))
+                val pillText = badgeLabel ?: if (!compact) "REELS" else null
+                if (!pillText.isNullOrBlank()) {
+                    Text(
+                        pillText,
+                        color = Color.White.copy(alpha = 0.86f),
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color.White.copy(alpha = 0.14f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
             }
-        }
+            Spacer(Modifier.weight(1f))
+            if (showUpload) {
+                val uploadHover = remember { MutableInteractionSource() }
+                val hovered by uploadHover.collectIsHoveredAsState()
+                val scale by animateFloatAsState(
+                    targetValue = if (hovered) 1.04f else 1f,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 400f),
+                    label = "tsukiUploadScale",
+                )
+                Row(
+                    Modifier
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                        .hoverable(uploadHover)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (hovered) Color.White else Color.White.copy(alpha = 0.92f))
+                        .clickable(onClick = onUpload)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Lucide.Upload, "Upload a reel", tint = Color.Black, modifier = Modifier.size(15.dp))
+                    Text("Upload", color = Color.Black, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.width(10.dp))
+            }
+            Box(
+                Modifier
+                    .size(if (compact) 34.dp else 34.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!avatarUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = avatarUrl,
+                        contentDescription = "Profile",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Icon(Lucide.User, "Profile", tint = Color.White.copy(alpha = 0.88f), modifier = Modifier.size(16.dp))
+                }
+            }
         }
     }
 }
@@ -277,15 +304,19 @@ internal fun GlassPlayButton(
     if (alpha <= 0.01f) return
     Box(
         modifier
-            .size(64.dp)
+            .size(66.dp)
             .graphicsLayer { this.alpha = alpha }
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.42f))
-            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+            .background(Color.Black.copy(alpha = 0.52f))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Outlined.PlayArrow, "Play", tint = Color.White, modifier = Modifier.size(30.dp))
+        Icon(
+            Lucide.Play,
+            "Play",
+            tint = Color.White,
+            modifier = Modifier.size(28.dp).offset(x = 1.5.dp),
+        )
     }
 }
 
@@ -293,8 +324,8 @@ internal fun GlassPlayButton(
 internal fun ReelBufferingPulse(modifier: Modifier = Modifier) {
     val pulse = rememberInfiniteTransition(label = "reelBuffer")
     val alpha by pulse.animateFloat(
-        initialValue = 0.28f,
-        targetValue = 0.8f,
+        initialValue = 0.25f,
+        targetValue = 0.85f,
         animationSpec = infiniteRepeatable(tween(880, easing = LinearEasing), RepeatMode.Reverse),
         label = "reelBufferAlpha",
     )
@@ -302,7 +333,7 @@ internal fun ReelBufferingPulse(modifier: Modifier = Modifier) {
         modifier
             .size(46.dp)
             .graphicsLayer { this.alpha = alpha }
-            .border(1.5.dp, Color.White.copy(alpha = 0.72f), CircleShape),
+            .border(1.75.dp, Color.White.copy(alpha = 0.78f), CircleShape),
     )
 }
 
@@ -322,15 +353,14 @@ internal fun ReelLoadingSkeleton(
         Box(
             Modifier
                 .then(
-                    if (cinematic) Modifier.size(width = 360.dp, height = 640.dp)
+                    if (cinematic) Modifier.size(width = 360.dp, height = 640.dp).squircleClip(cornerRadius = TsukiTokens.StageRadius)
                     else Modifier.fillMaxSize(),
                 )
-                .clip(if (cinematic) RoundedCornerShape(TsukiTokens.StageRadius) else RoundedCornerShape(0.dp))
                 .background(
                     Brush.linearGradient(
                         colors = listOf(
                             Color.White.copy(alpha = 0.04f),
-                            Color.White.copy(alpha = 0.10f),
+                            Color.White.copy(alpha = 0.11f),
                             Color.White.copy(alpha = 0.04f),
                         ),
                         start = Offset(shift * 480f, 0f),
@@ -352,56 +382,60 @@ internal fun CreatorInfoOverlay(
     val chip = item.anime ?: item.game ?: item.category.takeIf { it.isNotBlank() }
     val caption = item.caption.ifBlank { item.title }.ifBlank { item.description }
     Column(modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Box(
                 Modifier
-                    .size(28.dp)
+                    .size(30.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.16f)),
+                    .background(Color.White.copy(alpha = 0.18f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     handle.take(1).uppercase(),
                     color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
                 )
             }
-            Spacer(Modifier.width(8.dp))
-            Column {
+            Text(
+                "@$handle",
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.2).sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(shadow = TsukiTokens.OverlayShadow),
+            )
+            if (!chip.isNullOrBlank()) {
                 Text(
-                    "@$handle",
-                    color = Color.White,
-                    fontSize = 15.sp,
+                    chip,
+                    color = Color.White.copy(alpha = 0.90f),
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = androidx.compose.ui.text.TextStyle(shadow = TsukiTokens.OverlayShadow),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .padding(horizontal = 9.dp, vertical = 3.dp),
                 )
-                if (!chip.isNullOrBlank()) {
-                    Text(
-                        chip,
-                        color = Color.White.copy(alpha = 0.82f),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = androidx.compose.ui.text.TextStyle(shadow = TsukiTokens.OverlayShadow),
-                    )
-                }
             }
         }
         if (caption.isNotBlank()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(7.dp))
             Text(
                 caption,
                 color = Color.White.copy(alpha = 0.94f),
                 fontSize = 14.sp,
-                lineHeight = 18.sp,
+                lineHeight = 19.sp,
                 fontWeight = FontWeight.Normal,
                 maxLines = if (captionOpen) 6 else 2,
                 overflow = TextOverflow.Ellipsis,
-                style = androidx.compose.ui.text.TextStyle(shadow = TsukiTokens.OverlayShadow),
+                style = TextStyle(shadow = TsukiTokens.OverlayShadow),
                 modifier = Modifier.clickable(onClick = onToggleCaption),
             )
         }
@@ -445,16 +479,15 @@ internal fun PlaybackProgress(
                 formatClock(durationSec * stamp),
                 color = Color.White,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .offset {
                         val x = (widthPx * stamp - 18.dp.toPx()).roundToInt()
-                            .coerceIn(0, (widthPx - 40).coerceAtLeast(0))
+                            .coerceIn(0, (widthPx - 44).coerceAtLeast(0))
                         IntOffset(x, 0)
                     }
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color.Black.copy(alpha = 0.70f))
-                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                    .squircleBackground(color = Color.Black.copy(alpha = 0.78f), cornerRadius = 8.dp)
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
             )
             Spacer(Modifier.height(6.dp))
         }
@@ -493,14 +526,14 @@ internal fun PlaybackProgress(
                 Modifier
                     .fillMaxWidth()
                     .height(trackH.dp)
-                    .clip(RoundedCornerShape(50))
+                    .clip(RoundedCornerShape(999.dp))
                     .background(Color.White.copy(alpha = 0.22f)),
             )
             Box(
                 Modifier
                     .fillMaxWidth(shown.coerceAtLeast(0.012f))
                     .height(trackH.dp)
-                    .clip(RoundedCornerShape(50))
+                    .clip(RoundedCornerShape(999.dp))
                     .background(Color.White),
             )
             if (hovered || dragging) {
@@ -539,17 +572,17 @@ internal fun ReelActionRail(
     val volumeHover = remember { MutableInteractionSource() }
     val volumeHovered by volumeHover.collectIsHoveredAsState()
     val likeScale by animateFloatAsState(
-        targetValue = if (liked) 1.08f else 1f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (liked) 1.12f else 1f,
+        animationSpec = spring(dampingRatio = 0.70f, stiffness = Spring.StiffnessMedium),
         label = "likePulse",
     )
     Column(
-        modifier.width(64.dp),
+        modifier.width(60.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         RailAction(
-            icon = if (liked) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+            icon = if (liked) Icons.Rounded.Favorite else Lucide.Heart,
             count = compactTsukiCount(likeCount),
             active = liked,
             activeTint = TsukiTokens.Like,
@@ -558,7 +591,7 @@ internal fun ReelActionRail(
             onClick = onLike,
         )
         RailAction(
-            icon = Icons.Outlined.ModeComment,
+            icon = Lucide.MessageCircle,
             count = compactTsukiCount(commentCount),
             active = false,
             activeTint = Color.White,
@@ -566,10 +599,10 @@ internal fun ReelActionRail(
             onClick = onComments,
         )
         RailAction(
-            icon = Icons.Outlined.ThumbDown,
+            icon = Lucide.ThumbsDown,
             count = compactTsukiCount(dislikeCount),
             active = disliked,
-            activeTint = Color(0xFFE8C07A),
+            activeTint = TsukiTokens.DislikeActive,
             tooltip = "Dislike",
             onClick = onDislike,
         )
@@ -578,11 +611,10 @@ internal fun ReelActionRail(
                 Modifier
                     .size(TsukiTokens.ActionSize)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.42f))
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
+                    .background(TsukiTokens.ControlScrim),
                 contentAlignment = Alignment.Center,
             ) {
-                androidx.compose.material3.CircularProgressIndicator(
+                CircularProgressIndicator(
                     color = Color.White,
                     strokeWidth = 2.dp,
                     modifier = Modifier.size(18.dp),
@@ -590,7 +622,7 @@ internal fun ReelActionRail(
             }
         } else {
             RailAction(
-                icon = Icons.Outlined.Download,
+                icon = Lucide.Download,
                 count = "",
                 active = false,
                 activeTint = Color.White,
@@ -599,7 +631,7 @@ internal fun ReelActionRail(
             )
         }
         RailAction(
-            icon = Icons.Outlined.IosShare,
+            icon = Lucide.Share2,
             count = "",
             active = false,
             activeTint = Color.White,
@@ -610,21 +642,27 @@ internal fun ReelActionRail(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .hoverable(volumeHover)
-                .clickable(onClick = {
-                    volumeOpen = !volumeOpen
-                    onToggleSound()
-                }),
+                .clickable(
+                    interactionSource = volumeHover,
+                    indication = null,
+                    onClick = {
+                        volumeOpen = !volumeOpen
+                        onToggleSound()
+                    },
+                ),
         ) {
             Box(
                 Modifier
                     .size(TsukiTokens.ActionSize)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = if (volumeHovered || volumeOpen || !soundOn) 0.56f else 0.42f))
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
+                    .background(
+                        if (volumeHovered || volumeOpen || !soundOn) TsukiTokens.ControlScrimHover
+                        else TsukiTokens.ControlScrim,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    if (soundOn) Icons.AutoMirrored.Outlined.VolumeUp else Icons.AutoMirrored.Outlined.VolumeOff,
+                    if (soundOn) Lucide.Volume2 else Lucide.VolumeX,
                     if (soundOn) "Mute" else "Unmute",
                     tint = Color.White,
                     modifier = Modifier.size(TsukiTokens.IconSize),
@@ -651,7 +689,7 @@ private fun RailAction(
     val hovered by interaction.collectIsHoveredAsState()
     val scale by animateFloatAsState(
         targetValue = if (hovered) 1.08f else 1f,
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow),
         label = "railHover",
     )
     val tint by animateColorAsState(
@@ -661,6 +699,7 @@ private fun RailAction(
     )
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
@@ -673,8 +712,7 @@ private fun RailAction(
             Modifier
                 .size(TsukiTokens.ActionSize)
                 .clip(CircleShape)
-                .background(Color.Black.copy(alpha = if (hovered || active) 0.56f else 0.42f))
-                .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
+                .background(if (hovered || active) TsukiTokens.ControlScrimHover else TsukiTokens.ControlScrim),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -693,9 +731,9 @@ private fun RailAction(
             Text(
                 count,
                 color = Color.White.copy(alpha = 0.94f),
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                style = androidx.compose.ui.text.TextStyle(shadow = TsukiTokens.OverlayShadow),
+                style = TextStyle(shadow = TsukiTokens.OverlayShadow),
             )
         }
     }
@@ -728,16 +766,16 @@ private fun VolumeTrack(volume: Float, onVolume: (Float) -> Unit) {
     ) {
         Box(
             Modifier
-                .width(3.dp)
+                .width(3.5.dp)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(50))
-                .background(Color.White.copy(alpha = 0.18f)),
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color.White.copy(alpha = 0.22f)),
         )
         Box(
             Modifier
-                .width(3.dp)
+                .width(3.5.dp)
                 .fillMaxHeight(volume.coerceIn(0.04f, 1f))
-                .clip(RoundedCornerShape(50))
+                .clip(RoundedCornerShape(999.dp))
                 .background(Color.White),
         )
     }

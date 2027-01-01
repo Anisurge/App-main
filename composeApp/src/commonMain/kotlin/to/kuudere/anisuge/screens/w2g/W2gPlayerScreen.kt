@@ -116,7 +116,6 @@ import com.r3ap3redit.anisurgex.player.seekBy
 import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
 import com.r3ap3redit.anisurgex.screens.watch.MizukiSegmentedSelector
 import com.r3ap3redit.anisurgex.screens.watch.MizukiSheetHeader
-import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.screens.watch.shouldUseLocalStreamProxy
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
@@ -1794,7 +1793,8 @@ private fun W2gChatSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.92f)
-                .mizukiGlass(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)),
+                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .background(AppColors.surface),
         )
     }
 }

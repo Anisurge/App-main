@@ -23,6 +23,11 @@ fun CloudflareBypassDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+        containerColor = com.r3ap3redit.anisurgex.theme.AppColors.surface,
+        titleContentColor = com.r3ap3redit.anisurgex.theme.AppColors.text,
+        textContentColor = com.r3ap3redit.anisurgex.theme.AppColors.textMuted,
+        tonalElevation = 0.dp,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(

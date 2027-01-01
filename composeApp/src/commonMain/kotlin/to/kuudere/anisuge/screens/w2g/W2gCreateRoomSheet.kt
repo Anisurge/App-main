@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -224,14 +225,9 @@ fun W2gCreateRoomSheet(
                         subtitle = "Hand playback to the whole room instead of just the host.",
                         icon = W2gIcons.Group,
                         trailing = {
-                            Switch(
+                            MiuixSwitch(
                                 checked = false,
                                 onCheckedChange = null,
-                                colors = SwitchDefaults.colors(
-                                    uncheckedThumbColor = W2Muted,
-                                    uncheckedTrackColor = W2SurfaceHi,
-                                    uncheckedBorderColor = W2Border,
-                                ),
                             )
                         },
                     )
@@ -277,17 +273,9 @@ private fun W2gToggleRow(
             Text(subtitle, color = W2Muted, fontSize = 12.sp, lineHeight = 16.sp)
         }
         Spacer(Modifier.width(8.dp))
-        Switch(
+        MiuixSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = W2OnAccent,
-                checkedTrackColor = W2Accent,
-                checkedBorderColor = Color.Transparent,
-                uncheckedThumbColor = W2Muted,
-                uncheckedTrackColor = W2SurfaceHi,
-                uncheckedBorderColor = W2Border,
-            ),
         )
     }
 }

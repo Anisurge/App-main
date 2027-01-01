@@ -1,9 +1,11 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,18 +24,13 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.ShoppingBag
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,13 +42,19 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.flow.distinctUntilChanged
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.ShoppingBag
 import com.r3ap3redit.anisurgex.data.models.BffShopItem
 import com.r3ap3redit.anisurgex.data.models.StickerMessage
 import com.r3ap3redit.anisurgex.screens.home.LocalNavDockLayout
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiShape
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 import com.r3ap3redit.anisurgex.ui.StickerMedia
+import kotlinx.coroutines.flow.distinctUntilChanged
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 @Composable
 fun ShopSettingsTab(
@@ -183,32 +186,10 @@ private fun ShopHeader(
             SettingsPageHeader(
                 title = if (isStickers) "Stickers" else "Store",
                 subtitle = if (isStickers) "For chat and comments" else "APNG frames for profile & chat",
-                icon = Icons.Rounded.ShoppingBag,
+                icon = Lucide.ShoppingBag,
                 iconColor = headerIconColor,
                 trailing = {
-                    IconButton(
-                        onClick = onRefresh,
-                        enabled = !isRefreshing,
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(AppColors.surfaceVariant),
-                    ) {
-                        if (isRefreshing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                color = AppColors.accent,
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Icon(
-                                Icons.Rounded.Refresh,
-                                contentDescription = "Refresh store",
-                                tint = AppColors.text,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
+                    ShopRefreshButton(isRefreshing = isRefreshing, onRefresh = onRefresh, size = 38)
                 },
             )
         }
@@ -216,9 +197,9 @@ private fun ShopHeader(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(AppColors.surface)
-                .border(1.dp, AppColors.border, RoundedCornerShape(18.dp))
+                .settingsCardEntrance(0)
+                .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+                .squircleClip(cornerRadius = MizukiShape.CardRadius)
                 .padding(16.dp),
         ) {
             Column {
@@ -237,34 +218,11 @@ private fun ShopHeader(
                             fontWeight = FontWeight.ExtraBold,
                         )
                     }
-                    IconButton(
-                        onClick = onRefresh,
-                        enabled = !isRefreshing,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(AppColors.surfaceVariant),
-                    ) {
-                            if (isRefreshing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    color = AppColors.accent,
-                                    strokeWidth = 2.dp,
-                                )
-                            } else {
-                                Icon(
-                                    Icons.Rounded.Refresh,
-                                    contentDescription = "Refresh store",
-                                    tint = AppColors.text,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                    }
+                    ShopRefreshButton(isRefreshing = isRefreshing, onRefresh = onRefresh, size = 34)
                 }
 
                 Spacer(Modifier.height(14.dp))
 
-                // Segmented control (Frames | Stickers)
                 SettingsSegmentControl(
                     options = listOf("avatar_frame" to "Frames", "sticker" to "Stickers"),
                     selectedKey = if (isStickers) "sticker" else "avatar_frame",
@@ -279,12 +237,54 @@ private fun ShopHeader(
 }
 
 @Composable
+private fun ShopRefreshButton(
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    size: Int,
+) {
+    val reduceMotion = rememberSettingsReduceMotion()
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surfaceVariant.copy(alpha = 0.75f),
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "shopRefreshBg",
+    )
+    Box(
+        modifier = Modifier
+            .size(size.dp)
+            .settingsPressFeedback(inter, 0.92f, 1.04f)
+            .clip(CircleShape)
+            .background(bg)
+            .hoverable(inter, enabled = !isRefreshing)
+            .clickable(enabled = !isRefreshing, interactionSource = inter, indication = null, onClick = onRefresh),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isRefreshing) {
+            CircularProgressIndicator(
+                modifier = Modifier.size((size / 2).dp),
+                color = AppColors.accent,
+                strokeWidth = 2.dp,
+            )
+        } else {
+            Icon(
+                Lucide.RefreshCw,
+                contentDescription = "Refresh store",
+                tint = AppColors.text,
+                modifier = Modifier.size((size / 2).dp),
+            )
+        }
+    }
+}
+
+@Composable
 private fun ShopLoadMoreFooter(
     isLoading: Boolean,
     shown: Int,
     total: Int,
     onLoadMore: () -> Unit,
 ) {
+    val reduceMotion = rememberSettingsReduceMotion()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -298,12 +298,20 @@ private fun ShopLoadMoreFooter(
                 strokeWidth = 2.dp,
             )
         } else {
+            val inter = remember { MutableInteractionSource() }
+            val hovered by inter.collectIsHoveredAsState()
+            val bg by animateColorAsState(
+                targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surface,
+                animationSpec = SettingsMotion.colorSpec(reduceMotion),
+                label = "shopLoadMoreBg",
+            )
             Box(
                 Modifier
+                    .settingsPressFeedback(inter, 0.95f, 1.02f)
                     .clip(CircleShape)
-                    .background(AppColors.surface)
-                    .border(1.dp, AppColors.border, CircleShape)
-                    .clickable(onClick = onLoadMore)
+                    .background(bg)
+                    .hoverable(inter)
+                    .clickable(interactionSource = inter, indication = null, onClick = onLoadMore)
                     .padding(horizontal = 24.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -336,19 +344,15 @@ private fun ShopItemCard(
     onPurchase: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val reduceMotion = rememberSettingsReduceMotion()
     val canAfford = balance >= item.priceCoins
     val originalPrice = item.priceCoinsOriginal?.takeIf { it > item.priceCoins }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(AppColors.surfaceVariant.copy(alpha = 0.85f), AppColors.surface),
-                ),
-            )
-            .border(1.dp, Color(0xFFEC4899).copy(alpha = 0.22f), RoundedCornerShape(18.dp))
+            .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+            .squircleClip(cornerRadius = MizukiShape.CardRadius)
             .padding(12.dp),
     ) {
         Column(
@@ -358,46 +362,45 @@ private fun ShopItemCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(AppColors.surfaceVariant)
-                    .border(1.dp, AppColors.border, RoundedCornerShape(14.dp))
+                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = MizukiShape.MediaRadius)
+                    .squircleClip(cornerRadius = MizukiShape.MediaRadius)
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
-            if (kind == "sticker" || item.kind == "sticker") {
-                StickerMedia(
-                    sticker = StickerMessage(
-                        id = item.id,
-                        name = item.name,
-                        mediaType = item.mediaType,
-                        assetUrl = item.assetUrl,
-                        thumbnailUrl = item.thumbnailUrl,
-                    ),
-                    size = 76.dp,
-                    modifier = Modifier.padding(4.dp),
-                )
-            } else {
-                ProfileAvatar(
-                    url = pfpUrl,
-                    avatarSize = 56.dp,
-                    frameUrl = item.assetUrl,
-                    frameCacheKey = item.id,
-                    playVideo = false,
-                    contentDescription = item.name,
-                    modifier = Modifier.padding(4.dp),
-                )
-            }
+                if (kind == "sticker" || item.kind == "sticker") {
+                    StickerMedia(
+                        sticker = StickerMessage(
+                            id = item.id,
+                            name = item.name,
+                            mediaType = item.mediaType,
+                            assetUrl = item.assetUrl,
+                            thumbnailUrl = item.thumbnailUrl,
+                        ),
+                        size = 76.dp,
+                        modifier = Modifier.padding(4.dp),
+                    )
+                } else {
+                    ProfileAvatar(
+                        url = pfpUrl,
+                        avatarSize = 56.dp,
+                        frameUrl = item.assetUrl,
+                        frameCacheKey = item.id,
+                        playVideo = false,
+                        contentDescription = item.name,
+                        modifier = Modifier.padding(4.dp),
+                    )
+                }
                 if (originalPrice != null) {
                     val pct = (100 - (item.priceCoins * 100 / originalPrice)).coerceIn(1, 99)
                     Text(
                         "-$pct%",
-                        color = AppColors.text,
+                        color = Color.White,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(6.dp)
-                            .clip(RoundedCornerShape(999.dp))
+                            .clip(MizukiShape.Pill)
                             .background(Color(0xFFEF4444))
                             .padding(horizontal = 7.dp, vertical = 2.dp),
                     )
@@ -416,7 +419,6 @@ private fun ShopItemCard(
             )
             Spacer(Modifier.height(6.dp))
 
-            // Price Row
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
@@ -428,9 +430,8 @@ private fun ShopItemCard(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color(0xFFFACC15).copy(alpha = 0.12f))
-                        .border(0.6.dp, Color(0xFFFACC15).copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                        .clip(MizukiShape.Pill)
+                        .background(Color(0xFFFACC15).copy(alpha = 0.14f))
                         .padding(horizontal = 10.dp, vertical = 3.dp),
                 )
                 if (originalPrice != null) {
@@ -452,8 +453,7 @@ private fun ShopItemCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(CircleShape)
-                            .background(Color(0xFF22C55E).copy(alpha = 0.14f))
-                            .border(0.8.dp, Color(0xFF22C55E).copy(alpha = 0.40f), CircleShape)
+                            .background(Color(0xFF22C55E).copy(alpha = 0.16f))
                             .padding(vertical = 9.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -470,8 +470,7 @@ private fun ShopItemCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(CircleShape)
-                            .background(AppColors.text.copy(alpha = 0.05f))
-                            .border(0.8.dp, AppColors.border, CircleShape)
+                            .background(AppColors.surfaceVariant)
                             .padding(vertical = 9.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -484,15 +483,28 @@ private fun ShopItemCard(
                     }
                 }
                 else -> {
-                    Button(
-                        onClick = onPurchase,
-                        enabled = !isPurchasing,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AppColors.accent,
-                            contentColor = AppColors.onAccent,
-                        ),
-                        modifier = Modifier.fillMaxWidth().height(38.dp),
+                    val buyInter = remember { MutableInteractionSource() }
+                    val buyHovered by buyInter.collectIsHoveredAsState()
+                    val buyBg by animateColorAsState(
+                        targetValue = if (buyHovered) AppColors.accent.copy(alpha = 0.90f) else AppColors.accent,
+                        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+                        label = "shopBuyBg",
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(38.dp)
+                            .settingsPressFeedback(buyInter, 0.95f, 1.02f)
+                            .squircleBackground(color = buyBg, cornerRadius = MizukiShape.ControlRadius)
+                            .squircleClip(cornerRadius = MizukiShape.ControlRadius)
+                            .hoverable(buyInter, enabled = !isPurchasing)
+                            .clickable(
+                                enabled = !isPurchasing,
+                                interactionSource = buyInter,
+                                indication = null,
+                                onClick = onPurchase,
+                            ),
+                        contentAlignment = Alignment.Center,
                     ) {
                         if (isPurchasing) {
                             CircularProgressIndicator(
@@ -501,7 +513,12 @@ private fun ShopItemCard(
                                 strokeWidth = 2.dp,
                             )
                         } else {
-                            Text("Get", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                            Text(
+                                "Get",
+                                color = AppColors.onAccent,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.sp,
+                            )
                         }
                     }
                 }

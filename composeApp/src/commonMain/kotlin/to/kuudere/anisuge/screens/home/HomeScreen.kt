@@ -7,11 +7,9 @@ import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.data.models.UserProfile
 import com.r3ap3redit.anisurgex.data.models.Announcement
 import com.r3ap3redit.anisurgex.screens.announcements.AnnouncementsUiState
-import androidx.compose.material.icons.outlined.Person
 import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
 import com.r3ap3redit.anisurgex.ui.rememberBrowseTabStateHolder
 import com.r3ap3redit.anisurgex.ui.ApplyBrowseRouteRequest
-import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
 
 import androidx.compose.animation.core.animateDpAsState
@@ -71,7 +69,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material.icons.outlined.Bookmark
 import com.r3ap3redit.anisurgex.ui.WatchlistBottomSheet
 import com.r3ap3redit.anisurgex.AppComponent
 import androidx.compose.foundation.layout.Row
@@ -109,46 +106,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.ChatBubbleOutline
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.outlined.Bookmarks
-import androidx.compose.material.icons.outlined.CalendarToday
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.WifiOff
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.WatchLater
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -241,6 +198,7 @@ import com.r3ap3redit.anisurgex.screens.chat.LiveChatViewModel
 import com.r3ap3redit.anisurgex.screens.settings.SettingsScreen
 import com.r3ap3redit.anisurgex.screens.settings.SettingsViewModel
 import com.r3ap3redit.anisurgex.ui.AnimeCard
+import com.r3ap3redit.anisurgex.ui.PrefetchHeroImages
 import com.r3ap3redit.anisurgex.ui.ConfirmDialog
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.i18n.AppStrings
@@ -248,12 +206,19 @@ import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import androidx.compose.runtime.SideEffect
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
-import com.r3ap3redit.anisurgex.ui.liquidGlassChip
-import com.r3ap3redit.anisurgex.ui.liquidGlassEdgeBrush
-import com.r3ap3redit.anisurgex.ui.liquidGlassSurface
 import com.r3ap3redit.anisurgex.ui.navFocusChain
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import dev.chrisbanes.haze.HazeState
+import com.composables.icons.lucide.ArrowRight
+import com.composables.icons.lucide.Bell
+import com.composables.icons.lucide.Bookmark
+import com.composables.icons.lucide.Download
+import com.composables.icons.lucide.Info
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Menu
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.X
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
@@ -263,6 +228,15 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.Calendar
+import com.composables.icons.lucide.ChartLine
+import com.composables.icons.lucide.Layers
+import com.composables.icons.lucide.LogOut
+import com.composables.icons.lucide.Play
+import com.composables.icons.lucide.Sparkles
+import com.composables.icons.lucide.Star
+import com.composables.icons.lucide.Users
 
 enum class AnisugTab { Home, Reels, Search, Chat, Calendar, Bookmarks, Downloads, Settings }
 
@@ -1021,7 +995,6 @@ private fun TabContent(
                     viewModel = scheduleViewModel,
                     onAnimeClick = onAnimeClick,
                     onExit = onExit,
-                    useLegacyUi = settingsState.legacyScheduleUi,
                 )
             }
 
@@ -1112,6 +1085,9 @@ private fun HomeContent(
                     val heroItems = remember(state.latestAired, state.trendingWeek, state.recommended) {
                         (state.trendingWeek.ifEmpty { state.recommended }.ifEmpty { state.latestAired }).filter { it.activeSlug.isNotBlank() }
                     }
+                    PrefetchHeroImages(
+                        urls = heroItems.map { it.bannerImage.takeIf { b -> !b.isNullOrBlank() } ?: it.imageUrl },
+                    )
                     if (heroItems.isNotEmpty()) {
                         // ── Hero Carousel ──────────────────────────────────────────────
                         if (useExpandedCarousel) {
@@ -1847,19 +1823,19 @@ private fun HeroCarousel(
                             Box(
                                 modifier = Modifier
                                     .wrapContentWidth()
-                                    .height(if (isDesktop) 48.dp else 44.dp)
+                                    .height(if (isDesktop) 46.dp else 44.dp)
                                     .shadow(
-                                        elevation = 18.dp,
+                                        elevation = 14.dp,
                                         shape = RoundedCornerShape(999.dp),
-                                        ambientColor = AppColors.accent.copy(alpha = 0.45f),
-                                        spotColor = AppColors.accent.copy(alpha = 0.55f),
+                                        ambientColor = Color.Black.copy(alpha = 0.55f),
+                                        spotColor = Color.Black.copy(alpha = 0.55f),
                                     )
                                     .clip(RoundedCornerShape(999.dp))
                                     .background(AppColors.accent)
                                     .bouncyClick {
                                         onWatchClick(item, preferredWatchLang, watchEpisode ?: 1)
                                     }
-                                    .padding(horizontal = if (isDesktop) 22.dp else 18.dp),
+                                    .padding(horizontal = if (isDesktop) 24.dp else 20.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Row(
@@ -1867,7 +1843,7 @@ private fun HeroCarousel(
                                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                                 ) {
                                     Icon(
-                                        Icons.Filled.PlayArrow,
+                                        Lucide.Play,
                                         contentDescription = null,
                                         tint = AppColors.onAccent,
                                         modifier = Modifier.size(20.dp),
@@ -1876,21 +1852,19 @@ private fun HeroCarousel(
                                         heroWatchCtaLabel(watchEpisode),
                                         color = AppColors.onAccent,
                                         fontSize = 14.sp,
-                                        fontWeight = FontWeight.Black,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.2).sp,
                                     )
                                 }
                             }
 
-                            // Watchlist Liquid Glass Pill
+                            // Watchlist borderless frosted pill
                             Box(
                                 modifier = Modifier
                                     .wrapContentWidth()
-                                    .height(if (isDesktop) 48.dp else 44.dp)
-                                    .liquidGlassSurface(
-                                        shape = RoundedCornerShape(999.dp),
-                                        fillAlpha = 0.68f,
-                                        specularAlpha = 0.18f,
-                                    )
+                                    .height(if (isDesktop) 46.dp else 44.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Color.White.copy(alpha = 0.14f))
                                     .bouncyClick {
                                         onWatchlistClick(item)
                                     }
@@ -1902,34 +1876,31 @@ private fun HeroCarousel(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Icon(
-                                        Icons.Outlined.BookmarkBorder,
+                                        Lucide.Bookmark,
                                         contentDescription = "Watchlist",
                                         tint = Color.White,
-                                        modifier = Modifier.size(18.dp),
+                                        modifier = Modifier.size(17.dp),
                                     )
                                     Text(
                                         "Watchlist",
                                         color = Color.White,
-                                        fontSize = if (isDesktop) 13.5.sp else 12.sp,
+                                        fontSize = if (isDesktop) 13.5.sp else 12.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                 }
                             }
 
-                            // Details Liquid Glass Pill
+                            // Details borderless frosted pill
                             Box(
                                 modifier = Modifier
                                     .wrapContentWidth()
-                                    .height(if (isDesktop) 48.dp else 44.dp)
-                                    .liquidGlassSurface(
-                                        shape = RoundedCornerShape(999.dp),
-                                        fillAlpha = 0.68f,
-                                        specularAlpha = 0.18f,
-                                    )
+                                    .height(if (isDesktop) 46.dp else 44.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Color.White.copy(alpha = 0.14f))
                                     .bouncyClick {
                                         onAnimeClick(item)
                                     }
-                                    .padding(horizontal = if (isDesktop) 16.dp else 14.dp),
+                                    .padding(horizontal = if (isDesktop) 18.dp else 15.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Row(
@@ -1937,10 +1908,10 @@ private fun HeroCarousel(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Icon(
-                                        Icons.Outlined.Info,
+                                        Lucide.Info,
                                         contentDescription = "Details",
                                         tint = Color.White,
-                                        modifier = Modifier.size(18.dp),
+                                        modifier = Modifier.size(17.dp),
                                     )
                                     Text(
                                         "Details",
@@ -2026,11 +1997,11 @@ private fun HeroCarousel(
 
                             Spacer(Modifier.width(10.dp))
 
-                            CarouselNavBtn(Icons.AutoMirrored.Filled.ArrowBack) {
+                            CarouselNavBtn(Lucide.ArrowLeft) {
                                 currentIndex = (currentIndex - 1 + displayItems.size) % displayItems.size
                                 progressFraction = 0f
                             }
-                            CarouselNavBtn(Icons.AutoMirrored.Filled.ArrowForward) {
+                            CarouselNavBtn(Lucide.ArrowRight) {
                                 currentIndex = (currentIndex + 1) % displayItems.size
                                 progressFraction = 0f
                             }
@@ -2094,22 +2065,13 @@ private fun HeroMetaChip(
 ) {
     Text(
         text = text,
-        color = if (accent) AppColors.accent else Color.White.copy(alpha = 0.92f),
+        color = if (accent) Color.White else Color.White.copy(alpha = 0.88f),
         fontSize = 11.5.sp,
-        fontWeight = if (accent) FontWeight.Bold else FontWeight.SemiBold,
+        fontWeight = if (accent) FontWeight.Bold else FontWeight.Medium,
         maxLines = 1,
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(if (accent) AppColors.accent.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.36f))
-            .border(
-                width = 1.dp,
-                brush = if (accent) {
-                    Brush.verticalGradient(listOf(AppColors.accent.copy(alpha = 0.60f), AppColors.accent.copy(alpha = 0.28f)))
-                } else {
-                    liquidGlassEdgeBrush
-                },
-                shape = RoundedCornerShape(999.dp),
-            )
+            .background(if (accent) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.34f))
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }
@@ -2195,21 +2157,21 @@ private fun HeroThumbnailCard(
                 scaleY = scale
             }
             .shadow(
-                elevation = if (isActive) 16.dp else 8.dp,
+                elevation = if (isActive) 18.dp else 6.dp,
                 shape = RoundedCornerShape(14.dp),
-                ambientColor = if (isActive) AppColors.accent.copy(alpha = 0.35f) else Color.Black,
-                spotColor = if (isActive) AppColors.accent.copy(alpha = 0.45f) else Color.Black,
+                ambientColor = Color.Black.copy(alpha = 0.55f),
+                spotColor = Color.Black.copy(alpha = 0.55f),
             )
-            .clip(RoundedCornerShape(14.dp))
+            .squircleClip(cornerRadius = 14.dp)
             .background(AppColors.surface)
-            .border(
-                width = if (isActive) 1.75.dp else 1.dp,
-                brush = when {
-                    isActive -> Brush.verticalGradient(listOf(AppColors.accent, AppColors.accent.copy(alpha = 0.55f)))
-                    isHovered -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.16f)))
-                    else -> liquidGlassEdgeBrush
-                },
-                shape = RoundedCornerShape(14.dp),
+            .then(
+                if (isActive) {
+                    Modifier.border(1.75.dp, AppColors.accent, RoundedCornerShape(14.dp))
+                } else if (isHovered) {
+                    Modifier.border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                } else {
+                    Modifier
+                }
             )
             .hoverable(interactionSource)
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
@@ -2384,18 +2346,19 @@ private fun ExpandedHero(
                                 shape = RoundedCornerShape(999.dp),
                                 contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
                             ) {
-                                Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
+                                Icon(Lucide.Play, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Watch", fontWeight = FontWeight.Black, fontSize = 14.sp)
                             }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
-                                    .mizukiGlass(shape = RoundedCornerShape(999.dp))
+                                    .clip(RoundedCornerShape(999.dp))
+            .background(AppColors.surface.copy(alpha = 0.88f))
                                     .clickable { onAnimeClick(item) }
                                     .padding(horizontal = 18.dp, vertical = 10.dp),
                             ) {
-                                Icon(Icons.Filled.Info, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                Icon(Lucide.Info, null, tint = Color.White, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Details", color = Color.White, fontWeight = FontWeight.Medium, fontSize = 14.sp)
                             }
@@ -2584,21 +2547,18 @@ private fun ContinueWatchingRow(
                     Modifier
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(corner))
+                        .squircleClip(cornerRadius = corner)
                         .background(AppColors.surfaceVariant)
-                        .border(
-                            width = if (hovered) 1.5.dp else 1.dp,
-                            brush = if (hovered) {
-                                Brush.verticalGradient(
-                                    listOf(
-                                        AppColors.accent.copy(alpha = 0.80f),
-                                        AppColors.accent.copy(alpha = 0.30f),
-                                    ),
+                        .then(
+                            if (hovered) {
+                                Modifier.border(
+                                    width = 1.5.dp,
+                                    color = Color.White.copy(alpha = 0.55f),
+                                    shape = RoundedCornerShape(corner),
                                 )
                             } else {
-                                liquidGlassEdgeBrush
-                            },
-                            shape = RoundedCornerShape(corner),
+                                Modifier
+                            }
                         ),
                 ) {
                     if (artUrl.isBlank()) {
@@ -2613,7 +2573,7 @@ private fun ContinueWatchingRow(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                Icons.Default.PlayArrow,
+                                Lucide.Play,
                                 contentDescription = null,
                                 tint = AppColors.textDim.copy(alpha = 0.5f),
                                 modifier = Modifier.size(32.dp),
@@ -2695,7 +2655,7 @@ private fun ContinueWatchingRow(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.PlayArrow,
+                            Lucide.Play,
                             contentDescription = "Resume",
                             tint = AppColors.onAccent,
                             modifier = Modifier.size(20.dp).offset(x = 1.dp),
@@ -2715,7 +2675,7 @@ private fun ContinueWatchingRow(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                Icons.Default.Close,
+                                Lucide.X,
                                 contentDescription = "Remove",
                                 tint = Color.White.copy(alpha = 0.85f),
                                 modifier = Modifier.size(11.dp),
@@ -2878,12 +2838,14 @@ private fun NetflixTop10Card(
                     .align(Alignment.CenterEnd)
                     .width(cardWidth)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(14.dp))
+                    .squircleClip(cornerRadius = 14.dp)
                     .background(AppColors.surfaceVariant)
-                    .border(
-                        width = if (hovered) 2.dp else 0.5.dp,
-                        color = if (hovered) Color.White.copy(alpha = 0.78f) else AppColors.border,
-                        shape = RoundedCornerShape(14.dp)
+                    .then(
+                        if (hovered) {
+                            Modifier.border(1.5.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                        } else {
+                            Modifier
+                        }
                     )
             ) {
                 val url = when {
@@ -2940,7 +2902,7 @@ private fun NetflixTop10Card(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                Icons.Default.PlayArrow,
+                                Lucide.Play,
                                 contentDescription = "Play",
                                 tint = Color.Black,
                                 modifier = Modifier.size(22.dp).offset(x = 1.dp)
@@ -3083,29 +3045,17 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
         Modifier
             .fillMaxWidth()
             .padding(horizontal = hPad)
-            .padding(top = 16.dp, bottom = 10.dp),
+            .padding(top = 24.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                Modifier
-                    .width(3.5.dp)
-                    .height(16.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(AppColors.accent)
-            )
-            Text(
-                title,
-                color = AppColors.text,
-                fontSize = if (isDesktopPlatform) 18.sp else 19.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.3).sp,
-            )
-        }
+        Text(
+            title,
+            color = AppColors.text,
+            fontSize = if (isDesktopPlatform) 21.sp else 20.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.5).sp,
+        )
         if (onViewMore != null) {
             val scale by animateFloatAsState(
                 targetValue = if (hovered) 1.04f else 1f,
@@ -3122,23 +3072,14 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
                     .clip(RoundedCornerShape(999.dp))
                     .background(
                         if (hovered) AppColors.surfaceVariant
-                        else AppColors.surface.copy(alpha = 0.72f)
-                    )
-                    .border(
-                        width = 0.8.dp,
-                        brush = if (hovered) {
-                            Brush.verticalGradient(listOf(AppColors.accent.copy(alpha = 0.65f), AppColors.accent.copy(alpha = 0.25f)))
-                        } else {
-                            liquidGlassEdgeBrush
-                        },
-                        shape = RoundedCornerShape(999.dp)
+                        else AppColors.surface
                     )
                     .clickable(
                         interactionSource = inter,
                         indication = null,
                         onClick = onViewMore,
                     )
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                    .padding(horizontal = 13.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -3149,9 +3090,9 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
                     fontWeight = FontWeight.SemiBold,
                 )
                 Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
+                    Lucide.ArrowRight,
                     contentDescription = null,
-                    tint = if (hovered) AppColors.accent else AppColors.textMuted,
+                    tint = if (hovered) AppColors.text else AppColors.textMuted,
                     modifier = Modifier.size(13.dp),
                 )
             }
@@ -3202,60 +3143,6 @@ private fun MalScoreBadge(score: Double) {
             .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         Text("MAL $score", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun HomeQuickActionsBar(
-    onRandomClick: () -> Unit,
-    onLatestClick: () -> Unit,
-    onNewOnClick: () -> Unit,
-    onCustomizeClick: () -> Unit,
-) {
-    val mobile = !isDesktopPlatform
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = if (mobile) 16.dp else 20.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MizukiPlayerTokens.Glass)
-            .border(BorderStroke(1.dp, MizukiPlayerTokens.BorderBright), RoundedCornerShape(16.dp))
-            .padding(horizontal = 4.dp, vertical = 4.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            QuickActionChip(
-                icon = Icons.Default.AutoAwesome,
-                label = "Random",
-                accentColor = MizukiPlayerTokens.Amber,
-                modifier = Modifier.weight(1f),
-                onClick = onRandomClick,
-            )
-            QuickActionChip(
-                icon = Icons.Default.PlayArrow,
-                label = "Latest",
-                accentColor = MizukiPlayerTokens.Amber,
-                modifier = Modifier.weight(1f),
-                onClick = onLatestClick,
-            )
-            QuickActionChip(
-                icon = Icons.Default.Star,
-                label = "New",
-                accentColor = MizukiPlayerTokens.Amber,
-                modifier = Modifier.weight(1f),
-                onClick = onNewOnClick,
-            )
-            QuickActionChip(
-                icon = Icons.Default.Layers,
-                label = "Customize",
-                accentColor = MizukiPlayerTokens.Amber,
-                modifier = Modifier.weight(1f),
-                onClick = onCustomizeClick,
-            )
-        }
     }
 }
 
@@ -3427,7 +3314,8 @@ private fun MinimalisticHomeContent(
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
-                    .mizukiGlass(shape = RoundedCornerShape(999.dp))
+                    .clip(RoundedCornerShape(999.dp))
+            .background(AppColors.surface.copy(alpha = 0.88f))
                     .padding(horizontal = 14.dp, vertical = 7.dp),
             )
         }
@@ -3585,7 +3473,7 @@ private fun MinimalisticHero(
                                     .border(0.5.dp, MizukiPlayerTokens.Amber.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
                                     .padding(horizontal = 8.dp, vertical = 3.dp)
                             ) {
-                                Icon(Icons.Filled.Star, null, tint = MizukiPlayerTokens.AmberSoft, modifier = Modifier.size(13.dp))
+                                Icon(Lucide.Star, null, tint = MizukiPlayerTokens.AmberSoft, modifier = Modifier.size(13.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text(
                                     String.format("%.1f", item.malScore),
@@ -3623,7 +3511,7 @@ private fun MinimalisticHero(
                             shape = RoundedCornerShape(999.dp),
                             contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp)
                         ) {
-                            Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
+                            Icon(Lucide.Play, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Watch", fontWeight = FontWeight.Black, fontSize = 14.sp)
                         }
@@ -3631,11 +3519,12 @@ private fun MinimalisticHero(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
-                                .mizukiGlass(shape = RoundedCornerShape(999.dp))
+                                .clip(RoundedCornerShape(999.dp))
+            .background(AppColors.surface.copy(alpha = 0.88f))
                                 .clickable { onAnimeClick(item) }
                                 .padding(horizontal = 18.dp, vertical = 10.dp),
                         ) {
-                            Icon(Icons.Filled.Info, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Icon(Lucide.Info, null, tint = Color.White, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Details", color = Color.White, fontWeight = FontWeight.Medium, fontSize = 14.sp)
                         }
@@ -3650,7 +3539,8 @@ private fun MinimalisticHero(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 20.dp, bottom = 92.dp)
-                    .mizukiGlass(shape = RoundedCornerShape(999.dp))
+                    .clip(RoundedCornerShape(999.dp))
+            .background(AppColors.surface.copy(alpha = 0.88f))
                     .padding(horizontal = 9.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -3673,7 +3563,8 @@ private fun MinimalisticHero(
 private fun MizukiSeeAllPill(onClick: () -> Unit) {
     Row(
         Modifier
-            .mizukiGlass(shape = RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(999.dp))
+            .background(AppColors.surface.copy(alpha = 0.88f))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -3681,7 +3572,7 @@ private fun MizukiSeeAllPill(onClick: () -> Unit) {
     ) {
         Text("See All", color = AppColors.text.copy(alpha = 0.92f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         Icon(
-            Icons.AutoMirrored.Filled.ArrowForward,
+            Lucide.ArrowRight,
             contentDescription = null,
             tint = MizukiPlayerTokens.Amber,
             modifier = Modifier.size(12.dp),
@@ -3868,7 +3759,7 @@ private fun LogoutButton(isLoggingOut: Boolean, onLogout: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            Icons.AutoMirrored.Filled.ExitToApp,
+            Lucide.LogOut,
             contentDescription = strings.logout,
             tint = Color(0xFFE50914).copy(alpha = iconAlpha),
             modifier = Modifier.size(18.dp),
@@ -4088,12 +3979,10 @@ internal fun MobileTopBar(
                     modifier = Modifier
                         .widthIn(min = 180.dp, max = 280.dp)
                         .height(38.dp)
-                        .liquidGlassSurface(
-                            shape = RoundedCornerShape(999.dp),
-                            hazeState = hazeState,
-                            fillAlpha = 0.76f,
-                            specularAlpha = 0.16f,
-                            blurRadius = 26.dp,
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(
+                            if (p > 0.35f) AppColors.surfaceVariant.copy(alpha = 0.92f)
+                            else Color.White.copy(alpha = 0.12f)
                         )
                         .clickable(onClick = onSearchClick)
                         .padding(horizontal = 14.dp),
@@ -4101,12 +3990,12 @@ internal fun MobileTopBar(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
-                        Icons.Default.Search,
+                        Lucide.Search,
                         contentDescription = null,
-                        tint = AppColors.text.copy(alpha = 0.72f),
+                        tint = Color.White.copy(alpha = 0.72f),
                         modifier = Modifier.size(16.dp),
                     )
-                    Text("Search anime", color = AppColors.text.copy(alpha = 0.68f), fontSize = 13.sp)
+                    Text("Search anime", color = Color.White.copy(alpha = 0.68f), fontSize = 13.sp)
                 }
             }
 
@@ -4117,7 +4006,7 @@ internal fun MobileTopBar(
             ) {
                 if (!wide) {
                     AppleNavIcon(
-                        icon = Icons.Default.Search,
+                        icon = Lucide.Search,
                         contentDescription = "Search",
                         onClick = onSearchClick,
                     )
@@ -4125,7 +4014,7 @@ internal fun MobileTopBar(
                 // Mizuki Wrapped (only while the server enables it)
                 if (insightsEntryEnabled) {
                     AppleNavIcon(
-                        icon = Icons.Default.Insights,
+                        icon = Lucide.ChartLine,
                         contentDescription = "Mizuki Wrapped",
                         onClick = onOpenInsights,
                     )
@@ -4134,7 +4023,7 @@ internal fun MobileTopBar(
                 // Notifications
                 Box(contentAlignment = Alignment.TopEnd) {
                     AppleNavIcon(
-                        icon = Icons.Default.Notifications,
+                        icon = Lucide.Bell,
                         contentDescription = "Notifications",
                         isActive = notificationsExpanded,
                         onClick = { notificationsExpanded = !notificationsExpanded },
@@ -4188,7 +4077,7 @@ internal fun MobileTopBar(
                 // Downloads (chat moved into the bottom bar) — badge mirrors finished jobs.
                 Box(contentAlignment = Alignment.TopEnd) {
                     AppleNavIcon(
-                        icon = Icons.Outlined.Download,
+                        icon = Lucide.Download,
                         contentDescription = "Downloads",
                         onClick = onDownloadClick,
                     )
@@ -4206,7 +4095,7 @@ internal fun MobileTopBar(
                 // Quick Actions trigger (hamburger menu)
                 Box(modifier = Modifier.zIndex(2f)) {
                         AppleNavIcon(
-                            icon = if (quickMenuExpanded) Icons.Default.Close else Icons.Default.Menu,
+                            icon = if (quickMenuExpanded) Lucide.X else Lucide.Menu,
                             contentDescription = if (quickMenuExpanded) "Close" else "Quick menu",
                             isActive = quickMenuExpanded,
                             onClick = { quickMenuExpanded = !quickMenuExpanded },
@@ -4233,35 +4122,35 @@ internal fun MobileTopBar(
                             Column {
                                 QuickMenuRow(
                                     text = "Surge AI",
-                                    icon = Icons.Default.AutoAwesome,
+                                    icon = Lucide.Sparkles,
                                     iconColor = Color(0xFF64D2FF),
                                     showDivider = true,
                                     onClick = { quickMenuExpanded = false; onAiChatClick() },
                                 )
                                 QuickMenuRow(
                                     text = "Surge2Gether",
-                                    icon = Icons.Outlined.Group,
+                                    icon = Lucide.Users,
                                     iconColor = Color(0xFF0A84FF),
                                     showDivider = true,
                                     onClick = { quickMenuExpanded = false; onW2gClick() },
                                 )
                                 QuickMenuRow(
                                     text = "Games",
-                                    icon = Icons.Filled.Star,
+                                    icon = Lucide.Star,
                                     iconColor = Color(0xFFFF9F0A),
                                     showDivider = true,
                                     onClick = { quickMenuExpanded = false; onGamesClick() },
                                 )
                                 QuickMenuRow(
                                     text = "Schedule",
-                                    icon = Icons.Outlined.CalendarToday,
+                                    icon = Lucide.Calendar,
                                     iconColor = Color(0xFFBF5AF2),
                                     showDivider = true,
                                     onClick = { quickMenuExpanded = false; onScheduleClick() },
                                 )
                                 QuickMenuRow(
                                     text = "Announcements",
-                                    icon = Icons.Default.Notifications,
+                                    icon = Lucide.Bell,
                                     iconColor = Color(0xFFFF453A),
                                     badgeCount = announcementUnreadCount,
                                     badgeColor = Color(0xFFFF3B30),
@@ -4357,7 +4246,7 @@ private fun NotificationsPopupContent(
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Text("View all", color = MizukiPlayerTokens.Amber, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = MizukiPlayerTokens.Amber, modifier = Modifier.size(12.dp))
+                Icon(Lucide.ArrowRight, null, tint = MizukiPlayerTokens.Amber, modifier = Modifier.size(12.dp))
             }
         }
 
@@ -4420,7 +4309,7 @@ private fun NotificationsPopupContent(
                         Modifier.size(44.dp).clip(CircleShape).background(AppColors.text.copy(alpha = 0.06f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Default.Notifications, null, tint = AppColors.textDim, modifier = Modifier.size(22.dp))
+                        Icon(Lucide.Bell, null, tint = AppColors.textDim, modifier = Modifier.size(22.dp))
                     }
                     Text("You're all caught up", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Text("Nothing new in $selectedCategory", color = AppColors.textMuted, fontSize = 11.5.sp)
@@ -4460,7 +4349,7 @@ private fun NotificationsPopupContent(
                                 modifier = Modifier.fillMaxSize(),
                             )
                         } else {
-                            Icon(Icons.Default.Notifications, null, tint = AppColors.textDim, modifier = Modifier.size(18.dp))
+                            Icon(Lucide.Bell, null, tint = AppColors.textDim, modifier = Modifier.size(18.dp))
                         }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -4527,9 +4416,10 @@ private fun AppleNavIcon(
         modifier = Modifier
             .size(38.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .liquidGlassChip(
-                hazeState = null,
-                selected = isActive,
+            .clip(CircleShape)
+            .background(
+                if (isActive) AppColors.accent
+                else Color.White.copy(alpha = 0.12f + bgAlpha)
             )
             .hoverable(interactionSource)
             .clickable(
@@ -4542,7 +4432,7 @@ private fun AppleNavIcon(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = (if (isActive) AppColors.accent else Color.White).copy(alpha = iconAlpha),
+            tint = (if (isActive) AppColors.onAccent else Color.White).copy(alpha = iconAlpha),
             modifier = Modifier.size(19.dp),
         )
     }
@@ -4880,7 +4770,8 @@ private fun NeoHero(
                 .align(Alignment.BottomCenter)
                 .padding(12.dp)
                 .fillMaxWidth()
-                .mizukiGlass(shape = RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(20.dp))
+                .background(AppColors.surface)
                 .padding(16.dp)
         ) {
             Text(
@@ -4902,7 +4793,7 @@ private fun NeoHero(
                             .border(0.5.dp, MizukiPlayerTokens.Amber.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
                             .padding(horizontal = 9.dp, vertical = 3.dp)
                     ) {
-                        Icon(Icons.Filled.Star, null, tint = MizukiPlayerTokens.AmberSoft, modifier = Modifier.size(13.dp))
+                        Icon(Lucide.Star, null, tint = MizukiPlayerTokens.AmberSoft, modifier = Modifier.size(13.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(formatFloat(it.toDouble(), 1), color = MizukiPlayerTokens.AmberSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -4921,7 +4812,7 @@ private fun NeoHero(
                     colors = ButtonDefaults.buttonColors(containerColor = MizukiPlayerTokens.Amber, contentColor = Color.Black),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
+                    Icon(Lucide.Play, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Watch Now", fontWeight = FontWeight.Black)
                 }
@@ -4936,7 +4827,7 @@ private fun NeoHero(
                         .border(BorderStroke(1.dp, MizukiPlayerTokens.BorderBright), RoundedCornerShape(14.dp))
                         .clickable(onClick = onInfo),
                 ) {
-                    Icon(Icons.Filled.Info, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Icon(Lucide.Info, null, tint = Color.White, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("More Info", color = Color.White, fontWeight = FontWeight.SemiBold)
                 }

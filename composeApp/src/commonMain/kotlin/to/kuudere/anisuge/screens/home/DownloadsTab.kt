@@ -39,13 +39,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.LinearProgressIndicator
@@ -76,6 +69,14 @@ import com.r3ap3redit.anisurgex.utils.DownloadTask
 import com.r3ap3redit.anisurgex.utils.padTwo
 import com.r3ap3redit.anisurgex.ui.ConfirmDialog
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
+import com.composables.icons.lucide.Download
+import com.composables.icons.lucide.Folder
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.X
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
+import com.composables.icons.lucide.Pause
+import com.composables.icons.lucide.Play
 
 private fun formatDuration(seconds: Double): String {
     val totalSeconds = seconds.toInt()
@@ -552,42 +553,21 @@ private fun DownloadsPill(
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
 
-    val bgBrush = if (selected) {
-        Brush.verticalGradient(
-            listOf(
-                accent.copy(alpha = 0.28f),
-                accent.copy(alpha = 0.14f),
-            ),
-        )
-    } else if (hovered) {
-        SolidColor(MizukiPlayerTokens.GlassLight)
-    } else {
-        SolidColor(MizukiPlayerTokens.Glass)
+    val chipBg = when {
+        selected -> AppColors.accent
+        hovered -> AppColors.surfaceVariant
+        else -> AppColors.surface
     }
-
-    val border = if (selected) {
-        BorderStroke(
-            1.dp,
-            Brush.verticalGradient(
-                listOf(
-                    accent.copy(alpha = 0.90f),
-                    accent.copy(alpha = 0.45f),
-                ),
-            ),
-        )
-    } else if (hovered) {
-        BorderStroke(1.dp, MizukiPlayerTokens.BorderBright)
-    } else {
-        BorderStroke(1.dp, MizukiPlayerTokens.Border)
+    val textColor = when {
+        selected -> AppColors.onAccent
+        hovered -> AppColors.text
+        else -> AppColors.textMuted
     }
-
-    val textColor = if (selected) AppColors.text else AppColors.text.copy(alpha = 0.85f)
 
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(bgBrush)
-            .border(border, RoundedCornerShape(999.dp))
+            .background(chipBg)
             .hoverable(inter)
             .clickable(onClick = onClick)
             .padding(horizontal = 15.dp, vertical = 8.5.dp),
@@ -611,17 +591,16 @@ private fun DownloadsEmptyState(modifier: Modifier = Modifier) {
     ) {
         Box(
             modifier = Modifier
-                .size(88.dp)
+                .size(84.dp)
                 .clip(CircleShape)
-                .background(MizukiPlayerTokens.Glass)
-                .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape),
+                .background(AppColors.surface),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = androidx.compose.material.icons.Icons.Outlined.Download,
+                imageVector = Lucide.Download,
                 contentDescription = null,
-                tint = AppColors.accent.copy(alpha = 0.85f),
-                modifier = Modifier.size(38.dp),
+                tint = AppColors.textMuted,
+                modifier = Modifier.size(34.dp),
             )
         }
         Spacer(Modifier.height(20.dp))
@@ -666,14 +645,11 @@ private fun DownloadsFeaturedCard(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(if (mobile) 16f / 10f else 21f / 9f)
-                .clip(RoundedCornerShape(corner))
-                .background(MizukiPlayerTokens.Glass)
-                .border(
-                    BorderStroke(
-                        1.dp,
-                        if (hovered) MizukiPlayerTokens.BorderBright else MizukiPlayerTokens.Border,
-                    ),
-                    RoundedCornerShape(corner),
+                .squircleClip(cornerRadius = corner)
+                .background(AppColors.surface)
+                .then(
+                    if (hovered) Modifier.border(BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)), RoundedCornerShape(corner))
+                    else Modifier
                 )
                 .hoverable(inter)
                 .clickable(onClick = ::play),
@@ -754,8 +730,7 @@ private fun DownloadsFeaturedCard(
                     Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(MizukiPlayerTokens.Glass)
-                        .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
+                        .background(Color.Black.copy(alpha = 0.52f))
                         .clickable {
                             task.localPath?.let {
                                 com.r3ap3redit.anisurgex.utils.openDirectory(it)
@@ -763,30 +738,27 @@ private fun DownloadsFeaturedCard(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Default.Folder, "Folder", tint = Color.White, modifier = Modifier.size(16.dp))
+                    Icon(Lucide.Folder, "Folder", tint = Color.White, modifier = Modifier.size(16.dp))
                 }
                 Box(
                     Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(MizukiPlayerTokens.Glass)
-                        .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
+                        .background(Color.Black.copy(alpha = 0.52f))
                         .clickable { showConfirm = true },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Default.Close, "Delete", tint = Color.White, modifier = Modifier.size(16.dp))
+                    Icon(Lucide.X, "Delete", tint = Color.White, modifier = Modifier.size(16.dp))
                 }
             }
 
-            // Bottom floating liquid frosted glass panel
+            // Bottom floating cinema panel (borderless tonal dark)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
                     .padding(12.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(MizukiPlayerTokens.Glass)
-                    .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(18.dp))
+                    .squircleBackground(color = AppColors.surface.copy(alpha = 0.88f), cornerRadius = 18.dp)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
                 Row(
@@ -832,7 +804,7 @@ private fun DownloadsFeaturedCard(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.PlayArrow,
+                            Lucide.Play,
                             contentDescription = "Play",
                             tint = Color.Black,
                             modifier = Modifier.size(26.dp).offset(x = 1.dp),
@@ -997,7 +969,7 @@ private fun DownloadsReadyCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Default.PlayArrow,
+                        Lucide.Play,
                         contentDescription = "Play",
                         tint = Color.Black,
                         modifier = Modifier.size(24.dp).offset(x = 1.dp),
@@ -1020,7 +992,7 @@ private fun DownloadsReadyCard(
                             .clickable(onClick = onFolder),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Default.Folder, "Folder", tint = Color.White, modifier = Modifier.size(14.dp))
+                        Icon(Lucide.Folder, "Folder", tint = Color.White, modifier = Modifier.size(14.dp))
                     }
                     Box(
                         Modifier
@@ -1031,7 +1003,7 @@ private fun DownloadsReadyCard(
                             .clickable { showConfirm = true },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Default.Close, "Delete", tint = Color.White, modifier = Modifier.size(14.dp))
+                        Icon(Lucide.X, "Delete", tint = Color.White, modifier = Modifier.size(14.dp))
                     }
                 }
             }
@@ -1176,7 +1148,7 @@ private fun DownloadActiveCard(task: DownloadTask) {
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             DownloadIconBtn(
-                icon = if (task.isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                icon = if (task.isPaused) Lucide.Play else Lucide.Pause,
                 label = if (task.isPaused) "Resume" else "Pause",
                 onClick = {
                     if (task.isPaused) manager.resumeDownload(task.id)
@@ -1184,7 +1156,7 @@ private fun DownloadActiveCard(task: DownloadTask) {
                 },
             )
             DownloadIconBtn(
-                icon = Icons.Default.Close,
+                icon = Lucide.X,
                 label = "Remove",
                 tint = AppColors.textDim,
                 onClick = { showConfirm = true },
@@ -1265,7 +1237,7 @@ private fun DownloadFailedCard(task: DownloadTask) {
             )
         }
         DownloadIconBtn(
-            icon = Icons.Default.Close,
+            icon = Lucide.X,
             label = "Remove",
             tint = AppColors.error,
             onClick = { showConfirm = true },
@@ -1297,9 +1269,8 @@ private fun DownloadSeriesCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(MizukiPlayerTokens.Glass)
-            .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(20.dp)),
+            .squircleBackground(color = AppColors.surface, cornerRadius = 20.dp)
+            .squircleClip(cornerRadius = 20.dp),
     ) {
         Row(
             modifier = Modifier
@@ -1311,9 +1282,8 @@ private fun DownloadSeriesCard(
             Box(
                 Modifier
                     .size(56.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MizukiPlayerTokens.Glass)
-                    .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(12.dp)),
+                    .squircleClip(cornerRadius = 12.dp)
+                    .background(AppColors.surfaceVariant),
             ) {
                 group.coverImage?.let {
                     AsyncImage(
@@ -1480,7 +1450,7 @@ private fun DownloadSeriesEpisodeRow(
             when {
                 finished -> {
                     DownloadIconBtn(
-                        icon = Icons.Default.PlayArrow,
+                        icon = Lucide.Play,
                         label = "Play",
                         tint = DownloadsReadyGreen,
                         filled = true,
@@ -1491,7 +1461,7 @@ private fun DownloadSeriesEpisodeRow(
                         },
                     )
                     DownloadIconBtn(
-                        icon = Icons.Default.Folder,
+                        icon = Lucide.Folder,
                         label = "Folder",
                         onClick = {
                             task.localPath?.let {
@@ -1502,7 +1472,7 @@ private fun DownloadSeriesEpisodeRow(
                 }
                 active -> {
                     DownloadIconBtn(
-                        icon = if (task.isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                        icon = if (task.isPaused) Lucide.Play else Lucide.Pause,
                         label = if (task.isPaused) "Resume" else "Pause",
                         onClick = {
                             if (task.isPaused) manager.resumeDownload(task.id)
@@ -1512,7 +1482,7 @@ private fun DownloadSeriesEpisodeRow(
                 }
             }
             DownloadIconBtn(
-                icon = Icons.Default.Close,
+                icon = Lucide.X,
                 label = if (finished) "Delete" else "Remove",
                 tint = AppColors.textDim,
                 onClick = { showConfirm = true },

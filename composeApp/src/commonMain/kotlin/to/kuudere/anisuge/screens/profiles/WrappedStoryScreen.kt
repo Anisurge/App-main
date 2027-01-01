@@ -80,7 +80,6 @@ import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import com.r3ap3redit.anisurgex.platform.WrappedThemeAudio
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 import com.r3ap3redit.anisurgex.platform.RecapCardExportResult
-import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.SafeRequestFocusEffect
 import kotlinx.coroutines.CancellationException
@@ -128,6 +127,11 @@ internal fun WrappedStoryDialog(
         if (showTerms && isAuthorized()) {
             AlertDialog(
                 onDismissRequest = { showTerms = false },
+                shape = RoundedCornerShape(24.dp),
+                containerColor = AppColors.surface,
+                titleContentColor = AppColors.text,
+                textContentColor = AppColors.textMuted,
+                tonalElevation = 0.dp,
                 title = { Text(strings.insightsTermsTitle, fontWeight = FontWeight.Bold) },
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1194,8 +1198,9 @@ private fun StoryIconButton(label: String, icon: ImageVector, onClick: () -> Uni
     IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(42.dp).testTag(tag).mizukiGlass(shape = CircleShape)
-            .background(StorySurface.copy(alpha = 0.70f), CircleShape),
+        modifier = Modifier.size(42.dp).testTag(tag)
+            .clip(CircleShape)
+            .background(StorySurface.copy(alpha = 0.78f), CircleShape),
     ) {
         Icon(icon, contentDescription = label, tint = StoryInk.copy(alpha = if (enabled) 1f else 0.25f), modifier = Modifier.size(20.dp))
     }

@@ -98,7 +98,6 @@ fun LevelSettingsTab(
     onClearClaimResult: () -> Unit,
     onRefresh: () -> Unit,
     onSaveNameColor: (String?) -> Unit = {},
-    onOpenNameColorPicker: () -> Unit = {},
     showPageHeader: Boolean = false,
 ) {
     val user = uiState.userProfile
@@ -163,9 +162,7 @@ fun LevelSettingsTab(
                     currentColor = user.nameColor,
                     unlockedFree = user.level >= 20,
                     onSelect = onSaveNameColor,
-                    onOpenPicker = onOpenNameColorPicker,
                     isSaving = uiState.isSavingNameColor,
-                    pickerOpen = uiState.nameColorPickerOpen,
                 )
             }
             HowToGainXpCard()
@@ -469,9 +466,6 @@ private fun LeaderboardCard(
     isLoading: Boolean,
     currentUserId: String?,
 ) {
-    var selectedFilter by remember { mutableStateOf("Top Members") }
-    val filters = remember { listOf("Top Members", "Gem Elite") }
-
     LevelSkeuoCard {
         Column {
             // Header Bar with Title + Info
@@ -499,40 +493,6 @@ private fun LeaderboardCard(
                     Column {
                         Text("Leaderboard", color = TEXT, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Top community members", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    }
-                }
-            }
-
-            // Category Filter Pills (Matches Image 2 Middle Phone: Top Lumés | Gem Elite)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 18.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                filters.forEach { filter ->
-                    val isSelected = filter == selectedFilter
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (isSelected) AppColors.text.copy(alpha = 0.16f) else AppColors.text.copy(alpha = 0.05f)
-                            )
-                            .border(
-                                0.8.dp,
-                                if (isSelected) AppColors.text.copy(alpha = 0.30f) else AppColors.text.copy(alpha = 0.08f),
-                                RoundedCornerShape(8.dp)
-                            )
-                            .clickable { selectedFilter = filter }
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            filter,
-                            color = if (isSelected) AppColors.text else TEXT,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
                     }
                 }
             }
@@ -761,9 +721,7 @@ private fun NameColorCard(
     currentColor: String?,
     unlockedFree: Boolean,
     onSelect: (String?) -> Unit,
-    onOpenPicker: () -> Unit,
     isSaving: Boolean,
-    pickerOpen: Boolean,
 ) {
     LevelSkeuoCard(shape = RoundedCornerShape(20.dp)) {
         Column {

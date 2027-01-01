@@ -1,7 +1,7 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -10,15 +10,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -27,31 +26,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ExitToApp
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.ShoppingBag
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.WifiOff
-import androidx.compose.material.icons.rounded.WorkspacePremium
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -59,17 +40,36 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.r3ap3redit.anisurgex.screens.home.LocalNavDockLayout
+import com.composables.icons.lucide.Bell
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Crown
+import com.composables.icons.lucide.Heart
+import com.composables.icons.lucide.LayoutDashboard
+import com.composables.icons.lucide.LogOut
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.MonitorSmartphone
+import com.composables.icons.lucide.Palette
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.Shield
+import com.composables.icons.lucide.ShoppingBag
+import com.composables.icons.lucide.SlidersHorizontal
+import com.composables.icons.lucide.User
+import com.composables.icons.lucide.WifiOff
 import com.r3ap3redit.anisurgex.platform.AppBuildNumber
 import com.r3ap3redit.anisurgex.platform.AppVersion
 import com.r3ap3redit.anisurgex.platform.PlatformName
+import com.r3ap3redit.anisurgex.screens.home.LocalNavDockLayout
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 /** Column count for the settings directory. Phone stays two-up so titles stay readable. */
 internal fun settingsHubColumns(widthDp: Float): Int = when {
@@ -214,7 +214,7 @@ internal fun DesktopSettingsDirectory(
             item = SettingsNavItem(
                 tab = SettingsTab.Profile,
                 label = "Overview",
-                icon = Icons.Rounded.Dashboard,
+                icon = Lucide.LayoutDashboard,
                 subtitle = "Status and shortcuts",
             ),
             selected = selectedTab == SettingsTab.Profile && !showAccount,
@@ -329,18 +329,30 @@ private fun SettingsOverviewDashboard(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         when {
-            uiState.isOffline && uiState.userProfile == null -> SettingsHubOffline(onRetry)
+            uiState.isOffline && uiState.userProfile == null -> SettingsHubOffline(
+                onRetry = onRetry,
+                modifier = Modifier.settingsCardEntrance(index = 0),
+            )
             uiState.isLoadingProfile && uiState.userProfile == null -> Box(
-                Modifier.fillMaxWidth().height(72.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .height(72.dp)
+                    .settingsCardEntrance(index = 0),
                 contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator(color = AppColors.accent, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
             }
-            else -> SettingsIdentityCard(uiState = uiState, onClick = onOpenAccount)
+            else -> SettingsIdentityCard(
+                uiState = uiState,
+                onClick = onOpenAccount,
+                modifier = Modifier.settingsCardEntrance(index = 0),
+            )
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .settingsCardEntrance(index = 1),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             SettingsOverviewStat(
@@ -366,24 +378,20 @@ private fun SettingsOverviewDashboard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(AppColors.surfaceVariant.copy(alpha = 0.7f), AppColors.surface),
-                    ),
-                )
-                .border(1.dp, AppColors.border, RoundedCornerShape(18.dp))
+                .settingsCardEntrance(index = 2)
+                .squircleBackground(color = AppColors.surface, cornerRadius = 20.dp)
+                .squircleClip(cornerRadius = 20.dp)
                 .padding(horizontal = 8.dp, vertical = 6.dp),
         ) {
             SettingsOverviewLink(
-                icon = Icons.Rounded.Tune,
+                icon = Lucide.SlidersHorizontal,
                 title = "Playback",
                 accent = Color(0xFFA855F7),
                 caption = "Language, skip, and player defaults",
                 onClick = { onItemClick(SettingsTab.Preferences) },
             )
             SettingsOverviewLink(
-                icon = Icons.Rounded.Sync,
+                icon = Lucide.RefreshCw,
                 title = "Tracking sync",
                 accent = Color(0xFF14B8A6),
                 caption = when {
@@ -402,52 +410,48 @@ private fun SettingsOverviewDashboard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(AppColors.surfaceVariant.copy(alpha = 0.7f), AppColors.surface),
-                    ),
-                )
-                .border(1.dp, AppColors.border, RoundedCornerShape(18.dp))
+                .settingsCardEntrance(index = 3)
+                .squircleBackground(color = AppColors.surface, cornerRadius = 20.dp)
+                .squircleClip(cornerRadius = 20.dp)
                 .padding(horizontal = 8.dp, vertical = 6.dp),
         ) {
             SettingsOverviewLink(
-                icon = Icons.Rounded.Person,
+                icon = Lucide.User,
                 title = "Account",
                 accent = Color(0xFF8B5CF6),
                 caption = "Photo, username, and password",
                 onClick = onOpenAccount,
             )
             SettingsOverviewLink(
-                icon = Icons.Rounded.ShoppingBag,
+                icon = Lucide.ShoppingBag,
                 title = "Store",
                 accent = Color(0xFFEC4899),
                 caption = "Frames and stickers",
                 onClick = { onItemClick(SettingsTab.Shop) },
             )
             SettingsOverviewLink(
-                icon = Icons.Rounded.Palette,
+                icon = Lucide.Palette,
                 title = "Appearance",
                 accent = Color(0xFF6366F1),
                 caption = "Theme, home layout, and cards",
                 onClick = { onItemClick(SettingsTab.Appearance) },
             )
             SettingsOverviewLink(
-                icon = Icons.Rounded.Notifications,
+                icon = Lucide.Bell,
                 title = "Notifications",
                 accent = Color(0xFFF97316),
                 caption = "Episode alerts and timing",
                 onClick = { onItemClick(SettingsTab.Notifications) },
             )
             SettingsOverviewLink(
-                icon = Icons.Rounded.Devices,
+                icon = Lucide.MonitorSmartphone,
                 title = "Sessions",
                 accent = Color(0xFF0EA5E9),
                 caption = "Signed-in devices",
                 onClick = { onItemClick(SettingsTab.Sessions) },
             )
             SettingsOverviewLink(
-                icon = Icons.Rounded.Security,
+                icon = Lucide.Shield,
                 title = "Security",
                 accent = Color(0xFFEF4444),
                 caption = "Lock and two-factor auth",
@@ -464,16 +468,26 @@ private fun SettingsOverviewStat(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val reduceMotion = rememberSettingsReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val bgColor by animateColorAsState(
+        targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surface,
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "settingsOverviewStatBg",
+    )
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(AppColors.surfaceVariant.copy(alpha = 0.85f), AppColors.surface),
-                ),
+            .settingsPressFeedback(
+                interactionSource = interaction,
+                pressedScale = 0.97f,
+                hoveredScale = 1.015f,
+                reduceMotion = reduceMotion,
             )
-            .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
+            .squircleBackground(color = bgColor, cornerRadius = 16.dp)
+            .squircleClip(cornerRadius = 16.dp)
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Text(label, color = AppColors.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
@@ -497,19 +511,35 @@ private fun SettingsOverviewLink(
     onClick: () -> Unit,
     accent: Color = AppColors.accent,
 ) {
+    val reduceMotion = rememberSettingsReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val bgColor by animateColorAsState(
+        targetValue = if (hovered) AppColors.surfaceVariant else Color.Transparent,
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "settingsOverviewLinkBg",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .settingsPressFeedback(
+                interactionSource = interaction,
+                pressedScale = 0.985f,
+                hoveredScale = 1.01f,
+                reduceMotion = reduceMotion,
+            )
+            .squircleBackground(color = bgColor, cornerRadius = 12.dp)
+            .squircleClip(cornerRadius = 12.dp)
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
                 .size(32.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(accent.copy(alpha = 0.18f)),
+                .squircleBackground(color = accent.copy(alpha = 0.16f), cornerRadius = 10.dp)
+                .squircleClip(cornerRadius = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
@@ -520,7 +550,7 @@ private fun SettingsOverviewLink(
             Text(caption, color = AppColors.textMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Icon(
-            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            Lucide.ChevronRight,
             contentDescription = null,
             tint = AppColors.textMuted,
             modifier = Modifier.size(18.dp),
@@ -534,6 +564,7 @@ private fun SettingsHubHeader(
     onSearchClick: () -> Unit,
     onBerriesClick: () -> Unit,
 ) {
+    val reduceMotion = rememberSettingsReduceMotion()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -555,13 +586,26 @@ private fun SettingsHubHeader(
                 )
             }
             if (coins != null) {
+                val berriesInteraction = remember { MutableInteractionSource() }
+                val berriesHovered by berriesInteraction.collectIsHoveredAsState()
+                val berriesBg by animateColorAsState(
+                    targetValue = if (berriesHovered) AppColors.surfaceVariant else AppColors.surface,
+                    animationSpec = SettingsMotion.colorSpec(reduceMotion),
+                    label = "settingsHubBerriesBg",
+                )
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(AppColors.surfaceVariant)
-                        .border(1.dp, AppColors.border, RoundedCornerShape(999.dp))
-                        .clickable(onClick = onBerriesClick)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .settingsPressFeedback(
+                            interactionSource = berriesInteraction,
+                            pressedScale = 0.95f,
+                            hoveredScale = 1.02f,
+                            reduceMotion = reduceMotion,
+                        )
+                        .clip(CircleShape)
+                        .background(berriesBg)
+                        .hoverable(berriesInteraction)
+                        .clickable(interactionSource = berriesInteraction, indication = null, onClick = onBerriesClick)
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -576,18 +620,32 @@ private fun SettingsHubHeader(
 
 @Composable
 private fun SettingsSearchField(onClick: () -> Unit) {
+    val reduceMotion = rememberSettingsReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val bgColor by animateColorAsState(
+        targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surface,
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "settingsSearchFieldBg",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(AppColors.surface)
-            .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
+            .settingsPressFeedback(
+                interactionSource = interaction,
+                pressedScale = 0.985f,
+                hoveredScale = 1.008f,
+                reduceMotion = reduceMotion,
+            )
+            .squircleBackground(color = bgColor, cornerRadius = 16.dp)
+            .squircleClip(cornerRadius = 16.dp)
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(Icons.Rounded.Search, contentDescription = null, tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
+        Icon(Lucide.Search, contentDescription = null, tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
         Text("Search settings", color = AppColors.textMuted, fontSize = 14.sp)
     }
 }
@@ -610,9 +668,15 @@ private fun SettingsHubBody(
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         when {
-            uiState.isOffline && uiState.userProfile == null -> SettingsHubOffline(onRetry)
+            uiState.isOffline && uiState.userProfile == null -> SettingsHubOffline(
+                onRetry = onRetry,
+                modifier = Modifier.settingsCardEntrance(index = 0),
+            )
             uiState.isLoadingProfile && uiState.userProfile == null -> Box(
-                Modifier.fillMaxWidth().height(72.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .height(72.dp)
+                    .settingsCardEntrance(index = 0),
                 contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator(color = AppColors.accent, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
@@ -620,6 +684,7 @@ private fun SettingsHubBody(
             else -> SettingsIdentityCard(
                 uiState = uiState,
                 onClick = onProfileClick,
+                modifier = Modifier.settingsCardEntrance(index = 0),
             )
         }
 
@@ -631,30 +696,33 @@ private fun SettingsHubBody(
             }
             if (groupColumns == 1) {
                 Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    SETTINGS_HUB_GROUPS.forEach { group ->
+                    SETTINGS_HUB_GROUPS.forEachIndexed { idx, group ->
                         val items = hubItems(group, byTab)
-                        if (items.isEmpty()) return@forEach
+                        if (items.isEmpty()) return@forEachIndexed
                         SettingsHubListGroup(
                             title = group.title,
                             items = items,
                             onItemClick = open,
+                            modifier = Modifier.settingsCardEntrance(index = idx + 1),
                         )
                     }
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    SETTINGS_HUB_GROUPS.chunked(groupColumns).forEach { rowGroups ->
+                    SETTINGS_HUB_GROUPS.chunked(groupColumns).forEachIndexed { rowIdx, rowGroups ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            rowGroups.forEach { group ->
+                            rowGroups.forEachIndexed { colIdx, group ->
                                 val items = hubItems(group, byTab)
                                 SettingsHubListGroup(
                                     title = group.title,
                                     items = items,
                                     onItemClick = open,
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .settingsCardEntrance(index = rowIdx * groupColumns + colIdx + 1),
                                 )
                             }
                             repeat(groupColumns - rowGroups.size) {
@@ -672,6 +740,7 @@ private fun SettingsHubBody(
                 onBuyPremium = onBuyPremium,
                 onLogout = onLogout,
                 isLoggingOut = isLoggingOut,
+                modifier = Modifier.settingsCardEntrance(index = SETTINGS_HUB_GROUPS.size + 1),
             )
         }
     }
@@ -682,10 +751,10 @@ private fun hubItems(
     byTab: Map<SettingsTab, SettingsNavItem>,
 ): List<SettingsNavItem> = group.tabs.mapNotNull { tab ->
     if (tab == SettingsTab.Profile) {
-            SettingsNavItem(
+        SettingsNavItem(
             tab = SettingsTab.Profile,
             label = "Account",
-            icon = Icons.Rounded.Person,
+            icon = Lucide.User,
             accent = Color(0xFF8B5CF6),
             subtitle = "Photo, username, security",
         )
@@ -699,6 +768,7 @@ private fun SettingsIdentityCard(
     uiState: SettingsUiState,
     onClick: () -> Unit,
     compact: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val user = uiState.userProfile
     val name = user?.displayName?.takeIf { it.isNotBlank() }
@@ -707,11 +777,6 @@ private fun SettingsIdentityCard(
     val handle = user?.username?.takeIf { it.isNotBlank() }?.let { "@$it" }
         ?: user?.email?.takeIf { it.isNotBlank() }
         ?: "Open account"
-    val meta = buildList {
-        user?.level?.let { add("Level $it") }
-        user?.coins?.let { add("฿$it") }
-        if (user?.isPremium == true) add("Premium")
-    }.joinToString("  ·  ")
     val avatar = if (compact) 40.dp else 52.dp
 
     if (!compact) {
@@ -720,26 +785,34 @@ private fun SettingsIdentityCard(
             name = name,
             handle = handle,
             onClick = onClick,
+            modifier = modifier,
         )
         return
     }
 
+    val reduceMotion = rememberSettingsReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val bgColor by animateColorAsState(
+        targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surface,
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "settingsCompactIdentityBg",
+    )
+
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(if (compact) 16.dp else 22.dp))
-            .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        Color(0xFF8B5CF6).copy(alpha = 0.22f),
-                        AppColors.surface,
-                        AppColors.surfaceVariant.copy(alpha = 0.85f),
-                    ),
-                ),
+            .settingsPressFeedback(
+                interactionSource = interaction,
+                pressedScale = 0.985f,
+                hoveredScale = 1.01f,
+                reduceMotion = reduceMotion,
             )
-            .border(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.28f), RoundedCornerShape(if (compact) 16.dp else 22.dp))
-            .clickable(onClick = onClick)
-            .padding(if (compact) 10.dp else 14.dp),
+            .squircleBackground(color = bgColor, cornerRadius = 16.dp)
+            .squircleClip(cornerRadius = 16.dp)
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (user != null) {
@@ -758,19 +831,29 @@ private fun SettingsIdentityCard(
                     .background(AppColors.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Person, null, tint = AppColors.textMuted, modifier = Modifier.size(22.dp))
+                Icon(Lucide.User, null, tint = AppColors.textMuted, modifier = Modifier.size(22.dp))
             }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(name, color = AppColors.text, fontSize = if (compact) 14.sp else 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(handle, color = AppColors.textMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!compact && meta.isNotBlank()) {
-                Text(meta, color = AppColors.textMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            Text(
+                name,
+                color = AppColors.text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                handle,
+                color = AppColors.textMuted,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         Icon(
-            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            Lucide.ChevronRight,
             contentDescription = "Open account",
             tint = AppColors.textMuted,
             modifier = Modifier.size(20.dp),
@@ -785,16 +868,30 @@ private fun SettingsCinematicIdentity(
     name: String,
     handle: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(24.dp)
+    val reduceMotion = rememberSettingsReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val bgColor by animateColorAsState(
+        targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surface,
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "settingsCinematicIdentityBg",
+    )
     val badges = resolveUserBadges(user)
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(AppColors.surface)
-            .border(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.32f), shape)
-            .clickable(onClick = onClick),
+            .settingsPressFeedback(
+                interactionSource = interaction,
+                pressedScale = 0.99f,
+                hoveredScale = 1.005f,
+                reduceMotion = reduceMotion,
+            )
+            .squircleBackground(color = bgColor, cornerRadius = 20.dp)
+            .squircleClip(cornerRadius = 20.dp)
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
         Box(Modifier.fillMaxWidth()) {
             ProfileCoverBanner(coverUrl = user?.chatWallpaperUrl, height = 108)
@@ -820,7 +917,7 @@ private fun SettingsCinematicIdentity(
                             .background(AppColors.surfaceVariant),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.Person, null, tint = AppColors.textMuted, modifier = Modifier.size(28.dp))
+                        Icon(Lucide.User, null, tint = AppColors.textMuted, modifier = Modifier.size(28.dp))
                     }
                 }
             }
@@ -870,13 +967,8 @@ private fun SettingsHubListGroup(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(AppColors.surfaceVariant.copy(alpha = 0.55f), AppColors.surface),
-                    ),
-                )
-                .border(1.dp, AppColors.border, RoundedCornerShape(18.dp))
+                .squircleBackground(color = AppColors.surface, cornerRadius = 20.dp)
+                .squircleClip(cornerRadius = 20.dp)
                 .padding(6.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -888,152 +980,11 @@ private fun SettingsHubListGroup(
                     showSubtitle = true,
                 )
                 if (index != items.lastIndex) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(start = 48.dp, end = 8.dp)
-                            .height(0.5.dp)
-                            .background(AppColors.border),
+                    SettingsRowDivider(
+                        modifier = Modifier.padding(start = 48.dp, end = 8.dp),
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun SettingsHubGroupCard(
-    title: String,
-    items: List<SettingsNavItem>,
-    onItemClick: (SettingsTab) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(AppColors.surface.copy(alpha = 0.55f))
-            .border(1.dp, AppColors.border, RoundedCornerShape(20.dp))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(
-            title,
-            color = AppColors.text,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(start = 4.dp, top = 2.dp),
-        )
-        if (items.isNotEmpty()) {
-            SettingsHubSection(
-                title = "",
-                items = items,
-                columns = 2,
-                onItemClick = onItemClick,
-                showTitle = false,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SettingsHubSection(
-    title: String,
-    items: List<SettingsNavItem>,
-    columns: Int,
-    onItemClick: (SettingsTab) -> Unit,
-    showTitle: Boolean = true,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (showTitle && title.isNotBlank()) {
-            Text(
-                title,
-                color = AppColors.textMuted,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.4.sp,
-                modifier = Modifier.padding(start = 2.dp),
-            )
-        }
-        val gap = 10.dp
-        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-            items.chunked(columns.coerceAtLeast(1)).forEach { rowItems ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(gap),
-                ) {
-                    rowItems.forEach { item ->
-                        SettingsHubTile(
-                            item = item,
-                            onClick = { onItemClick(item.tab) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    repeat(columns - rowItems.size) {
-                        Spacer(Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingsHubTile(
-    item: SettingsNavItem,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    Column(
-        modifier = modifier
-            .heightIn(min = 124.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (hovered) AppColors.surfaceVariant else AppColors.surface)
-            .border(1.dp, if (hovered) AppColors.text.copy(alpha = 0.16f) else AppColors.border, RoundedCornerShape(18.dp))
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Box(
-                Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(AppColors.accent.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (item.useBeliIcon) {
-                    BerryIcon(size = 16.dp, color = AppColors.accent)
-                } else {
-                    Icon(item.icon, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(18.dp))
-                }
-            }
-            Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = AppColors.textMuted.copy(alpha = 0.7f),
-                modifier = Modifier.size(16.dp),
-            )
-        }
-        Column(Modifier.padding(top = 12.dp)) {
-            Text(
-                item.label,
-                color = AppColors.text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                item.detailSubtitle.ifBlank { item.label },
-                color = AppColors.textMuted,
-                fontSize = 11.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
-            )
         }
     }
 }
@@ -1045,19 +996,34 @@ private fun SettingsDirectoryRow(
     onClick: () -> Unit,
     showSubtitle: Boolean = true,
 ) {
+    val reduceMotion = rememberSettingsReduceMotion()
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val rowBg by animateColorAsState(
+        targetValue = when {
+            selected -> item.iconColor.copy(alpha = 0.18f)
+            hovered -> AppColors.surfaceVariant
+            else -> Color.Transparent
+        },
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "settingsDirectoryRowBg",
+    )
+    val badgeBg by animateColorAsState(
+        targetValue = item.iconColor.copy(alpha = if (selected) 0.28f else 0.16f),
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "settingsDirectoryBadgeBg",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                when {
-                    selected -> item.iconColor.copy(alpha = 0.18f)
-                    hovered -> AppColors.surfaceVariant
-                    else -> Color.Transparent
-                },
+            .settingsPressFeedback(
+                interactionSource = interaction,
+                pressedScale = 0.985f,
+                hoveredScale = 1.01f,
+                reduceMotion = reduceMotion,
             )
+            .squircleBackground(color = rowBg, cornerRadius = 12.dp)
+            .squircleClip(cornerRadius = 12.dp)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -1066,8 +1032,8 @@ private fun SettingsDirectoryRow(
         Box(
             Modifier
                 .size(30.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(item.iconColor.copy(alpha = if (selected) 0.28f else 0.16f)),
+                .squircleBackground(color = badgeBg, cornerRadius = 9.dp)
+                .squircleClip(cornerRadius = 9.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (item.useBeliIcon) {
@@ -1105,17 +1071,19 @@ private fun SettingsDirectoryRow(
 }
 
 @Composable
-private fun SettingsHubOffline(onRetry: () -> Unit) {
+private fun SettingsHubOffline(
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(AppColors.surface)
-            .border(1.dp, AppColors.border, RoundedCornerShape(18.dp))
+            .squircleBackground(color = AppColors.surface, cornerRadius = 20.dp)
+            .squircleClip(cornerRadius = 20.dp)
             .padding(18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(Icons.Rounded.WifiOff, null, tint = AppColors.textMuted, modifier = Modifier.size(28.dp))
+        Icon(Lucide.WifiOff, null, tint = AppColors.textMuted, modifier = Modifier.size(28.dp))
         Text("Internet connection lost", color = AppColors.textMuted, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
         TextButton(onClick = onRetry) { Text("Retry", color = AppColors.text, fontWeight = FontWeight.SemiBold) }
     }
@@ -1128,15 +1096,16 @@ private fun SettingsHubFooter(
     onLogout: () -> Unit,
     isLoggingOut: Boolean,
     compact: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val uriHandler = LocalUriHandler.current
     val platform = PlatformName.let { name ->
         if (name.lowercase() == "macos") "macOS" else name.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (uiState.userProfile?.isPremium != true) {
             SettingsHubAction(
-                icon = { Icon(Icons.Rounded.WorkspacePremium, null, tint = Color(0xFFE8C07A), modifier = Modifier.size(18.dp)) },
+                icon = { Icon(Lucide.Crown, null, tint = Color(0xFFE8C07A), modifier = Modifier.size(18.dp)) },
                 label = if (uiState.isStartingPremiumCheckout) "Opening checkout…" else "Buy Premium",
                 onClick = onBuyPremium,
                 compact = compact,
@@ -1144,13 +1113,13 @@ private fun SettingsHubFooter(
         }
         if (!compact) {
             SettingsHubAction(
-                icon = { Icon(Icons.Rounded.Favorite, null, tint = Color(0xFFE91E63), modifier = Modifier.size(18.dp)) },
+                icon = { Icon(Lucide.Heart, null, tint = Color(0xFFE91E63), modifier = Modifier.size(18.dp)) },
                 label = "Donate",
                 onClick = { uriHandler.openUri("https://mizuki.to/donate") },
             )
         }
         SettingsHubAction(
-            icon = { Icon(Icons.AutoMirrored.Rounded.ExitToApp, null, tint = Color(0xFFE50914), modifier = Modifier.size(18.dp)) },
+            icon = { Icon(Lucide.LogOut, null, tint = Color(0xFFE50914), modifier = Modifier.size(18.dp)) },
             label = if (isLoggingOut) "Signing out…" else "Log out",
             onClick = onLogout,
             compact = compact,
@@ -1171,13 +1140,27 @@ private fun SettingsHubAction(
     onClick: () -> Unit,
     compact: Boolean = false,
 ) {
+    val reduceMotion = rememberSettingsReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val bgColor by animateColorAsState(
+        targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surface,
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "settingsHubActionBg",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(AppColors.surface)
-            .border(1.dp, AppColors.border, RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            .settingsPressFeedback(
+                interactionSource = interaction,
+                pressedScale = 0.97f,
+                hoveredScale = 1.015f,
+                reduceMotion = reduceMotion,
+            )
+            .squircleBackground(color = bgColor, cornerRadius = 14.dp)
+            .squircleClip(cornerRadius = 14.dp)
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = if (compact) 8.dp else 13.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1185,7 +1168,7 @@ private fun SettingsHubAction(
         icon()
         Text(label, color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
         if (!compact) {
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
+            Icon(Lucide.ChevronRight, null, tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
         }
     }
 }

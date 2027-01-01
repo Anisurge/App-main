@@ -33,9 +33,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.outlined.SystemUpdateAlt
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -68,8 +65,12 @@ import com.r3ap3redit.anisurgex.platform.UpdatePhase
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.theme.Muted
-import com.r3ap3redit.anisurgex.ui.liquidGlassSurface
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import org.jetbrains.compose.resources.painterResource
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.ArrowRight
+import com.composables.icons.lucide.Download
 
 internal fun organizedReleaseNotes(raw: List<String>): List<String> =
     raw.map { line ->
@@ -162,12 +163,8 @@ fun UpdateScreen(
                     modifier = Modifier
                         .widthIn(max = if (isWide) 920.dp else 520.dp)
                         .fillMaxWidth()
-                        .liquidGlassSurface(
-                            shape = RoundedCornerShape(32.dp),
-                            fillAlpha = 0.86f,
-                            specularAlpha = 0.16f,
-                            blurRadius = 36.dp,
-                        )
+                        .squircleBackground(color = AppColors.surface, cornerRadius = 28.dp)
+                        .squircleClip(cornerRadius = 28.dp)
                         .padding(if (isWide) 28.dp else 22.dp)
                         .then(if (!isWide) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                 ) {
@@ -283,7 +280,7 @@ private fun UpdateOverview(
                 contentAlignment = Alignment.Center,
             ) {
                 androidx.compose.material3.Icon(
-                    imageVector = Icons.Outlined.SystemUpdateAlt,
+                    imageVector = Lucide.Download,
                     contentDescription = null,
                     tint = Color.Black,
                     modifier = Modifier.size(18.dp),
@@ -316,7 +313,7 @@ private fun UpdateOverview(
         ) {
             VersionChip(text = "v${state.currentVersion.removePrefix("v")}", emphasized = false)
             androidx.compose.material3.Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                imageVector = Lucide.ArrowRight,
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.45f),
                 modifier = Modifier.size(14.dp),

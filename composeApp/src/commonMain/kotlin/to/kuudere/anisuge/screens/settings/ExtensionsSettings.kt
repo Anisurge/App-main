@@ -845,7 +845,12 @@ private fun ExtensionSourceCard(
                     if (testDialog != null) {
                         AlertDialog(
                             onDismissRequest = { testDialog = null },
-                            title = { Text("${source.name} — Test") },
+                            shape = RoundedCornerShape(24.dp),
+                            containerColor = AppColors.surface,
+                            titleContentColor = AppColors.text,
+                            textContentColor = AppColors.textMuted,
+                            tonalElevation = 0.dp,
+                            title = { Text("${source.name} — Test", fontWeight = FontWeight.Bold) },
                             text = { Text(testDialog ?: "") },
                             confirmButton = { TextButton(onClick = { testDialog = null }) { Text("OK") } },
                         )
@@ -1065,7 +1070,12 @@ private fun RepoManagementDialog(
     if (showWarning) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showWarning = false },
-            title = { Text("Anisurge extensions") },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = AppColors.surface,
+            titleContentColor = AppColors.text,
+            textContentColor = AppColors.textMuted,
+            tonalElevation = 0.dp,
+            title = { Text("Anisurge extensions", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
                     "Only Anisurge .asx packs are supported. Foreign engines " +
@@ -1193,7 +1203,7 @@ private fun RepoManagementDialog(
                     Text(it, color = AppColors.error, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
                 }
                 Text(
-                    "Engine type is detected automatically from the repository content.",
+                    "Only Anisurge (.asx) extension index URLs are supported.",
                     color = AppColors.textMuted, fontSize = 11.sp,
                 )
 
@@ -1331,7 +1341,7 @@ private fun RuntimeStatusInline(
                     )
                     Text(
                         if (state.busy) state.status
-                        else if (state.installed) "All 4 engine types ready"
+                        else if (state.installed) "Anisurge .asx runtime ready"
                         else "Download plugin to unlock extensions",
                         color = AppColors.textMuted,
                         fontSize = 12.sp,
@@ -1450,7 +1460,7 @@ private fun RuntimeStatusDialog(
                 }
 
                 Text(
-                    "All 4 engine types (Aniyomi, CloudStream, Mangayomi, Sora) are supported.",
+                    "Supports Anisurge (.asx) extension packs only.",
                     color = AppColors.textMuted,
                     fontSize = 11.sp,
                 )
@@ -1482,6 +1492,11 @@ private fun ExtensionInstallConfirmDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        containerColor = AppColors.surface,
+        titleContentColor = AppColors.text,
+        textContentColor = AppColors.textMuted,
+        tonalElevation = 0.dp,
         confirmButton = {
             if (isInstalling) {
                 Row(

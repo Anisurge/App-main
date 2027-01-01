@@ -46,29 +46,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Clear
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.EmojiEmotions
-import androidx.compose.material.icons.rounded.Group
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.PersonAdd
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Tv
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -115,10 +92,33 @@ import com.r3ap3redit.anisurgex.screens.settings.DockFrostBorderBrush
 import com.r3ap3redit.anisurgex.screens.settings.DockFrostCardBrush
 import com.r3ap3redit.anisurgex.screens.settings.SettingsRowDivider
 import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
-import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.theme.AppColors
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Copy
+import com.composables.icons.lucide.Ellipsis
+import com.composables.icons.lucide.Eye
+import com.composables.icons.lucide.EyeOff
+import com.composables.icons.lucide.Link
+import com.composables.icons.lucide.Lock
+import com.composables.icons.lucide.MessageCircle
+import com.composables.icons.lucide.Play
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.Send
+import com.composables.icons.lucide.Shield
+import com.composables.icons.lucide.Smile
+import com.composables.icons.lucide.Tv
+import com.composables.icons.lucide.UserPlus
+import com.composables.icons.lucide.Users
+import com.composables.icons.lucide.X
 
 /*
  * Surge2Gether · shared UI vocabulary
@@ -141,29 +141,29 @@ import com.r3ap3redit.anisurgex.ui.ProfileAvatar
  */
 
 // Core surfaces
-internal val W2Oled = Color(0xFF000000)                 // --bg-oled
-internal val W2SurfaceDim = Color(0xD90B0C10)           // --bg-surface-dim    .85
-internal val W2SurfaceCard = Color(0xB812141A)          // --bg-surface-card   .72
+internal val W2Oled get() = AppColors.background
+internal val W2SurfaceDim get() = AppColors.background.copy(alpha = 0.88f)
+internal val W2SurfaceCard get() = AppColors.surface
 
 // Glass fills
-internal val W2GlassBase = Color(0x0FFFFFFF)            // .06
-internal val W2GlassCard = Color(0x14FFFFFF)            // .08
-internal val W2GlassElevated = Color(0x1FFFFFFF)        // .12
-internal val W2GlassHover = Color(0x24FFFFFF)           // .14
-internal val W2GlassActive = Color(0x38F59E0B)          // amber .22
+internal val W2GlassBase get() = AppColors.text.copy(alpha = 0.05f)
+internal val W2GlassCard get() = AppColors.surface
+internal val W2GlassElevated get() = AppColors.surfaceVariant
+internal val W2GlassHover get() = AppColors.surfaceVariant
+internal val W2GlassActive get() = AppColors.accent.copy(alpha = 0.20f)
 
-// Specular optics
-internal val W2BorderSubtle = Color(0x14FFFFFF)         // .08
-internal val W2BorderRegular = Color(0x21FFFFFF)        // .13
-internal val W2BorderHighlight = Color(0x3DFFFFFF)      // .24
-internal val W2BorderAmber = Color(0x73F59E0B)          // .45
-internal val W2BorderEmerald = Color(0x7310B981)        // .45
-internal val W2InnerHighlight = Color(0x29FFFFFF)       // inset 0 1px 0 rgba(255,255,255,.16)
+// Specular optics (subtle borderless dark cinema)
+internal val W2BorderSubtle get() = AppColors.border
+internal val W2BorderRegular get() = AppColors.border
+internal val W2BorderHighlight get() = AppColors.text.copy(alpha = 0.22f)
+internal val W2BorderAmber get() = AppColors.accent.copy(alpha = 0.45f)
+internal val W2BorderEmerald = Color(0x7310B981)
+internal val W2InnerHighlight get() = AppColors.text.copy(alpha = 0.12f)
 
-// Accents — amber primary/host, emerald live, cyan sync, crimson danger
-internal val W2Amber = Color(0xFFF59E0B)
-internal val W2AmberLight = Color(0xFFFBBF24)
-internal val W2AmberGlass = Color(0x29F59E0B)
+// Accents
+internal val W2Amber get() = AppColors.accent
+internal val W2AmberLight get() = AppColors.accent
+internal val W2AmberGlass get() = AppColors.accent.copy(alpha = 0.16f)
 internal val W2Emerald = Color(0xFF10B981)
 internal val W2EmeraldLight = Color(0xFF34D399)
 internal val W2EmeraldGlass = Color(0x2910B981)
@@ -172,11 +172,11 @@ internal val W2CyanLight = Color(0xFF22D3EE)
 internal val W2Crimson = Color(0xFFEF4444)
 
 // Typography
-internal val W2Text = Color(0xFFFFFFFF)                 // --text-primary
-internal val W2Muted = Color(0xFF94A3B8)                // --text-secondary
-internal val W2Dim = Color(0xFF64748B)                  // --text-muted
-internal val W2Disabled = Color(0xFF475569)             // --text-disabled
-internal val W2OnBright = Color(0xFF09090B)             // --text-on-bright
+internal val W2Text get() = AppColors.text
+internal val W2Muted get() = AppColors.textMuted
+internal val W2Dim get() = AppColors.textDim
+internal val W2Disabled get() = AppColors.textDim.copy(alpha = 0.55f)
+internal val W2OnBright get() = AppColors.onAccent
 
 // Semantic aliases used across the feature
 internal val W2Accent = W2Amber
@@ -222,22 +222,22 @@ internal fun Modifier.w2gGlass(
     shape: RoundedCornerShape = W2CardShape,
     fill: Color = W2SurfaceCard,
     tint: Color? = null,
-): Modifier = this
-    .clip(shape)
-    .background(fill)
-    .border(
-        BorderStroke(
-            1.dp,
-            Brush.verticalGradient(
-                listOf(
-                    tint?.copy(alpha = 0.45f) ?: W2InnerHighlight,
-                    tint?.copy(alpha = 0.18f) ?: W2BorderRegular,
-                    W2BorderSubtle,
-                ),
-            ),
-        ),
-        shape,
-    )
+): Modifier = if (shape == W2PillShape) {
+    this
+        .clip(shape)
+        .background(if (tint != null) tint.copy(alpha = 0.16f) else fill)
+} else {
+    val radius = when (shape) {
+        W2RadiusSm -> 8.dp
+        W2RadiusMd -> 12.dp
+        W2RadiusXl -> 20.dp
+        W2Radius2Xl -> 26.dp
+        else -> 16.dp
+    }
+    this
+        .squircleBackground(color = if (tint != null) tint.copy(alpha = 0.14f) else fill, cornerRadius = radius)
+        .squircleClip(cornerRadius = radius)
+}
 
 /** Dock Frost glass card — the app's standard grouped container. */
 @Composable
@@ -882,7 +882,7 @@ internal fun W2gEmptyCard(
 /** Glass panel surface for the chat sidebar / room rail. */
 @Composable
 internal fun Modifier.w2gGlassPanel(shape: RoundedCornerShape = RoundedCornerShape(20.dp)): Modifier =
-    this.mizukiGlass(shape)
+    this.squircleBackground(color = AppColors.surface, cornerRadius = 18.dp).squircleClip(cornerRadius = 18.dp)
 
 /**
  * Compact control chip — the workhorse of the player control bar.
@@ -1143,31 +1143,31 @@ internal fun W2gDisconnectedBanner(
  * theme in one place to restyle the whole feature.
  */
 internal object W2gIcons {
-    val Back = Icons.AutoMirrored.Rounded.ArrowBack
-    val ChevronRight = Icons.AutoMirrored.Rounded.KeyboardArrowRight
-    val ChevronDown = Icons.Rounded.KeyboardArrowDown
-    val Close = Icons.Rounded.Close
-    val Check = Icons.Rounded.Check
-    val Add = Icons.Rounded.Add
-    val Search = Icons.Rounded.Search
-    val Clear = Icons.Rounded.Clear
+    val Back = Lucide.ArrowLeft
+    val ChevronRight = Lucide.ChevronRight
+    val ChevronDown = Lucide.ChevronDown
+    val Close = Lucide.X
+    val Check = Lucide.Check
+    val Add = Lucide.Plus
+    val Search = Lucide.Search
+    val Clear = Lucide.X
 
-    val Tv = Icons.Rounded.Tv
-    val Play = Icons.Rounded.PlayArrow
-    val Group = Icons.Rounded.Group
-    val PersonAdd = Icons.Rounded.PersonAdd
-    val Lock = Icons.Rounded.Lock
-    val Link = Icons.Rounded.Link
-    val Copy = Icons.Rounded.ContentCopy
+    val Tv = Lucide.Tv
+    val Play = Lucide.Play
+    val Group = Lucide.Users
+    val PersonAdd = Lucide.UserPlus
+    val Lock = Lucide.Lock
+    val Link = Lucide.Link
+    val Copy = Lucide.Copy
 
-    val Chat = Icons.Rounded.ChatBubbleOutline
-    val Send = Icons.AutoMirrored.Rounded.Send
-    val Sticker = Icons.Rounded.EmojiEmotions
-    val More = Icons.Rounded.MoreHoriz
+    val Chat = Lucide.MessageCircle
+    val Send = Lucide.Send
+    val Sticker = Lucide.Smile
+    val More = Lucide.Ellipsis
 
-    val Shield = Icons.Rounded.Shield
-    val Visible = Icons.Rounded.Visibility
-    val Hidden = Icons.Rounded.VisibilityOff
+    val Shield = Lucide.Shield
+    val Visible = Lucide.Eye
+    val Hidden = Lucide.EyeOff
 }
 
 /**

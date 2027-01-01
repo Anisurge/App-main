@@ -52,16 +52,16 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Mail
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Tv
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.outlined.VpnKey
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Eye
+import com.composables.icons.lucide.EyeOff
+import com.composables.icons.lucide.Key
+import com.composables.icons.lucide.Lock
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Mail
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.Tv
+import com.composables.icons.lucide.User
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -161,16 +161,16 @@ private typealias NetflixAuthTokens = AppleAuthTokens
 
 /** Multi-layer specular hairline border reflecting light from top to bottom (Apple HIG 0.5dp) */
 private fun liquidGlassBorder(
-    alphaTop: Float = 0.22f,
-    alphaBottom: Float = 0.06f,
+    alphaTop: Float = 0.10f,
+    alphaBottom: Float = 0.03f,
     width: androidx.compose.ui.unit.Dp = 0.5.dp,
 ) = BorderStroke(
     width,
     Brush.verticalGradient(
         listOf(
-            AppColors.text.copy(alpha = alphaTop),
-            AppColors.text.copy(alpha = (alphaTop + alphaBottom) * 0.45f),
-            AppColors.text.copy(alpha = alphaBottom),
+            AppColors.text.copy(alpha = (alphaTop * 0.45f).coerceAtMost(0.14f)),
+            AppColors.text.copy(alpha = ((alphaTop + alphaBottom) * 0.22f).coerceAtMost(0.08f)),
+            AppColors.text.copy(alpha = (alphaBottom * 0.4f).coerceAtMost(0.04f)),
         )
     )
 )
@@ -1246,14 +1246,14 @@ private fun NetflixQrSignInPanel(
         ) {
             NetflixSecondaryButton(
                 text = "New Code",
-                icon = Icons.Default.Refresh,
+                icon = Lucide.RefreshCw,
                 modifier = Modifier.weight(1f),
                 onClick = { viewModel.startTvPairing() }
             )
 
             NetflixSecondaryButton(
                 text = "Use Password",
-                icon = Icons.Outlined.Lock,
+                icon = Lucide.Lock,
                 modifier = Modifier.weight(1f),
                 onClick = { viewModel.setMode(AuthMode.LOGIN) }
             )
@@ -1278,7 +1278,6 @@ private fun AuthForm(
     val otpFocus = remember { FocusRequester() }
     val submitFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    var rememberMe by remember { mutableStateOf(true) }
 
     LaunchedEffect(state.mode) {
         if (!tvMode) focusManager.safeClearFocus(force = true)
@@ -1294,7 +1293,7 @@ private fun AuthForm(
                 onValueChange = viewModel::onDisplayNameChange,
                 label = "Username",
                 placeholder = "3–15 letters or numbers",
-                leadingIcon = Icons.Outlined.Person,
+                leadingIcon = Lucide.User,
                 keyboardType = KeyboardType.Text,
                 imeAction = ImeAction.Next,
                 isMobile = isMobile,
@@ -1306,7 +1305,7 @@ private fun AuthForm(
                 onValueChange = viewModel::onIdentifierChange,
                 label = "Email Address",
                 placeholder = "Enter your email address",
-                leadingIcon = Icons.Outlined.Mail,
+                leadingIcon = Lucide.Mail,
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next,
                 onImeAction = { passwordFocus.safeRequestFocus() },
@@ -1322,7 +1321,7 @@ private fun AuthForm(
                 onValueChange = viewModel::onIdentifierChange,
                 label = if (state.mode == AuthMode.LOGIN) "Email or username" else "Email Address",
                 placeholder = if (state.mode == AuthMode.LOGIN) "Email or username" else "Enter your email address",
-                leadingIcon = if (state.mode == AuthMode.LOGIN) Icons.Outlined.Person else Icons.Outlined.Mail,
+                leadingIcon = if (state.mode == AuthMode.LOGIN) Lucide.User else Lucide.Mail,
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next,
                 onImeAction = {
@@ -1346,7 +1345,7 @@ private fun AuthForm(
                 onValueChange = viewModel::onOtpChange,
                 label = if (state.mode == AuthMode.TOTP_CHALLENGE) "Authenticator Code" else "Verification Code",
                 placeholder = if (state.mode == AuthMode.TOTP_CHALLENGE) "6-digit code or backup code" else "6-digit email code",
-                leadingIcon = Icons.Outlined.VpnKey,
+                leadingIcon = Lucide.Key,
                 keyboardType = if (state.mode == AuthMode.TOTP_CHALLENGE) KeyboardType.Text else KeyboardType.Number,
                 imeAction = if (state.mode == AuthMode.TOTP_CHALLENGE) ImeAction.Done else ImeAction.Next,
                 onImeAction = {
@@ -1372,7 +1371,7 @@ private fun AuthForm(
                 onValueChange = viewModel::onPasswordChange,
                 label = if (state.mode == AuthMode.RESET_PASSWORD) "New Password" else "Password",
                 placeholder = "Password",
-                leadingIcon = Icons.Outlined.Lock,
+                leadingIcon = Lucide.Lock,
                 isPassword = true,
                 keyboardType = KeyboardType.Password,
                 imeAction = when (state.mode) {
@@ -1402,7 +1401,7 @@ private fun AuthForm(
                 onValueChange = viewModel::onConfirmPasswordChange,
                 label = "Confirm Password",
                 placeholder = "Confirm password",
-                leadingIcon = Icons.Outlined.Lock,
+                leadingIcon = Lucide.Lock,
                 isPassword = true,
                 keyboardType = KeyboardType.Password,
                 imeAction = ImeAction.Done,
@@ -1441,7 +1440,7 @@ private fun AuthForm(
                 // Secondary Netflix Grey Capsule Button: Sign in with QR Code
                 NetflixSecondaryButton(
                     text = "Sign in with QR Code",
-                    icon = Icons.Outlined.Tv,
+                    icon = Lucide.Tv,
                     onClick = {
                         focusManager.safeClearFocus()
                         viewModel.setMode(AuthMode.QR_CODE)
@@ -1450,19 +1449,12 @@ private fun AuthForm(
 
                 Spacer(Modifier.height(if (isMobile) 16.dp else 20.dp))
 
-                // Remember me & Forgot Password Row
+                // Forgot Password Row (sessions persist automatically via SessionStore)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    NetflixCheckbox(
-                        checked = rememberMe,
-                        onCheckedChange = { rememberMe = it },
-                        label = "Remember me",
-                        isMobile = isMobile
-                    )
-
                     Text(
                         text = "Forgot password?",
                         color = NetflixAuthTokens.TextLink,
@@ -1709,7 +1701,7 @@ private fun NetflixTextField(
                                     ),
                             ) {
                                 Icon(
-                                    imageVector = if (showPassword) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                                    imageVector = if (showPassword) Lucide.Eye else Lucide.EyeOff,
                                     contentDescription = if (showPassword) "Hide password" else "Show password",
                                     tint = if (showPassword) AppColors.text else NetflixAuthTokens.TextSecondary,
                                     modifier = Modifier.size(if (isMobile) 17.dp else 19.dp)
@@ -2041,7 +2033,7 @@ private fun NetflixCheckbox(
         ) {
             if (checked) {
                 Icon(
-                    imageVector = Icons.Default.Check,
+                    imageVector = Lucide.Check,
                     contentDescription = null,
                     tint = AppColors.onAccent,
                     modifier = Modifier.size(if (isMobile) 12.dp else 13.dp)

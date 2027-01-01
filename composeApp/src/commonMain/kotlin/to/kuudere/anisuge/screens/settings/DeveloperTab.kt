@@ -179,7 +179,7 @@ private fun DebugFeedbackDialog(
 ) {
     AlertDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(24.dp),
         containerColor = AppColors.surface,
         titleContentColor = AppColors.text,
         textContentColor = AppColors.text,

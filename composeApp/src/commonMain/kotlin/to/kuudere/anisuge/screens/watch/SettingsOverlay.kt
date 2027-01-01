@@ -25,6 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import com.r3ap3redit.anisurgex.theme.AppColors
+import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -194,7 +196,12 @@ fun SettingsOverlay(
         pendingHeavyShader?.let { preset ->
             AlertDialog(
                 onDismissRequest = { pendingHeavyShader = null },
-                title = { Text("Use ${preset.cost.label} shader?") },
+                shape = RoundedCornerShape(24.dp),
+                containerColor = AppColors.surface,
+                titleContentColor = AppColors.text,
+                textContentColor = AppColors.textMuted,
+                tonalElevation = 0.dp,
+                title = { Text("Use ${preset.cost.label} shader?", fontWeight = FontWeight.Bold) },
                 text = {
                     Text("This Anime4K mode can increase heat and battery use, and may drop frames on some devices.")
                 },
@@ -226,7 +233,8 @@ fun SettingsOverlay(
                     }
                 )
                 .graphicsLayer { alpha = panelAlpha }
-                .mizukiGlass(sheetShape)
+                .clip(sheetShape)
+                .background(AppColors.surface.copy(alpha = 0.94f))
                 .clickable(enabled = false, onClick = {}) // block touch propagation
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(vertical = if (isLandscape) 0.dp else 8.dp)
@@ -2922,23 +2930,15 @@ private fun ToggleMenuItem(
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
-            Switch(
+            MiuixSwitch(
                 checked = isChecked,
                 onCheckedChange = { onToggle(it) },
                 // Nested Switch focus steals D-pad from the row on TV — row OK toggles instead.
                 modifier = Modifier
-                    .scale(0.78f)
+                    .scale(0.84f)
                     .then(
                         if (isTv) Modifier.focusProperties { canFocus = false } else Modifier
                     ),
-                colors = SwitchDefaults.colors(
-                    uncheckedThumbColor = Color(0xFFE5E5EA),
-                    uncheckedTrackColor = Color(0xFF39393D),
-                    uncheckedBorderColor = Color.Transparent,
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = Color(0xFF34C759),
-                    checkedBorderColor = Color.Transparent,
-                )
             )
         }
     }

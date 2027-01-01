@@ -47,14 +47,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.ViewAgenda
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.CalendarToday
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -94,7 +86,6 @@ import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.ui.OfflineState
 import com.r3ap3redit.anisurgex.screens.home.LocalNavDockLayout
 import com.r3ap3redit.anisurgex.theme.MizukiUi
-import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.WatchlistBottomSheet
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
@@ -106,6 +97,14 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Bookmark
+import com.composables.icons.lucide.Calendar
+import com.composables.icons.lucide.ChevronUp
+import com.composables.icons.lucide.Clock
+import com.composables.icons.lucide.LayoutGrid
+import com.composables.icons.lucide.Rows3
+import com.composables.icons.lucide.Star
 
 // ─── Apple iOS 18 Design System Colors & Tokens for Schedule ─────────────────
 private val LiquidGlassCardBg get() = MizukiUi.SurfaceGrouped
@@ -116,7 +115,7 @@ private val LiquidTextMuted get() = MizukiUi.LabelSecondary
 private val LiquidTextDim get() = MizukiUi.LabelTertiary
 
 private fun liquidGlassBorder(alphaTop: Float = 0.16f, alphaBottom: Float = 0.05f) =
-    BorderStroke(0.5.dp, MizukiUi.Separator)
+    BorderStroke(0.dp, Color.Transparent)
 
 private val DOW_NAMES = arrayOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 private val DOW_SHORT = arrayOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
@@ -217,7 +216,6 @@ fun ScheduleScreen(
     viewModel: ScheduleViewModel,
     onAnimeClick: (String) -> Unit,
     onExit: () -> Unit = {},
-    useLegacyUi: Boolean = false,
     contentFocus: FocusRequester? = null,
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -374,7 +372,8 @@ fun ScheduleScreen(
                                     // View Mode Switch (Grid vs Timeline)
                                     Row(
                                         modifier = Modifier
-                                            .mizukiGlass(shape = RoundedCornerShape(999.dp))
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(AppColors.surfaceVariant)
                                             .padding(3.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -386,7 +385,7 @@ fun ScheduleScreen(
                                                 .background(if (isGridView) LiquidAmberPrimary else Color.Transparent)
                                         ) {
                                             Icon(
-                                                Icons.Default.GridView,
+                                                Lucide.LayoutGrid,
                                                 contentDescription = "Grid View",
                                                 tint = if (isGridView) AppColors.onAccent else LiquidTextMuted,
                                                 modifier = Modifier.size(16.dp)
@@ -400,7 +399,7 @@ fun ScheduleScreen(
                                                 .background(if (!isGridView) LiquidAmberPrimary else Color.Transparent)
                                         ) {
                                             Icon(
-                                                Icons.Default.ViewAgenda,
+                                                Lucide.Rows3,
                                                 contentDescription = "Timeline View",
                                                 tint = if (!isGridView) AppColors.onAccent else LiquidTextMuted,
                                                 modifier = Modifier.size(16.dp)
@@ -487,8 +486,9 @@ fun ScheduleScreen(
                                     )
                                     Box(
                                         modifier = Modifier
-                                            .mizukiGlass(shape = MizukiUi.CornerPill)
-                                            .padding(horizontal = 10.dp, vertical = 3.dp)
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(AppColors.surface)
+                                            .padding(horizontal = 11.dp, vertical = 3.5.dp)
                                     ) {
                                         Text(
                                             "${selectedReleases.size} ${if (selectedReleases.size == 1) "show" else "shows"}",
@@ -711,7 +711,7 @@ private fun LiquidSchedulePosterCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Icon(Icons.Filled.Star, null, tint = LiquidAmberLight, modifier = Modifier.size(10.dp))
+                        Icon(Lucide.Star, null, tint = LiquidAmberLight, modifier = Modifier.size(10.dp))
                         Text(
                             "${anime.averageScore}%",
                             color = Color.White,
@@ -748,7 +748,7 @@ private fun LiquidSchedulePosterCard(
                         horizontalArrangement = Arrangement.spacedBy(3.5.dp)
                     ) {
                         Icon(
-                            Icons.Outlined.Schedule,
+                            Lucide.Clock,
                             null,
                             tint = if (isLiveAiring) LiquidAmberLight else LiquidTextMuted,
                             modifier = Modifier.size(11.dp)
@@ -771,7 +771,7 @@ private fun LiquidSchedulePosterCard(
                             .clickable(onClick = onWatchlistClick),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Outlined.BookmarkBorder, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                        Icon(Lucide.Bookmark, null, tint = Color.White, modifier = Modifier.size(12.dp))
                     }
                 }
             }
@@ -916,7 +916,7 @@ private fun LiquidScheduleTimelineCard(
                         horizontalArrangement = Arrangement.spacedBy(3.5.dp)
                     ) {
                         Icon(
-                            Icons.Outlined.Schedule,
+                            Lucide.Clock,
                             contentDescription = null,
                             tint = if (isLiveAiring) LiquidAmberLight else LiquidTextMuted,
                             modifier = Modifier.size(12.dp)
@@ -958,7 +958,7 @@ private fun LiquidScheduleTimelineCard(
                     .border(0.5.dp, AppColors.text.copy(alpha = 0.10f), CircleShape)
             ) {
                 Icon(
-                    Icons.Outlined.BookmarkBorder,
+                    Lucide.Bookmark,
                     contentDescription = "Watchlist",
                     tint = AppColors.text.copy(alpha = 0.85f),
                     modifier = Modifier.size(17.dp)
@@ -991,27 +991,26 @@ private fun LiquidDayDockChip(
 
     Column(
         modifier = Modifier
-            .width(62.dp)
-            .clip(shape)
+            .width(60.dp)
+            .clip(RoundedCornerShape(999.dp))
             .then(
-                if (selected) Modifier.background(MizukiUi.Blue)
+                if (selected) Modifier.background(AppColors.accent)
                 else Modifier
-                    .background(if (hovered) MizukiUi.SurfaceInteractive else MizukiUi.SurfaceElevated)
-                    .border(
-                        if (isToday) 1.dp else 0.5.dp,
-                        if (isToday) MizukiUi.Blue.copy(alpha = 0.7f) else MizukiUi.Separator,
-                        shape,
+                    .background(if (hovered) AppColors.surfaceVariant else AppColors.surface)
+                    .then(
+                        if (isToday) Modifier.border(1.dp, AppColors.text.copy(alpha = 0.40f), RoundedCornerShape(999.dp))
+                        else Modifier
                     )
             )
             .hoverable(inter)
             .tvFocusableClick(
-                shape = shape,
+                shape = RoundedCornerShape(999.dp),
                 focusRequester = focusRequester,
                 focusProps = focusProps,
                 scaleOnFocus = 1.05f,
                 onClick = onClick,
             )
-            .padding(vertical = 10.dp),
+            .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -1039,7 +1038,8 @@ private fun LiquidScheduleFilter(
 ) {
     Row(
         modifier = Modifier
-            .mizukiGlass(shape = RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(999.dp))
+            .background(AppColors.surfaceVariant)
             .padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1148,7 +1148,7 @@ private fun LiquidEmptyDayCard(myListOnly: Boolean = false) {
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.Outlined.CalendarToday,
+                    Lucide.Calendar,
                     contentDescription = null,
                     tint = LiquidAmberPrimary,
                     modifier = Modifier.size(22.dp)
@@ -1186,7 +1186,7 @@ private fun EmptyScheduleError(onRetry: () -> Unit) {
                 .border(liquidGlassBorder(0.14f, 0.04f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Outlined.CalendarToday, null, tint = LiquidAmberPrimary, modifier = Modifier.size(26.dp))
+            Icon(Lucide.Calendar, null, tint = LiquidAmberPrimary, modifier = Modifier.size(26.dp))
         }
         Spacer(Modifier.height(12.dp))
         Text(strings.failedToLoadSchedule, color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -1218,6 +1218,6 @@ private fun LiquidScrollToTopButton(onClick: () -> Unit) {
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Outlined.KeyboardArrowUp, null, tint = AppColors.text, modifier = Modifier.size(20.dp))
+        Icon(Lucide.ChevronUp, null, tint = AppColors.text, modifier = Modifier.size(20.dp))
     }
 }

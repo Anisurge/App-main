@@ -13,11 +13,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,19 +37,37 @@ import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 import com.r3ap3redit.anisurgex.ui.AppToastCard
 import com.r3ap3redit.anisurgex.ui.inferAppToastKind
-import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlin.time.Clock
 import kotlin.time.Instant
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.AtSign
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.CirclePlay
+import com.composables.icons.lucide.Heart
+import com.composables.icons.lucide.Image
+import com.composables.icons.lucide.Megaphone
+import com.composables.icons.lucide.MessageCircle
+import com.composables.icons.lucide.Pin
+import com.composables.icons.lucide.Play
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.Tv
+import com.composables.icons.lucide.X
 
 private object MizukiNotifTokens {
     val Oled: Color get() = AppColors.background
-    val CardBg: Color get() = AppColors.surfaceVariant.copy(alpha = 0.82f)
-    val CardBorder: Color get() = AppColors.text.copy(alpha = 0.12f)
+    val CardBg: Color get() = AppColors.surface
+    val CardBorder: Color get() = Color.Transparent
     val Crimson = Color(0xFFE50914)
-    val Amber = Color(0xFFF59E0B)
+    val Amber: Color get() = AppColors.accent
     val Primary: Color get() = AppColors.text
     val Secondary: Color get() = AppColors.textMuted
     val Muted: Color get() = AppColors.textDim
@@ -228,7 +243,8 @@ private fun NotificationInboxTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.statusBars)
-            .mizukiGlass(RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp))
+            .clip(RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp))
+            .background(AppColors.background.copy(alpha = 0.94f))
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         val compact = maxWidth < 520.dp
@@ -242,10 +258,11 @@ private fun NotificationInboxTopBar(
                 onClick = onBack,
                 modifier = Modifier
                     .size(if (veryCompact) 38.dp else 42.dp)
-                    .mizukiGlass(CircleShape),
+                    .clip(CircleShape)
+                    .background(AppColors.surface),
             ) {
                 Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
+                    Lucide.ArrowLeft,
                     contentDescription = "Back",
                     tint = AppColors.text,
                     modifier = Modifier.size(19.dp),
@@ -302,12 +319,12 @@ private fun NotificationInboxTopBar(
                     )
                 }
             } else if (!(veryCompact && selectedTab == NotificationTab.Team && isStaff)) {
-                HeaderIconButton(Icons.Default.Refresh, "Refresh", onRefresh)
+                HeaderIconButton(Lucide.RefreshCw, "Refresh", onRefresh)
             }
 
             if (selectedTab == NotificationTab.Team && isStaff) {
                 if (compact) {
-                    HeaderIconButton(Icons.Default.Add, "New notice", onNewNotice, emphasized = true)
+                    HeaderIconButton(Lucide.Plus, "New notice", onNewNotice, emphasized = true)
                 } else {
                     Button(
                         onClick = onNewNotice,
@@ -316,7 +333,7 @@ private fun NotificationInboxTopBar(
                         contentPadding = PaddingValues(horizontal = 14.dp),
                         modifier = Modifier.height(42.dp),
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Icon(Lucide.Plus, contentDescription = null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(5.dp))
                         Text("New notice", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                     }
@@ -339,7 +356,7 @@ private fun HeaderIconButton(
             .size(42.dp)
             .then(
                 if (emphasized) Modifier.clip(CircleShape).background(AppColors.text)
-                else Modifier.mizukiGlass(CircleShape),
+                else Modifier.clip(CircleShape).background(AppColors.surface),
             ),
     ) {
         Icon(
@@ -367,7 +384,7 @@ private fun MizukiNotificationTabs(
             modifier = Modifier
                 .fillMaxWidth()
                 .shadow(if (AppColors.isDark) 18.dp else 6.dp, RoundedCornerShape(18.dp), spotColor = Color.Black.copy(alpha = if (AppColors.isDark) 1f else 0.25f))
-                .mizukiGlass(RoundedCornerShape(18.dp))
+                .squircleBackground(color = AppColors.surface, cornerRadius = 18.dp)
                 .padding(5.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -396,9 +413,9 @@ private fun MizukiNotificationTabs(
             ) {
                 Icon(
                     imageVector = when (tab) {
-                        NotificationTab.Anime -> Icons.Outlined.Tv
-                        NotificationTab.Community -> Icons.Outlined.AlternateEmail
-                        NotificationTab.Team -> Icons.Outlined.Campaign
+                        NotificationTab.Anime -> Lucide.Tv
+                        NotificationTab.Community -> Lucide.AtSign
+                        NotificationTab.Team -> Lucide.Megaphone
                     },
                     contentDescription = null,
                     tint = contentColor,
@@ -465,7 +482,7 @@ private fun AnimeReleasesTabContent(
                             .border(1.dp, MizukiNotifTokens.CardBorder, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Outlined.Tv, contentDescription = null, tint = MizukiNotifTokens.Secondary, modifier = Modifier.size(28.dp))
+                        Icon(Lucide.Tv, contentDescription = null, tint = MizukiNotifTokens.Secondary, modifier = Modifier.size(28.dp))
                     }
                     Text("No episode releases right now", color = MizukiNotifTokens.Secondary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     Button(
@@ -510,7 +527,7 @@ private fun AnimeReleaseMizukiCard(
 ) {
     BoxWithConstraints(
         modifier = modifier
-            .mizukiGlass(RoundedCornerShape(18.dp))
+            .squircleBackground(color = AppColors.surface, cornerRadius = 18.dp)
             .padding(14.dp),
     ) {
         val compact = maxWidth < 420.dp
@@ -612,7 +629,7 @@ private fun AnimeReleaseMizukiCard(
                         modifier = Modifier.height(36.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MizukiNotifTokens.Amber, contentColor = AppColors.onAccent),
                     ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Lucide.Play, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Watch Now", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold)
                     }
@@ -630,9 +647,9 @@ private fun AnimeReleaseMizukiCard(
                     Spacer(Modifier.weight(1f))
                     IconButton(
                         onClick = onMarkRead,
-                        modifier = Modifier.size(36.dp).mizukiGlass(CircleShape),
+                        modifier = Modifier.size(36.dp).clip(CircleShape).background(AppColors.surface),
                     ) {
-                        Icon(Icons.Default.Check, contentDescription = "Mark as read", tint = MizukiNotifTokens.Secondary, modifier = Modifier.size(16.dp))
+                        Icon(Lucide.Check, contentDescription = "Mark as read", tint = MizukiNotifTokens.Secondary, modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -664,7 +681,7 @@ private fun CommunityMentionsTabContent(
                             .border(1.dp, MizukiNotifTokens.CardBorder, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = MizukiNotifTokens.Secondary, modifier = Modifier.size(28.dp))
+                        Icon(Lucide.MessageCircle, contentDescription = null, tint = MizukiNotifTokens.Secondary, modifier = Modifier.size(28.dp))
                     }
                     Text("No tagged messages or pinned alerts", color = MizukiNotifTokens.Secondary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     Text("You'll see alerts here when someone tags you (@username), replies, or when staff pins a chat alert.", color = MizukiNotifTokens.Muted, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -709,7 +726,7 @@ private fun CommunityMentionMizukiCard(
     BoxWithConstraints(
         modifier = modifier
             .alpha(if (mention.isRead) 0.52f else 1f)
-            .mizukiGlass(RoundedCornerShape(18.dp))
+            .squircleBackground(color = AppColors.surface, cornerRadius = 18.dp)
             .clickable(onClick = onClick)
             .padding(14.dp),
     ) {
@@ -783,7 +800,7 @@ private fun CommunityMentionMizukiCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Default.ChevronRight,
+                        Lucide.ChevronRight,
                         contentDescription = "Open message",
                         tint = AppColors.text,
                         modifier = Modifier.size(18.dp),
@@ -910,7 +927,10 @@ private fun AnnouncementMizukiCard(
     Box(
         modifier = modifier
             .alpha(if (announcement.read) 0.52f else 1f)
-            .mizukiGlass(RoundedCornerShape(18.dp), selected = announcement.pinned)
+            .squircleBackground(
+                color = if (announcement.pinned) AppColors.surfaceVariant else AppColors.surface,
+                cornerRadius = 18.dp,
+            )
             .padding(16.dp),
     ) {
         Column(
@@ -953,7 +973,7 @@ private fun AnnouncementMizukiCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Icon(Icons.Default.PushPin, contentDescription = null, tint = MizukiNotifTokens.Amber, modifier = Modifier.size(12.dp))
+                        Icon(Lucide.Pin, contentDescription = null, tint = MizukiNotifTokens.Amber, modifier = Modifier.size(12.dp))
                         Text("PINNED", color = MizukiNotifTokens.Amber, fontSize = 9.sp, fontWeight = FontWeight.Black)
                     }
                 }
@@ -996,7 +1016,7 @@ private fun AnnouncementMizukiCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(Icons.Default.PlayCircle, contentDescription = null, tint = MizukiNotifTokens.Amber, modifier = Modifier.size(28.dp))
+                    Icon(Lucide.CirclePlay, contentDescription = null, tint = MizukiNotifTokens.Amber, modifier = Modifier.size(28.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Watch media", color = MizukiNotifTokens.Primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Text(url, color = MizukiNotifTokens.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1026,7 +1046,7 @@ private fun AnnouncementMizukiCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        imageVector = if (announcement.upvoted) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        imageVector = if (announcement.upvoted) Lucide.Heart else Lucide.Heart,
                         contentDescription = "Upvote",
                         tint = if (announcement.upvoted) Color(0xFFFF5A7D) else MizukiNotifTokens.Secondary,
                         modifier = Modifier.size(16.dp),
@@ -1201,20 +1221,16 @@ private fun AnnouncementComposerDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .mizukiGlass(RoundedCornerShape(14.dp))
+                        .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text("Pin to top", color = AppColors.text, fontWeight = FontWeight.SemiBold)
                         Text("Keep this notice above newer posts", color = MizukiNotifTokens.Secondary, fontSize = 11.sp)
                     }
-                    Switch(
+                    MiuixSwitch(
                         checked = state.pinned,
                         onCheckedChange = { p -> onChange { it.copy(pinned = p) } },
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = MizukiNotifTokens.Amber,
-                            checkedThumbColor = Color.Black,
-                        ),
                     )
                 }
 
@@ -1243,7 +1259,7 @@ private fun AnnouncementComposerDialog(
                                 .clip(CircleShape)
                                 .background(Color.Black.copy(alpha = 0.72f)),
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "Remove image", tint = AppColors.text)
+                            Icon(Lucide.X, contentDescription = "Remove image", tint = AppColors.text)
                         }
                     }
                 } else {
@@ -1257,7 +1273,7 @@ private fun AnnouncementComposerDialog(
                         if (state.uploadingImage) {
                             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = AppColors.text)
                         } else {
-                            Icon(Icons.Outlined.Image, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Icon(Lucide.Image, contentDescription = null, modifier = Modifier.size(17.dp))
                         }
                         Spacer(Modifier.width(7.dp))
                         Text(if (state.uploadingImage) "Uploading…" else "Attach image")
@@ -1289,7 +1305,7 @@ private fun AnnouncementComposerDialog(
                         },
                         enabled = state.pollOptions.size < 6,
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Lucide.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(if (state.pollOptions.isEmpty()) "Add poll" else "Add choice")
                     }
@@ -1312,7 +1328,7 @@ private fun AnnouncementComposerDialog(
                                 singleLine = true,
                             )
                             IconButton(onClick = { onRemovePollOption(index) }) {
-                                Icon(Icons.Outlined.Delete, contentDescription = "Remove choice", tint = MizukiNotifTokens.Secondary)
+                                Icon(Lucide.Trash2, contentDescription = "Remove choice", tint = MizukiNotifTokens.Secondary)
                             }
                         }
                     }

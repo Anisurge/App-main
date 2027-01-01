@@ -1,6 +1,5 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
-import androidx.compose.material.icons.automirrored.rounded.Chat
 import anisurge.composeapp.generated.resources.Res
 import anisurge.composeapp.generated.resources.chat_bg
 import androidx.compose.foundation.BorderStroke
@@ -13,8 +12,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,8 +29,38 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.data.models.UserProfile
 import com.r3ap3redit.anisurgex.theme.AppColors
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 import org.jetbrains.compose.resources.painterResource
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Award
+import com.composables.icons.lucide.BadgeCheck
+import com.composables.icons.lucide.Bell
+import com.composables.icons.lucide.Bug
+import com.composables.icons.lucide.Calendar
+import com.composables.icons.lucide.Code
+import com.composables.icons.lucide.Coins
+import com.composables.icons.lucide.Crown
+import com.composables.icons.lucide.HardDrive
+import com.composables.icons.lucide.Heart
+import com.composables.icons.lucide.Info
+import com.composables.icons.lucide.Link
+import com.composables.icons.lucide.MapPin
+import com.composables.icons.lucide.MessageCircle
+import com.composables.icons.lucide.MessagesSquare
+import com.composables.icons.lucide.MonitorSmartphone
+import com.composables.icons.lucide.Palette
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.Server
+import com.composables.icons.lucide.Settings
+import com.composables.icons.lucide.Shield
+import com.composables.icons.lucide.ShoppingBag
+import com.composables.icons.lucide.Star
+import com.composables.icons.lucide.Trophy
+import com.composables.icons.lucide.User
+import com.composables.icons.lucide.Zap
 
 // ── Theme-aware Accent Colors ───────────────────────────────────────────────
 internal val ProfileOnlineGreen = Color(0xFF22C55E)
@@ -97,20 +124,20 @@ internal data class ProfileBadge(
 )
 
 internal fun resolveUserBadges(user: UserProfile?): List<ProfileBadge> {
-    if (user == null) return listOf(ProfileBadge("GUEST", AppColors.textMuted, Icons.Rounded.Person))
+    if (user == null) return listOf(ProfileBadge("GUEST", AppColors.textMuted, Lucide.User))
     return buildList {
         if (user.isDev) {
-            add(ProfileBadge("DEVELOPER", Color(0xFFA855F7), Icons.Rounded.Code))
+            add(ProfileBadge("DEVELOPER", Color(0xFFA855F7), Lucide.Code))
         }
         if (user.isStaff) {
-            add(ProfileBadge("STAFF", Color(0xFFEF4444), Icons.Rounded.Shield))
+            add(ProfileBadge("STAFF", Color(0xFFEF4444), Lucide.Shield))
         }
         if (user.isPremium) {
             val planLabel = user.premiumPlan?.uppercase()?.takeIf { it.isNotBlank() } ?: "PRO"
-            add(ProfileBadge(planLabel, ProfileGoldAccent, Icons.Rounded.WorkspacePremium))
+            add(ProfileBadge(planLabel, ProfileGoldAccent, Lucide.Crown))
         }
         if (!user.rankTitle.isNullOrBlank()) {
-            add(ProfileBadge(user.rankTitle, AppColors.accent, Icons.Rounded.MilitaryTech))
+            add(ProfileBadge(user.rankTitle, AppColors.accent, Lucide.Award))
         }
         if (!user.rankTier.isNullOrBlank()) {
             val tierColor = when (user.rankTier.lowercase()) {
@@ -120,19 +147,19 @@ internal fun resolveUserBadges(user: UserProfile?): List<ProfileBadge> {
                 "bronze" -> Color(0xFFD97706)
                 else -> Color(0xFF10B981)
             }
-            add(ProfileBadge(user.rankTier.uppercase(), tierColor, Icons.Rounded.EmojiEvents))
+            add(ProfileBadge(user.rankTier.uppercase(), tierColor, Lucide.Trophy))
         }
         if (user.reanimeConnected) {
-            add(ProfileBadge("REANIME", Color(0xFFE11D48), Icons.Rounded.Sync))
+            add(ProfileBadge("REANIME", Color(0xFFE11D48), Lucide.RefreshCw))
         }
         if (user.discordConnected) {
-            add(ProfileBadge("DISCORD", Color(0xFF5865F2), Icons.AutoMirrored.Rounded.Chat))
+            add(ProfileBadge("DISCORD", Color(0xFF5865F2), Lucide.MessageCircle))
         }
         if (user.isEmailVerified == true) {
-            add(ProfileBadge("VERIFIED", Color(0xFF22C55E), Icons.Rounded.Verified))
+            add(ProfileBadge("VERIFIED", Color(0xFF22C55E), Lucide.BadgeCheck))
         }
         if (isEmpty()) {
-            add(ProfileBadge("MEMBER", AppColors.textMuted, Icons.Rounded.Person))
+            add(ProfileBadge("MEMBER", AppColors.textMuted, Lucide.User))
         }
     }
 }
@@ -188,29 +215,29 @@ internal fun ProfileActionButtonsColumn(
     ) {
         ProfileActionButton(
             label = "Edit Profile",
-            icon = Icons.Rounded.Edit,
+            icon = Lucide.Pencil,
             onClick = onEditProfile,
         )
         ProfileActionButton(
             label = "Appearance",
-            icon = Icons.Rounded.Palette,
+            icon = Lucide.Palette,
             onClick = { onTabSelect(SettingsTab.Appearance) },
         )
         ProfileActionButton(
             label = "Store",
-            icon = Icons.Rounded.ShoppingBag,
+            icon = Lucide.ShoppingBag,
             onClick = { onTabSelect(SettingsTab.Shop) },
         )
         ProfileActionButton(
             label = "Berries",
-            icon = Icons.Rounded.MonetizationOn,
+            icon = Lucide.Coins,
             badge = "฿$coins",
             badgeColor = ProfileGoldAccent,
             onClick = { onTabSelect(SettingsTab.Berries) },
         )
         ProfileActionButton(
             label = "Community",
-            icon = Icons.Rounded.Forum,
+            icon = Lucide.MessagesSquare,
             onClick = { onTabSelect(SettingsTab.Community) },
         )
     }
@@ -231,9 +258,8 @@ internal fun ProfileActionButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(DockFrostCardBrush)
-            .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(12.dp))
+            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 12.dp)
+            .squircleClip(cornerRadius = 12.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
     ) {
@@ -426,7 +452,7 @@ internal fun ProfileLevelProgressBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(Icons.Rounded.ElectricBolt, contentDescription = null, tint = ProfileGoldAccent, modifier = Modifier.size(16.dp))
+                Icon(Lucide.Zap, contentDescription = null, tint = ProfileGoldAccent, modifier = Modifier.size(16.dp))
                 Text("Level $level", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             Text(
@@ -472,9 +498,8 @@ internal fun ProfileAboutMeCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(DockFrostCardBrush)
-            .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(18.dp))
+            .squircleBackground(color = AppColors.surface, cornerRadius = 18.dp)
+            .squircleClip(cornerRadius = 18.dp)
             .padding(18.dp),
     ) {
         Column {
@@ -482,7 +507,7 @@ internal fun ProfileAboutMeCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(Icons.Rounded.Person, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(18.dp))
+                Icon(Lucide.User, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(18.dp))
                 Text("About Me", color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(10.dp))
@@ -513,7 +538,7 @@ internal fun ProfileAboutMeCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Icon(Icons.Rounded.Link, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(14.dp))
+                            Icon(Lucide.Link, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(14.dp))
                             Text(
                                 text = website.removePrefix("https://").removePrefix("http://"),
                                 color = AppColors.accent,
@@ -527,7 +552,7 @@ internal fun ProfileAboutMeCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = Color(0xFFF472B6), modifier = Modifier.size(14.dp))
+                            Icon(Lucide.MapPin, contentDescription = null, tint = Color(0xFFF472B6), modifier = Modifier.size(14.dp))
                             Text(
                                 text = location,
                                 color = AppColors.textMuted,
@@ -551,7 +576,6 @@ internal fun ModernDesktopProfileDashboard(
     uiState: SettingsUiState,
     onTabSelect: (SettingsTab) -> Unit,
     onOpenAccount: () -> Unit,
-    onBuyPremium: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val user = uiState.userProfile
@@ -589,9 +613,8 @@ internal fun ModernDesktopProfileDashboard(
                     ambientColor = Color.Black.copy(alpha = if (AppColors.isDark) 0.50f else 0.15f),
                     spotColor = Color.Black.copy(alpha = if (AppColors.isDark) 0.70f else 0.25f),
                 )
-                .clip(RoundedCornerShape(24.dp))
-                .background(DockFrostCardBrush)
-                .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(24.dp)),
+                .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
+                .squircleClip(cornerRadius = 24.dp),
         ) {
             Column(Modifier.fillMaxWidth()) {
                 // Cover Art Header with Gradient Scrim
@@ -709,21 +732,21 @@ internal fun ModernDesktopProfileDashboard(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             ProfileStatCounterTile(
-                                icon = Icons.Rounded.Star,
+                                icon = Lucide.Star,
                                 iconColor = ProfileGoldAccent,
                                 value = "Level $level",
                                 label = "User Level",
                                 modifier = Modifier.weight(1f),
                             )
                             ProfileStatCounterTile(
-                                icon = Icons.Rounded.MonetizationOn,
+                                icon = Lucide.Coins,
                                 iconColor = ProfileGoldAccent,
                                 value = "฿ $coins",
                                 label = "Berries",
                                 modifier = Modifier.weight(1f),
                             )
                             ProfileStatCounterTile(
-                                icon = Icons.Rounded.Bolt,
+                                icon = Lucide.Zap,
                                 iconColor = Color(0xFFA855F7),
                                 value = "$xp XP",
                                 label = "Experience",
@@ -731,7 +754,7 @@ internal fun ModernDesktopProfileDashboard(
                             )
                             val joinedDate = user?.joinDate?.split("T")?.firstOrNull() ?: user?.ago
                             ProfileStatCounterTile(
-                                icon = if ((user?.karmaPoints ?: 0) > 0) Icons.Rounded.Favorite else Icons.Rounded.CalendarMonth,
+                                icon = if ((user?.karmaPoints ?: 0) > 0) Lucide.Heart else Lucide.Calendar,
                                 iconColor = AppColors.accent,
                                 value = if ((user?.karmaPoints ?: 0) > 0) "${user?.karmaPoints} Karma" else joinedDate ?: "Active",
                                 label = if ((user?.karmaPoints ?: 0) > 0) "Reputation" else "Joined",
@@ -768,7 +791,7 @@ internal fun ModernDesktopProfileDashboard(
             BentoNavCard(
                 title = "Store",
                 subtitle = "Frames & Cosmetics",
-                icon = Icons.Rounded.ShoppingBag,
+                icon = Lucide.ShoppingBag,
                 iconColor = Color(0xFFEC4899),
                 onClick = { onTabSelect(SettingsTab.Shop) },
                 modifier = Modifier.weight(1f),
@@ -776,7 +799,7 @@ internal fun ModernDesktopProfileDashboard(
             BentoNavCard(
                 title = "Berries",
                 subtitle = "Balance & Claim",
-                icon = Icons.Rounded.Star,
+                icon = Lucide.Star,
                 iconColor = Color(0xFFF59E0B),
                 onClick = { onTabSelect(SettingsTab.Berries) },
                 modifier = Modifier.weight(1f),
@@ -784,7 +807,7 @@ internal fun ModernDesktopProfileDashboard(
             BentoNavCard(
                 title = "Level",
                 subtitle = "Rank & Leaderboard",
-                icon = Icons.Rounded.EmojiEvents,
+                icon = Lucide.Trophy,
                 iconColor = Color(0xFFEAB308),
                 onClick = { onTabSelect(SettingsTab.Level) },
                 modifier = Modifier.weight(1f),
@@ -792,7 +815,7 @@ internal fun ModernDesktopProfileDashboard(
             BentoNavCard(
                 title = "Sessions",
                 subtitle = "Active Devices",
-                icon = Icons.Rounded.Devices,
+                icon = Lucide.MonitorSmartphone,
                 iconColor = Color(0xFF8B5CF6),
                 onClick = { onTabSelect(SettingsTab.Sessions) },
                 modifier = Modifier.weight(1f),
@@ -810,7 +833,7 @@ internal fun ModernDesktopProfileDashboard(
             BentoNavCard(
                 title = "Servers",
                 subtitle = "Source Priority",
-                icon = Icons.Rounded.Dns,
+                icon = Lucide.Server,
                 iconColor = Color(0xFF3B82F6),
                 onClick = { onTabSelect(SettingsTab.Servers) },
                 modifier = Modifier.weight(1f),
@@ -818,7 +841,7 @@ internal fun ModernDesktopProfileDashboard(
             BentoNavCard(
                 title = "Preferences",
                 subtitle = "Playback & Audio",
-                icon = Icons.Rounded.Settings,
+                icon = Lucide.Settings,
                 iconColor = Color(0xFFA855F7),
                 onClick = { onTabSelect(SettingsTab.Preferences) },
                 modifier = Modifier.weight(1f),
@@ -826,7 +849,7 @@ internal fun ModernDesktopProfileDashboard(
             BentoNavCard(
                 title = "Appearance",
                 subtitle = "Theme & Layout",
-                icon = Icons.Rounded.Palette,
+                icon = Lucide.Palette,
                 iconColor = Color(0xFF6366F1),
                 onClick = { onTabSelect(SettingsTab.Appearance) },
                 modifier = Modifier.weight(1f),
@@ -844,7 +867,7 @@ internal fun ModernDesktopProfileDashboard(
             BentoNavCard(
                 title = "Sync",
                 subtitle = "MAL & AniList",
-                icon = Icons.Rounded.Sync,
+                icon = Lucide.RefreshCw,
                 iconColor = Color(0xFF14B8A6),
                 onClick = { onTabSelect(SettingsTab.Sync) },
                 modifier = Modifier.weight(1f),
@@ -852,7 +875,7 @@ internal fun ModernDesktopProfileDashboard(
             BentoNavCard(
                 title = "Backup",
                 subtitle = "Restore & Export",
-                icon = Icons.Rounded.Storage,
+                icon = Lucide.HardDrive,
                 iconColor = Color(0xFF0EA5E9),
                 onClick = { onTabSelect(SettingsTab.Backup) },
                 modifier = Modifier.weight(1f),
@@ -860,7 +883,7 @@ internal fun ModernDesktopProfileDashboard(
             BentoNavCard(
                 title = "Discord",
                 subtitle = "Rich Presence",
-                icon = Icons.Rounded.Link,
+                icon = Lucide.Link,
                 iconColor = Color(0xFF5865F2),
                 onClick = { onTabSelect(SettingsTab.Discord) },
                 modifier = Modifier.weight(1f),
@@ -868,7 +891,7 @@ internal fun ModernDesktopProfileDashboard(
             BentoNavCard(
                 title = "Storage",
                 subtitle = "Cache & Downloads",
-                icon = Icons.Rounded.Storage,
+                icon = Lucide.HardDrive,
                 iconColor = Color(0xFF64748B),
                 onClick = { onTabSelect(SettingsTab.Storage) },
                 modifier = Modifier.weight(1f),
@@ -886,7 +909,7 @@ internal fun ModernDesktopProfileDashboard(
             BentoNavCard(
                 title = "Security",
                 subtitle = "App Lock & Password",
-                icon = Icons.Rounded.Security,
+                icon = Lucide.Shield,
                 iconColor = Color(0xFFEF4444),
                 onClick = { onTabSelect(SettingsTab.Security) },
                 modifier = Modifier.weight(1f),
@@ -894,7 +917,7 @@ internal fun ModernDesktopProfileDashboard(
             BentoNavCard(
                 title = "Notifications",
                 subtitle = "Episode Alerts",
-                icon = Icons.Rounded.Notifications,
+                icon = Lucide.Bell,
                 iconColor = Color(0xFFF43F5E),
                 onClick = { onTabSelect(SettingsTab.Notifications) },
                 modifier = Modifier.weight(1f),
@@ -902,7 +925,7 @@ internal fun ModernDesktopProfileDashboard(
             BentoNavCard(
                 title = "Status",
                 subtitle = "Service Health",
-                icon = Icons.Rounded.Info,
+                icon = Lucide.Info,
                 iconColor = Color(0xFF10B981),
                 onClick = { onTabSelect(SettingsTab.Status) },
                 modifier = Modifier.weight(1f),
@@ -910,7 +933,7 @@ internal fun ModernDesktopProfileDashboard(
             BentoNavCard(
                 title = "Developer",
                 subtitle = "Debug Tools & Logs",
-                icon = Icons.Rounded.BugReport,
+                icon = Lucide.Bug,
                 iconColor = Color(0xFFE11D48),
                 onClick = { onTabSelect(SettingsTab.Developer) },
                 modifier = Modifier.weight(1f),
@@ -928,7 +951,6 @@ internal fun ModernMobileProfileDashboard(
     uiState: SettingsUiState,
     onTabSelect: (SettingsTab) -> Unit,
     onOpenAccount: () -> Unit,
-    onBuyPremium: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val user = uiState.userProfile
@@ -966,9 +988,8 @@ internal fun ModernMobileProfileDashboard(
                     ambientColor = Color.Black.copy(alpha = if (AppColors.isDark) 0.45f else 0.12f),
                     spotColor = Color.Black.copy(alpha = if (AppColors.isDark) 0.65f else 0.20f),
                 )
-                .clip(RoundedCornerShape(22.dp))
-                .background(DockFrostCardBrush)
-                .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(22.dp)),
+                .squircleBackground(color = AppColors.surface, cornerRadius = 22.dp)
+                .squircleClip(cornerRadius = 22.dp),
         ) {
             Column(Modifier.fillMaxWidth()) {
                 // Banner area with Seated Avatar & Edit Profile Button
@@ -1041,7 +1062,7 @@ internal fun ModernMobileProfileDashboard(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Icon(
-                                    Icons.Rounded.Edit,
+                                    Lucide.Pencil,
                                     contentDescription = null,
                                     tint = AppColors.text,
                                     modifier = Modifier.size(13.dp),
@@ -1148,19 +1169,19 @@ internal fun ModernMobileProfileDashboard(
                     ) {
                         ProfileQuickPill(
                             label = "Appearance",
-                            icon = Icons.Rounded.Palette,
+                            icon = Lucide.Palette,
                             onClick = { onTabSelect(SettingsTab.Appearance) },
                             modifier = Modifier.weight(1f),
                         )
                         ProfileQuickPill(
                             label = "Store",
-                            icon = Icons.Rounded.ShoppingBag,
+                            icon = Lucide.ShoppingBag,
                             onClick = { onTabSelect(SettingsTab.Shop) },
                             modifier = Modifier.weight(1f),
                         )
                         ProfileQuickPill(
                             label = "Berries",
-                            icon = Icons.Rounded.MonetizationOn,
+                            icon = Lucide.Coins,
                             badge = "฿$coins",
                             onClick = { onTabSelect(SettingsTab.Berries) },
                             modifier = Modifier.weight(1f),
@@ -1173,14 +1194,14 @@ internal fun ModernMobileProfileDashboard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         ProfileStatCounterTile(
-                            icon = Icons.Rounded.Star,
+                            icon = Lucide.Star,
                             iconColor = ProfileGoldAccent,
                             value = "Level $level",
                             label = "User Level",
                             modifier = Modifier.weight(1f),
                         )
                         ProfileStatCounterTile(
-                            icon = Icons.Rounded.MonetizationOn,
+                            icon = Lucide.Coins,
                             iconColor = ProfileGoldAccent,
                             value = "฿ $coins",
                             label = "Berries",
@@ -1192,7 +1213,7 @@ internal fun ModernMobileProfileDashboard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         ProfileStatCounterTile(
-                            icon = Icons.Rounded.Bolt,
+                            icon = Lucide.Zap,
                             iconColor = Color(0xFFA855F7),
                             value = "$xp XP",
                             label = "Experience",
@@ -1200,7 +1221,7 @@ internal fun ModernMobileProfileDashboard(
                         )
                         val joinedDate = user?.joinDate?.split("T")?.firstOrNull() ?: user?.ago
                         ProfileStatCounterTile(
-                            icon = if ((user?.karmaPoints ?: 0) > 0) Icons.Rounded.Favorite else Icons.Rounded.CalendarMonth,
+                            icon = if ((user?.karmaPoints ?: 0) > 0) Lucide.Heart else Lucide.Calendar,
                             iconColor = AppColors.accent,
                             value = if ((user?.karmaPoints ?: 0) > 0) "${user?.karmaPoints} Karma" else joinedDate ?: "Active",
                             label = if ((user?.karmaPoints ?: 0) > 0) "Reputation" else "Joined",

@@ -23,7 +23,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.Lucide
+import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.theme.MizukiUi
 
 /** Shared Mizuki header for secondary list pages: glass back button, large title, optional subtitle/actions. */
@@ -46,16 +51,17 @@ fun MizukiPageHeader(
     ) {
         Box(
             Modifier
-                .size(42.dp)
-                .mizukiGlass(shape = CircleShape)
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(AppColors.surface)
                 .clickable(onClick = onBack),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
+                Lucide.ArrowLeft,
                 contentDescription = "Back",
-                tint = MizukiUi.LabelPrimary,
-                modifier = Modifier.size(20.dp),
+                tint = AppColors.text,
+                modifier = Modifier.size(19.dp),
             )
         }
         Column(Modifier.weight(1f)) {

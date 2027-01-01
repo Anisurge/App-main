@@ -55,27 +55,27 @@ object AppColors {
     var backgroundGradient by mutableStateOf<Brush>(
         Brush.verticalGradient(
             listOf(
-                Color(0xFF0F111A),
-                Color(0xFF080910),
-                Color(0xFF030305),
+                Color(0xFF0D0D10),
+                Color(0xFF050507),
+                Color(0xFF000000),
                 Color(0xFF000000),
             )
         )
     )
         internal set
-    var surface by mutableStateOf(Color(0xFF0A0A0A))
+    var surface by mutableStateOf(Color(0xFF141416))
         internal set
-    var surfaceVariant by mutableStateOf(Color(0xFF141414))
+    var surfaceVariant by mutableStateOf(Color(0xFF1E1E22))
         internal set
-    var border by mutableStateOf(Color(0x14FFFFFF))
+    var border by mutableStateOf(Color(0x10FFFFFF))
         internal set
     var text by mutableStateOf(Color(0xFFFFFFFF))
         internal set
-    var textMuted by mutableStateOf(Color(0xFF9E9E9E))
+    var textMuted by mutableStateOf(Color(0xFFA0A0A8))
         internal set
-    var textDim by mutableStateOf(Color(0xFF6E6E6E))
+    var textDim by mutableStateOf(Color(0xFF686870))
         internal set
-    var accent by mutableStateOf(Color(0xFFF59E0B))
+    var accent by mutableStateOf(Color(0xFFFFFFFF))
         internal set
     var onAccent by mutableStateOf(Color(0xFF000000))
         internal set
@@ -125,20 +125,20 @@ private val LightPalette = AppPalette(
 private val DefaultDarkPalette = AppPalette(
     isDark = true,
     background = Color(0xFF000000),
-    surface = Color(0xFF0A0A0A),
-    surfaceVariant = Color(0xFF161616),
-    border = Color(0x14FFFFFF),
+    surface = Color(0xFF141416),
+    surfaceVariant = Color(0xFF1E1E22),
+    border = Color(0x10FFFFFF),
     text = Color(0xFFFFFFFF),
-    textMuted = Color(0xFF9E9E9E),
-    textDim = Color(0xFF6E6E6E),
-    accent = Color(0xFFF59E0B),
+    textMuted = Color(0xFFA0A0A8),
+    textDim = Color(0xFF686870),
+    accent = Color(0xFFFFFFFF),
     onAccent = Color(0xFF000000),
     error = Color(0xFFFF6B6B),
     backgroundGradient = Brush.verticalGradient(
         listOf(
-            Color(0xFF0F111A),
-            Color(0xFF080910),
-            Color(0xFF030305),
+            Color(0xFF0D0D10),
+            Color(0xFF050507),
+            Color(0xFF000000),
             Color(0xFF000000),
         )
     ),

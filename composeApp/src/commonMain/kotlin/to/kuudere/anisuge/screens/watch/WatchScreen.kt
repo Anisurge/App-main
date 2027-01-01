@@ -449,7 +449,8 @@ fun WatchScreen(
                                     )
                                     .fillMaxHeight()
                                     .padding(vertical = 12.dp, horizontal = 8.dp)
-                                    .mizukiGlass(RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp))
+                                    .clip(RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp))
+                                    .background(AppColors.surface.copy(alpha = 0.94f))
                             ) {
                                 SidePanelContent(uiState, viewModel, animeId)
                             }
@@ -2262,14 +2263,15 @@ private fun WatchCommentsBottomSheet(
                 modifier = Modifier
                     .width(sheetWidth)
                     .height(sheetHeight)
-                    .mizukiGlass(
+                    .clip(
                         RoundedCornerShape(
                             topStart = 22.dp,
                             topEnd = 22.dp,
                             bottomStart = if (isDesktopPlatform) 22.dp else 0.dp,
                             bottomEnd = if (isDesktopPlatform) 22.dp else 0.dp,
                         ),
-                    ),
+                    )
+                    .background(AppColors.surface.copy(alpha = 0.94f)),
             ) {
                 // Drag affordance
                 Box(
@@ -2567,7 +2569,7 @@ private fun WatchEpisodeDownloadSheet(
 
             Text("Audio", color = MizukiPlayerTokens.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Row(
-                Modifier.fillMaxWidth().mizukiGlass(RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(AppColors.surfaceVariant).padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Default.GraphicEq, null, tint = MizukiPlayerTokens.TextSecondary)
@@ -2588,7 +2590,7 @@ private fun WatchEpisodeDownloadSheet(
             )
 
             Row(
-                Modifier.fillMaxWidth().mizukiGlass(RoundedCornerShape(14.dp)).padding(14.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(AppColors.surfaceVariant).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Default.Storage, null, tint = MizukiPlayerTokens.TextSecondary)
@@ -2939,9 +2941,10 @@ private fun EpisodeListContent(
             }
             AlertDialog(
                 onDismissRequest = { detailsEpisode = null },
-                containerColor = Color(0xF2181B20),
-                shape = RoundedCornerShape(20.dp),
-                title = { Text(title, color = AppColors.text, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                containerColor = AppColors.surface,
+                shape = RoundedCornerShape(24.dp),
+                tonalElevation = 0.dp,
+                title = { Text(title, color = AppColors.text, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 text = {
                     Text(
                         buildString {
@@ -3140,7 +3143,8 @@ private fun EpisodeListHeader(
                 modifier = Modifier
                     .width(94.dp)
                     .heightIn(min = 48.dp)
-                    .mizukiGlass(RoundedCornerShape(50))
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(AppColors.surface.copy(alpha = 0.90f))
                     .clickable(enabled = canPickRange, onClick = onPageDropdownClick),
                 contentAlignment = Alignment.Center,
             ) {

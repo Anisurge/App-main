@@ -36,12 +36,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,18 +66,23 @@ import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.data.models.AiChatAnimeCard
 import com.r3ap3redit.anisurgex.data.models.AiChatUiMessage
 import com.r3ap3redit.anisurgex.data.services.selectReplyAnimeCard
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.Send
+import com.composables.icons.lucide.Sparkles
+import com.composables.icons.lucide.Trash2
 
 // ── Palette ───────────────────────────────────────────────────────────────────
 
-private val AiAccent      = Color(0xFF9B59B6)   // purple
-private val AiAccentLight = Color(0xFFBF80FF)
-private val UserBubble    = Color(0xFF1E2D3D)
-private val AiBubble      = Color(0xFF1A1A2E)
-private val AiBubbleBorder = Color(0xFF9B59B6).copy(alpha = 0.5f)
-private val TextPrimary   = Color(0xFFF0F0F0)
-private val TextSecondary = Color(0xFF8A8A9A)
-private val Surface       = AppColors.surface
-private val TopBarBg      = AppColors.surface.copy(alpha = 0.95f)
+private val AiAccent      get() = AppColors.accent
+private val AiAccentLight get() = AppColors.accent
+private val UserBubble    get() = AppColors.surfaceVariant
+private val AiBubble      get() = AppColors.surface
+private val AiBubbleBorder get() = Color.Transparent
+private val TextPrimary   get() = AppColors.text
+private val TextSecondary get() = AppColors.textMuted
+private val Surface       get() = AppColors.surface
+private val TopBarBg      get() = AppColors.background.copy(alpha = 0.94f)
 
 // ── Screen ────────────────────────────────────────────────────────────────────
 
@@ -228,7 +227,7 @@ private fun AiChatTopBar(
         ) {
             IconButton(onClick = onBack) {
                 Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
+                    Lucide.ArrowLeft,
                     contentDescription = "Back",
                     tint = TextPrimary,
                 )
@@ -246,7 +245,7 @@ private fun AiChatTopBar(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Default.AutoAwesome,
+                    Lucide.Sparkles,
                     contentDescription = null,
                     tint = AppColors.text,
                     modifier = Modifier.size(18.dp),
@@ -269,7 +268,7 @@ private fun AiChatTopBar(
 
             IconButton(onClick = onClear, modifier = Modifier.size(44.dp)) {
                 Icon(
-                    Icons.Default.DeleteSweep,
+                    Lucide.Trash2,
                     contentDescription = "Clear chat",
                     tint = TextSecondary,
                     modifier = Modifier.size(20.dp),
@@ -317,7 +316,7 @@ private fun MessageBubble(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Default.AutoAwesome,
+                        Lucide.Sparkles,
                         contentDescription = null,
                         tint = AppColors.text,
                         modifier = Modifier.size(14.dp),
@@ -476,7 +475,7 @@ private fun StreamingBubble(text: String) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Default.AutoAwesome,
+                Lucide.Sparkles,
                 contentDescription = null,
                 tint = AppColors.text,
                 modifier = Modifier.size(14.dp),
@@ -551,7 +550,7 @@ private fun WelcomeCard(onSuggestionClick: (String) -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Default.AutoAwesome,
+                Lucide.Sparkles,
                 contentDescription = null,
                 tint = AiAccentLight,
                 modifier = Modifier.size(26.dp),
@@ -698,7 +697,7 @@ private fun AiChatInput(
                         )
                     } else {
                         Icon(
-                            Icons.AutoMirrored.Filled.Send,
+                            Lucide.Send,
                             contentDescription = "Send",
                             tint = if (value.isNotBlank()) AppColors.text else TextSecondary,
                             modifier = Modifier.size(20.dp),

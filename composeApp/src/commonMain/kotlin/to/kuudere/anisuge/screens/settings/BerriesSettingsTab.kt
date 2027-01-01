@@ -1,24 +1,18 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,14 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.NorthEast
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -49,50 +36,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.ArrowUpRight
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Star
 import com.r3ap3redit.anisurgex.theme.AppColors
-
-@Composable
-private fun Modifier.bouncyClick(
-    enabled: Boolean = true,
-    pressedScale: Float = 0.95f,
-    hoverScale: Float = 1.02f,
-    onClick: () -> Unit,
-): Modifier {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val scale by animateFloatAsState(
-        targetValue = when {
-            !enabled -> 1.0f
-            isPressed -> pressedScale
-            isHovered -> hoverScale
-            else -> 1.0f
-        },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "berriesBouncyScale",
-    )
-    return this
-        .graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        }
-        .clickable(
-            interactionSource = interactionSource,
-            indication = null,
-            enabled = enabled,
-            onClick = onClick,
-        )
-}
+import com.r3ap3redit.anisurgex.ui.MizukiShape
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 @Composable
 fun BerriesSettingsTab(
@@ -103,16 +59,14 @@ fun BerriesSettingsTab(
     onBuyPremium: () -> Unit,
     showPageHeader: Boolean = false,
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val reduceMotion = rememberSettingsReduceMotion()
 
-    // Animated rolling counter for Berries balance
     val animatedCoins by animateIntAsState(
         targetValue = uiState.shopCoins,
-        animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 800, easing = FastOutSlowInEasing),
         label = "coinsRoll",
     )
 
-    // Breathing pulse for Beli symbol
     val infiniteTransition = rememberInfiniteTransition(label = "berriesPulse")
     val pulseScale by infiniteTransition.animateFloat(
         initialValue = 0.95f,
@@ -134,22 +88,18 @@ fun BerriesSettingsTab(
             SettingsPageHeader(
                 title = "Berries",
                 subtitle = "Cosmetic currency — earn, top up, or redeem",
-                icon = Icons.Rounded.Star,
+                icon = Lucide.Star,
                 iconColor = Color(0xFFF59E0B),
             )
         }
 
-        // ── HERO BENTO CARD: Balance & Daily Claim ───────────────────────────
+        // Hero card: Balance & Daily Claim
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(cardShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFFF59E0B).copy(alpha = 0.18f), AppColors.surface),
-                    ),
-                )
-                .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.28f), cardShape)
+                .settingsCardEntrance(0)
+                .squircleBackground(color = AppColors.surface, cornerRadius = 22.dp)
+                .squircleClip(cornerRadius = 22.dp)
                 .padding(22.dp),
         ) {
             Column {
@@ -165,7 +115,7 @@ fun BerriesSettingsTab(
                             fontSize = 34.sp,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.graphicsLayer {
-                                if (uiState.rewardsCanClaimDaily) {
+                                if (uiState.rewardsCanClaimDaily && !reduceMotion) {
                                     scaleX = pulseScale
                                     scaleY = pulseScale
                                 }
@@ -184,9 +134,8 @@ fun BerriesSettingsTab(
                     if (uiState.rewardsLoginStreak > 0) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(AppColors.accent.copy(alpha = 0.15f))
-                                .border(0.8.dp, AppColors.accent.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                                .clip(MizukiShape.Pill)
+                                .background(AppColors.accent.copy(alpha = 0.16f))
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                         ) {
                             Text(
@@ -201,22 +150,33 @@ fun BerriesSettingsTab(
 
                 Spacer(Modifier.height(18.dp))
 
-                // Daily Claim Button with Tactile Physics
                 val claimEnabled = uiState.rewardsCanClaimDaily && !uiState.isClaimingDailyReward
-                Button(
-                    onClick = onClaimDaily,
-                    enabled = claimEnabled,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AppColors.accent,
-                        contentColor = AppColors.onAccent,
-                        disabledContainerColor = AppColors.surfaceVariant.copy(alpha = 0.7f),
-                        disabledContentColor = AppColors.textDim,
-                    ),
+                val claimInter = remember { MutableInteractionSource() }
+                val claimHovered by claimInter.collectIsHoveredAsState()
+                val claimBg by animateColorAsState(
+                    targetValue = when {
+                        !claimEnabled -> AppColors.surfaceVariant.copy(alpha = 0.7f)
+                        claimHovered -> AppColors.accent.copy(alpha = 0.90f)
+                        else -> AppColors.accent
+                    },
+                    animationSpec = SettingsMotion.colorSpec(reduceMotion),
+                    label = "claimDailyBg",
+                )
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
-                        .bouncyClick(enabled = claimEnabled, onClick = onClaimDaily),
+                        .then(if (claimEnabled) Modifier.settingsPressFeedback(claimInter, 0.96f, 1.015f) else Modifier)
+                        .squircleBackground(color = claimBg, cornerRadius = MizukiShape.MediaRadius)
+                        .squircleClip(cornerRadius = MizukiShape.MediaRadius)
+                        .hoverable(claimInter, enabled = claimEnabled)
+                        .clickable(
+                            enabled = claimEnabled,
+                            interactionSource = claimInter,
+                            indication = null,
+                            onClick = onClaimDaily,
+                        ),
+                    contentAlignment = Alignment.Center,
                 ) {
                     if (uiState.isClaimingDailyReward) {
                         CircularProgressIndicator(
@@ -227,14 +187,24 @@ fun BerriesSettingsTab(
                     } else if (uiState.rewardsCanClaimDaily) {
                         Text(
                             "Claim Daily Berries (+${uiState.rewardsNextDaily})",
+                            color = AppColors.onAccent,
                             fontWeight = FontWeight.Black,
                             fontSize = 14.sp,
                         )
                     } else {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                Lucide.Check,
+                                contentDescription = null,
+                                tint = AppColors.textDim,
+                                modifier = Modifier.size(16.dp),
+                            )
                             Text(
                                 "Daily Claimed Today",
+                                color = AppColors.textDim,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                             )
@@ -247,31 +217,27 @@ fun BerriesSettingsTab(
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth < 520.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    BerriesEarnTile(cardShape, Modifier.fillMaxWidth())
-                    BerriesTopUpTile(cardShape, Modifier.fillMaxWidth(), onBuyPremium)
+                    BerriesEarnTile(Modifier.fillMaxWidth().settingsCardEntrance(1))
+                    BerriesTopUpTile(Modifier.fillMaxWidth().settingsCardEntrance(2), onBuyPremium)
                 }
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    BerriesEarnTile(cardShape, Modifier.weight(1f))
-                    BerriesTopUpTile(cardShape, Modifier.weight(1f), onBuyPremium)
+                    BerriesEarnTile(Modifier.weight(1f).settingsCardEntrance(1))
+                    BerriesTopUpTile(Modifier.weight(1f).settingsCardEntrance(2), onBuyPremium)
                 }
             }
         }
 
-        // ── Redeem Promo Code ────────────────────────────────────────────────
+        // Redeem Promo Code
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(cardShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(AppColors.surfaceVariant.copy(alpha = 0.72f), AppColors.surface),
-                    ),
-                )
-                .border(1.dp, AppColors.border, cardShape)
+                .settingsCardEntrance(3)
+                .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+                .squircleClip(cornerRadius = MizukiShape.CardRadius)
                 .padding(20.dp),
         ) {
             Column {
@@ -304,26 +270,34 @@ fun BerriesSettingsTab(
                             focusedTextColor = AppColors.text,
                             unfocusedTextColor = AppColors.text,
                             focusedBorderColor = AppColors.accent,
-                            unfocusedBorderColor = AppColors.border,
+                            unfocusedBorderColor = Color.Transparent,
                             cursorColor = AppColors.accent,
-                            focusedContainerColor = AppColors.surface,
-                            unfocusedContainerColor = AppColors.surface.copy(alpha = 0.7f),
+                            focusedContainerColor = AppColors.surfaceVariant,
+                            unfocusedContainerColor = AppColors.surfaceVariant,
                         ),
                     )
                     val canRedeem = uiState.redeemCodeDraft.isNotBlank() && !uiState.isRedeemingCode
-                    Button(
-                        onClick = onRedeem,
-                        enabled = canRedeem,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AppColors.accent,
-                            contentColor = AppColors.onAccent,
-                            disabledContainerColor = AppColors.surfaceVariant,
-                            disabledContentColor = AppColors.textDim,
-                        ),
+                    val redeemInter = remember { MutableInteractionSource() }
+                    val redeemBg by animateColorAsState(
+                        targetValue = if (canRedeem) AppColors.accent else AppColors.surfaceVariant,
+                        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+                        label = "redeemBtnBg",
+                    )
+                    Box(
                         modifier = Modifier
                             .height(50.dp)
-                            .bouncyClick(enabled = canRedeem, onClick = onRedeem),
+                            .then(if (canRedeem) Modifier.settingsPressFeedback(redeemInter, 0.95f, 1.02f) else Modifier)
+                            .squircleBackground(color = redeemBg, cornerRadius = MizukiShape.ControlRadius)
+                            .squircleClip(cornerRadius = MizukiShape.ControlRadius)
+                            .hoverable(redeemInter, enabled = canRedeem)
+                            .clickable(
+                                enabled = canRedeem,
+                                interactionSource = redeemInter,
+                                indication = null,
+                                onClick = onRedeem,
+                            )
+                            .padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         if (uiState.isRedeemingCode) {
                             CircularProgressIndicator(
@@ -332,7 +306,12 @@ fun BerriesSettingsTab(
                                 strokeWidth = 2.dp,
                             )
                         } else {
-                            Text("Redeem", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(
+                                "Redeem",
+                                color = if (canRedeem) AppColors.onAccent else AppColors.textDim,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                            )
                         }
                     }
                 }
@@ -342,28 +321,21 @@ fun BerriesSettingsTab(
 }
 
 @Composable
-private fun BerriesEarnTile(cardShape: RoundedCornerShape, modifier: Modifier) {
+private fun BerriesEarnTile(modifier: Modifier) {
     Box(
         modifier = modifier
-            .clip(cardShape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFFF59E0B).copy(alpha = 0.12f), AppColors.surface),
-                ),
-            )
-            .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.22f), cardShape)
+            .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+            .squircleClip(cornerRadius = MizukiShape.CardRadius)
             .padding(18.dp),
     ) {
         Column {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(AppColors.accent.copy(alpha = 0.15f))
-                    .border(0.8.dp, AppColors.accent.copy(alpha = 0.30f), RoundedCornerShape(10.dp)),
+                    .size(38.dp)
+                    .squircleBackground(color = Color(0xFFF59E0B).copy(alpha = 0.16f), cornerRadius = 11.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Star, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(18.dp))
+                Icon(Lucide.Star, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.height(14.dp))
             Text("Earn Bonus", color = AppColors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -378,17 +350,22 @@ private fun BerriesEarnTile(cardShape: RoundedCornerShape, modifier: Modifier) {
 }
 
 @Composable
-private fun BerriesTopUpTile(cardShape: RoundedCornerShape, modifier: Modifier, onBuyPremium: () -> Unit) {
+private fun BerriesTopUpTile(modifier: Modifier, onBuyPremium: () -> Unit) {
+    val reduceMotion = rememberSettingsReduceMotion()
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surface,
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "topUpTileBg",
+    )
     Box(
         modifier = modifier
-            .clip(cardShape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFFF59E0B).copy(alpha = 0.12f), AppColors.surface),
-                ),
-            )
-            .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.22f), cardShape)
-            .bouncyClick(onClick = onBuyPremium)
+            .settingsPressFeedback(inter, 0.985f, 1.01f)
+            .squircleBackground(color = bg, cornerRadius = MizukiShape.CardRadius)
+            .squircleClip(cornerRadius = MizukiShape.CardRadius)
+            .hoverable(inter)
+            .clickable(interactionSource = inter, indication = null, onClick = onBuyPremium)
             .padding(18.dp),
     ) {
         Column {
@@ -399,15 +376,13 @@ private fun BerriesTopUpTile(cardShape: RoundedCornerShape, modifier: Modifier, 
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(AppColors.accent.copy(alpha = 0.15f))
-                        .border(0.8.dp, AppColors.accent.copy(alpha = 0.30f), RoundedCornerShape(10.dp)),
+                        .size(38.dp)
+                        .squircleBackground(color = Color(0xFFF59E0B).copy(alpha = 0.16f), cornerRadius = 11.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(BELI_SYMBOL, color = AppColors.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(BELI_SYMBOL, color = Color(0xFFF59E0B), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
-                Icon(Icons.Rounded.NorthEast, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(16.dp))
+                Icon(Lucide.ArrowUpRight, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(16.dp))
             }
             Spacer(Modifier.height(14.dp))
             Text("Top Up", color = AppColors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)

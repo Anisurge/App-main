@@ -80,27 +80,17 @@ internal fun Modifier.mizukiGlass(
         clipped
     }
     return opticalGlass.background(
-        Brush.verticalGradient(
-            listOf(
-                AppColors.text.copy(alpha = if (selected) 0.15f else 0.08f),
-                if (selected) AppColors.accent.copy(alpha = 0.22f) else AppColors.surfaceVariant.copy(alpha = 0.68f),
-                if (selected) AppColors.accent.copy(alpha = 0.15f) else AppColors.surface.copy(alpha = 0.76f),
-            ),
-        ),
-    )
-    .border(
-        BorderStroke(
-            1.dp,
-            Brush.verticalGradient(
-                listOf(
-                    if (selected) MizukiPlayerTokens.Amber.copy(alpha = 0.65f)
-                    else AppColors.border.copy(alpha = 0.45f),
-                    if (selected) MizukiPlayerTokens.Amber.copy(alpha = 0.30f)
-                    else AppColors.border.copy(alpha = 0.12f),
-                ),
-            ),
-        ),
-        shape,
+        if (selected) AppColors.accent.copy(alpha = 0.22f)
+        else AppColors.surface.copy(alpha = 0.86f),
+    ).then(
+        if (selected) {
+            Modifier.border(
+                BorderStroke(1.dp, AppColors.accent.copy(alpha = 0.55f)),
+                shape,
+            )
+        } else {
+            Modifier
+        }
     )
 }
 
@@ -117,7 +107,10 @@ internal fun MizukiQuickDock(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().mizukiGlass().heightIn(min = 78.dp),
+        modifier = modifier.fillMaxWidth()
+            .clip(MizukiPlayerTokens.PanelShape)
+            .background(AppColors.surface.copy(alpha = 0.90f))
+            .heightIn(min = 78.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         actions.forEachIndexed { index, action ->
@@ -177,7 +170,8 @@ internal fun MizukiActionRow(
                 Box(
                     Modifier
                         .size(44.dp)
-                        .mizukiGlass(CircleShape, selected = active),
+                        .clip(CircleShape)
+                        .background(if (active) AppColors.accent.copy(alpha = 0.22f) else AppColors.surface.copy(alpha = 0.88f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -208,7 +202,10 @@ internal fun MizukiSegmentedSelector(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().mizukiGlass(RoundedCornerShape(14.dp)).padding(3.dp),
+        modifier = modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(999.dp))
+            .background(AppColors.surfaceVariant)
+            .padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         options.forEach { option ->
@@ -259,7 +256,7 @@ internal fun MizukiSheetHeader(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         icon?.let {
-            Box(Modifier.size(44.dp).mizukiGlass(CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp).clip(CircleShape).background(AppColors.surfaceVariant), contentAlignment = Alignment.Center) {
                 Icon(it, null, tint = MizukiPlayerTokens.TextPrimary, modifier = Modifier.size(21.dp))
             }
         }
@@ -277,7 +274,7 @@ internal fun MizukiSheetHeader(
         }
         IconButton(
             onClick = onClose,
-            modifier = Modifier.size(44.dp).mizukiGlass(CircleShape),
+            modifier = Modifier.size(44.dp).clip(CircleShape).background(AppColors.surfaceVariant),
         ) {
             Icon(Icons.Default.Close, "Close", tint = MizukiPlayerTokens.TextPrimary)
         }
@@ -303,7 +300,8 @@ internal fun MizukiDownloadActivityPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .mizukiGlass(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .background(AppColors.surface)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

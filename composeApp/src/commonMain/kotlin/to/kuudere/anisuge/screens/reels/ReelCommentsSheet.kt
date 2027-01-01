@@ -30,13 +30,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.EmojiEmotions
+import com.composables.icons.lucide.Heart
+import com.composables.icons.lucide.Image
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Send
+import com.composables.icons.lucide.Smile
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.X
+import com.r3ap3redit.anisurgex.theme.AppColors
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlinx.coroutines.launch
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -82,8 +86,6 @@ import com.r3ap3redit.anisurgex.ui.StickerPickerDialog
 import com.r3ap3redit.anisurgex.ui.isProfileVideoUrl
 import com.r3ap3redit.anisurgex.ui.resolveProfileMediaUrl
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
-import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
-import com.r3ap3redit.anisurgex.ui.liquidGlassSurface
 import com.r3ap3redit.anisurgex.utils.LinkDetection
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
@@ -171,9 +173,9 @@ fun ReelCommentsSheet(
         )
 
         val sheetShape = if (sideSheet) {
-            RoundedCornerShape(24.dp)
+            RoundedCornerShape(26.dp)
         } else {
-            RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
         }
         Column(
             Modifier
@@ -182,24 +184,22 @@ fun ReelCommentsSheet(
                     if (sideSheet) {
                         Modifier
                             .padding(end = 16.dp, top = 16.dp, bottom = 16.dp)
-                            .width(380.dp)
+                            .width(384.dp)
                             .fillMaxHeight()
+                            .squircleBackground(color = AppColors.surface, cornerRadius = 26.dp)
+                            .squircleClip(cornerRadius = 26.dp)
                     } else {
-                        Modifier.fillMaxWidth().fillMaxHeight(0.88f)
+                        Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight(0.88f)
+                            .clip(sheetShape)
+                            .background(AppColors.surface)
                     },
                 )
                 .graphicsLayer {
                     if (sideSheet) translationX = rise.value * size.width
                     else translationY = rise.value * size.height
                 }
-                .shadow(28.dp, sheetShape, clip = false)
-                .liquidGlassSurface(
-                    shape = sheetShape,
-                    hazeState = LocalMizukiHazeState.current,
-                    fillAlpha = 0.90f,
-                    specularAlpha = 0.14f,
-                    blurRadius = 32.dp,
-                )
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) awaitPointerEvent()
@@ -218,19 +218,43 @@ fun ReelCommentsSheet(
             }
 
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    if (state.commentCount > 0) "Comments · ${state.commentCount}" else "Comments",
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.2).sp,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Filled.Close, "Close comments", tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(18.dp))
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        "Comments",
+                        color = AppColors.text,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp,
+                    )
+                    if (state.commentCount > 0) {
+                        Text(
+                            state.commentCount.toString(),
+                            color = AppColors.textMuted,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(AppColors.surfaceVariant)
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+                Box(
+                    Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(AppColors.surfaceVariant)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Lucide.X, "Close comments", tint = AppColors.textMuted, modifier = Modifier.size(16.dp))
                 }
             }
 
@@ -339,57 +363,61 @@ fun ReelCommentsSheet(
                             overflow = TextOverflow.Ellipsis,
                         )
                         IconButton(onClick = { replyTo = null }, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Filled.Close, "Cancel reply", tint = Muted, modifier = Modifier.size(16.dp))
+                            Icon(Lucide.X, "Cancel reply", tint = AppColors.textMuted, modifier = Modifier.size(15.dp))
                         }
                     }
                 }
                 imageUrl?.let { url ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        AsyncImage(model = url, contentDescription = "Attached image", modifier = Modifier.size(42.dp).clip(RoundedCornerShape(8.dp)))
+                        AsyncImage(model = url, contentDescription = "Attached image", modifier = Modifier.size(42.dp).squircleClip(cornerRadius = 10.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Image attached", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text("Image attached", color = AppColors.textMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
                         IconButton(onClick = { imageUrl = null }, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Filled.Close, "Remove image", tint = Muted, modifier = Modifier.size(16.dp))
+                            Icon(Lucide.X, "Remove image", tint = AppColors.textMuted, modifier = Modifier.size(15.dp))
                         }
                     }
                 }
                 imageError?.let { Text(it, color = Color(0xFFFF6B81), fontSize = 12.sp) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                ) {
                     IconButton(onClick = { onLoadStickers(); showStickers = true }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Outlined.EmojiEmotions, "Stickers", tint = Color.White)
+                        Icon(Lucide.Smile, "Stickers", tint = AppColors.textMuted, modifier = Modifier.size(19.dp))
                     }
                     IconButton(onClick = pickImage, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Filled.Image, "Image", tint = Color.White)
+                        Icon(Lucide.Image, "Image", tint = AppColors.textMuted, modifier = Modifier.size(19.dp))
                     }
                     OutlinedTextField(
                         value = draft,
                         onValueChange = { draft = it.take(1000) },
-                        placeholder = { Text("Add a comment…", color = Muted, fontSize = 14.sp) },
-                        textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
+                        placeholder = { Text("Add a comment…", color = AppColors.textDim, fontSize = 13.5.sp) },
+                        textStyle = TextStyle(color = AppColors.text, fontSize = 13.5.sp),
                         singleLine = true,
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(999.dp),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = { send() }),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color.White.copy(alpha = 0.35f),
-                            unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
-                            cursorColor = Color.White,
+                            focusedContainerColor = AppColors.surfaceVariant,
+                            unfocusedContainerColor = AppColors.surfaceVariant,
+                            focusedBorderColor = AppColors.text.copy(alpha = 0.24f),
+                            unfocusedBorderColor = Color.Transparent,
+                            cursorColor = AppColors.accent,
                         ),
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(8.dp))
                     Box(
                         Modifier
                             .size(42.dp)
                             .clip(CircleShape)
-                            .background(if (state.submitting) Color.White.copy(alpha = 0.2f) else Color.White)
+                            .background(if (state.submitting) AppColors.surfaceVariant else AppColors.accent)
                             .clickable(enabled = !state.submitting, onClick = send),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (state.submitting) {
-                            CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                            CircularProgressIndicator(color = AppColors.text, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
                         } else {
-                            Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = Color.Black, modifier = Modifier.size(19.dp))
+                            Icon(Lucide.Send, "Send", tint = AppColors.onAccent, modifier = Modifier.size(17.dp))
                         }
                     }
                 }
@@ -488,28 +516,29 @@ private fun ReelCommentRow(
                 AsyncImage(
                     model = url,
                     contentDescription = "Comment image",
-                    modifier = Modifier.padding(top = 6.dp).size(160.dp).clip(RoundedCornerShape(12.dp)),
+                    modifier = Modifier.padding(top = 6.dp).size(160.dp).squircleClip(cornerRadius = 14.dp),
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                 Icon(
-                    if (comment.liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                    if (comment.liked) Icons.Filled.Favorite else Lucide.Heart,
                     "Like",
-                    tint = if (comment.liked) Color(0xFFFF4D6A) else Muted,
-                    modifier = Modifier.size(16.dp).clickable { onLike(comment.id) },
+                    tint = if (comment.liked) Color(0xFFFF4D6A) else AppColors.textMuted,
+                    modifier = Modifier.size(15.dp).clickable { onLike(comment.id) },
                 )
                 if (comment.likeCount > 0) {
                     Text(
                         comment.likeCount.toString(),
-                        color = Muted,
+                        color = AppColors.textMuted,
                         fontSize = 11.sp,
                         modifier = Modifier.padding(start = 4.dp),
                     )
                 }
                 Text(
                     "Reply",
-                    color = Muted,
-                    fontSize = 11.sp,
+                    color = AppColors.textMuted,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(start = 14.dp).clickable { onReply(comment) },
                 )
             }
@@ -517,10 +546,10 @@ private fun ReelCommentRow(
         if (comment.isMine) {
             IconButton(onClick = { onDelete(comment.id) }, modifier = Modifier.size(28.dp)) {
                 Icon(
-                    Icons.Filled.Delete,
+                    Lucide.Trash2,
                     "Delete comment",
-                    tint = Muted,
-                    modifier = Modifier.size(16.dp),
+                    tint = AppColors.textMuted,
+                    modifier = Modifier.size(15.dp),
                 )
             }
         }

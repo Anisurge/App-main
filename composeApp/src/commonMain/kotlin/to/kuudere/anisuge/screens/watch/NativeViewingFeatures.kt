@@ -33,8 +33,8 @@ import com.r3ap3redit.anisurgex.platform.AppLockController
 import com.r3ap3redit.anisurgex.platform.randomInstallUuid
 import com.r3ap3redit.anisurgex.player.VideoPlayerState
 import com.r3ap3redit.anisurgex.theme.AppColors
-import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.theme.MizukiUi
+import top.yukonga.miuix.kmp.squircle.squircleBackground
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -341,7 +341,9 @@ internal fun HandoffSenderPresentation(
 internal fun HandoffPlaybackPreview(title: String, episode: Int, position: Double, duration: Double) {
     val strings = LocalAppStrings.current
     Column(
-        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.mizukiGlass(shape = MizukiUi.CornerCard).padding(16.dp),
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
+            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 18.dp)
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(title, color = MizukiUi.LabelPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

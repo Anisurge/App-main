@@ -33,11 +33,18 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.Link
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.MessageCircle
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.X
+import com.r3ap3redit.anisurgex.theme.AppColors
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -88,8 +95,6 @@ import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.platform.isLowMemoryDevice
 import com.r3ap3redit.anisurgex.player.VideoPlayerState
 import com.r3ap3redit.anisurgex.player.rememberVideoPlayerState
-import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
-import com.r3ap3redit.anisurgex.ui.liquidGlassSurface
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -152,38 +157,35 @@ fun ReelsScreen(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .liquidGlassSurface(
-                        shape = RoundedCornerShape(24.dp),
-                        hazeState = LocalMizukiHazeState.current,
-                        fillAlpha = 0.78f,
-                    )
-                    .padding(horizontal = 28.dp, vertical = 24.dp),
+                    .squircleBackground(color = AppColors.surface, cornerRadius = 26.dp)
+                    .squircleClip(cornerRadius = 26.dp)
+                    .padding(horizontal = 32.dp, vertical = 28.dp),
             ) {
                 Text(
                     if (state.error != null) "Couldn't load Tsuki" else "Nothing in Tsuki yet",
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.3).sp,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     state.error ?: "New clips show up here.",
-                    color = Color.White.copy(alpha = 0.62f),
+                    color = AppColors.textMuted,
                     fontSize = 13.sp,
                 )
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(20.dp))
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(Color.White)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(AppColors.accent)
                         .clickable { viewModel.reload() }
-                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                        .padding(horizontal = 20.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Filled.Refresh, null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                    Icon(Lucide.RefreshCw, null, tint = AppColors.onAccent, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Try again", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Try again", color = AppColors.onAccent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -333,11 +335,14 @@ fun ReelsScreen(
                 }
 
                 if (!immersive) {
+                    val isShared = viewModel.sharedShortcode != null
                     TsukiCornerHeader(
-                        showUpload = viewModel.sharedShortcode == null,
+                        showUpload = !isShared,
                         avatarUrl = avatarUrl,
                         chromeAlpha = chromeAlpha,
                         compact = !tsukiUsesCinematicStage(maxWidth.value),
+                        leadingInset = if (isShared) 46.dp else 0.dp,
+                        badgeLabel = if (isShared) "SHARED" else null,
                         onUpload = { addOpen = true },
                         modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
                     )
@@ -346,15 +351,15 @@ fun ReelsScreen(
                 downloadMessage?.let { message ->
                     Text(
                         message,
-                        color = Color.White,
+                        color = AppColors.text,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(bottom = barInset + 64.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Color.Black.copy(alpha = 0.72f))
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(AppColors.surface.copy(alpha = 0.94f))
+                            .padding(horizontal = 16.dp, vertical = 9.dp),
                     )
                 }
 
@@ -393,12 +398,19 @@ fun SharedReelScreen(
     onShareInChat: (String) -> Unit,
 ) {
     Box(Modifier.fillMaxSize().background(Scrim)) {
-        ReelsScreen(viewModel = viewModel, onShareInChat = onShareInChat)
-        androidx.compose.material3.IconButton(
-            onClick = onBack,
-            modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(top = 8.dp),
+        ReelsScreen(viewModel = viewModel, onExit = onBack, onShareInChat = onShareInChat)
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .statusBarsPadding()
+                .padding(start = 14.dp, top = 10.dp)
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(TsukiTokens.ControlScrim)
+                .clickable(onClick = onBack),
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
+            Icon(Lucide.ArrowLeft, "Back", tint = Color.White, modifier = Modifier.size(19.dp))
         }
     }
 }
@@ -572,8 +584,7 @@ private fun ReelPage(
                     Modifier
                         .size(stageW, stageH)
                         .shadow(28.dp, RoundedCornerShape(TsukiTokens.StageRadius), clip = false)
-                        .clip(RoundedCornerShape(TsukiTokens.StageRadius))
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(TsukiTokens.StageRadius))
+                        .squircleClip(cornerRadius = TsukiTokens.StageRadius)
                         .hoverable(stageHover),
                 ) {
                     stageContent()
@@ -865,7 +876,7 @@ private fun TsukiShareMenu(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.42f))
+            .background(Color.Black.copy(alpha = 0.62f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -875,45 +886,82 @@ private fun TsukiShareMenu(
     ) {
         Column(
             Modifier
-                .width(280.dp)
-                .liquidGlassSurface(
-                    shape = RoundedCornerShape(20.dp),
-                    hazeState = LocalMizukiHazeState.current,
-                    fillAlpha = 0.88f,
-                    specularAlpha = 0.12f,
-                    blurRadius = 24.dp,
-                )
+                .width(300.dp)
+                .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
+                .squircleClip(cornerRadius = 24.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {},
                 )
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Share", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                "Share link",
-                color = Color.White,
-                fontSize = 14.sp,
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("Share reel", color = AppColors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
+                Box(
+                    Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(AppColors.surfaceVariant)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Lucide.X, "Close", tint = AppColors.textMuted, modifier = Modifier.size(15.dp))
+                }
+            }
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
+                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+                    .squircleClip(cornerRadius = 14.dp)
                     .clickable(onClick = onShareLink)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-            )
-            Text(
-                "Community Chat",
-                color = Color.White,
-                fontSize = 14.sp,
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(AppColors.text.copy(alpha = 0.10f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Lucide.Link, null, tint = AppColors.text, modifier = Modifier.size(16.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Copy or share link", color = AppColors.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Send via any app", color = AppColors.textMuted, fontSize = 11.5.sp)
+                }
+            }
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
+                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+                    .squircleClip(cornerRadius = 14.dp)
                     .clickable(onClick = onShareChat)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-            )
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(AppColors.accent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Lucide.MessageCircle, null, tint = AppColors.onAccent, modifier = Modifier.size(16.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Community Chat", color = AppColors.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Post as a rich reel card", color = AppColors.textMuted, fontSize = 11.5.sp)
+                }
+            }
         }
     }
 }

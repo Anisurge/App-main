@@ -51,6 +51,8 @@ import com.r3ap3redit.anisurgex.data.models.ChatMessage
 import com.r3ap3redit.anisurgex.data.models.ChatProfileLibraryItem
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.theme.AppColors
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.r3ap3redit.anisurgex.ui.BotBadge
 import com.r3ap3redit.anisurgex.ui.ChatDecoratedAvatar
 import com.r3ap3redit.anisurgex.ui.ChatUsernameLabel
@@ -271,18 +273,9 @@ private fun ProfileHeader(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 2.dp, bottom = 4.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFFF59E0B).copy(alpha = 0.22f),
-                        Color(0xFFF59E0B).copy(alpha = 0.05f),
-                        Color.Transparent,
-                    ),
-                ),
-            )
-            .border(0.75.dp, AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(24.dp))
-            .padding(horizontal = 14.dp, vertical = 16.dp),
+            .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
+            .squircleClip(cornerRadius = 24.dp)
+            .padding(horizontal = 14.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
@@ -414,20 +407,11 @@ private fun ProfileStatPill(
 
 @Composable
 private fun ProfileStatsRow(member: ChatMemberProfile) {
-    val accent = AppColors.accent
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        accent.copy(alpha = 0.22f),
-                        AppColors.surfaceVariant,
-                    ),
-                ),
-            )
-            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+            .squircleBackground(color = AppColors.surface, cornerRadius = 20.dp)
+            .squircleClip(cornerRadius = 20.dp)
             .padding(vertical = 14.dp, horizontal = 8.dp),
     ) {
         Row(
@@ -435,34 +419,13 @@ private fun ProfileStatsRow(member: ChatMemberProfile) {
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ProfileMiniStat("Watchlist", member.watchlist.size.toString(), Color(0xFFFFD54F), Modifier.weight(1f))
-            
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(24.dp)
-                    .background(AppColors.text.copy(alpha = 0.12f)),
-            )
-
-            ProfileMiniStat("Recent", member.watchHistory.size.toString(), Color(0xFF4ADE80), Modifier.weight(1f))
-
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(24.dp)
-                    .background(AppColors.text.copy(alpha = 0.12f)),
-            )
-
-            ProfileMiniStat("XP", formatXpCompact(member.xp), Color(0xFF38BDF8), Modifier.weight(1f))
-
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(24.dp)
-                    .background(AppColors.text.copy(alpha = 0.12f)),
-            )
-
-            ProfileMiniStat("Karma", member.karmaPoints.toString(), Color(0xFF8B9CF8), Modifier.weight(1f))
+            ProfileMiniStat("Watchlist", member.watchlist.size.toString(), AppColors.text, Modifier.weight(1f))
+            Box(Modifier.width(0.6.dp).height(24.dp).background(AppColors.border))
+            ProfileMiniStat("Recent", member.watchHistory.size.toString(), AppColors.text, Modifier.weight(1f))
+            Box(Modifier.width(0.6.dp).height(24.dp).background(AppColors.border))
+            ProfileMiniStat("XP", formatXpCompact(member.xp), AppColors.text, Modifier.weight(1f))
+            Box(Modifier.width(0.6.dp).height(24.dp).background(AppColors.border))
+            ProfileMiniStat("Karma", member.karmaPoints.toString(), AppColors.text, Modifier.weight(1f))
         }
     }
 }
@@ -509,9 +472,8 @@ private fun ProfileAboutBlock(member: ChatMemberProfile) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(AppColors.surfaceVariant)
-            .border(1.dp, AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 20.dp)
+            .squircleClip(cornerRadius = 20.dp)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

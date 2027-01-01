@@ -238,7 +238,6 @@ fun TvAppShell(
                                 viewModel = scheduleViewModel,
                                 onAnimeClick = onAnimeClick,
                                 onExit = { currentTab = TvTab.Home },
-                                useLegacyUi = false,
                                 contentFocus = contentFocus,
                             )
                         }

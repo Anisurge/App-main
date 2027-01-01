@@ -7,6 +7,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.darkColorScheme as miuixDarkColorScheme
+import top.yukonga.miuix.kmp.theme.lightColorScheme as miuixLightColorScheme
 
 enum class AppThemeId(val id: String, val label: String, val description: String) {
     Light("light", "Light", "Clean light theme"),
@@ -55,10 +58,53 @@ fun AnisugTheme(
     // Push the palette into the global holder so legacy screens recompose on theme change.
     applyAppPalette(palette)
     val colorScheme = remember(themeId) { palette.toColorScheme() }
-    val typography = if (themeId == AppThemeId.Default) MizukiPlayerTypography() else AnisugTypography()
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = typography,
-        content = content,
-    )
+    val miuixColors = remember(themeId) {
+        if (palette.isDark) {
+            miuixDarkColorScheme(
+                primary = palette.accent,
+                onPrimary = palette.onAccent,
+                secondary = Color(0xFF3A3A40),
+                onSecondary = Color.White,
+                background = palette.background,
+                onBackground = palette.text,
+                surface = palette.surface,
+                onSurface = palette.text,
+                surfaceVariant = palette.surfaceVariant,
+                onSurfaceSecondary = palette.textMuted,
+                outline = palette.border,
+                dividerLine = palette.border,
+                surfaceContainer = palette.surface,
+                onSurfaceContainer = palette.text,
+                surfaceContainerHigh = palette.surfaceVariant,
+                onSurfaceContainerHigh = palette.text,
+                error = palette.error,
+            )
+        } else {
+            miuixLightColorScheme(
+                primary = palette.accent,
+                onPrimary = palette.onAccent,
+                background = palette.background,
+                onBackground = palette.text,
+                surface = palette.surface,
+                onSurface = palette.text,
+                surfaceVariant = palette.surfaceVariant,
+                onSurfaceSecondary = palette.textMuted,
+                outline = palette.border,
+                dividerLine = palette.border,
+                surfaceContainer = palette.surface,
+                onSurfaceContainer = palette.text,
+                surfaceContainerHigh = palette.surfaceVariant,
+                onSurfaceContainerHigh = palette.text,
+                error = palette.error,
+            )
+        }
+    }
+    val typography = MizukiPlayerTypography()
+    MiuixTheme(colors = miuixColors) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = typography,
+            content = content,
+        )
+    }
 }

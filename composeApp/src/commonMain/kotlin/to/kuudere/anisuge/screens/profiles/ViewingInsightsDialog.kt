@@ -41,9 +41,10 @@ import com.r3ap3redit.anisurgex.platform.AppLockController
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import com.r3ap3redit.anisurgex.platform.RecapCardExportResult
 import com.r3ap3redit.anisurgex.platform.saveRecapCardImage
-import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.theme.MizukiUi
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -330,7 +331,9 @@ private fun ViewingInsightsSession(
                     }
                     loaded.stats.let { ViewingInsightsContent(it) }
                     Column(
-                        Modifier.fillMaxWidth().mizukiGlass(shape = MizukiUi.CornerCard).padding(16.dp),
+                        Modifier.fillMaxWidth()
+                            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 18.dp)
+                            .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -449,7 +452,12 @@ private fun Double?.orZero(): Double = this ?: 0.0
 @Composable
 private fun InsightStatCard(label: String, value: String, modifier: Modifier, emphasized: Boolean) {
     Column(
-        modifier.mizukiGlass(shape = MizukiUi.CornerCard, selected = emphasized).padding(16.dp),
+        modifier
+            .squircleBackground(
+                color = if (emphasized) AppColors.accent.copy(alpha = 0.14f) else AppColors.surfaceVariant,
+                cornerRadius = 18.dp,
+            )
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(value, color = if (emphasized) MizukiUi.Blue else MizukiUi.LabelPrimary, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)

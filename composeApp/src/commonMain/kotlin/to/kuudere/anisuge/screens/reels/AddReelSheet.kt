@@ -20,10 +20,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -37,23 +36,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
-import com.r3ap3redit.anisurgex.ui.liquidGlassSurface
+import com.composables.icons.lucide.Link
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Upload
+import com.composables.icons.lucide.X
+import com.r3ap3redit.anisurgex.theme.AppColors
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
-private val PageBg = Color(0xFF050506)
-private val Muted = Color.White.copy(alpha = 0.55f)
-private val FailedRed = Color(0xFFFF8A80)
+private val FailedRed = Color(0xFFFF6B81)
+private val DoneGreen = Color(0xFF8EE4A8)
 
 enum class ReelUploadStatus { Uploading, Failed, Done }
 
@@ -66,8 +69,7 @@ data class ReelUploadEntry(
 )
 
 /**
- * Full-screen upload history. The paste field sits under the title so the
- * floating nav never covers it. The list is the session history.
+ * Borderless dark cinema upload modal built on Miuix squircles + Lucide icons.
  */
 @Composable
 fun AddReelPage(
@@ -83,7 +85,7 @@ fun AddReelPage(
     Box(
         modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.58f))
+            .background(Color.Black.copy(alpha = 0.68f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -91,129 +93,143 @@ fun AddReelPage(
             ),
         contentAlignment = Alignment.Center,
     ) {
-    Column(
-        Modifier
-            .padding(horizontal = 20.dp, vertical = 28.dp)
-            .padding(bottom = bottomInset)
-            .widthIn(max = 560.dp)
-            .fillMaxWidth()
-            .fillMaxHeight(0.90f)
-            .shadow(32.dp, RoundedCornerShape(28.dp), clip = false)
-            .liquidGlassSurface(
-                shape = RoundedCornerShape(28.dp),
-                hazeState = LocalMizukiHazeState.current,
-                fillAlpha = 0.92f,
-                specularAlpha = 0.16f,
-                blurRadius = 34.dp,
-            )
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {},
-            )
-            .padding(top = 8.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "Upload reel",
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    "Paste an Instagram or TikTok link to import.",
-                    color = Muted,
-                    fontSize = 12.sp,
-                )
-            }
-            Icon(
-                Icons.Filled.Close,
-                "Close upload",
-                tint = Color.White,
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable(onClick = onDismiss)
-                    .padding(8.dp),
-            )
-        }
-
-        OutlinedTextField(
-            value = raw,
-            onValueChange = { next ->
-                // Share links carry tracking queries (?lqvp=, ?is_from_webapp=). Keep the clean URL in the field.
-                raw = cleanReelLink(next)?.url ?: next
-            },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-            placeholder = { Text("Instagram or TikTok link", color = Muted, fontSize = 14.sp) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-            shape = RoundedCornerShape(14.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedBorderColor = Color.White.copy(alpha = 0.7f),
-                unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
-                cursorColor = Color.White,
-            ),
-        )
-        Text(
-            "Paste an Instagram account or reel link, or a TikTok video link.",
-            color = Muted,
-            fontSize = 12.5.sp,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
-        )
-        if (raw.isNotBlank() && cleaned == null) {
-            Text(
-                if (isTikTokProfileLink(raw)) {
-                    "TikTok profiles don't work yet. Paste a video link."
-                } else {
-                    "That is not an Instagram account or reel link, or a TikTok video link."
-                },
-                color = FailedRed,
-                fontSize = 12.5.sp,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
-            )
-        }
-        val enabled = cleaned != null
-        Text(
-            "Import",
-            color = if (enabled) Color.Black else Color.Black.copy(alpha = 0.35f),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier
-                .padding(horizontal = 18.dp, vertical = 10.dp)
+        Column(
+            Modifier
+                .padding(horizontal = 20.dp, vertical = 28.dp)
+                .padding(bottom = bottomInset)
+                .widthIn(max = 560.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(if (enabled) Color.White else Color.White.copy(alpha = 0.35f))
-                .clickable(enabled = enabled) {
-                    val url = cleaned?.url ?: return@clickable
-                    onSubmit(url)
-                    raw = ""
-                }
-                .padding(vertical = 12.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-
-        if (uploads.isNotEmpty()) {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                .fillMaxHeight(0.90f)
+                .squircleBackground(color = AppColors.surface, cornerRadius = 28.dp)
+                .squircleClip(cornerRadius = 28.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
+                .padding(top = 8.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                items(uploads, key = { it.id }) { UploadRow(it) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "Upload reel",
+                        color = AppColors.text,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.4).sp,
+                    )
+                    Text(
+                        "Paste an Instagram or TikTok link to import into Tsuki.",
+                        color = AppColors.textMuted,
+                        fontSize = 12.5.sp,
+                    )
+                }
+                Box(
+                    Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(AppColors.surfaceVariant)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Lucide.X, "Close upload", tint = AppColors.text, modifier = Modifier.size(16.dp))
+                }
             }
-        }
 
-        SharedQueueView(
-            url = "https://uploader.n92app.me/queue",
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp),
-        )
-    }
+            OutlinedTextField(
+                value = raw,
+                onValueChange = { next ->
+                    raw = cleanReelLink(next)?.url ?: next
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                leadingIcon = {
+                    Icon(Lucide.Link, null, tint = AppColors.textMuted, modifier = Modifier.size(17.dp))
+                },
+                placeholder = { Text("Instagram or TikTok link", color = AppColors.textDim, fontSize = 14.sp) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                shape = RoundedCornerShape(999.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = AppColors.text,
+                    unfocusedTextColor = AppColors.text,
+                    focusedContainerColor = AppColors.surfaceVariant,
+                    unfocusedContainerColor = AppColors.surfaceVariant,
+                    focusedBorderColor = AppColors.text.copy(alpha = 0.28f),
+                    unfocusedBorderColor = Color.Transparent,
+                    cursorColor = AppColors.accent,
+                ),
+            )
+
+            if (raw.isNotBlank() && cleaned == null) {
+                Text(
+                    if (isTikTokProfileLink(raw)) {
+                        "TikTok profiles don't work yet. Paste a video link."
+                    } else {
+                        "That is not an Instagram account or reel link, or a TikTok video link."
+                    },
+                    color = FailedRed,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
+            } else {
+                Text(
+                    "Supports Instagram reels/profiles and single TikTok videos.",
+                    color = AppColors.textDim,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
+            }
+
+            val enabled = cleaned != null
+            Row(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 6.dp)
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (enabled) AppColors.accent else AppColors.surfaceVariant)
+                    .clickable(enabled = enabled) {
+                        val url = cleaned?.url ?: return@clickable
+                        onSubmit(url)
+                        raw = ""
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    Lucide.Upload,
+                    null,
+                    tint = if (enabled) AppColors.onAccent else AppColors.textDim,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Import",
+                    color = if (enabled) AppColors.onAccent else AppColors.textDim,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                )
+            }
+
+            if (uploads.isNotEmpty()) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 190.dp).padding(top = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(uploads, key = { it.id }) { UploadRow(it) }
+                }
+            }
+
+            SharedQueueView(
+                url = "https://uploader.n92app.me/queue",
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
+            )
+        }
     }
 }
 
@@ -222,15 +238,15 @@ private fun UploadRow(entry: ReelUploadEntry) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.06f))
+            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 16.dp)
+            .squircleClip(cornerRadius = 16.dp)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
                 .size(width = 42.dp, height = 56.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .squircleClip(cornerRadius = 10.dp)
                 .background(Color.White.copy(alpha = 0.08f)),
             contentAlignment = Alignment.Center,
         ) {
@@ -245,25 +261,31 @@ private fun UploadRow(entry: ReelUploadEntry) {
             }
         }
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 reelLinkLabel(entry.url),
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(3.dp))
             val (label, color) = when (entry.status) {
-                ReelUploadStatus.Uploading -> "Uploading" to Muted
+                ReelUploadStatus.Uploading -> "Uploading" to AppColors.textMuted
                 ReelUploadStatus.Failed -> (entry.detail.ifBlank { "Didn't upload" }) to FailedRed
-                ReelUploadStatus.Done -> "Uploaded" to Color(0xFF8EE4A8)
+                ReelUploadStatus.Done -> "Uploaded" to DoneGreen
             }
-            Text(label, color = color, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                label,
+                color = color,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         if (entry.status == ReelUploadStatus.Uploading) {
-            CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+            CircularProgressIndicator(color = AppColors.text, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
         }
     }
 }

@@ -55,36 +55,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Reply
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AddReaction
-import androidx.compose.material.icons.filled.EmojiEmotions
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.outlined.AddReaction
-import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -122,9 +92,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -153,6 +120,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.Bell
+import com.composables.icons.lucide.Image
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Play
+import com.composables.icons.lucide.Shield
+import com.composables.icons.lucide.Users
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -193,9 +169,27 @@ import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import com.r3ap3redit.anisurgex.utils.LinkDetection
 import com.r3ap3redit.anisurgex.platform.rememberChatImagePicker
 import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
-import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import com.composables.icons.lucide.ArrowUp
+import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.CircleCheck
+import com.composables.icons.lucide.CircleUser
+import com.composables.icons.lucide.Copy
+import com.composables.icons.lucide.Download
+import com.composables.icons.lucide.Ellipsis
+import com.composables.icons.lucide.Film
+import com.composables.icons.lucide.Megaphone
+import com.composables.icons.lucide.Pin
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.Reply
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.Smile
+import com.composables.icons.lucide.SmilePlus
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.X
 
 private fun deepLinkChatLog(message: String) {
     println("[AnisurgeDeepLink] chat $message")
@@ -857,13 +851,14 @@ fun LiveChatScreen(
                                         .align(Alignment.CenterHorizontally)
                                         .padding(horizontal = 16.dp, vertical = 6.dp)
                                         .widthIn(max = 520.dp)
-                                        .mizukiGlass(RoundedCornerShape(999.dp))
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(AppColors.surface.copy(alpha = 0.92f))
                                         .padding(horizontal = 14.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                                 ) {
                                     Icon(
-                                        Icons.Default.Close,
+                                        Lucide.X,
                                         contentDescription = null,
                                         tint = ChatError,
                                         modifier = Modifier.size(15.dp),
@@ -885,13 +880,14 @@ fun LiveChatScreen(
                                         .align(Alignment.CenterHorizontally)
                                         .padding(horizontal = 16.dp, vertical = 6.dp)
                                         .widthIn(max = 520.dp)
-                                        .mizukiGlass(RoundedCornerShape(999.dp))
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(AppColors.surface.copy(alpha = 0.92f))
                                         .padding(horizontal = 14.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                                 ) {
                                     Icon(
-                                        Icons.Default.CheckCircle,
+                                        Lucide.CircleCheck,
                                         contentDescription = null,
                                         tint = ChatBrand,
                                         modifier = Modifier.size(15.dp),
@@ -1241,15 +1237,14 @@ fun LiveChatScreen(
                                     Spacer(Modifier.height(6.dp))
                                 }
 
-                                // Clean minimal flat input row (no floating OS glass capsules)
+                                // Borderless dark cinema pill composer
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(min = 44.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(AppColors.surface.copy(alpha = 0.86f))
-                                        .border(0.75.dp, AppColors.border, RoundedCornerShape(12.dp))
-                                        .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                                        .heightIn(min = 46.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(AppColors.surface)
+                                        .padding(start = 6.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
@@ -1257,14 +1252,14 @@ fun LiveChatScreen(
                                         val attachEnabled = !state.isSending && !state.isPreparingVideo && state.cooldownSecondsLeft == 0
                                         Box(
                                             modifier = Modifier
-                                                .size(34.dp)
-                                                .clip(RoundedCornerShape(8.dp))
+                                                .size(36.dp)
+                                                .clip(CircleShape)
                                                 .graphicsLayer { alpha = if (attachEnabled) 1f else 0.4f }
                                                 .clickable(enabled = attachEnabled, onClick = pickChatImage),
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Icon(
-                                                Icons.Rounded.Add,
+                                                Lucide.Plus,
                                                 contentDescription = "Attach image",
                                                 tint = AppColors.textMuted,
                                                 modifier = Modifier.size(20.dp),
@@ -1273,8 +1268,8 @@ fun LiveChatScreen(
                                     }
                                     Box(
                                         modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(RoundedCornerShape(8.dp))
+                                            .size(36.dp)
+                                            .clip(CircleShape)
                                             .clickable(
                                                 enabled = !state.isSending && state.cooldownSecondsLeft == 0,
                                                 onClick = {
@@ -1288,7 +1283,7 @@ fun LiveChatScreen(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
-                                            Icons.Default.EmojiEmotions,
+                                            Lucide.Smile,
                                             contentDescription = "Emojis & Stickers",
                                             tint = if (mediaPickerOpen) AppColors.accent else AppColors.textMuted,
                                             modifier = Modifier.size(18.dp),
@@ -1331,16 +1326,16 @@ fun LiveChatScreen(
                                         state.cooldownSecondsLeft == 0
                                     Box(
                                         modifier = Modifier
-                                            .size(34.dp)
+                                            .size(36.dp)
                                             .graphicsLayer {
                                                 scaleX = sendScale
                                                 scaleY = sendScale
                                                 rotationZ = sendRotation
                                             }
-                                            .clip(RoundedCornerShape(9.dp))
+                                            .clip(CircleShape)
                                             .background(
                                                 if (canSend) AppColors.accent
-                                                else Color.Transparent,
+                                                else AppColors.surfaceVariant,
                                             )
                                             .clickable(enabled = canSend) { viewModel.sendMessage() },
                                         contentAlignment = Alignment.Center,
@@ -1353,7 +1348,7 @@ fun LiveChatScreen(
                                             )
                                         } else {
                                             Icon(
-                                                Icons.Rounded.ArrowUpward,
+                                                Lucide.ArrowUp,
                                                 contentDescription = "Send",
                                                 tint = if (canSend) AppColors.onAccent else AppColors.textDim,
                                                 modifier = Modifier.size(18.dp),
@@ -1441,7 +1436,7 @@ private fun LiveChatTopBar(
                 horizontalArrangement = Arrangement.spacedBy(if (isCompact) 4.dp else 8.dp),
             ) {
                 ChatCircleIconButton(onClick = onBack, contentDescription = "Back", compact = isCompact) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
+                    Icon(Lucide.ArrowLeft, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
                 }
                 Column(modifier = Modifier.weight(1f).widthIn(min = 0.dp).padding(horizontal = 4.dp)) {
                     Text(
@@ -1492,23 +1487,23 @@ private fun LiveChatTopBar(
                     }
                 }
                 ChatCircleIconButton(onClick = onMembersClick, contentDescription = "Room members", compact = isCompact) {
-                    Icon(Icons.Default.People, null, tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
+                    Icon(Lucide.Users, null, tint = AppColors.textMuted, modifier = Modifier.size(17.dp))
                 }
                 ChatCircleIconButton(
                     onClick = onWallpaperClick,
                     contentDescription = if (isPremium) "Chat wallpaper" else "Chat wallpaper (Premium)",
                     compact = isCompact,
                 ) {
-                    Icon(Icons.Default.Image, null, tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
+                    Icon(Lucide.Image, null, tint = AppColors.textMuted, modifier = Modifier.size(17.dp))
                 }
                 if (isStaff) {
                     ChatCircleIconButton(onClick = onStaffAdminClick, contentDescription = "Staff controls", compact = isCompact) {
-                        Icon(Icons.Default.Security, null, tint = AppColors.accent, modifier = Modifier.size(17.dp))
+                        Icon(Lucide.Shield, null, tint = AppColors.accent, modifier = Modifier.size(16.dp))
                     }
                 }
                 ChatCircleIconButton(onClick = onAnnouncementsClick, contentDescription = "Notifications", compact = isCompact) {
                     Box {
-                        Icon(Icons.Default.Notifications, null, tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
+                        Icon(Lucide.Bell, null, tint = AppColors.textMuted, modifier = Modifier.size(17.dp))
                         if (announcementUnreadCount > 0) {
                             Box(
                                 Modifier.align(Alignment.TopEnd).size(6.dp).clip(CircleShape)
@@ -1536,7 +1531,8 @@ private fun ChatConnectionBanner(
     }
     Row(
         modifier = modifier
-            .mizukiGlass(RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(999.dp))
+            .background(AppColors.surface.copy(alpha = 0.92f))
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1629,7 +1625,7 @@ private fun ChatOnlineMembersSheet(
                     .fillMaxWidth()
                     .fillMaxHeight(0.82f)
                     .clip(shape)
-                    .mizukiGlass(shape)
+                    .background(AppColors.surface.copy(alpha = 0.92f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -1646,7 +1642,7 @@ private fun ChatOnlineMembersSheet(
                         )
                     }
                     Icon(
-                        Icons.Default.Close,
+                        Lucide.X,
                         contentDescription = "Close",
                         tint = AppColors.text.copy(alpha = 0.7f),
                         modifier = Modifier.size(22.dp).clickable(onClick = onDismiss),
@@ -1663,7 +1659,7 @@ private fun ChatOnlineMembersSheet(
                         .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Default.Search, null, tint = Color(0xFF94A3B8), modifier = Modifier.size(17.dp))
+                    Icon(Lucide.Search, null, tint = Color(0xFF94A3B8), modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(8.dp))
                     BasicTextField(
                         value = query,
@@ -1932,7 +1928,7 @@ private fun ChatWallpaperSheet(
                     .fillMaxWidth()
                     .fillMaxHeight(0.85f)
                     .clip(shape)
-                    .mizukiGlass(shape)
+                    .background(AppColors.surface.copy(alpha = 0.92f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() }, indication = null,
                     ) {}
@@ -1964,7 +1960,7 @@ private fun ChatWallpaperSheet(
                 }
                 Spacer(Modifier.width(8.dp))
                 Icon(
-                    Icons.Default.Close,
+                    Lucide.X,
                     contentDescription = "Close",
                     tint = AppColors.text.copy(alpha = 0.7f),
                     modifier = Modifier
@@ -2300,7 +2296,7 @@ private fun ChatAnnouncementBanner(
             overflow = TextOverflow.Ellipsis,
         )
         Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            Lucide.ChevronRight,
             contentDescription = null,
             tint = Color(0xFF64D2FF),
             modifier = Modifier.size(18.dp),
@@ -2335,7 +2331,7 @@ private fun PinnedMessageBanner(
                 .background(AppColors.accent),
         )
         Icon(
-            Icons.Rounded.PushPin,
+            Lucide.Pin,
             contentDescription = "Pinned",
             tint = AppColors.accent,
             modifier = Modifier.size(13.dp),
@@ -2350,11 +2346,25 @@ private fun PinnedMessageBanner(
             modifier = Modifier.weight(1f).padding(vertical = 9.dp),
         )
         Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            Lucide.ChevronRight,
             contentDescription = null,
             tint = AppColors.textDim,
             modifier = Modifier.size(16.dp),
         )
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onDismissForMe),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Lucide.X,
+                contentDescription = "Dismiss pinned message",
+                tint = AppColors.textMuted,
+                modifier = Modifier.size(13.dp),
+            )
+        }
     }
 }
 
@@ -2842,7 +2852,7 @@ private fun ModernMessageActionSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .mizukiGlass(RoundedCornerShape(18.dp))
+                            .squircleBackground(color = AppColors.surface, cornerRadius = 18.dp)
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
@@ -2887,7 +2897,7 @@ private fun ModernMessageActionSheet(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    Icons.Default.Add,
+                                    Lucide.Plus,
                                     contentDescription = "More reactions",
                                     tint = AppColors.text.copy(alpha = 0.85f),
                                     modifier = Modifier.size(20.dp),
@@ -2900,43 +2910,43 @@ private fun ModernMessageActionSheet(
                 // ── Actions card (iOS UIMenu style) ───────────────────────────
                 val actions = buildList {
                     onReply?.let {
-                        add(SheetAction(Icons.AutoMirrored.Filled.Reply, "Reply", Color(0xFF9AA0FF), false) {
+                        add(SheetAction(Lucide.Reply, "Reply", Color(0xFF9AA0FF), false) {
                             onDismiss(); it()
                         })
                     }
                     onCopy?.let {
-                        add(SheetAction(Icons.Default.ContentCopy, "Copy Text", AppColors.text.copy(alpha = 0.88f), false) {
+                        add(SheetAction(Lucide.Copy, "Copy Text", AppColors.text.copy(alpha = 0.88f), false) {
                             onDismiss(); it()
                         })
                     }
                     onPin?.let {
-                        add(SheetAction(Icons.Default.PushPin, "Pin for Everyone", Color(0xFFD0B0FF), false) {
+                        add(SheetAction(Lucide.Pin, "Pin for Everyone", Color(0xFFD0B0FF), false) {
                             onDismiss(); it()
                         })
                     }
                     onViewProfile?.let {
-                        add(SheetAction(Icons.Default.AccountCircle, "View Member Profile", AppColors.text.copy(alpha = 0.88f), false) {
+                        add(SheetAction(Lucide.CircleUser, "View Member Profile", AppColors.text.copy(alpha = 0.88f), false) {
                             onDismiss(); it()
                         })
                     }
                     onWhoReacted?.let {
-                        add(SheetAction(Icons.Default.People, "Who Reacted", Color(0xFF54D7FF), false) {
+                        add(SheetAction(Lucide.Users, "Who Reacted", Color(0xFF54D7FF), false) {
                             onDismiss(); it()
                         })
                     }
                     onToggleBlock?.let {
                         val label = if (isBlocked) "Unblock User" else "Block User"
-                        add(SheetAction(Icons.Default.Security, label, Color(0xFFFF9F0A), false) {
+                        add(SheetAction(Lucide.Shield, label, Color(0xFFFF9F0A), false) {
                             onDismiss(); it()
                         })
                     }
                     onReport?.let {
-                        add(SheetAction(Icons.Default.Campaign, "Report Message", Color(0xFFFF9F0A), false) {
+                        add(SheetAction(Lucide.Megaphone, "Report Message", Color(0xFFFF9F0A), false) {
                             onDismiss(); it()
                         })
                     }
                     onDelete?.let {
-                        add(SheetAction(Icons.Default.Delete, "Delete", Color(0xFFFF6B6B), true) {
+                        add(SheetAction(Lucide.Trash2, "Delete", Color(0xFFFF6B6B), true) {
                             onDismiss(); it()
                         })
                     }
@@ -2946,7 +2956,7 @@ private fun ModernMessageActionSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .mizukiGlass(RoundedCornerShape(18.dp))
+                            .squircleBackground(color = AppColors.surface, cornerRadius = 18.dp)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -2970,7 +2980,7 @@ private fun ModernMessageActionSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .mizukiGlass(RoundedCornerShape(16.dp))
+                        .squircleBackground(color = AppColors.surface, cornerRadius = 16.dp)
                         .clickable(onClick = onDismiss)
                         .padding(vertical = 14.dp),
                     contentAlignment = Alignment.Center,
@@ -3144,22 +3154,17 @@ private fun ChatReactionRow(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(999.dp))
                     .background(
-                        if (selected) AppColors.accent.copy(alpha = 0.16f)
-                        else AppColors.surface.copy(alpha = 0.72f),
-                    )
-                    .border(
-                        width = if (selected) 0.8.dp else 0.5.dp,
-                        color = if (selected) AppColors.accent.copy(alpha = 0.60f) else AppColors.border,
-                        shape = RoundedCornerShape(8.dp),
+                        if (selected) AppColors.accent.copy(alpha = 0.22f)
+                        else AppColors.surface.copy(alpha = 0.86f),
                     )
                     .combinedClickable(
                         enabled = true,
                         onClick = { if (canReact) onToggle(reaction.emoji) },
                         onLongClick = { whoReactedFor = reaction },
                     )
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = 10.dp, vertical = 4.5.dp),
             ) {
                 Text(reaction.emoji, fontSize = 13.5.sp, lineHeight = 16.sp)
                 if (reaction.count > 0) {
@@ -3181,18 +3186,17 @@ private fun ChatReactionRow(
             Box(
                 modifier = Modifier
                     .size(26.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(CircleShape)
                     .background(
                         if (isHovered) AppColors.surfaceVariant
-                        else AppColors.surface.copy(alpha = 0.72f),
+                        else AppColors.surface.copy(alpha = 0.86f),
                     )
-                    .border(0.5.dp, AppColors.border, RoundedCornerShape(8.dp))
                     .hoverable(interactionSource)
                     .clickable { onAdd() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Default.AddReaction,
+                    Lucide.SmilePlus,
                     contentDescription = "Add reaction",
                     tint = if (isHovered) AppColors.accent else AppColors.textDim,
                     modifier = Modifier.size(14.dp),
@@ -3278,7 +3282,7 @@ private fun WhoReactedSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .mizukiGlass(RoundedCornerShape(22.dp)),
+                        .squircleBackground(color = AppColors.surface, cornerRadius = 22.dp),
                 ) {
                     // Header: emoji tabs
                     Row(
@@ -3541,7 +3545,7 @@ private fun ReplyComposerBanner(
                 .background(AppColors.accent),
         )
         Icon(
-            Icons.AutoMirrored.Filled.Reply,
+            Lucide.Reply,
             contentDescription = null,
             tint = AppColors.accent.copy(alpha = 0.9f),
             modifier = Modifier
@@ -3575,7 +3579,7 @@ private fun ReplyComposerBanner(
         }
         IconButton(onClick = onCancel, modifier = Modifier.size(32.dp)) {
             Icon(
-                Icons.Default.Close,
+                Lucide.X,
                 contentDescription = "Cancel reply",
                 tint = AppColors.text.copy(alpha = 0.5f),
                 modifier = Modifier.size(16.dp),
@@ -3719,7 +3723,7 @@ private fun ScrollToLatestButton(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(
-                imageVector = Icons.Default.KeyboardArrowDown,
+                imageVector = Lucide.ChevronDown,
                 contentDescription = "Scroll to latest",
                 tint = if (unreadCount > 0) AppColors.onAccent else AppColors.text.copy(alpha = 0.92f),
                 modifier = Modifier.size(20.dp),
@@ -3747,27 +3751,28 @@ private fun QuickActionBar(
     val pillShape = RoundedCornerShape(20.dp)
     Row(
         modifier = modifier
-            .mizukiGlass(pillShape)
+            .clip(pillShape)
+            .background(AppColors.surface.copy(alpha = 0.90f))
             .padding(horizontal = 4.dp, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onReact != null) {
             QuickAction(
-                icon = Icons.Outlined.AddReaction,
+                icon = Lucide.SmilePlus,
                 label = "React",
                 onClick = onReact,
             )
         }
         if (onReply != null) {
             QuickAction(
-                icon = Icons.AutoMirrored.Filled.Reply,
+                icon = Lucide.Reply,
                 label = "Reply",
                 onClick = onReply,
             )
         }
         QuickAction(
-            icon = Icons.Default.MoreHoriz,
+            icon = Lucide.Ellipsis,
             label = "More",
             onClick = onOptions,
         )
@@ -3857,13 +3862,13 @@ private fun PendingChatImageChip(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .mizukiGlass(RoundedCornerShape(16.dp))
+            .squircleBackground(color = AppColors.surface, cornerRadius = 16.dp)
             .padding(start = 10.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
-            Icons.Default.Image,
+            Lucide.Image,
             contentDescription = null,
         tint = AppColors.accent.copy(alpha = 0.85f),
             modifier = Modifier.size(16.dp),
@@ -3887,7 +3892,7 @@ private fun PendingChatImageChip(
             modifier = Modifier.size(30.dp),
         ) {
             Icon(
-                Icons.Default.Close,
+                Lucide.X,
                 contentDescription = "Remove image",
                 tint = AppColors.text.copy(alpha = 0.5f),
                 modifier = Modifier.size(15.dp),
@@ -3923,7 +3928,7 @@ private fun ChatImageAttachmentView(
                     .background(Color.Black.copy(alpha = 0.55f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Default.PlayArrow, contentDescription = "Play video", tint = Color.White, modifier = Modifier.size(28.dp))
+                Icon(Lucide.Play, contentDescription = "Play video", tint = Color.White, modifier = Modifier.size(28.dp))
             }
         }
         return
@@ -3963,7 +3968,7 @@ private fun FullScreenChatImagePreview(
             modifier = Modifier
                 .padding(horizontal = 16.dp, vertical = 14.dp)
                 .fillMaxWidth()
-                .mizukiGlass(RoundedCornerShape(20.dp))
+                .squircleBackground(color = AppColors.surface, cornerRadius = 20.dp)
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -3978,7 +3983,7 @@ private fun FullScreenChatImagePreview(
                 )
             }
             IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
+                Icon(Lucide.X, contentDescription = "Close", tint = Color.White)
             }
         }
 
@@ -4059,7 +4064,7 @@ private fun FullScreenChatImagePreview(
                 )
             } else {
                 Icon(
-                    Icons.Default.Download,
+                    Lucide.Download,
                     contentDescription = null,
                     tint = Color.Black,
                     modifier = Modifier.size(18.dp),
@@ -4275,7 +4280,7 @@ private fun ChatActionButtons(
                 modifier = Modifier
                     .widthIn(max = 352.dp)
                     .fillMaxWidth()
-                    .mizukiGlass(RoundedCornerShape(14.dp))
+                    .squircleBackground(color = AppColors.surface, cornerRadius = 14.dp)
                     .clickable { onActionClick(action.deeplink) }
                     .padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -4289,7 +4294,7 @@ private fun ChatActionButtons(
                     modifier = Modifier.weight(1f),
                 )
                 Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    Lucide.ChevronRight,
                     contentDescription = null,
                     tint = AppColors.text.copy(alpha = 0.55f),
                     modifier = Modifier.size(18.dp),
@@ -4330,19 +4335,23 @@ private fun ChatReelShareCard(
     onClick: () -> Unit,
 ) {
     var title by remember(shortcode) { mutableStateOf("Tsuki") }
+    var handle by remember(shortcode) { mutableStateOf<String?>(null) }
+    var durationSec by remember(shortcode) { mutableStateOf(0.0) }
     var thumb by remember(shortcode) { mutableStateOf<String?>(null) }
     LaunchedEffect(shortcode) {
         com.r3ap3redit.anisurgex.AppComponent.reelsService.reel(shortcode).onSuccess { reel ->
             title = reel.title.ifBlank { reel.anime ?: reel.caption }.ifBlank { "Tsuki" }
+            handle = reel.handle.takeIf { it.isNotBlank() }
+            durationSec = reel.duration
             thumb = reel.thumbUrl.takeIf { it.isNotBlank() }
         }
     }
     Box(
         modifier = Modifier
-            .width(148.dp)
-            .height(220.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF141414))
+            .width(172.dp)
+            .height(256.dp)
+            .squircleBackground(color = AppColors.surface, cornerRadius = 22.dp)
+            .squircleClip(cornerRadius = 22.dp)
             .clickable(onClick = onClick),
     ) {
         if (!thumb.isNullOrBlank()) {
@@ -4353,45 +4362,96 @@ private fun ChatReelShareCard(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        // Cinema multi-stop scrim
         Box(
             Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.45f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.82f),
+                        0f to Color.Black.copy(alpha = 0.36f),
+                        0.32f to Color.Transparent,
+                        0.55f to Color.Black.copy(alpha = 0.12f),
+                        1f to Color.Black.copy(alpha = 0.88f),
                     ),
                 ),
         )
-        Box(
+        // Top pills: TSUKI badge + optional duration
+        Row(
             Modifier
-                .align(Alignment.Center)
-                .size(42.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.45f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Filled.PlayArrow, "Play reel", tint = Color.White, modifier = Modifier.size(26.dp))
-        }
-        Column(
-            Modifier.align(Alignment.BottomStart).padding(10.dp),
+                .fillMaxWidth()
+                .align(Alignment.TopStart)
+                .padding(10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 "TSUKI",
-                color = Color.White.copy(alpha = 0.72f),
+                color = Color.White,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.8.sp,
+                letterSpacing = 1.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.Black.copy(alpha = 0.52f))
+                    .padding(horizontal = 8.dp, vertical = 3.5.dp),
             )
+            if (durationSec > 0.5) {
+                val secs = durationSec.toInt()
+                val clock = "${secs / 60}:${(secs % 60).toString().padStart(2, '0')}"
+                Text(
+                    clock,
+                    color = Color.White.copy(alpha = 0.90f),
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color.Black.copy(alpha = 0.52f))
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                )
+            }
+        }
+        // Centered frosted play circle
+        Box(
+            Modifier
+                .align(Alignment.Center)
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.52f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Lucide.Play,
+                "Play reel",
+                tint = Color.White,
+                modifier = Modifier.size(22.dp).offset(x = 1.dp),
+            )
+        }
+        // Bottom creator handle + caption
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            handle?.let {
+                Text(
+                    "@$it",
+                    color = Color.White.copy(alpha = 0.78f),
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
                 title,
                 color = Color.White,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                lineHeight = 15.sp,
+                lineHeight = 16.sp,
+                letterSpacing = (-0.2).sp,
             )
         }
     }
@@ -4582,7 +4642,7 @@ private fun ChatAnimeCardView(
             .widthIn(max = 352.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .mizukiGlass(RoundedCornerShape(14.dp))
+            .squircleBackground(color = AppColors.surface, cornerRadius = 14.dp)
             .clickable(onClick = onClick)
             .padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -4666,7 +4726,7 @@ private fun ChatExtensionCardView(
             .widthIn(max = 352.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .mizukiGlass(RoundedCornerShape(14.dp))
+            .squircleBackground(color = AppColors.surface, cornerRadius = 14.dp)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -4762,7 +4822,7 @@ private fun AnimePickerDialog(
                     .fillMaxWidth()
                     .fillMaxHeight(0.85f)
                     .clip(shape)
-                    .mizukiGlass(shape)
+                    .background(AppColors.surface.copy(alpha = 0.92f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -4786,12 +4846,12 @@ private fun AnimePickerDialog(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(CircleShape)
-                            .mizukiGlass(CircleShape)
+                            .background(AppColors.surface.copy(alpha = 0.92f))
                             .clickable { focusManager.safeClearFocus(force = true); onDismiss() },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.Close,
+                            Lucide.X,
                             contentDescription = "Close anime picker",
                             tint = AppColors.text,
                             modifier = Modifier.size(20.dp),
@@ -4808,7 +4868,7 @@ private fun AnimePickerDialog(
                         .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Default.Search, null, tint = Color(0xFF94A3B8), modifier = Modifier.size(19.dp))
+                    Icon(Lucide.Search, null, tint = Color(0xFF94A3B8), modifier = Modifier.size(19.dp))
                     Spacer(Modifier.width(10.dp))
                     BasicTextField(
                         value = query,
@@ -4834,7 +4894,7 @@ private fun AnimePickerDialog(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Icon(Icons.Default.Movie, null, tint = Color(0xFF94A3B8), modifier = Modifier.size(28.dp))
+                            Icon(Lucide.Film, null, tint = Color(0xFF94A3B8), modifier = Modifier.size(28.dp))
                             Text(if (query.isBlank()) "Start typing to find an anime" else "No anime found", color = Color(0xFF94A3B8))
                         }
                         else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -5064,7 +5124,7 @@ private fun StaffChatAdminSheet(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    Icons.Default.Security,
+                                    Lucide.Shield,
                                     contentDescription = null,
                                     tint = gold,
                                     modifier = Modifier.size(18.dp),
@@ -5094,7 +5154,7 @@ private fun StaffChatAdminSheet(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    Icons.Default.Close,
+                                    Lucide.X,
                                     contentDescription = "Close",
                                     tint = AppColors.text.copy(alpha = 0.55f),
                                     modifier = Modifier.size(14.dp),
@@ -5115,7 +5175,7 @@ private fun StaffChatAdminSheet(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Icon(
-                                    Icons.Default.CheckCircle,
+                                    Lucide.CircleCheck,
                                     contentDescription = null,
                                     tint = accent,
                                     modifier = Modifier.size(16.dp),
@@ -5593,7 +5653,7 @@ private fun StaffChatAdminSheet(
                                                 contentAlignment = Alignment.Center,
                                             ) {
                                                 Icon(
-                                                    Icons.Default.Refresh,
+                                                    Lucide.RefreshCw,
                                                     contentDescription = "Refresh",
                                                     tint = AppColors.text.copy(alpha = 0.50f),
                                                     modifier = Modifier.size(13.dp),
@@ -5685,7 +5745,7 @@ private fun StaffChatAdminSheet(
                                                 contentAlignment = Alignment.Center,
                                             ) {
                                                 Icon(
-                                                    Icons.Default.Refresh,
+                                                    Lucide.RefreshCw,
                                                     contentDescription = "Refresh",
                                                     tint = AppColors.text.copy(alpha = 0.50f),
                                                     modifier = Modifier.size(13.dp),

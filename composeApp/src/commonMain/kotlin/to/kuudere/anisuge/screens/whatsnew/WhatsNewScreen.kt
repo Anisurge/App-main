@@ -16,12 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -48,6 +42,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.ArrowRight
+import com.composables.icons.lucide.Gauge
+import com.composables.icons.lucide.LayoutDashboard
+import com.composables.icons.lucide.Library
+import com.composables.icons.lucide.Sparkles
 
 private data class WhatsNewHighlight(
     val icon: ImageVector,
@@ -59,23 +59,23 @@ private data class WhatsNewHighlight(
 
 private val HIGHLIGHTS = listOf(
     WhatsNewHighlight(
-        icon = Icons.Filled.VideoLibrary,
+        icon = Lucide.Library,
         tag = "TSUKI",
-        tagColor = Color(0xFFF59E0B),
+        tagColor = Color.White,
         title = "Watch and upload reels",
         body = "Open Tsuki to watch short videos, join the comments, or upload a reel by pasting an Instagram or TikTok link.",
     ),
     WhatsNewHighlight(
-        icon = Icons.Filled.Dashboard,
+        icon = Lucide.LayoutDashboard,
         tag = "APP ICONS",
-        tagColor = Color(0xFF38BDF8),
+        tagColor = Color.White,
         title = "New app logos",
         body = "Pick a new Android launcher icon in Settings, including Doctor Doom, Dune: Part Three, and more.",
     ),
     WhatsNewHighlight(
-        icon = Icons.Filled.Speed,
+        icon = Lucide.Gauge,
         tag = "PERFORMANCE",
-        tagColor = Color(0xFF10B981),
+        tagColor = Color.White,
         title = "Performance update",
         body = "This update improves how Tsuki fits videos to the screen and makes episode player gestures easier to use near the screen edges.",
     ),
@@ -181,7 +181,7 @@ fun WhatsNewScreen(
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 Icon(
-                    Icons.Filled.AutoAwesome,
+                    Lucide.Sparkles,
                     contentDescription = null,
                     tint = MizukiPlayerTokens.Amber,
                     modifier = Modifier.size(14.dp),
@@ -279,7 +279,7 @@ fun WhatsNewScreen(
                         fontSize = 15.sp,
                     )
                     Icon(
-                        Icons.AutoMirrored.Filled.ArrowForward,
+                        Lucide.ArrowRight,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )

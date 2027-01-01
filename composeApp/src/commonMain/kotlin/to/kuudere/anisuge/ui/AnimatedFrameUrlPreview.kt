@@ -18,26 +18,6 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.data.services.AnimatedFrameBytesCache
 
-/** Frame-only preview (shop catalog) — APNG bytes when cached, Coil fallback otherwise. */
-@Composable
-fun ShopFramePreview(
-    frameUrl: String?,
-    modifier: Modifier = Modifier,
-    contentDescription: String? = null,
-    cacheKey: String? = null,
-    isPlaying: Boolean = true,
-) {
-    val resolved = remember(frameUrl) { resolveProfileMediaUrl(frameUrl) }
-    if (resolved == null) return
-    AnimatedFrameUrlPreview(
-        url = resolved,
-        cacheKey = cacheKey,
-        modifier = modifier,
-        contentDescription = contentDescription,
-        isPlaying = isPlaying,
-    )
-}
-
 @Composable
 fun AnimatedFrameUrlPreview(
     url: String,

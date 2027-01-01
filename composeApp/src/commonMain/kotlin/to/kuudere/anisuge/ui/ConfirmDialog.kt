@@ -37,6 +37,12 @@ import androidx.compose.ui.platform.LocalFocusManager
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Power
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.X
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlinx.coroutines.delay
 
 @Composable
@@ -59,8 +65,8 @@ fun ConfirmDialog(
 
     val isExitDialog = title.contains("Exit", ignoreCase = true) || confirmLabel.contains("Exit", ignoreCase = true)
     val resolvedIcon = confirmIcon ?: when {
-        isExitDialog -> Icons.Default.PowerSettingsNew
-        isDanger -> Icons.Default.Delete
+        isExitDialog -> Lucide.Power
+        isDanger -> Lucide.Trash2
         else -> null
     }
 
@@ -119,9 +125,8 @@ fun ConfirmDialog(
                     modifier = Modifier
                         .widthIn(max = 400.dp)
                         .padding(horizontal = 24.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(AppColors.surface)
-                        .border(1.dp, AppColors.border, RoundedCornerShape(24.dp))
+                        .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
+                        .squircleClip(cornerRadius = 24.dp)
                         .padding(22.dp)
                         .clickable(
                             onClick = {},
@@ -148,27 +153,26 @@ fun ConfirmDialog(
                         textAlign = TextAlign.Center,
                     )
 
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(20.dp))
 
-                    // Clean action button row with rounded glass pills
+                    // Clean borderless pill action row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // Dismiss / Cancel Button
-                        val cancelShape = RoundedCornerShape(14.dp)
+                        val cancelShape = RoundedCornerShape(999.dp)
                         var isCancelFocused by remember { mutableStateOf(false) }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(46.dp)
                                 .clip(cancelShape)
-                                .background(if (isCancelFocused) AppColors.text.copy(alpha = 0.20f) else AppColors.text.copy(alpha = 0.08f), cancelShape)
-                                .border(
-                                    width = if (isCancelFocused) 1.5.dp else 1.dp,
-                                    color = if (isCancelFocused) AppColors.accent else AppColors.text.copy(alpha = 0.12f),
-                                    shape = cancelShape,
+                                .background(
+                                    if (isCancelFocused) AppColors.text.copy(alpha = 0.22f)
+                                    else AppColors.surfaceVariant,
+                                    cancelShape,
                                 )
                                 .onFocusChanged { isCancelFocused = it.isFocused }
                                 .tvFocusableClick(
@@ -184,17 +188,17 @@ fun ConfirmDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Icon(Icons.Default.Close, null, tint = AppColors.textMuted, modifier = Modifier.size(16.dp))
+                                Icon(Lucide.X, null, tint = AppColors.textMuted, modifier = Modifier.size(16.dp))
                                 Text(resolvedDismissLabel, color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                             }
                         }
 
                         // Confirm / Exit Button
-                        val confirmShape = RoundedCornerShape(14.dp)
+                        val confirmShape = RoundedCornerShape(999.dp)
                         var isConfirmFocused by remember { mutableStateOf(false) }
                         val btnBg = when {
                             isConfirmFocused -> if (isExitDialog || isDanger) AppColors.error else AppColors.accent
-                            isExitDialog || isDanger -> AppColors.error.copy(alpha = 0.85f)
+                            isExitDialog || isDanger -> AppColors.error.copy(alpha = 0.90f)
                             else -> AppColors.accent
                         }
 
@@ -204,11 +208,6 @@ fun ConfirmDialog(
                                 .height(46.dp)
                                 .clip(confirmShape)
                                 .background(btnBg, confirmShape)
-                                .border(
-                                    width = if (isConfirmFocused) 2.dp else 0.dp,
-                                    color = if (isConfirmFocused) AppColors.text else Color.Transparent,
-                                    shape = confirmShape,
-                                )
                                 .onFocusChanged { isConfirmFocused = it.isFocused }
                                 .tvFocusableClick(
                                     shape = confirmShape,
@@ -224,9 +223,9 @@ fun ConfirmDialog(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 resolvedIcon?.let {
-                                    Icon(it, null, tint = if (isExitDialog || isDanger) AppColors.text else AppColors.onAccent, modifier = Modifier.size(17.dp))
+                                    Icon(it, null, tint = if (isExitDialog || isDanger) Color.White else AppColors.onAccent, modifier = Modifier.size(16.dp))
                                 }
-                                Text(confirmLabel, color = if (isExitDialog || isDanger) AppColors.text else AppColors.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(confirmLabel, color = if (isExitDialog || isDanger) Color.White else AppColors.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

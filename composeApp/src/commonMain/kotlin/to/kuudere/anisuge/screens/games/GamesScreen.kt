@@ -52,14 +52,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SmartToy
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.ArrowRight
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.Send
+import com.composables.icons.lucide.X
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -606,7 +607,7 @@ private fun IosGamesHeader(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.AutoMirrored.Filled.ArrowBack, "Back",
+                Lucide.ArrowLeft, "Back",
                 tint = AppColors.text,
                 modifier = Modifier.size(20.dp),
             )
@@ -692,7 +693,7 @@ private fun IosGamesHeader(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Default.Refresh, "Refresh",
+                        Lucide.RefreshCw, "Refresh",
                         tint = AppColors.textMuted,
                         modifier = Modifier
                             .size(18.dp)
@@ -937,11 +938,11 @@ private fun IosSearchBar(
         value = query,
         onValueChange = onQueryChange,
         placeholder = { Text("Search arcade games...", color = AppColors.textDim, fontSize = 14.sp) },
-        leadingIcon = { Icon(Icons.Default.Search, "Search", tint = AppColors.textMuted, modifier = Modifier.size(18.dp)) },
+        leadingIcon = { Icon(Lucide.Search, "Search", tint = AppColors.textMuted, modifier = Modifier.size(17.dp)) },
         trailingIcon = if (query.isNotEmpty()) {
             {
                 IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Default.Close, "Clear", tint = AppColors.textMuted, modifier = Modifier.size(16.dp))
+                    Icon(Lucide.X, "Clear", tint = AppColors.textMuted, modifier = Modifier.size(15.dp))
                 }
             }
         } else null,
@@ -1124,7 +1125,7 @@ private fun BentoHeroSpotlight(
                             fontWeight = FontWeight.Black,
                         )
                         Icon(
-                            Icons.AutoMirrored.Filled.ArrowForward,
+                            Lucide.ArrowRight,
                             "Go",
                             tint = AppColors.onAccent,
                             modifier = Modifier.size(14.dp),
@@ -2926,9 +2927,9 @@ private fun TriviaGame(viewModel: GamesViewModel, state: GamesUiState) {
                         )
 
                         if (correct) {
-                            Icon(Icons.Default.Check, "Correct", tint = AppColors.text, modifier = Modifier.size(18.dp))
+                            Icon(Lucide.Check, "Correct", tint = AppColors.text, modifier = Modifier.size(17.dp))
                         } else if (selected && result != null) {
-                            Icon(Icons.Default.Close, "Wrong", tint = AppColors.text, modifier = Modifier.size(18.dp))
+                            Icon(Lucide.X, "Wrong", tint = AppColors.text, modifier = Modifier.size(17.dp))
                         }
                     }
                 }
@@ -2983,7 +2984,7 @@ private fun RetroAiSenseiModal(
                         }
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, "Close", tint = AppColors.textMuted)
+                        Icon(Lucide.X, "Close", tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
                     }
                 }
 
@@ -3130,7 +3131,7 @@ private fun RetroAiSenseiModal(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.AutoMirrored.Filled.Send,
+                            Lucide.Send,
                             contentDescription = "Send",
                             tint = Color.White,
                             modifier = Modifier.size(18.dp),

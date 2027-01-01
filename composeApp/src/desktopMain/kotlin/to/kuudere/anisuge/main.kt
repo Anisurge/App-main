@@ -20,6 +20,7 @@ import com.r3ap3redit.anisurgex.platform.LocalWindowScope
 import com.r3ap3redit.anisurgex.platform.LocalWindowState
 import anisurge.composeapp.generated.resources.Res
 import anisurge.composeapp.generated.resources.logo
+import coil3.request.crossfade
 import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.painterResource
 import com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
@@ -101,6 +102,7 @@ private fun runApp() = application {
                 }
             }
             builder
+                .crossfade(220)
                 .build()
                 .also { coil3.SingletonImageLoader.setUnsafe(it) }
         } catch (_: Exception) {

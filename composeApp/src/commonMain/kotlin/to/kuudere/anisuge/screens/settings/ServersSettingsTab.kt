@@ -659,10 +659,9 @@ private fun ServerRenameDialog(
             focusManager.safeClearFocus(force = true)
             onDismiss()
         },
+        shape = RoundedCornerShape(24.dp),
         containerColor = AppColors.surface,
-        modifier = Modifier
-            .widthIn(max = 400.dp)
-            .border(1.dp, AppColors.border, RoundedCornerShape(18.dp)),
+        modifier = Modifier.widthIn(max = 400.dp),
         title = {
             Text("Rename Source", color = AppColors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         },

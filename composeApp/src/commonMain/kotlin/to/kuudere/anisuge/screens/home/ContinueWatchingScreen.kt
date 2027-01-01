@@ -68,8 +68,9 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.theme.MizukiUi
-import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.theme.AppColors
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
 import com.r3ap3redit.anisurgex.utils.formatDuration
 import com.r3ap3redit.anisurgex.utils.latestPerAnime
@@ -126,8 +127,9 @@ fun ContinueWatchingScreen(
                 ) {
                     Box(
                         Modifier
-                            .size(42.dp)
-                            .mizukiGlass(shape = CircleShape)
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(AppColors.surface)
                             .clickable { viewModel.refreshAllContinueWatching() },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -164,17 +166,14 @@ fun ContinueWatchingScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .background(LiquidGlassCardBg)
-                                    .border(liquidGlassBorder(0.12f, 0.04f), RoundedCornerShape(24.dp))
+                                    .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
                                     .padding(horizontal = 36.dp, vertical = 44.dp)
                             ) {
                                 Box(
                                     Modifier
-                                        .size(68.dp)
+                                        .size(64.dp)
                                         .clip(CircleShape)
-                                        .background(LiquidAmberPrimary.copy(alpha = 0.12f))
-                                        .border(1.dp, LiquidAmberPrimary.copy(alpha = 0.35f), CircleShape),
+                                        .background(AppColors.surfaceVariant),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(

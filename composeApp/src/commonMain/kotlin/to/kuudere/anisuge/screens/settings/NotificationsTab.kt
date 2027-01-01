@@ -56,11 +56,9 @@ fun NotificationsTab(
     enabled: Boolean,
     newEpisodes: Boolean,
     reminderMinutes: Int,
-    hasChanges: Boolean,
     onEnabledChange: (Boolean) -> Unit,
     onNewEpisodesChange: (Boolean) -> Unit,
     onReminderMinutesChange: (Int) -> Unit,
-    onSave: () -> Unit,
     showPageHeader: Boolean = false,
 ) {
     val strings = LocalAppStrings.current

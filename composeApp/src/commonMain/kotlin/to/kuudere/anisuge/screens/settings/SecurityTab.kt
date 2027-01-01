@@ -15,16 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Fingerprint
-import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.QrCode2
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,6 +48,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.platform.QrCodeImage
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.CircleCheck
+import com.composables.icons.lucide.Copy
+import com.composables.icons.lucide.FingerprintPattern
+import com.composables.icons.lucide.Info
+import com.composables.icons.lucide.Key
+import com.composables.icons.lucide.Lock
+import com.composables.icons.lucide.QrCode
+import com.composables.icons.lucide.Shield
 
 private val CardShape = RoundedCornerShape(18.dp)
 private val ButtonShape = RoundedCornerShape(14.dp)
@@ -105,23 +104,23 @@ fun SecurityTab(
             SettingsPageHeader(
                 title = "Security",
                 subtitle = "Device lock and two-factor authentication",
-                icon = Icons.Rounded.Shield,
+                icon = Lucide.Shield,
                 iconColor = Color(0xFFEF4444),
             )
         }
 
         // ── Device lock ───────────────────────────────────────────────────
-        SectionHeader(icon = Icons.Rounded.Fingerprint, title = "Device lock")
+        SectionHeader(icon = Lucide.FingerprintPattern, title = "Device lock")
         SurfaceCard {
             if (!appLockAvailable) {
                 EmptyHint(
-                    icon = Icons.Rounded.Fingerprint,
+                    icon = Lucide.FingerprintPattern,
                     title = "Biometrics unavailable",
                     body = "This device doesn’t support fingerprint or face unlock for the app.",
                 )
             } else {
                 ToggleRow(
-                    icon = Icons.Rounded.Lock,
+                    icon = Lucide.Lock,
                     title = "App lock",
                     subtitle = if (appLockEnabled) {
                         "On — unlock once when you open the app (not when switching apps)"
@@ -135,7 +134,7 @@ fun SecurityTab(
         }
 
         // ── Two-factor ────────────────────────────────────────────────────
-        SectionHeader(icon = Icons.Rounded.Shield, title = "Two-factor authentication")
+        SectionHeader(icon = Lucide.Shield, title = "Two-factor authentication")
 
         SurfaceCard {
             when {
@@ -225,7 +224,7 @@ fun SecurityTab(
                         onClick = onRegenerateBackupCodes,
                         enabled = !isBusy && codeField.isNotBlank(),
                         loading = isBusy,
-                        icon = Icons.Rounded.Key,
+                        icon = Lucide.Key,
                     )
                     Spacer(Modifier.height(8.dp))
                     DangerOutlinedButton(
@@ -262,7 +261,7 @@ fun SecurityTab(
                         onClick = onStartSetup,
                         enabled = !isBusy && passwordField.isNotBlank(),
                         loading = isBusy,
-                        icon = Icons.Rounded.Security,
+                        icon = Lucide.Shield,
                     )
                 }
             }
@@ -374,13 +373,13 @@ private fun TotpSetupPanel(
         SecondaryButton(
             label = "Copy key",
             onClick = onCopySecret,
-            icon = Icons.Rounded.ContentCopy,
+            icon = Lucide.Copy,
             modifier = Modifier.weight(1f),
         )
         SecondaryButton(
             label = "Copy link",
             onClick = onCopyOtpauth,
-            icon = Icons.Rounded.QrCode2,
+            icon = Lucide.QrCode,
             modifier = Modifier.weight(1f),
         )
     }
@@ -417,7 +416,7 @@ private fun TotpSetupPanel(
         onClick = onConfirm,
         enabled = !isBusy && codeField.isNotBlank(),
         loading = isBusy,
-        icon = Icons.Rounded.CheckCircle,
+        icon = Lucide.CircleCheck,
     )
     Spacer(Modifier.height(8.dp))
     SecondaryButton(
@@ -477,7 +476,7 @@ private fun BackupCodesPanel(
     PrimaryButton(
         label = "Copy all codes",
         onClick = onCopyAll,
-        icon = Icons.Rounded.ContentCopy,
+        icon = Lucide.Copy,
     )
     Spacer(Modifier.height(8.dp))
     SecondaryButton(
@@ -573,7 +572,7 @@ private fun StatusBanner(enabled: Boolean, title: String, body: String) {
         verticalAlignment = Alignment.Top,
     ) {
         Icon(
-            if (enabled) Icons.Rounded.CheckCircle else Icons.Rounded.Info,
+            if (enabled) Lucide.CircleCheck else Lucide.Info,
             contentDescription = null,
             tint = tint,
             modifier = Modifier.size(20.dp),
