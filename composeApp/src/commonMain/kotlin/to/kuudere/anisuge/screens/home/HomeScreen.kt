@@ -3903,6 +3903,7 @@ private fun HeaderIconButton(
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
+    val reduceMotion = rememberMizukiReduceMotion()
     
     val bgAlpha by animateFloatAsState(
         targetValue = when {
@@ -3910,12 +3911,12 @@ private fun HeaderIconButton(
             hovered -> 0.16f
             else -> 0.10f
         },
-        animationSpec = tween(180),
+        animationSpec = MizukiOpenUiMotion.floatSpec(180, reduceMotion),
         label = "header_btn_bg"
     )
     val iconTint by animateColorAsState(
         targetValue = if (isActive) AppColors.accent else Color.White,
-        animationSpec = tween(180),
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
         label = "header_btn_icon"
     )
 
@@ -3926,10 +3927,10 @@ private fun HeaderIconButton(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = bgAlpha))
+                .squircleBackground(color = Color.White.copy(alpha = bgAlpha), cornerRadius = 14.dp)
+                .squircleClip(cornerRadius = 14.dp)
                 .hoverable(inter)
-                .tvFocusableClick(shape = CircleShape, interactionSource = inter, onClick = onClick),
+                .tvFocusableClick(shape = MizukiSquircleShape(14.dp), interactionSource = inter, onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
             Icon(

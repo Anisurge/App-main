@@ -11,6 +11,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1048,7 +1049,11 @@ private fun RetroAiSenseiModal(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.55f))
-                .clickable(onClick = onDismiss),
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
             contentAlignment = Alignment.BottomCenter,
         ) {
             val wide = mizukiWindowClass(maxWidth) != MizukiWindowClass.Compact
@@ -1060,9 +1065,15 @@ private fun RetroAiSenseiModal(
                     .safeDrawingPadding()
                     .imePadding()
                     .padding(12.dp)
+                    .mizukiCardEntrance(index = 0, key = "senseiDialog", reduceMotion = rememberMizukiReduceMotion())
                     .squircleBackground(color = AppColors.surface, cornerRadius = 28.dp)
                     .squircleClip(cornerRadius = 28.dp)
-                    .clickable(enabled = false, onClick = {}),
+                    .clickable(
+                        enabled = false,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
             ) {
                 Column(
                     modifier = Modifier

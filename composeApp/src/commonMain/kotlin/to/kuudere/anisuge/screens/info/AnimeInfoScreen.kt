@@ -10,7 +10,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -207,9 +206,12 @@ fun AnimeInfoScreen(
                     )
                     pending.candidates.forEach { (media, confidence) ->
                         Card(
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                AppComponent.extensionManager.choosePendingMatch(pending.requestId, media)
-                            },
+                            modifier = Modifier.fillMaxWidth().tvFocusableClick(
+                                shape = InfoSquircleShape(12.dp),
+                                onClick = {
+                                    AppComponent.extensionManager.choosePendingMatch(pending.requestId, media)
+                                },
+                            ),
                             shape = InfoSquircleShape(12.dp),
                         ) {
                             Row(
@@ -240,12 +242,18 @@ fun AnimeInfoScreen(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(
-                    onClick = {
-                        AppComponent.extensionManager.choosePendingMatch(pending.requestId, null)
-                    },
-                    shape = InfoSquircleShape(12.dp),
-                ) { Text("Cancel") }
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .tvFocusableClick(
+                            shape = InfoSquircleShape(12.dp),
+                            onClick = {
+                                AppComponent.extensionManager.choosePendingMatch(pending.requestId, null)
+                            },
+                        )
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text("Cancel", color = AppColors.text) }
             },
         )
     }
@@ -408,15 +416,19 @@ fun AnimeInfoScreen(
             },
             confirmButton = {
                 if (batchPreflightError != null) {
-                    Button(
-                        onClick = { batchPreflightError = null },
-                        shape = InfoSquircleShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AppColors.text,
-                            contentColor = Color.Black,
-                        ),
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .squircleBackground(color = AppColors.text, cornerRadius = 14.dp)
+                            .squircleClip(cornerRadius = 14.dp)
+                            .tvFocusableClick(
+                                shape = InfoSquircleShape(14.dp),
+                                onClick = { batchPreflightError = null },
+                            )
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text("OK")
+                        Text("OK", color = Color.Black, fontWeight = FontWeight.SemiBold)
                     }
                 }
             },
@@ -878,10 +890,10 @@ private fun MizukiMusicTabSection(
                             .weight(1f)
                             .fillMaxHeight()
                             .squircleClip(cornerRadius = 999.dp)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) { selectedCategory = type },
+                            .tvFocusableClick(
+                                shape = InfoSquircleShape(999.dp),
+                                onClick = { selectedCategory = type },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -1012,7 +1024,11 @@ private fun InfoMusicRow(
             )
             .squircleClip(cornerRadius = 16.dp)
             .hoverable(interactionSource)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onPlay)
+            .tvFocusableClick(
+                shape = InfoSquircleShape(16.dp),
+                interactionSource = interactionSource,
+                onClick = onPlay,
+            )
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1066,9 +1082,13 @@ private fun InfoMusicRow(
                 )
             }
         }
-        IconButton(
-            onClick = onDownload,
-            modifier = Modifier.size(44.dp).clip(CircleShape).background(AppColors.text.copy(alpha = 0.06f)),
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .squircleBackground(color = AppColors.text.copy(alpha = 0.06f), cornerRadius = 14.dp)
+                .squircleClip(cornerRadius = 14.dp)
+                .tvFocusableClick(shape = InfoSquircleShape(14.dp), onClick = onDownload),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(Lucide.Download, "Download", tint = AppColors.textMuted, modifier = Modifier.size(16.dp))
         }
@@ -1163,15 +1183,23 @@ private fun ThemePreviewDialog(theme: AnimeThemeItem, onDismiss: () -> Unit, onD
                     modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    IconButton(
-                        onClick = onDownload,
-                        modifier = Modifier.size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.52f)),
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .squircleBackground(color = Color.Black.copy(alpha = 0.52f), cornerRadius = 14.dp)
+                            .squircleClip(cornerRadius = 14.dp)
+                            .tvFocusableClick(shape = InfoSquircleShape(14.dp), onClick = onDownload),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(Lucide.Download, contentDescription = "Download", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.52f)),
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .squircleBackground(color = Color.Black.copy(alpha = 0.52f), cornerRadius = 14.dp)
+                            .squircleClip(cornerRadius = 14.dp)
+                            .tvFocusableClick(shape = InfoSquircleShape(14.dp), onClick = onDismiss),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(Lucide.X, contentDescription = "Close", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
@@ -1225,7 +1253,11 @@ private fun RelatedSeasonCard(
             .hoverable(interactionSource)
             .then(
                 if (item.isCurrent) Modifier
-                else Modifier.clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
+                else Modifier.tvFocusableClick(
+                    shape = InfoSquircleShape(16.dp),
+                    interactionSource = interactionSource,
+                    onClick = onClick,
+                ),
             ),
     ) {
         AsyncImage(
@@ -1527,7 +1559,10 @@ private fun TvLayout(
                                     .width(150.dp)
                                     .aspectRatio(2f / 3f)
                                     .squircleClip(cornerRadius = 18.dp)
-                                    .clickable { onPosterClick(coverImage) },
+                                    .tvFocusableClick(
+                                        shape = InfoSquircleShape(18.dp),
+                                        onClick = { onPosterClick(coverImage) },
+                                    ),
                             )
                             Column(
                                 modifier = Modifier.weight(1f),
@@ -2270,9 +2305,15 @@ private fun MizukiAnimeInfoLayout(
                 )
             },
             confirmButton = {
-                TextButton(
-                    onClick = { showPremiumBatch = false },
-                    shape = InfoSquircleShape(12.dp),
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .tvFocusableClick(
+                            shape = InfoSquircleShape(12.dp),
+                            onClick = { showPremiumBatch = false },
+                        )
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text("OK", color = AppColors.accent, fontWeight = FontWeight.SemiBold)
                 }
@@ -2303,9 +2344,13 @@ private fun MizukiAnimeInfoLayout(
                         Text("Jump to episodes", color = AppColors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text("$totalEpisodes episodes total", color = AppColors.textMuted, fontSize = 13.sp)
                     }
-                    IconButton(
-                        onClick = { showRangeSheet = false },
-                        modifier = Modifier.size(44.dp),
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+                            .squircleClip(cornerRadius = 14.dp)
+                            .tvFocusableClick(shape = InfoSquircleShape(14.dp), onClick = { showRangeSheet = false }),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(Lucide.X, "Close", tint = AppColors.text)
                     }
@@ -2348,7 +2393,11 @@ private fun MizukiAnimeInfoLayout(
                                 .mizukiPressFeedback(rangeInteraction, pressedScale = 0.97f, hoveredScale = 1.02f, reduceMotion = rangeReduceMotion)
                                 .squircleBackground(color = rangeBg, cornerRadius = 12.dp)
                                 .squircleClip(cornerRadius = 12.dp)
-                                .clickable(interactionSource = rangeInteraction, indication = null) { rangeStart = start },
+                                .tvFocusableClick(
+                                    shape = InfoSquircleShape(12.dp),
+                                    interactionSource = rangeInteraction,
+                                    onClick = { rangeStart = start },
+                                ),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -2365,12 +2414,17 @@ private fun MizukiAnimeInfoLayout(
                         }
                     }
                 }
-                Button(
-                    onClick = { showRangeSheet = false },
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = InfoSquircleShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = AppColors.onAccent),
-                ) { Text("Apply range", fontWeight = FontWeight.Bold) }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .squircleBackground(color = AppColors.accent, cornerRadius = 14.dp)
+                        .squircleClip(cornerRadius = 14.dp)
+                        .tvFocusableClick(shape = InfoSquircleShape(14.dp), onClick = { showRangeSheet = false }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("Apply range", color = AppColors.onAccent, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
@@ -2919,7 +2973,7 @@ private fun AnimeInfoTopBar(
                         .shadow(10.dp, InfoSquircleShape(999.dp), ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.45f))
                         .squircleClip(cornerRadius = 999.dp)
                         .background(AppColors.accent)
-                        .clickable(onClick = onQuickPlay)
+                        .tvFocusableClick(shape = InfoSquircleShape(999.dp), onClick = onQuickPlay)
                         .heightIn(min = 44.dp)
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -3025,7 +3079,11 @@ private fun HeroPosterCard(
                 .squircleClip(cornerRadius = if (width >= 180.dp) 20.dp else 15.dp)
                 .background(AppColors.surface)
                 .hoverable(interactionSource)
-                .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
+                .tvFocusableClick(
+                    shape = shape,
+                    interactionSource = interactionSource,
+                    onClick = onClick,
+                ),
         ) {
             AsyncImage(
                 model = imageUrl,
@@ -3121,7 +3179,11 @@ private fun HeroWatchlistButton(
             .squircleClip(cornerRadius = 999.dp)
             .background(chipBg)
             .hoverable(interactionSource)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .tvFocusableClick(
+                shape = InfoSquircleShape(999.dp),
+                interactionSource = interactionSource,
+                onClick = onClick,
+            )
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -3213,10 +3275,11 @@ private fun MizukiInfoSegmentedTabs(
                         .weight(1f)
                         .fillMaxHeight()
                         .mizukiPressFeedback(tabInteraction, pressedScale = 0.97f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
-                        .clickable(
+                        .tvFocusableClick(
+                            shape = InfoSquircleShape(12.dp),
                             interactionSource = tabInteraction,
-                            indication = null,
-                        ) { onSelected(tab) }
+                            onClick = { onSelected(tab) },
+                        )
                         .padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
@@ -3296,7 +3359,7 @@ private fun OverviewTabContent(
                     modifier = Modifier
                         .heightIn(min = 44.dp)
                         .squircleClip(cornerRadius = 8.dp)
-                        .clickable(onClick = onToggleStory)
+                        .tvFocusableClick(shape = InfoSquircleShape(8.dp), onClick = onToggleStory)
                         .padding(horizontal = 4.dp, vertical = 10.dp),
                 )
             }
@@ -3359,7 +3422,7 @@ private fun OverviewTabContent(
                         modifier = Modifier
                             .heightIn(min = 44.dp)
                             .squircleClip(cornerRadius = 8.dp)
-                            .clickable(onClick = onOpenEpisodesTab)
+                            .tvFocusableClick(shape = InfoSquircleShape(8.dp), onClick = onOpenEpisodesTab)
                             .padding(horizontal = 8.dp, vertical = 10.dp),
                     )
                 }
@@ -3408,7 +3471,7 @@ private fun OverviewTabContent(
                         modifier = Modifier
                             .heightIn(min = 44.dp)
                             .squircleClip(cornerRadius = 8.dp)
-                            .clickable(onClick = onOpenMusicTab)
+                            .tvFocusableClick(shape = InfoSquircleShape(8.dp), onClick = onOpenMusicTab)
                             .padding(horizontal = 8.dp, vertical = 10.dp),
                     )
                 }
@@ -3419,7 +3482,7 @@ private fun OverviewTabContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .squircleClip(cornerRadius = 10.dp)
-                                .clickable(onClick = onOpenMusicTab)
+                                .tvFocusableClick(shape = InfoSquircleShape(10.dp), onClick = onOpenMusicTab)
                                 .padding(vertical = 9.dp, horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -3566,7 +3629,7 @@ private fun EpisodesTabContent(
                             .fillMaxHeight()
                             .squircleClip(cornerRadius = 999.dp)
                             .background(AppColors.surfaceVariant)
-                            .clickable(onClick = onOpenRangeSheet)
+                            .tvFocusableClick(shape = InfoSquircleShape(999.dp), onClick = onOpenRangeSheet)
                             .padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -3588,9 +3651,11 @@ private fun EpisodesTabContent(
                     leadingIcon = { Icon(Lucide.Search, null, modifier = Modifier.size(17.dp)) },
                     trailingIcon = {
                         if (episodeSearch.isNotEmpty()) {
-                            IconButton(
-                                onClick = { onSearchChange("") },
-                                modifier = Modifier.size(44.dp),
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .tvFocusableClick(shape = InfoSquircleShape(12.dp), onClick = { onSearchChange("") }),
+                                contentAlignment = Alignment.Center,
                             ) {
                                 Icon(Lucide.X, "Clear", tint = AppColors.textMuted, modifier = Modifier.size(16.dp))
                             }
@@ -3605,7 +3670,7 @@ private fun EpisodesTabContent(
                         .fillMaxHeight()
                         .squircleClip(cornerRadius = 999.dp)
                         .background(AppColors.surfaceVariant)
-                        .clickable(onClick = onToggleSort)
+                        .tvFocusableClick(shape = InfoSquircleShape(999.dp), onClick = onToggleSort)
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -3613,21 +3678,22 @@ private fun EpisodesTabContent(
                     Icon(Lucide.ArrowUpDown, "Sort", tint = AppColors.text, modifier = Modifier.size(16.dp))
                     Text(if (sortDescending) "Newest" else "Oldest", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
-                OutlinedButton(
-                    onClick = onBatchDownload,
-                    enabled = state.episodes.isNotEmpty(),
-                    shape = InfoSquircleShape(999.dp),
-                    border = null,
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = AppColors.surfaceVariant,
-                        contentColor = AppColors.text,
-                    ),
-                    modifier = Modifier.fillMaxHeight(),
-                    contentPadding = PaddingValues(horizontal = 18.dp),
+                Row(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 999.dp)
+                        .squircleClip(cornerRadius = 999.dp)
+                        .tvFocusableClick(
+                            enabled = state.episodes.isNotEmpty(),
+                            shape = InfoSquircleShape(999.dp),
+                            onClick = onBatchDownload,
+                        )
+                        .padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    Icon(if (isPremiumUser) Lucide.Download else Lucide.Lock, null, Modifier.size(15.dp))
-                    Spacer(Modifier.width(7.dp))
-                    Text(if (isPremiumUser) "Batch download" else "Premium batch", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Icon(if (isPremiumUser) Lucide.Download else Lucide.Lock, null, Modifier.size(15.dp), tint = AppColors.text)
+                    Text(if (isPremiumUser) "Batch download" else "Premium batch", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         } else {
@@ -3639,9 +3705,11 @@ private fun EpisodesTabContent(
                 leadingIcon = { Icon(Lucide.Search, null, modifier = Modifier.size(17.dp)) },
                 trailingIcon = {
                     if (episodeSearch.isNotEmpty()) {
-                        IconButton(
-                            onClick = { onSearchChange("") },
-                            modifier = Modifier.size(44.dp),
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .tvFocusableClick(shape = InfoSquircleShape(12.dp), onClick = { onSearchChange("") }),
+                            contentAlignment = Alignment.Center,
                         ) {
                             Icon(Lucide.X, "Clear", tint = AppColors.textMuted, modifier = Modifier.size(16.dp))
                         }
@@ -3662,7 +3730,7 @@ private fun EpisodesTabContent(
                             .height(44.dp)
                             .squircleClip(cornerRadius = 999.dp)
                             .background(AppColors.surfaceVariant)
-                            .clickable(onClick = onOpenRangeSheet)
+                            .tvFocusableClick(shape = InfoSquircleShape(999.dp), onClick = onOpenRangeSheet)
                             .padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -3681,7 +3749,7 @@ private fun EpisodesTabContent(
                             .height(44.dp)
                             .squircleClip(cornerRadius = 999.dp)
                             .background(AppColors.surfaceVariant)
-                            .clickable(onClick = onToggleSort)
+                            .tvFocusableClick(shape = InfoSquircleShape(999.dp), onClick = onToggleSort)
                             .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -3690,21 +3758,22 @@ private fun EpisodesTabContent(
                     Text(if (sortDescending) "Newest" else "Oldest", color = AppColors.text, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                 }
                 Spacer(Modifier.weight(1f))
-                OutlinedButton(
-                    onClick = onBatchDownload,
-                    enabled = state.episodes.isNotEmpty(),
-                    shape = InfoSquircleShape(999.dp),
-                    border = null,
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = AppColors.surfaceVariant,
-                        contentColor = AppColors.text,
-                    ),
-                    modifier = Modifier.height(44.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp),
+                Row(
+                    modifier = Modifier
+                        .height(44.dp)
+                        .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 999.dp)
+                        .squircleClip(cornerRadius = 999.dp)
+                        .tvFocusableClick(
+                            enabled = state.episodes.isNotEmpty(),
+                            shape = InfoSquircleShape(999.dp),
+                            onClick = onBatchDownload,
+                        )
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Icon(if (isPremiumUser) Lucide.Download else Lucide.Lock, null, Modifier.size(15.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text(if (isPremiumUser) "Batch" else "Premium", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                    Icon(if (isPremiumUser) Lucide.Download else Lucide.Lock, null, Modifier.size(15.dp), tint = AppColors.text)
+                    Text(if (isPremiumUser) "Batch" else "Premium", color = AppColors.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -3907,7 +3976,11 @@ private fun InfoGenreChip(
                 else AppColors.surfaceVariant,
             )
             .hoverable(interactionSource)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .tvFocusableClick(
+                shape = InfoSquircleShape(999.dp),
+                interactionSource = interactionSource,
+                onClick = onClick,
+            )
             .heightIn(min = 44.dp)
             .padding(horizontal = 13.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
@@ -3930,19 +4003,21 @@ private fun MizukiInfoCircleButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
+    val reduceMotion = rememberMizukiReduceMotion()
     val scale by animateFloatAsState(
-        targetValue = if (hovered) 1.08f else 1f,
+        targetValue = if (hovered && !reduceMotion) 1.08f else 1f,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
         label = "circleBtnScale",
     )
-    IconButton(
-        onClick = onClick,
+    Box(
         modifier = Modifier
             .size(44.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = if (hovered) 0.20f else 0.12f))
-            .hoverable(interactionSource),
+            .squircleBackground(color = Color.White.copy(alpha = if (hovered) 0.20f else 0.12f), cornerRadius = 14.dp)
+            .squircleClip(cornerRadius = 14.dp)
+            .hoverable(interactionSource)
+            .tvFocusableClick(shape = InfoSquircleShape(14.dp), interactionSource = interactionSource, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) { Icon(icon, description, tint = Color.White, modifier = Modifier.size(19.dp)) }
 }
 
@@ -4033,8 +4108,10 @@ private fun MizukiInfoWatchButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val reduceMotion = rememberMizukiReduceMotion()
     val buttonScale by animateFloatAsState(
         targetValue = when {
+            reduceMotion -> 1.0f
             isPressed -> 0.96f
             isHovered -> 1.02f
             else -> 1.0f
@@ -4046,7 +4123,7 @@ private fun MizukiInfoWatchButton(
         label = "watchBtnScale",
     )
     val playIconScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.90f else if (isHovered) 1.10f else 1.0f,
+        targetValue = if (reduceMotion) 1.0f else if (isPressed) 0.90f else if (isHovered) 1.10f else 1.0f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium,
@@ -4149,8 +4226,10 @@ private fun MizukiInfoSecondaryButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val reduceMotion = rememberMizukiReduceMotion()
     val btnScale by animateFloatAsState(
         targetValue = when {
+            reduceMotion -> 1.0f
             isPressed -> 0.94f
             isHovered -> 1.035f
             else -> 1.0f
@@ -4169,7 +4248,11 @@ private fun MizukiInfoSecondaryButton(
             .squircleClip(cornerRadius = 999.dp)
             .background(Color.White.copy(alpha = if (isHovered) 0.20f else 0.13f))
             .hoverable(interactionSource)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .tvFocusableClick(
+                shape = InfoSquircleShape(999.dp),
+                interactionSource = interactionSource,
+                onClick = onClick,
+            )
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -4216,7 +4299,11 @@ private fun MizukiInfoEpisodeRow(
             )
             .squircleClip(cornerRadius = 16.dp)
             .hoverable(interactionSource)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onPlay)
+            .tvFocusableClick(
+                shape = InfoSquircleShape(16.dp),
+                interactionSource = interactionSource,
+                onClick = onPlay,
+            )
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -4310,12 +4397,13 @@ private fun MizukiInfoEpisodeRow(
                 }
             }
         }
-        IconButton(
-            onClick = onDownload,
+        Box(
             modifier = Modifier
                 .size(44.dp)
-                .clip(CircleShape)
-                .background(AppColors.text.copy(alpha = 0.06f)),
+                .squircleBackground(color = AppColors.text.copy(alpha = 0.06f), cornerRadius = 14.dp)
+                .squircleClip(cornerRadius = 14.dp)
+                .tvFocusableClick(shape = InfoSquircleShape(14.dp), onClick = onDownload),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(Lucide.Download, "Download episode ${episode.number}", tint = AppColors.textMuted, modifier = Modifier.size(16.dp))
         }
@@ -4471,7 +4559,12 @@ private fun WatchlistDropdownIcon(
 ) {
     var showSheet by remember { mutableStateOf(false) }
 
-    IconButton(onClick = { showSheet = true }, modifier = modifier) {
+    Box(
+        modifier = modifier
+            .size(44.dp)
+            .tvFocusableClick(shape = InfoSquircleShape(14.dp), onClick = { showSheet = true }),
+        contentAlignment = Alignment.Center,
+    ) {
         if (state.isUpdatingWatchlist) {
             CircularProgressIndicator(modifier = Modifier.size(18.dp), color = AppColors.text, strokeWidth = 2.dp)
         } else {
@@ -4629,9 +4722,13 @@ private fun SeasonBatchPickerDialog(
                         fontSize = 12.sp,
                     )
                 }
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.size(44.dp),
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+                        .squircleClip(cornerRadius = 14.dp)
+                        .tvFocusableClick(shape = InfoSquircleShape(14.dp), onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
                 ) { Icon(Lucide.X, "Close", tint = AppColors.text) }
             }
 
@@ -4659,16 +4756,20 @@ private fun SeasonBatchPickerDialog(
                             .mizukiPressFeedback(batchInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = batchReduceMotion)
                             .squircleBackground(color = batchBg, cornerRadius = 12.dp)
                             .squircleClip(cornerRadius = 12.dp)
-                            .clickable(interactionSource = batchInteraction, indication = null) {
-                                showRangePicker = false
-                                when (count) {
-                                    0 -> selectedNumbers = emptySet()
-                                    -1 -> selectedNumbers = sortedEpisodes
-                                        .take(com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES)
-                                        .map { it.number }.toSet()
-                                    else -> selectFirst(count)
-                                }
-                            },
+                            .tvFocusableClick(
+                                shape = InfoSquircleShape(12.dp),
+                                interactionSource = batchInteraction,
+                                onClick = {
+                                    showRangePicker = false
+                                    when (count) {
+                                        0 -> selectedNumbers = emptySet()
+                                        -1 -> selectedNumbers = sortedEpisodes
+                                            .take(com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES)
+                                            .map { it.number }.toSet()
+                                        else -> selectFirst(count)
+                                    }
+                                },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(label, color = if (active) MizukiInfoTokens.AmberLight else AppColors.text, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
@@ -4687,7 +4788,11 @@ private fun SeasonBatchPickerDialog(
                         .mizukiPressFeedback(rangePickerInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = rangePickerReduceMotion)
                         .squircleBackground(color = rangePickerBg, cornerRadius = 12.dp)
                         .squircleClip(cornerRadius = 12.dp)
-                        .clickable(interactionSource = rangePickerInteraction, indication = null) { showRangePicker = !showRangePicker },
+                        .tvFocusableClick(
+                            shape = InfoSquircleShape(12.dp),
+                            interactionSource = rangePickerInteraction,
+                            onClick = { showRangePicker = !showRangePicker },
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -4734,17 +4839,23 @@ private fun SeasonBatchPickerDialog(
                             shape = InfoSquircleShape(10.dp),
                             colors = mizukiInfoTextFieldColors(),
                         )
-                        Button(
-                            onClick = {
-                                val from = rangeFromText.toIntOrNull() ?: minEp
-                                val to = rangeToText.toIntOrNull() ?: maxEp
-                                selectRange(from, to)
-                            },
-                            modifier = Modifier.height(46.dp),
-                            shape = InfoSquircleShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = AppColors.onAccent),
+                        Box(
+                            modifier = Modifier
+                                .height(46.dp)
+                                .squircleBackground(color = AppColors.accent, cornerRadius = 10.dp)
+                                .squircleClip(cornerRadius = 10.dp)
+                                .tvFocusableClick(
+                                    shape = InfoSquircleShape(10.dp),
+                                    onClick = {
+                                        val from = rangeFromText.toIntOrNull() ?: minEp
+                                        val to = rangeToText.toIntOrNull() ?: maxEp
+                                        selectRange(from, to)
+                                    },
+                                )
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Text("Select", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                            Text("Select", color = AppColors.onAccent, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                         }
                     }
 
@@ -4756,11 +4867,14 @@ private fun SeasonBatchPickerDialog(
                                 Box(
                                     Modifier.height(44.dp).squircleClip(cornerRadius = 12.dp)
                                         .background(if (isChunkSelected) MizukiInfoTokens.Amber.copy(alpha = 0.25f) else AppColors.text.copy(alpha = 0.06f))
-                                        .clickable {
-                                            rangeFromText = start.toString()
-                                            rangeToText = end.toString()
-                                            selectRange(start, end)
-                                        }.padding(horizontal = 10.dp),
+                                        .tvFocusableClick(
+                                            shape = InfoSquircleShape(12.dp),
+                                            onClick = {
+                                                rangeFromText = start.toString()
+                                                rangeToText = end.toString()
+                                                selectRange(start, end)
+                                            },
+                                        ).padding(horizontal = 10.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
@@ -4808,11 +4922,14 @@ private fun SeasonBatchPickerDialog(
                     Row(
                         Modifier.fillMaxWidth()
                             .background(if (checked) AppColors.accent.copy(alpha = 0.12f) else Color.Transparent)
-                            .clickable {
-                                selectedNumbers = if (checked) selectedNumbers - episode.number
-                                else if (selectedNumbers.size < com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES) selectedNumbers + episode.number
-                                else selectedNumbers
-                            }.padding(horizontal = 14.dp, vertical = 11.dp),
+                            .tvFocusableClick(
+                                shape = InfoSquircleShape(12.dp),
+                                onClick = {
+                                    selectedNumbers = if (checked) selectedNumbers - episode.number
+                                    else if (selectedNumbers.size < com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES) selectedNumbers + episode.number
+                                    else selectedNumbers
+                                },
+                            ).padding(horizontal = 14.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -4848,7 +4965,17 @@ private fun SeasonBatchPickerDialog(
                             .mizukiPressFeedback(dubInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = dubReduceMotion)
                             .squircleBackground(color = dubBg, cornerRadius = 14.dp)
                             .squircleClip(cornerRadius = 14.dp)
-                            .then(if (!dub || dubSupported) Modifier.clickable(interactionSource = dubInteraction, indication = null) { preferDub = dub } else Modifier)
+                            .then(
+                                if (!dub || dubSupported) {
+                                    Modifier.tvFocusableClick(
+                                        shape = InfoSquircleShape(14.dp),
+                                        interactionSource = dubInteraction,
+                                        onClick = { preferDub = dub },
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .alpha(if (!dub || dubSupported) 1f else 0.35f),
                         contentAlignment = Alignment.Center,
                     ) { Text(label, color = if (active) MizukiInfoTokens.AmberLight else AppColors.text, fontWeight = FontWeight.Bold) }
@@ -4879,7 +5006,11 @@ private fun SeasonBatchPickerDialog(
                                 .mizukiPressFeedback(serverInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = serverReduceMotion)
                                 .squircleBackground(color = serverBg, cornerRadius = 12.dp)
                                 .squircleClip(cornerRadius = 12.dp)
-                                .clickable(interactionSource = serverInteraction, indication = null) { selectedServer = server.id }.padding(horizontal = 14.dp),
+                                .tvFocusableClick(
+                                    shape = InfoSquircleShape(12.dp),
+                                    interactionSource = serverInteraction,
+                                    onClick = { selectedServer = server.id },
+                                ).padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -4894,26 +5025,37 @@ private fun SeasonBatchPickerDialog(
             }
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(
-                    onClick = { focusManager.safeClearFocus(force = true); onDismiss() },
-                    shape = InfoSquircleShape(12.dp),
+                Box(
+                    modifier = Modifier
+                        .height(50.dp)
+                        .tvFocusableClick(
+                            shape = InfoSquircleShape(12.dp),
+                            onClick = { focusManager.safeClearFocus(force = true); onDismiss() },
+                        )
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text("Cancel", color = AppColors.text, fontWeight = FontWeight.Bold)
                 }
-                Button(
-                    enabled = selectedEpisodes.isNotEmpty(),
-                    onClick = { onConfirm(selectedEpisodes, selectedServer, preferDub) },
-                    modifier = Modifier.weight(1f).height(50.dp),
-                    shape = InfoSquircleShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AppColors.text,
-                        contentColor = AppColors.background,
-                        disabledContainerColor = AppColors.text.copy(alpha = 0.2f),
-                        disabledContentColor = AppColors.text.copy(alpha = 0.4f),
-                    ),
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .squircleBackground(
+                            color = if (selectedEpisodes.isNotEmpty()) AppColors.text else AppColors.text.copy(alpha = 0.2f),
+                            cornerRadius = 999.dp,
+                        )
+                        .squircleClip(cornerRadius = 999.dp)
+                        .tvFocusableClick(
+                            enabled = selectedEpisodes.isNotEmpty(),
+                            shape = InfoSquircleShape(999.dp),
+                            onClick = { onConfirm(selectedEpisodes, selectedServer, preferDub) },
+                        ),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         if (selectedEpisodes.isEmpty()) "Select episodes" else "Download ${selectedEpisodes.size} episodes",
+                        color = if (selectedEpisodes.isNotEmpty()) AppColors.background else AppColors.text.copy(alpha = 0.4f),
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                     )
@@ -4942,7 +5084,7 @@ private fun ExtensionMappingChip(
             .wrapContentWidth()
             .squircleClip(cornerRadius = 999.dp)
             .background(AppColors.surface)
-            .clickable(onClick = onClick)
+            .tvFocusableClick(shape = InfoSquircleShape(999.dp), onClick = onClick)
             .heightIn(min = 44.dp)
             .padding(horizontal = 14.dp, vertical = 7.dp),
     ) {
@@ -5029,7 +5171,7 @@ private fun FullScreenImagePreview(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .clickable { onDismiss() },
+            .tvFocusableClick(shape = InfoSquircleShape(0.dp), onClick = onDismiss),
         contentAlignment = Alignment.Center,
     ) {
         AsyncImage(
@@ -5040,13 +5182,15 @@ private fun FullScreenImagePreview(
         )
 
         // Top close button
-        IconButton(
-            onClick = onDismiss,
+        Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(16.dp)
                 .size(44.dp)
-                .background(Color.Black.copy(alpha = 0.5f), CircleShape),
+                .squircleBackground(color = Color.Black.copy(alpha = 0.5f), cornerRadius = 14.dp)
+                .squircleClip(cornerRadius = 14.dp)
+                .tvFocusableClick(shape = InfoSquircleShape(14.dp), onClick = onDismiss),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 Lucide.X,
@@ -5063,7 +5207,10 @@ private fun FullScreenImagePreview(
                 .padding(bottom = 32.dp)
                 .squircleClip(cornerRadius = 12.dp)
                 .background(Color.Black.copy(alpha = 0.6f))
-                .clickable(enabled = !isSaving) {
+                .tvFocusableClick(
+                    enabled = !isSaving,
+                    shape = InfoSquircleShape(12.dp),
+                    onClick = {
                     scope.launch {
                         isSaving = true
                         saveMessage = null
@@ -5091,7 +5238,8 @@ private fun FullScreenImagePreview(
                             isSaving = false
                         }
                     }
-                }
+                    },
+                )
                 .padding(horizontal = 24.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
