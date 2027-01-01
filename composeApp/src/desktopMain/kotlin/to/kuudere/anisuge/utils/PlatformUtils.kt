@@ -357,7 +357,7 @@ private fun findBundledFfmpeg(): String? {
         val cacheDir = File(getCacheDirectory(), "bin")
         cacheDir.mkdirs()
         val cachedFile = File(cacheDir, binaryName)
-        if (cachedFile.isFile && cachedFile.length() > 0) {
+        if (ffmpegStarts(cachedFile)) {
             return cachedFile.absolutePath
         }
 
@@ -381,7 +381,7 @@ private fun findBundledFfmpeg(): String? {
                 File(dir, "native/$binaryName"),
                 File(dir, "app/$binaryName"),
                 File(dir, "app/native/$binaryName"),
-            ).firstOrNull { it.isFile && it.length() > 0 }?.let {
+            ).firstOrNull(::ffmpegStarts)?.let {
                 println("[FFmpeg] Using app-adjacent binary ${it.absolutePath}")
                 return it.absolutePath
             }
@@ -395,7 +395,7 @@ private fun findBundledFfmpeg(): String? {
             }
             cachedFile.setExecutable(true)
             println("[FFmpeg] Extracted bundled binary to ${cachedFile.absolutePath}")
-            return cachedFile.absolutePath
+            if (ffmpegStarts(cachedFile)) return cachedFile.absolutePath
         }
 
         // 4) System PATH
@@ -404,7 +404,7 @@ private fun findBundledFfmpeg(): String? {
         for (dir in pathEnv.split(pathSep)) {
             if (dir.isBlank()) continue
             val candidate = File(dir.trim(), binaryName)
-            if (candidate.isFile && candidate.length() > 0) {
+            if (ffmpegStarts(candidate)) {
                 println("[FFmpeg] Using PATH binary ${candidate.absolutePath}")
                 return candidate.absolutePath
             }
@@ -416,6 +416,16 @@ private fun findBundledFfmpeg(): String? {
         null
     }
 }
+
+/** A build that needs DLLs we do not ship exists on disk but cannot start, so try it first. */
+internal fun ffmpegStarts(file: File): Boolean = file.isFile && runCatching {
+    val process = ProcessBuilder(file.absolutePath, "-version")
+        .redirectErrorStream(true)
+        .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+        .start()
+    if (!process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) process.destroyForcibly()
+    process.waitFor() == 0
+}.getOrDefault(false)
 
 private fun runFfmpeg(args: List<String>): Int {
     val process = ProcessBuilder(args)
