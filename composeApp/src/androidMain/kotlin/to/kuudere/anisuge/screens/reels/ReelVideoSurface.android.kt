@@ -126,6 +126,8 @@ actual fun ReelVideoSurface(
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 if (videoSize.width > 0 && videoSize.height > 0) {
+                    state.videoWidth = videoSize.width
+                    state.videoHeight = videoSize.height
                     reelDisplayAspect(
                         width = videoSize.width,
                         height = videoSize.height,

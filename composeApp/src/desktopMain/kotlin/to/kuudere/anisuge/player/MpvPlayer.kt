@@ -162,6 +162,21 @@ internal class MpvPlayer(
         }
     }
 
+    private fun publishVideoSize(mpv: LibMpv, handle: Pointer, state: VideoPlayerState) {
+        fun dim(name: String): Int {
+            val p = mpv.mpv_get_property_string(handle, name) ?: return 0
+            val v = p.getString(0)?.toIntOrNull() ?: 0
+            mpv.mpv_free(p)
+            return v
+        }
+        val width = dim("dwidth").takeIf { it > 0 } ?: dim("width")
+        val height = dim("dheight").takeIf { it > 0 } ?: dim("height")
+        if (width > 0 && height > 0) {
+            state.videoWidth = width
+            state.videoHeight = height
+        }
+    }
+
     private fun logAudioState(mpv: LibMpv, handle: Pointer, where: String) {
         fun prop(name: String): String {
             val p = mpv.mpv_get_property_string(handle, name) ?: return "?"
@@ -874,6 +889,7 @@ internal class MpvPlayer(
                                     }
                                     mpv.mpv_free(durPtr)
                                 }
+                                publishVideoSize(mpv, handle, state)
                             }
 
                             // Extract Tracks + force aid immediately; the late-HLS audio
@@ -948,6 +964,9 @@ internal class MpvPlayer(
                                     // every position write; 0.08 s ≈ 12 Hz is plenty smooth.
                                     if (kotlin.math.abs(pos - oldPos) >= 0.08) {
                                         withContext(Dispatchers.Main) { state.position = pos }
+                                    }
+                                    if (state.videoWidth <= 0 || state.videoHeight <= 0) {
+                                        withContext(Dispatchers.Main) { publishVideoSize(mpv, handle, state) }
                                     }
                                 }
                             }
@@ -1035,27 +1054,27 @@ internal class MpvPlayer(
                     lastSentMute = state.isMuted
                 }
 
-                // Fit/Stretch/Zoom persist as handle options, so a reel must force Fit even when
-                // the watch player left the state on Fit (no change → nothing re-sent).
+                // Fit/Stretch/Zoom must be runtime properties: option_string is ignored after init,
+                // which left compact reels letterboxed on a phone-sized window.
                 val wantAspectRatio = if (state.lockAspectFit) "Fit" else state.aspectRatio
                 if (wantAspectRatio != lastSentAspectRatio) {
                     when (wantAspectRatio) {
                         "Fit" -> {
-                            mpv.mpv_set_option_string(handle, "video-aspect-override", "-1")
-                            mpv.mpv_set_option_string(handle, "panscan", "0")
-                            mpv.mpv_set_option_string(handle, "keepaspect", "yes")
+                            mpv.mpv_set_property_string(handle, "video-aspect-override", "-1")
+                            mpv.mpv_set_property_string(handle, "panscan", "0")
+                            mpv.mpv_set_property_string(handle, "keepaspect", "yes")
                         }
 
                         "Stretch" -> {
-                            mpv.mpv_set_option_string(handle, "video-aspect-override", "-1")
-                            mpv.mpv_set_option_string(handle, "panscan", "0")
-                            mpv.mpv_set_option_string(handle, "keepaspect", "no")
+                            mpv.mpv_set_property_string(handle, "video-aspect-override", "-1")
+                            mpv.mpv_set_property_string(handle, "panscan", "0")
+                            mpv.mpv_set_property_string(handle, "keepaspect", "no")
                         }
 
                         "Zoom" -> {
-                            mpv.mpv_set_option_string(handle, "video-aspect-override", "-1")
-                            mpv.mpv_set_option_string(handle, "panscan", "1.0")
-                            mpv.mpv_set_option_string(handle, "keepaspect", "yes")
+                            mpv.mpv_set_property_string(handle, "video-aspect-override", "-1")
+                            mpv.mpv_set_property_string(handle, "panscan", "1.0")
+                            mpv.mpv_set_property_string(handle, "keepaspect", "yes")
                         }
                     }
                     lastSentAspectRatio = wantAspectRatio
