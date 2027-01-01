@@ -35,9 +35,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.delay
-import okio.FileSystem
-import okio.Path.Companion.toPath
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,19 +64,6 @@ fun ShopSettingsTab(
     showPageHeader: Boolean = false,
 ) {
     val gridState = rememberLazyGridState()
-    LaunchedEffect(gridState) {
-        while (true) {
-            delay(220)
-            val key = runCatching {
-                FileSystem.SYSTEM.read("/tmp/mizuki-settings-verify".toPath()) { readUtf8() }.trim()
-            }.getOrDefault("")
-            if (key != "store:end" && key != "shop:end") continue
-            if (gridState.canScrollForward) {
-                val last = (gridState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
-                gridState.animateScrollToItem(last)
-            }
-        }
-    }
 
     LaunchedEffect(
         gridState,

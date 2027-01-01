@@ -193,8 +193,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Shadow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import okio.FileSystem
-import okio.Path.Companion.toPath
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -332,11 +330,11 @@ fun HomeScreen(
         startSettingsTab,
         stateSaver = Saver(
             save = { it.name },
-            restore = { saved -> AnisugTab.entries.firstOrNull { it.name == saved } ?: AnisugTab.Settings }
+            restore = { saved -> AnisugTab.entries.firstOrNull { it.name == saved } ?: AnisugTab.Home }
         )
     ) {
         val initial = if (startOnDownloads) AnisugTab.Downloads else {
-            AnisugTab.entries.firstOrNull { it.name.equals(startTab, ignoreCase = true) } ?: AnisugTab.Settings
+            AnisugTab.entries.firstOrNull { it.name.equals(startTab, ignoreCase = true) } ?: AnisugTab.Home
         }
         mutableStateOf(initial)
     }
@@ -345,7 +343,7 @@ fun HomeScreen(
     // them — otherwise "open my downloads" links (used to get at offline media)
     // landed on Home.
     val requestedTab = if (startOnDownloads) AnisugTab.Downloads else {
-        AnisugTab.entries.firstOrNull { it.name.equals(startTab, ignoreCase = true) } ?: AnisugTab.Settings
+        AnisugTab.entries.firstOrNull { it.name.equals(startTab, ignoreCase = true) }
     }
     LaunchedEffect(Unit) {
         if (currentTab in setOf(AnisugTab.Settings, AnisugTab.Downloads) && currentTab != requestedTab) {
@@ -391,19 +389,6 @@ fun HomeScreen(
     val switchTab: (AnisugTab, SettingsTab?) -> Unit = { newTab, initialNested ->
         initialSettingsTab = initialNested
         selectTab(newTab)
-    }
-
-    // Temporary verification hook: keep Settings open while /tmp/mizuki-settings-verify exists.
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(400)
-            val verifying = runCatching {
-                FileSystem.SYSTEM.exists("/tmp/mizuki-settings-verify".toPath())
-            }.getOrDefault(false)
-            if (verifying && currentTab != AnisugTab.Settings) {
-                switchTab(AnisugTab.Settings, SettingsTab.Profile)
-            }
-        }
     }
 
     LaunchedEffect(Unit) {

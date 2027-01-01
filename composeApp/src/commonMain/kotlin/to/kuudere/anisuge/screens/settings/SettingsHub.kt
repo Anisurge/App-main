@@ -27,9 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import kotlinx.coroutines.delay
-import okio.FileSystem
-import okio.Path.Companion.toPath
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.LaunchedEffect
@@ -138,18 +135,6 @@ internal fun MobileSettingsHub(
     onSearchClick: () -> Unit,
 ) {
     val hubScroll = rememberScrollState()
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(220)
-            val key = runCatching {
-                FileSystem.SYSTEM.read("/tmp/mizuki-settings-verify".toPath()) { readUtf8() }.trim()
-            }.getOrDefault("")
-            if (key != "overview:end") continue
-            if (hubScroll.maxValue > 0 && hubScroll.value < hubScroll.maxValue - 8) {
-                hubScroll.animateScrollTo(hubScroll.maxValue)
-            }
-        }
-    }
     Column(
         modifier = Modifier
             .fillMaxSize()

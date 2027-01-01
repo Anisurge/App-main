@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import okio.FileSystem
-import okio.Path.Companion.toPath
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -164,19 +162,6 @@ fun ExtensionsSettings(
     var isConfirmInstalling by remember { mutableStateOf(false) }
     var browseSourceId by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
-    LaunchedEffect(listState) {
-        while (true) {
-            delay(220)
-            val key = runCatching {
-                FileSystem.SYSTEM.read("/tmp/mizuki-settings-verify".toPath()) { readUtf8() }.trim()
-            }.getOrDefault("")
-            if (key != "extensions:end") continue
-            val last = listState.layoutInfo.totalItemsCount - 1
-            if (last > 0 && listState.firstVisibleItemIndex < last - 1) {
-                listState.animateScrollToItem(last)
-            }
-        }
-    }
     val onBrowseSource = { src: ExtensionSource -> browseSourceId = src.id }
     val snackbarHostState = remember { SnackbarHostState() }
     val chipScrollState = rememberScrollState()

@@ -25,10 +25,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
-import okio.FileSystem
-import okio.Path.Companion.toPath
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.PaddingValues
@@ -775,60 +772,6 @@ fun SettingsScreen(
         viewModel.onTabSelected(selectedTab)
     }
 
-    // Temporary verification hook: /tmp/mizuki-settings-verify switches destinations
-    // without pointer clicks. Remove before commit.
-    LaunchedEffect(Unit) {
-        var last = ""
-        while (true) {
-            delay(280)
-            val raw = runCatching {
-                FileSystem.SYSTEM.read("/tmp/mizuki-settings-verify".toPath()) { readUtf8() }.trim()
-            }.getOrDefault("")
-            if (raw.isEmpty() || raw == last) continue
-            last = raw
-            val key = raw.lowercase().removeSuffix(":end")
-            when (key) {
-                "overview" -> {
-                    selectedTab = SettingsTab.Profile
-                    viewModel.closeProfileAccount()
-                    viewModel.closeMobileSettingsDetail()
-                }
-                "account", "frames" -> {
-                    selectedTab = SettingsTab.Profile
-                    viewModel.openProfileAccount()
-                }
-                "layout" -> onOpenHomeLayout()
-                else -> {
-                    val next = when (key) {
-                        "shop", "store" -> SettingsTab.Shop
-                        "berries" -> SettingsTab.Berries
-                        "level" -> SettingsTab.Level
-                        "servers" -> SettingsTab.Servers
-                        "extensions" -> SettingsTab.Extensions
-                        "preferences" -> SettingsTab.Preferences
-                        "appearance" -> SettingsTab.Appearance
-                        "sync" -> SettingsTab.Sync
-                        "backup" -> SettingsTab.Backup
-                        "connect" -> SettingsTab.Connect
-                        "discord" -> SettingsTab.Discord
-                        "storage" -> SettingsTab.Storage
-                        "status" -> SettingsTab.Status
-                        "sessions" -> SettingsTab.Sessions
-                        "security" -> SettingsTab.Security
-                        "notifications" -> SettingsTab.Notifications
-                        "developer" -> SettingsTab.Developer
-                        else -> null
-                    } ?: continue
-                    viewModel.closeProfileAccount()
-                    selectedTab = next
-                    viewModel.onTabSelected(next)
-                    viewModel.openMobileSettingsDetail(next)
-                }
-            }
-        }
-    }
-
-
     val navItems = buildList {
         fun item(tab: SettingsTab, label: String, icon: ImageVector, useBeli: Boolean = false) =
             SettingsNavItem(
@@ -1050,18 +993,6 @@ fun SettingsScreen(
                                 val pageScroll = remember(tab, uiState.showProfileAccount) { ScrollState(0) }
                                 LaunchedEffect(tab, uiState.showProfileAccount) {
                                     pageScroll.scrollTo(0)
-                                    while (true) {
-                                        delay(220)
-                                        val verify = runCatching {
-                                            FileSystem.SYSTEM.read("/tmp/mizuki-settings-verify".toPath()) { readUtf8() }.trim()
-                                        }.getOrDefault("")
-                                        val revealFrames = verify == "frames" || verify == "frames:end"
-                                        val revealEnd = verify.endsWith(":end")
-                                        if (!((revealFrames && uiState.showProfileAccount) || revealEnd)) continue
-                                        if (pageScroll.maxValue <= 0) continue
-                                        val target = if (revealEnd) pageScroll.maxValue else (pageScroll.maxValue * 0.62f).toInt()
-                                        if (pageScroll.value < target - 8) pageScroll.animateScrollTo(target)
-                                    }
                                 }
                                 Column(
                                     modifier = Modifier
@@ -2958,20 +2889,6 @@ private fun MobileSettingsDetail(
 
     LaunchedEffect(tab) {
         detailScrollState.scrollTo(0)
-        while (true) {
-            delay(220)
-            val verify = runCatching {
-                FileSystem.SYSTEM.read("/tmp/mizuki-settings-verify".toPath()) { readUtf8() }.trim()
-            }.getOrDefault("")
-            if (!(verify.endsWith(":end") || verify == "frames")) continue
-            if (detailScrollState.maxValue <= 0) continue
-            val target = if (verify == "frames") {
-                (detailScrollState.maxValue * 0.62f).toInt()
-            } else {
-                detailScrollState.maxValue
-            }
-            if (detailScrollState.value < target - 8) detailScrollState.animateScrollTo(target)
-        }
     }
 
     Column(
@@ -8837,21 +8754,6 @@ private fun MobileProfileAccountDetail(
     val accountScrollState = rememberScrollState()
     LaunchedEffect(Unit) {
         accountScrollState.scrollTo(0)
-        while (true) {
-            delay(220)
-            val verify = runCatching {
-                FileSystem.SYSTEM.read("/tmp/mizuki-settings-verify".toPath()) { readUtf8() }.trim()
-            }.getOrDefault("")
-            if (verify != "frames" && verify != "frames:end" && verify != "account:end") continue
-            if (accountScrollState.maxValue <= 0) continue
-            val target = if (verify == "account:end") {
-                accountScrollState.maxValue
-            } else {
-                // Frames sit just under the username block on a phone-width Account page.
-                (accountScrollState.maxValue * 0.34f).toInt()
-            }
-            if (accountScrollState.value < target - 8) accountScrollState.animateScrollTo(target)
-        }
     }
 
     Column(

@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import kotlinx.coroutines.delay
-import okio.FileSystem
-import okio.Path.Companion.toPath
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
@@ -79,18 +76,6 @@ fun LayoutEditorScreen(
     }
 
     val layoutScroll = rememberScrollState()
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(220)
-            val key = runCatching {
-                FileSystem.SYSTEM.read("/tmp/mizuki-settings-verify".toPath()) { readUtf8() }.trim()
-            }.getOrDefault("")
-            if (key != "layout:end") continue
-            if (layoutScroll.maxValue > 0 && layoutScroll.value < layoutScroll.maxValue - 8) {
-                layoutScroll.animateScrollTo(layoutScroll.maxValue)
-            }
-        }
-    }
 
     Column(
         modifier = Modifier
