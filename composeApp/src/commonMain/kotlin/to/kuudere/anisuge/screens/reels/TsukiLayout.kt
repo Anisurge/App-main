@@ -1,7 +1,7 @@
 package com.r3ap3redit.anisurgex.screens.reels
 
 /** Viewport width at which Tsuki switches from a full-bleed phone reel to a cinematic desktop stage. */
-internal const val TSUKI_COMPACT_MAX_WIDTH = 840f
+internal const val TSUKI_COMPACT_MAX_WIDTH = 600f
 
 /** Width reserved beside the cinematic stage for the action rail. */
 internal const val TSUKI_ACTION_DOCK_WIDTH = 68f

@@ -1,7 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.chat
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,16 +12,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -36,11 +37,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +61,9 @@ import com.r3ap3redit.anisurgex.ui.ChatUsernameLabel
 import com.r3ap3redit.anisurgex.ui.LevelRankTag
 import com.r3ap3redit.anisurgex.ui.ProBadge
 import com.r3ap3redit.anisurgex.ui.RankTier
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,6 +77,8 @@ fun ChatMemberSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val focusManager = LocalFocusManager.current
+    val reduceMotion = rememberMizukiReduceMotion()
+    val blockInteraction = remember { MutableInteractionSource() }
     val filteredWatchlist = member.watchlist
     val watchlistRows by remember(filteredWatchlist) {
         derivedStateOf { filteredWatchlist.chunked(2) }
@@ -82,6 +89,10 @@ fun ChatMemberSheet(
     }
 
     val watchlistRowCount = (member.watchlist.size + 1) / 2
+    val windowWidth = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width.toDp()
+    }
+    val wideSheet = isDesktopPlatform || windowWidth >= 600.dp
     val desktopSheetHeight = when {
         member.isLoadingDetails -> 330.dp
         member.detailError != null || member.hidden -> 300.dp
@@ -107,7 +118,7 @@ fun ChatMemberSheet(
         modifier = Modifier
             .fillMaxWidth()
             .then(
-                if (isDesktopPlatform) Modifier.height(desktopSheetHeight)
+                if (wideSheet) Modifier.height(desktopSheetHeight).widthIn(max = 560.dp)
                 else Modifier.fillMaxHeight(),
             ),
         dragHandle = {
@@ -128,11 +139,13 @@ fun ChatMemberSheet(
                 .padding(horizontal = 16.dp, vertical = 6.dp)
                 .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(if (isDesktopPlatform) 12.dp else 10.dp),
+            verticalArrangement = Arrangement.spacedBy(if (wideSheet) 12.dp else 10.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 20.dp),
         ) {
             item {
-                ProfileHeader(member, compact = true)
+                Box(Modifier.mizukiCardEntrance(index = 0, key = member.userId, reduceMotion = reduceMotion)) {
+                    ProfileHeader(member, compact = true)
+                }
             }
 
             if (onToggleBlock != null && !member.isBot) {
@@ -140,14 +153,16 @@ fun ChatMemberSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(if (isBlocked) Color(0x1AFF453A) else AppColors.text.copy(alpha = 0.05f))
-                            .border(
-                                0.5.dp,
-                                if (isBlocked) Color(0xFFFF453A).copy(alpha = 0.4f) else AppColors.text.copy(alpha = 0.10f),
-                                RoundedCornerShape(999.dp),
+                            .mizukiCardEntrance(index = 1, key = "block-${member.userId}", reduceMotion = reduceMotion)
+                            .mizukiPressFeedback(blockInteraction, pressedScale = 0.98f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
+                            .squircleBackground(
+                                color = if (isBlocked) Color(0x1AFF453A) else AppColors.text.copy(alpha = 0.05f),
+                                cornerRadius = 16.dp,
                             )
-                            .clickable(onClick = onToggleBlock)
+                            .squircleClip(cornerRadius = 16.dp)
+                            .hoverable(blockInteraction)
+                            .clickable(interactionSource = blockInteraction, indication = null, onClick = onToggleBlock)
+                            .heightIn(min = 44.dp)
                             .padding(vertical = 10.dp),
                         horizontalArrangement = Arrangement.Center,
                     ) {
@@ -161,7 +176,7 @@ fun ChatMemberSheet(
                 }
             }
 
-            item { Spacer(Modifier.height(if (isDesktopPlatform) 10.dp else 4.dp)) }
+            item { Spacer(Modifier.height(if (wideSheet) 10.dp else 4.dp)) }
 
             when {
                 member.isLoadingDetails -> item {
@@ -197,9 +212,17 @@ fun ChatMemberSheet(
                 }
 
                 !member.isBot -> {
-                    item { ProfileAboutBlock(member) }
+                    item {
+                        Box(Modifier.mizukiCardEntrance(index = 2, key = "about-${member.userId}", reduceMotion = reduceMotion)) {
+                            ProfileAboutBlock(member)
+                        }
+                    }
 
-                    item { ProfileStatsRow(member) }
+                    item {
+                        Box(Modifier.mizukiCardEntrance(index = 3, key = "stats-${member.userId}", reduceMotion = reduceMotion)) {
+                            ProfileStatsRow(member)
+                        }
+                    }
 
                     item {
                         ProfileSectionTitle("RECENT WATCH HISTORY", "${member.watchHistory.size} recent")
@@ -360,12 +383,15 @@ private fun ProfileLinkChip(
     bg: Color,
     onClick: () -> Unit,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(bg)
-            .border(0.5.dp, color.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick)
+            .mizukiPressFeedback(interaction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+            .squircleBackground(color = bg, cornerRadius = 12.dp)
+            .squircleClip(cornerRadius = 12.dp)
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 5.dp),
     ) {
         Text(label, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -381,9 +407,8 @@ private fun ProfileStatPill(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(AppColors.surfaceVariant.copy(alpha = 0.65f))
-            .border(0.5.dp, AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
+            .squircleBackground(color = AppColors.surfaceVariant.copy(alpha = 0.65f), cornerRadius = 14.dp)
+            .squircleClip(cornerRadius = 14.dp)
             .padding(horizontal = 12.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.Start,
     ) {
@@ -504,12 +529,15 @@ private fun ProfileAboutBlock(member: ChatMemberProfile) {
         }
         website?.let {
             val displayUrl = it.removePrefix("https://").removePrefix("http://")
+            val reduceMotion = rememberMizukiReduceMotion()
+            val websiteInteraction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF8B9CF8).copy(alpha = 0.15f))
-                    .border(1.dp, Color(0xFF8B9CF8).copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                    .clickable {
+                    .mizukiPressFeedback(websiteInteraction, pressedScale = 0.97f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                    .squircleBackground(color = Color(0xFF8B9CF8).copy(alpha = 0.15f), cornerRadius = 12.dp)
+                    .squircleClip(cornerRadius = 12.dp)
+                    .hoverable(websiteInteraction)
+                    .clickable(interactionSource = websiteInteraction, indication = null) {
                         val target = if (it.startsWith("http://") || it.startsWith("https://")) it else "https://$it"
                         runCatching { uriHandler.openUri(target) }
                     }
@@ -578,19 +606,22 @@ private fun ProfileAnimeTile(
     item: ChatProfileLibraryItem,
     onClick: () -> Unit,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
     Column(
         modifier = Modifier
             .width(100.dp)
-            .clickable(onClick = onClick),
+            .mizukiPressFeedback(interaction, pressedScale = 0.97f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(130.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color.White.copy(alpha = 0.08f))
-                .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(8.dp)),
+                .squircleBackground(color = Color.White.copy(alpha = 0.08f), cornerRadius = 12.dp)
+                .squircleClip(cornerRadius = 12.dp),
         ) {
             AsyncImage(
                 model = item.imageUrl,
@@ -629,13 +660,16 @@ private fun ProfileWatchlistTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
             .height(70.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(AppColors.surfaceVariant.copy(alpha = 0.65f))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            .mizukiPressFeedback(interaction, pressedScale = 0.98f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
+            .squircleBackground(color = AppColors.surfaceVariant.copy(alpha = 0.65f), cornerRadius = 16.dp)
+            .squircleClip(cornerRadius = 16.dp)
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -644,8 +678,8 @@ private fun ProfileWatchlistTile(
             modifier = Modifier
                 .width(40.dp)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color.White.copy(alpha = 0.08f)),
+                .squircleBackground(color = Color.White.copy(alpha = 0.08f), cornerRadius = 10.dp)
+                .squircleClip(cornerRadius = 10.dp),
         ) {
             AsyncImage(
                 model = item.imageUrl,
@@ -703,12 +737,12 @@ private fun ProfileWatchlistTile(
 @Composable
 private fun BotSupportSection() {
     val uriHandler = LocalUriHandler.current
+    val reduceMotion = rememberMizukiReduceMotion()
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(AppColors.text.copy(alpha = 0.035f))
-            .border(1.dp, AppColors.text.copy(alpha = 0.07f), RoundedCornerShape(14.dp))
+            .squircleBackground(color = AppColors.text.copy(alpha = 0.035f), cornerRadius = 18.dp)
+            .squircleClip(cornerRadius = 18.dp)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -730,26 +764,34 @@ private fun BotSupportSection() {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Donate button
+            val donateInteraction = remember { MutableInteractionSource() }
+            val premiumInteraction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFFE91E63))
-                    .clickable { runCatching { uriHandler.openUri("https://mizuki.to/donate") } }
+                    .mizukiPressFeedback(donateInteraction, pressedScale = 0.97f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                    .squircleBackground(color = Color(0xFFE91E63), cornerRadius = 12.dp)
+                    .squircleClip(cornerRadius = 12.dp)
+                    .hoverable(donateInteraction)
+                    .clickable(interactionSource = donateInteraction, indication = null) {
+                        runCatching { uriHandler.openUri("https://mizuki.to/donate") }
+                    }
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text("Donate", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
 
-            // Premium button
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFFFFD54F))
-                    .clickable { runCatching { uriHandler.openUri("https://mizuki.to") } }
+                    .mizukiPressFeedback(premiumInteraction, pressedScale = 0.97f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                    .squircleBackground(color = Color(0xFFFFD54F), cornerRadius = 12.dp)
+                    .squircleClip(cornerRadius = 12.dp)
+                    .hoverable(premiumInteraction)
+                    .clickable(interactionSource = premiumInteraction, indication = null) {
+                        runCatching { uriHandler.openUri("https://mizuki.to") }
+                    }
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -761,26 +803,34 @@ private fun BotSupportSection() {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Discord button
+            val discordInteraction = remember { MutableInteractionSource() }
+            val telegramInteraction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF5865F2))
-                    .clickable { runCatching { uriHandler.openUri("https://discord.gg/yR4T2dbeCx") } }
+                    .mizukiPressFeedback(discordInteraction, pressedScale = 0.97f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                    .squircleBackground(color = Color(0xFF5865F2), cornerRadius = 12.dp)
+                    .squircleClip(cornerRadius = 12.dp)
+                    .hoverable(discordInteraction)
+                    .clickable(interactionSource = discordInteraction, indication = null) {
+                        runCatching { uriHandler.openUri("https://discord.gg/yR4T2dbeCx") }
+                    }
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text("Discord", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
 
-            // Telegram button
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF24A1DE))
-                    .clickable { runCatching { uriHandler.openUri("https://t.me/anisurge") } }
+                    .mizukiPressFeedback(telegramInteraction, pressedScale = 0.97f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                    .squircleBackground(color = Color(0xFF24A1DE), cornerRadius = 12.dp)
+                    .squircleClip(cornerRadius = 12.dp)
+                    .hoverable(telegramInteraction)
+                    .clickable(interactionSource = telegramInteraction, indication = null) {
+                        runCatching { uriHandler.openUri("https://t.me/anisurge") }
+                    }
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {

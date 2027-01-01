@@ -4,13 +4,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,14 +43,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
@@ -97,6 +89,8 @@ import com.r3ap3redit.anisurgex.theme.AppColors
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.Check
@@ -169,7 +163,7 @@ internal val W2EmeraldLight = Color(0xFF34D399)
 internal val W2EmeraldGlass = Color(0x2910B981)
 internal val W2Cyan = Color(0xFF06B6D4)
 internal val W2CyanLight = Color(0xFF22D3EE)
-internal val W2Crimson = Color(0xFFEF4444)
+internal val W2Crimson get() = AppColors.error
 
 // Typography
 internal val W2Text get() = AppColors.text
@@ -305,9 +299,8 @@ internal fun W2gIconBadge(
     Box(
         modifier = Modifier
             .size(size)
-            .clip(W2BadgeShape)
-            .background(color.copy(alpha = 0.14f))
-            .border(0.8.dp, color.copy(alpha = 0.28f), W2BadgeShape),
+            .squircleBackground(color = color.copy(alpha = 0.14f), cornerRadius = 10.dp)
+            .squircleClip(cornerRadius = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(iconSize))
@@ -328,13 +321,20 @@ internal fun W2gRow(
     showChevron: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .let {
-                if (onClick != null) it.clip(W2FieldShape).clickable(interaction, null, onClick = onClick) else it
+                if (onClick != null) {
+                    it.mizukiPressFeedback(interaction, pressedScale = 0.99f, hoveredScale = 1.0f, reduceMotion = reduceMotion)
+                        .squircleClip(cornerRadius = 12.dp)
+                        .hoverable(interaction)
+                        .clickable(interaction, null, onClick = onClick)
+                } else it
             }
+            .heightIn(min = 44.dp)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -400,18 +400,22 @@ internal fun W2gPrimaryButton(
     icon: ImageVector? = null,
     height: Dp = 48.dp,
 ) {
-    Button(
-        onClick = onClick,
-        enabled = enabled && !loading,
-        modifier = modifier.height(height),
-        shape = W2FieldShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = W2Accent,
-            contentColor = W2OnAccent,
-            disabledContainerColor = W2Accent.copy(alpha = 0.35f),
-            disabledContentColor = W2OnAccent.copy(alpha = 0.55f),
-        ),
-        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
+    val reduceMotion = rememberMizukiReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
+    val active = enabled && !loading
+    Row(
+        modifier = modifier
+            .height(height)
+            .mizukiPressFeedback(interaction, pressedScale = 0.97f, hoveredScale = 1.015f, reduceMotion = reduceMotion)
+            .squircleBackground(
+                color = if (active) W2Accent else W2Accent.copy(alpha = 0.35f),
+                cornerRadius = 14.dp,
+            )
+            .squircleClip(cornerRadius = 14.dp)
+            .hoverable(interaction)
+            .clickable(enabled = active, interactionSource = interaction, indication = null, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
         if (loading) {
             CircularProgressIndicator(
@@ -421,11 +425,12 @@ internal fun W2gPrimaryButton(
             )
         } else {
             if (icon != null) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = if (active) W2OnAccent else W2OnAccent.copy(alpha = 0.55f))
                 Spacer(Modifier.width(8.dp))
             }
             Text(
                 label,
+                color = if (active) W2OnAccent else W2OnAccent.copy(alpha = 0.55f),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -446,23 +451,25 @@ internal fun W2gSecondaryButton(
     icon: ImageVector? = null,
     height: Dp = 44.dp,
 ) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.height(height),
-        shape = W2FieldShape,
-        colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = W2Text,
-            disabledContentColor = W2Dim,
-        ),
-        border = BorderStroke(1.dp, W2Border),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    val reduceMotion = rememberMizukiReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        modifier = modifier
+            .height(height)
+            .mizukiPressFeedback(interaction, pressedScale = 0.97f, hoveredScale = 1.015f, reduceMotion = reduceMotion)
+            .squircleBackground(color = W2Glass, cornerRadius = 14.dp)
+            .squircleClip(cornerRadius = 14.dp)
+            .hoverable(interaction)
+            .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = W2Accent)
+            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = if (enabled) W2Accent else W2Dim)
             Spacer(Modifier.width(6.dp))
         }
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+        Text(label, color = if (enabled) W2Text else W2Dim, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
     }
 }
 
@@ -475,25 +482,25 @@ internal fun W2gDangerButton(
     enabled: Boolean = true,
     loading: Boolean = false,
 ) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled && !loading,
-        modifier = modifier.height(48.dp),
-        shape = W2FieldShape,
-        colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = W2Error,
-            disabledContentColor = W2Error.copy(alpha = 0.4f),
-        ),
-        border = BorderStroke(
-            1.dp,
-            if (enabled) W2Error.copy(alpha = 0.55f) else W2Error.copy(alpha = 0.2f),
-        ),
+    val reduceMotion = rememberMizukiReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
+    val active = enabled && !loading
+    Row(
+        modifier = modifier
+            .height(48.dp)
+            .mizukiPressFeedback(interaction, pressedScale = 0.97f, hoveredScale = 1.015f, reduceMotion = reduceMotion)
+            .squircleBackground(color = W2Error.copy(alpha = if (active) 0.16f else 0.08f), cornerRadius = 14.dp)
+            .squircleClip(cornerRadius = 14.dp)
+            .hoverable(interaction)
+            .clickable(enabled = active, interactionSource = interaction, indication = null, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
         if (loading) {
             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = W2Error)
             Spacer(Modifier.width(8.dp))
         }
-        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        Text(label, color = if (active) W2Error else W2Error.copy(alpha = 0.4f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
     }
 }
 
@@ -504,36 +511,30 @@ internal fun W2gGlassIconButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 38.dp,
+    size: Dp = 44.dp,
     iconSize: Dp = 18.dp,
     active: Boolean = false,
     tint: Color = W2OnGlass,
     enabled: Boolean = true,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val hovered by interaction.collectIsHoveredAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.88f else 1f,
-        animationSpec = spring(dampingRatio = 0.55f),
-        label = "w2gIconScale",
-    )
     val bg = when {
         active -> W2Accent.copy(alpha = 0.18f)
         pressed || hovered -> W2GlassStrong
         else -> W2Glass
     }
-    val borderColor = if (active) W2Accent.copy(alpha = 0.45f) else W2GlassBorder
 
     IconButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
             .size(size)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .mizukiPressFeedback(interaction, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = reduceMotion)
             .clip(CircleShape)
             .background(bg)
-            .border(1.dp, borderColor, CircleShape)
             .hoverable(interaction),
         interactionSource = interaction,
     ) {
@@ -638,9 +639,8 @@ internal fun W2gStatusPill(
 
     Row(
         modifier = modifier
-            .clip(W2PillShape)
-            .background(color.copy(alpha = 0.14f))
-            .border(1.dp, color.copy(alpha = 0.32f), W2PillShape)
+            .squircleBackground(color = color.copy(alpha = 0.14f), cornerRadius = 12.dp)
+            .squircleClip(cornerRadius = 12.dp)
             .padding(horizontal = 9.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -661,9 +661,8 @@ internal fun W2gMetaPill(
 ) {
     Row(
         modifier = modifier
-            .clip(W2PillShape)
-            .background(W2Glass)
-            .border(1.dp, W2GlassBorder, W2PillShape)
+            .squircleBackground(color = W2Glass, cornerRadius = 12.dp)
+            .squircleClip(cornerRadius = 12.dp)
             .padding(horizontal = 9.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -683,36 +682,44 @@ internal fun W2gSearchField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier.heightIn(min = 48.dp),
-        placeholder = { Text(placeholder, color = W2Dim, fontSize = 13.sp) },
-        leadingIcon = {
-            Icon(W2gIcons.Search, null, tint = W2Muted, modifier = Modifier.size(18.dp))
-        },
-        trailingIcon = {
-            if (value.isNotEmpty()) {
-                IconButton(onClick = { onValueChange("") }) {
-                    Icon(W2gIcons.Clear, "Clear", tint = W2Muted, modifier = Modifier.size(18.dp))
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .squircleBackground(color = MizukiPlayerTokens.GlassLight, cornerRadius = 16.dp)
+            .squircleClip(cornerRadius = 16.dp)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(W2gIcons.Search, null, tint = W2Muted, modifier = Modifier.size(18.dp))
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.weight(1f),
+            singleLine = true,
+            textStyle = TextStyle(color = W2Text, fontSize = 14.sp),
+            cursorBrush = SolidColor(W2Accent),
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            decorationBox = { inner ->
+                if (value.isEmpty()) {
+                    Text(placeholder, color = W2Dim, fontSize = 13.sp)
                 }
+                inner()
+            },
+        )
+        if (value.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clickable { onValueChange("") },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(W2gIcons.Clear, "Clear", tint = W2Muted, modifier = Modifier.size(18.dp))
             }
-        },
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = MizukiPlayerTokens.BorderBright,
-            unfocusedBorderColor = MizukiPlayerTokens.Border,
-            focusedContainerColor = MizukiPlayerTokens.GlassLight,
-            unfocusedContainerColor = MizukiPlayerTokens.GlassLight,
-            focusedTextColor = W2Text,
-            unfocusedTextColor = W2Text,
-            cursorColor = W2Accent,
-        ),
-        textStyle = TextStyle(fontSize = 14.sp),
-        shape = RoundedCornerShape(50),
-        singleLine = true,
-        keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
-    )
+        }
+    }
 }
 
 /** Inline glass text field for short values (room name, code, episode). */
@@ -734,9 +741,8 @@ internal fun W2gInlineField(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 44.dp)
-            .clip(W2FieldShape)
-            .background(W2Glass)
-            .border(1.dp, W2GlassBorder, W2FieldShape)
+            .squircleBackground(color = W2Glass, cornerRadius = 12.dp)
+            .squircleClip(cornerRadius = 12.dp)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -788,16 +794,15 @@ internal fun W2gStepper(
 ) {
     Row(
         modifier = modifier
-            .height(36.dp)
-            .clip(W2FieldShape)
-            .background(W2Glass)
-            .border(1.dp, W2GlassBorder, W2FieldShape),
+            .height(44.dp)
+            .squircleBackground(color = W2Glass, cornerRadius = 12.dp)
+            .squircleClip(cornerRadius = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
                 .fillMaxHeight()
-                .width(36.dp)
+                .width(44.dp)
                 .clickable(enabled = canDecrement, onClick = onDecrement),
             contentAlignment = Alignment.Center,
         ) {
@@ -816,7 +821,7 @@ internal fun W2gStepper(
         Box(
             Modifier
                 .fillMaxHeight()
-                .width(36.dp)
+                .width(44.dp)
                 .clickable(enabled = canIncrement, onClick = onIncrement),
             contentAlignment = Alignment.Center,
         ) {
@@ -847,9 +852,8 @@ internal fun W2gEmptyCard(
             Box(
                 Modifier
                     .size(56.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(iconTint.copy(alpha = 0.12f))
-                    .border(1.dp, iconTint.copy(alpha = 0.26f), RoundedCornerShape(16.dp)),
+                    .squircleBackground(color = iconTint.copy(alpha = 0.12f), cornerRadius = 16.dp)
+                    .squircleClip(cornerRadius = 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(icon, null, tint = iconTint, modifier = Modifier.size(26.dp))
@@ -886,7 +890,7 @@ internal fun Modifier.w2gGlassPanel(shape: RoundedCornerShape = RoundedCornerSha
 
 /**
  * Compact control chip — the workhorse of the player control bar.
- * 34dp tall so a row of them clears the 44dp touch guidance with padding.
+ * 44dp tall so phone and tablet taps stay comfortable.
  */
 @Composable
 internal fun W2gChip(
@@ -900,6 +904,7 @@ internal fun W2gChip(
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val hovered by interaction.collectIsHoveredAsState()
@@ -908,14 +913,17 @@ internal fun W2gChip(
         pressed || hovered -> W2GlassStrong
         else -> W2Glass
     }
-    val borderColor = if (active) tint.copy(alpha = 0.45f) else W2GlassBorder
 
     Row(
         modifier = modifier
-            .heightIn(min = 34.dp)
-            .clip(W2FieldShape)
-            .background(bg)
-            .border(1.dp, borderColor, W2FieldShape)
+            .heightIn(min = 44.dp)
+            .then(
+                if (onClick != null) {
+                    Modifier.mizukiPressFeedback(interaction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                } else Modifier,
+            )
+            .squircleBackground(color = bg, cornerRadius = 12.dp)
+            .squircleClip(cornerRadius = 12.dp)
             .let {
                 if (onClick != null) it.hoverable(interaction).clickable(interaction, null, enabled = enabled, onClick = onClick) else it
             }
@@ -1034,7 +1042,7 @@ internal fun W2gComingSoon(
     modifier: Modifier = Modifier,
     label: String = "Coming Soon",
     note: String? = null,
-    blurRadius: Dp = 6.dp,
+    blurRadius: Dp = 12.dp,
     content: @Composable () -> Unit,
 ) {
     Box(modifier) {
@@ -1050,8 +1058,8 @@ internal fun W2gComingSoon(
         Box(
             Modifier
                 .matchParentSize()
-                .clip(W2CardShape)
-                .background(AppColors.background.copy(alpha = 0.28f))
+                .squircleClip(cornerRadius = 16.dp)
+                .background(AppColors.background.copy(alpha = 0.48f))
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) {
@@ -1104,9 +1112,8 @@ internal fun W2gDisconnectedBanner(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(W2FieldShape)
-            .background(W2Error.copy(alpha = 0.12f))
-            .border(1.dp, W2Error.copy(alpha = 0.32f), W2FieldShape)
+            .squircleBackground(color = W2Error.copy(alpha = 0.12f), cornerRadius = 14.dp)
+            .squircleClip(cornerRadius = 14.dp)
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1208,13 +1215,11 @@ internal fun W2gEpisodeGrid(
                     val active = start == rangeStart
                     Box(
                         Modifier
-                            .clip(W2FieldShape)
-                            .background(if (active) W2Accent.copy(alpha = 0.18f) else W2Glass)
-                            .border(
-                                1.dp,
-                                if (active) W2Accent.copy(alpha = 0.45f) else W2GlassBorder,
-                                W2FieldShape,
+                            .squircleBackground(
+                                color = if (active) W2Accent.copy(alpha = 0.18f) else W2Glass,
+                                cornerRadius = 12.dp,
                             )
+                            .squircleClip(cornerRadius = 12.dp)
                             .clickable { rangeStart = start }
                             .padding(horizontal = 11.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center,
@@ -1241,14 +1246,9 @@ internal fun W2gEpisodeGrid(
                 Box(
                     Modifier
                         .widthIn(min = 44.dp)
-                        .height(36.dp)
-                        .clip(W2FieldShape)
-                        .background(if (isSelected) W2Accent else W2Glass)
-                        .border(
-                            1.dp,
-                            if (isSelected) W2Accent else W2GlassBorder,
-                            W2FieldShape,
-                        )
+                        .height(44.dp)
+                        .squircleBackground(color = if (isSelected) W2Accent else W2Glass, cornerRadius = 12.dp)
+                        .squircleClip(cornerRadius = 12.dp)
                         .clickable { onSelect(episode) }
                         .padding(horizontal = 8.dp),
                     contentAlignment = Alignment.Center,
@@ -1284,9 +1284,8 @@ internal fun W2gSpecPill(
 ) {
     Row(
         modifier = modifier
-            .clip(W2PillShape)
-            .background(if (tint != null) tint.copy(alpha = 0.16f) else W2GlassBase)
-            .border(1.dp, tint?.copy(alpha = 0.45f) ?: W2BorderSubtle, W2PillShape)
+            .squircleBackground(color = if (tint != null) tint.copy(alpha = 0.16f) else W2GlassBase, cornerRadius = 12.dp)
+            .squircleClip(cornerRadius = 12.dp)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1322,9 +1321,8 @@ internal fun W2gLiveBadge(
     val dot = 1f
     Row(
         modifier = modifier
-            .clip(W2PillShape)
-            .background(Color.Black.copy(alpha = 0.55f))
-            .border(1.dp, W2BorderEmerald, W2PillShape)
+            .squircleBackground(color = Color.Black.copy(alpha = 0.55f), cornerRadius = 12.dp)
+            .squircleClip(cornerRadius = 12.dp)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -1404,6 +1402,7 @@ internal fun W2gLobbyRoomCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
@@ -1412,6 +1411,7 @@ internal fun W2gLobbyRoomCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .mizukiPressFeedback(interaction, pressedScale = 0.985f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
             // PERF: elevation shadows force an extra render layer per item, which is
             // costly for a scrolling list of image-backed cards. The glass rim already
             // separates cards, so the shadow is desktop-only — and the hover-driven
@@ -1475,9 +1475,8 @@ internal fun W2gLobbyRoomCard(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(10.dp)
-                        .clip(W2PillShape)
-                        .background(Color.Black.copy(alpha = 0.55f))
-                        .border(1.dp, W2BorderAmber, W2PillShape)
+                        .squircleBackground(color = Color.Black.copy(alpha = 0.55f), cornerRadius = 12.dp)
+                        .squircleClip(cornerRadius = 12.dp)
                         .padding(horizontal = 7.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1532,9 +1531,8 @@ internal fun W2gLobbyRoomCard(
                 Row(
                     modifier = Modifier
                         .heightIn(min = 40.dp)
-                        .clip(W2PillShape)
-                        .background(if (lifted) W2Amber else W2AmberGlass)
-                        .border(1.dp, W2BorderAmber, W2PillShape)
+                        .squircleBackground(color = if (lifted) W2Amber else W2AmberGlass, cornerRadius = 16.dp)
+                        .squircleClip(cornerRadius = 16.dp)
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1669,8 +1667,7 @@ internal fun W2gPasscodeDialog(
                 Modifier
                     .size(56.dp)
                     .clip(CircleShape)
-                    .background(W2AmberGlass)
-                    .border(1.dp, W2BorderAmber, CircleShape),
+                    .background(W2AmberGlass),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(W2gIcons.Lock, null, tint = W2AmberLight, modifier = Modifier.size(24.dp))
@@ -1749,9 +1746,8 @@ internal fun W2gPasscodeDialog(
                     Modifier
                         .weight(1f)
                         .height(46.dp)
-                        .clip(W2PillShape)
-                        .background(W2GlassCard)
-                        .border(1.dp, W2BorderSubtle, W2PillShape)
+                        .squircleBackground(color = W2GlassCard, cornerRadius = 16.dp)
+                        .squircleClip(cornerRadius = 16.dp)
                         .clickable(enabled = !isJoining, onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) {

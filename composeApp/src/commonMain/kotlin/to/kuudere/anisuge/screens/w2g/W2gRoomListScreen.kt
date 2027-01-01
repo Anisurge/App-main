@@ -7,11 +7,13 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,16 +22,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -62,7 +64,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.data.models.W2gRoomSummary
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlinx.coroutines.launch
 
 /*
@@ -159,12 +166,27 @@ fun W2gRoomListScreen(
         if (selectedFilter == "Most Active") filtered.sortedByDescending { it.memberCount } else filtered
     }
 
-    val gutter = if (isDesktopPlatform) 24.dp else 16.dp
+    val reduceMotion = rememberMizukiReduceMotion()
+    val backInteraction = remember { MutableInteractionSource() }
+    val createInteraction = remember { MutableInteractionSource() }
+    val joinInteraction = remember { MutableInteractionSource() }
 
-    Column(
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .background(W2Oled),
+    ) {
+    val tablet = maxWidth >= 600.dp
+    val gutter = when {
+        isDesktopPlatform || maxWidth >= 960.dp -> 24.dp
+        tablet -> 20.dp
+        else -> 16.dp
+    }
+    val roomColumns = if (maxWidth >= 720.dp) 2 else 1
+    Column(
+        Modifier
+            .fillMaxSize()
+            .navigationBarsPadding(),
     ) {
         // ── Top bar: live counter + Create ───────────────────────────────────────
         Row(
@@ -180,7 +202,12 @@ fun W2gRoomListScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onBack),
+                Modifier
+                    .size(44.dp)
+                    .mizukiPressFeedback(backInteraction, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = reduceMotion)
+                    .clip(CircleShape)
+                    .hoverable(backInteraction)
+                    .clickable(interactionSource = backInteraction, indication = null, onClick = onBack),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(W2gIcons.Back, "Back", tint = W2Text, modifier = Modifier.size(20.dp))
@@ -200,10 +227,12 @@ fun W2gRoomListScreen(
             // Fluid gradient Create action
             Row(
                 modifier = Modifier
-                    .heightIn(min = 38.dp)
-                    .clip(W2PillShape)
-                    .background(Brush.horizontalGradient(listOf(W2AmberLight, W2Amber)))
-                    .clickable { showCreateSheet = true }
+                    .heightIn(min = 44.dp)
+                    .mizukiPressFeedback(createInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                    .squircleBackground(color = W2Amber, cornerRadius = 16.dp)
+                    .squircleClip(cornerRadius = 16.dp)
+                    .hoverable(createInteraction)
+                    .clickable(interactionSource = createInteraction, indication = null) { showCreateSheet = true }
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -219,13 +248,15 @@ fun W2gRoomListScreen(
                 start = gutter,
                 end = gutter,
                 top = 4.dp,
-                bottom = 96.dp,
+                bottom = 32.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item("controls") {
                 Column(
-                    Modifier.widthIn(max = W2ContentMax),
+                    Modifier
+                        .widthIn(max = if (roomColumns == 2) 960.dp else W2ContentMax)
+                        .mizukiCardEntrance(index = 0, key = "w2gLobbyControls", reduceMotion = reduceMotion),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     W2gSearchField(
@@ -262,9 +293,11 @@ fun W2gRoomListScreen(
                         Row(
                             modifier = Modifier
                                 .heightIn(min = 38.dp)
-                                .clip(W2PillShape)
-                                .background(if (ready) W2Amber else W2GlassCard)
-                                .clickable(enabled = ready) { joinByCode() }
+                                .mizukiPressFeedback(joinInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                                .squircleBackground(color = if (ready) W2Amber else W2GlassCard, cornerRadius = 16.dp)
+                                .squircleClip(cornerRadius = 16.dp)
+                                .hoverable(joinInteraction)
+                                .clickable(enabled = ready, interactionSource = joinInteraction, indication = null) { joinByCode() }
                                 .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -285,18 +318,17 @@ fun W2gRoomListScreen(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        LobbyFilters.forEach { filter ->
+                        LobbyFilters.forEachIndexed { filterIndex, filter ->
                             val active = filter == selectedFilter
+                            val filterInteraction = remember(filter) { MutableInteractionSource() }
                             Box(
                                 Modifier
-                                    .clip(W2PillShape)
-                                    .background(if (active) W2GlassActive else W2GlassBase)
-                                    .border(
-                                        1.dp,
-                                        if (active) W2BorderAmber else W2BorderSubtle,
-                                        W2PillShape,
-                                    )
-                                    .clickable { selectedFilter = filter }
+                                    .mizukiCardEntrance(index = filterIndex, key = filter, reduceMotion = reduceMotion)
+                                    .mizukiPressFeedback(filterInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                                    .squircleBackground(color = if (active) W2GlassActive else W2GlassBase, cornerRadius = 14.dp)
+                                    .squircleClip(cornerRadius = 14.dp)
+                                    .hoverable(filterInteraction)
+                                    .clickable(interactionSource = filterInteraction, indication = null) { selectedFilter = filter }
                                     .padding(horizontal = 14.dp, vertical = 8.dp),
                             ) {
                                 Text(
@@ -338,25 +370,46 @@ fun W2gRoomListScreen(
                     }
                 }
 
-                else -> items(rooms, key = { it.inviteCode }) { room ->
-                    Box(Modifier.widthIn(max = W2ContentMax).animateItem()) {
-                        W2gLobbyRoomCard(
-                            roomName = room.roomName.ifBlank { "Watch Room" },
-                            posterUrl = room.animePoster,
-                            animeTitle = room.animeTitle,
-                            episodeLabel = null,
-                            hostName = room.hostUsername,
-                            hostAvatarUrl = null,
-                            watching = room.memberCount,
-                            isPrivate = room.hasPassword,
-                            quality = null,
-                            audio = null,
-                            onClick = { tapRoom(room) },
-                        )
+                else -> {
+                    val rows = rooms.chunked(roomColumns)
+                    itemsIndexed(rows, key = { _, row -> row.joinToString { it.inviteCode } }) { index, row ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = if (roomColumns == 2) 960.dp else W2ContentMax)
+                                .animateItem(),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            row.forEach { room ->
+                                Box(
+                                    Modifier
+                                        .weight(1f)
+                                        .mizukiCardEntrance(index = index, key = room.inviteCode, reduceMotion = reduceMotion),
+                                ) {
+                                    W2gLobbyRoomCard(
+                                        roomName = room.roomName.ifBlank { "Watch Room" },
+                                        posterUrl = room.animePoster,
+                                        animeTitle = room.animeTitle,
+                                        episodeLabel = null,
+                                        hostName = room.hostUsername,
+                                        hostAvatarUrl = null,
+                                        watching = room.memberCount,
+                                        isPrivate = room.hasPassword,
+                                        quality = null,
+                                        audio = null,
+                                        onClick = { tapRoom(room) },
+                                    )
+                                }
+                            }
+                            if (row.size < roomColumns) {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
             }
         }
+    }
     }
 
     // ── Passcode dialog with shake-error ─────────────────────────────────────────
@@ -406,16 +459,20 @@ private fun W2gLobbyEmptyState(
     isSearching: Boolean,
     onCreate: () -> Unit,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
+    val createInteraction = remember { MutableInteractionSource() }
     Column(
-        modifier = Modifier.widthIn(max = 420.dp).padding(horizontal = 16.dp),
+        modifier = Modifier
+            .widthIn(max = 420.dp)
+            .padding(horizontal = 16.dp)
+            .mizukiCardEntrance(index = 0, key = "w2gLobbyEmpty", reduceMotion = reduceMotion),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             Modifier
                 .size(96.dp)
                 .clip(CircleShape)
-                .background(W2GlassBase)
-                .border(1.dp, W2BorderRegular, CircleShape),
+                .background(W2GlassBase),
             contentAlignment = Alignment.Center,
         ) {
             Icon(W2gIcons.Tv, null, tint = W2Amber, modifier = Modifier.size(40.dp))
@@ -444,9 +501,11 @@ private fun W2gLobbyEmptyState(
         Row(
             modifier = Modifier
                 .heightIn(min = 48.dp)
-                .clip(W2PillShape)
-                .background(Brush.horizontalGradient(listOf(W2AmberLight, W2Amber)))
-                .clickable(onClick = onCreate)
+                .mizukiPressFeedback(createInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                .squircleBackground(color = W2Amber, cornerRadius = 18.dp)
+                .squircleClip(cornerRadius = 18.dp)
+                .hoverable(createInteraction)
+                .clickable(interactionSource = createInteraction, indication = null, onClick = onCreate)
                 .padding(horizontal = 26.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),

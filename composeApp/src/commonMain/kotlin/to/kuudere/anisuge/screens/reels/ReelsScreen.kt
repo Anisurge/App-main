@@ -1,12 +1,11 @@
 package com.r3ap3redit.anisurgex.screens.reels
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -32,17 +31,20 @@ import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.Heart
 import com.composables.icons.lucide.Link
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.MessageCircle
 import com.composables.icons.lucide.RefreshCw
 import com.composables.icons.lucide.X
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.runtime.Composable
@@ -154,9 +156,12 @@ fun ReelsScreen(
         }
 
         state.items.isEmpty() -> ReelsCentered {
+            val reduceMotion = rememberMizukiReduceMotion()
+            val retryInteraction = remember { MutableInteractionSource() }
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
+                    .mizukiCardEntrance(index = 0, key = "reelsEmpty", reduceMotion = reduceMotion)
                     .squircleBackground(color = AppColors.surface, cornerRadius = 26.dp)
                     .squircleClip(cornerRadius = 26.dp)
                     .padding(horizontal = 32.dp, vertical = 28.dp),
@@ -177,9 +182,11 @@ fun ReelsScreen(
                 Spacer(Modifier.height(20.dp))
                 Row(
                     modifier = Modifier
+                        .mizukiPressFeedback(retryInteraction, reduceMotion = reduceMotion)
                         .clip(RoundedCornerShape(999.dp))
                         .background(AppColors.accent)
-                        .clickable { viewModel.reload() }
+                        .hoverable(retryInteraction)
+                        .clickable(interactionSource = retryInteraction, indication = null) { viewModel.reload() }
                         .padding(horizontal = 20.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -397,6 +404,8 @@ fun SharedReelScreen(
     onBack: () -> Unit,
     onShareInChat: (String) -> Unit,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
+    val backInteraction = remember { MutableInteractionSource() }
     Box(Modifier.fillMaxSize().background(Scrim)) {
         ReelsScreen(viewModel = viewModel, onExit = onBack, onShareInChat = onShareInChat)
         Box(
@@ -404,10 +413,12 @@ fun SharedReelScreen(
                 .align(Alignment.TopStart)
                 .statusBarsPadding()
                 .padding(start = 14.dp, top = 10.dp)
-                .size(38.dp)
+                .size(44.dp)
+                .mizukiPressFeedback(backInteraction, reduceMotion = reduceMotion)
                 .clip(CircleShape)
                 .background(TsukiTokens.ControlScrim)
-                .clickable(onClick = onBack),
+                .hoverable(backInteraction)
+                .clickable(interactionSource = backInteraction, indication = null, onClick = onBack),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Lucide.ArrowLeft, "Back", tint = Color.White, modifier = Modifier.size(19.dp))
@@ -834,16 +845,19 @@ private fun ReelVideo(
 
 @Composable
 private fun HeartBurst(at: Offset, onDone: () -> Unit) {
-    val scale = remember { Animatable(0.4f) }
+    val reduceMotion = rememberMizukiReduceMotion()
+    val scale = remember { Animatable(if (reduceMotion) 1f else 0.4f) }
     val alpha = remember { Animatable(0f) }
-    LaunchedEffect(at) {
+    LaunchedEffect(at, reduceMotion) {
         alpha.snapTo(1f)
-        scale.animateTo(1.25f, spring(dampingRatio = 0.45f, stiffness = 380f))
-        alpha.animateTo(0f, tween(280))
+        if (!reduceMotion) {
+            scale.animateTo(1.25f, spring(dampingRatio = 0.45f, stiffness = 380f))
+        }
+        alpha.animateTo(0f, MizukiOpenUiMotion.floatSpec(280, reduceMotion))
         onDone()
     }
     Icon(
-        Icons.Filled.Favorite,
+        Lucide.Heart,
         contentDescription = null,
         tint = LikeRed,
         modifier = Modifier
@@ -873,6 +887,23 @@ private fun TsukiShareMenu(
     onShareChat: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
+    val closeInteraction = remember { MutableInteractionSource() }
+    val linkInteraction = remember { MutableInteractionSource() }
+    val linkHovered by linkInteraction.collectIsHoveredAsState()
+    val linkBg by animateColorAsState(
+        targetValue = if (linkHovered) AppColors.text.copy(alpha = 0.14f) else AppColors.surfaceVariant,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "tsukiShareLinkBg",
+    )
+    val chatInteraction = remember { MutableInteractionSource() }
+    val chatHovered by chatInteraction.collectIsHoveredAsState()
+    val chatBg by animateColorAsState(
+        targetValue = if (chatHovered) AppColors.text.copy(alpha = 0.14f) else AppColors.surfaceVariant,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "tsukiShareChatBg",
+    )
+
     Box(
         Modifier
             .fillMaxSize()
@@ -887,6 +918,7 @@ private fun TsukiShareMenu(
         Column(
             Modifier
                 .width(300.dp)
+                .mizukiCardEntrance(index = 0, key = "tsukiShareMenu", reduceMotion = reduceMotion)
                 .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
                 .squircleClip(cornerRadius = 24.dp)
                 .clickable(
@@ -905,10 +937,12 @@ private fun TsukiShareMenu(
                 Text("Share reel", color = AppColors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
                 Box(
                     Modifier
-                        .size(30.dp)
+                        .size(44.dp)
+                        .mizukiPressFeedback(closeInteraction, reduceMotion = reduceMotion)
                         .clip(CircleShape)
                         .background(AppColors.surfaceVariant)
-                        .clickable(onClick = onDismiss),
+                        .hoverable(closeInteraction)
+                        .clickable(interactionSource = closeInteraction, indication = null, onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Lucide.X, "Close", tint = AppColors.textMuted, modifier = Modifier.size(15.dp))
@@ -917,9 +951,11 @@ private fun TsukiShareMenu(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+                    .mizukiPressFeedback(linkInteraction, reduceMotion = reduceMotion)
+                    .squircleBackground(color = linkBg, cornerRadius = 14.dp)
                     .squircleClip(cornerRadius = 14.dp)
-                    .clickable(onClick = onShareLink)
+                    .hoverable(linkInteraction)
+                    .clickable(interactionSource = linkInteraction, indication = null, onClick = onShareLink)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -941,9 +977,11 @@ private fun TsukiShareMenu(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+                    .mizukiPressFeedback(chatInteraction, reduceMotion = reduceMotion)
+                    .squircleBackground(color = chatBg, cornerRadius = 14.dp)
                     .squircleClip(cornerRadius = 14.dp)
-                    .clickable(onClick = onShareChat)
+                    .hoverable(chatInteraction)
+                    .clickable(interactionSource = chatInteraction, indication = null, onClick = onShareChat)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),

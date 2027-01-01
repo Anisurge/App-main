@@ -1,10 +1,11 @@
 package com.r3ap3redit.anisurgex.screens.reels
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -23,14 +25,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
 import com.composables.icons.lucide.Heart
 import com.composables.icons.lucide.Image
 import com.composables.icons.lucide.Lucide
@@ -39,6 +39,10 @@ import com.composables.icons.lucide.Smile
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.X
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlinx.coroutines.launch
@@ -138,8 +142,17 @@ fun ReelCommentsSheet(
         }
     }
 
-    val rise = remember { Animatable(1f) }
-    LaunchedEffect(Unit) { rise.animateTo(0f, tween(durationMillis = 280, easing = FastOutSlowInEasing)) }
+    val reduceMotion = rememberMizukiReduceMotion()
+    val closeInteraction = remember { MutableInteractionSource() }
+    val sendInteraction = remember { MutableInteractionSource() }
+    val rise = remember { Animatable(if (reduceMotion) 0f else 1f) }
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) {
+            rise.snapTo(0f)
+        } else {
+            rise.animateTo(0f, tween(durationMillis = MizukiOpenUiMotion.CardRiseMs, easing = MizukiOpenUiMotion.DecelEasing))
+        }
+    }
 
     // A posted comment is prepended, so pull it into view.
     LaunchedEffect(state.comments.firstOrNull()?.id) {
@@ -160,7 +173,7 @@ fun ReelCommentsSheet(
     val lift = with(density) { imePx.toDp() }
 
     BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = lift)) {
-        val sideSheet = maxWidth >= 900.dp
+        val sideSheet = maxWidth >= 720.dp
         Box(
             Modifier
                 .fillMaxSize()
@@ -172,11 +185,6 @@ fun ReelCommentsSheet(
                 ),
         )
 
-        val sheetShape = if (sideSheet) {
-            RoundedCornerShape(26.dp)
-        } else {
-            RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
-        }
         Column(
             Modifier
                 .align(if (sideSheet) Alignment.CenterEnd else Alignment.BottomCenter)
@@ -192,8 +200,8 @@ fun ReelCommentsSheet(
                         Modifier
                             .fillMaxWidth()
                             .fillMaxHeight(0.88f)
-                            .clip(sheetShape)
-                            .background(AppColors.surface)
+                            .squircleBackground(color = AppColors.surface, cornerRadius = 26.dp)
+                            .squircleClip(cornerRadius = 26.dp)
                     },
                 )
                 .graphicsLayer {
@@ -248,10 +256,12 @@ fun ReelCommentsSheet(
                 }
                 Box(
                     Modifier
-                        .size(32.dp)
+                        .size(44.dp)
+                        .mizukiPressFeedback(closeInteraction, reduceMotion = reduceMotion)
                         .clip(CircleShape)
                         .background(AppColors.surfaceVariant)
-                        .clickable(onClick = onDismiss),
+                        .hoverable(closeInteraction)
+                        .clickable(interactionSource = closeInteraction, indication = null, onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Lucide.X, "Close comments", tint = AppColors.textMuted, modifier = Modifier.size(16.dp))
@@ -301,10 +311,12 @@ fun ReelCommentsSheet(
                             replies[root.id].orEmpty().sortedBy { it.createdAt }.forEach { add(it to true) }
                         }
                     }
-                    items(thread, key = { it.first.id }) { (comment, indented) ->
+                    itemsIndexed(thread, key = { _, pair -> pair.first.id }) { index, (comment, indented) ->
                         ReelCommentRow(
                             comment = comment,
                             indented = indented,
+                            index = index,
+                            reduceMotion = reduceMotion,
                             playAvatarVideo = comment.id in playingVideoIds,
                             onDelete = onDelete,
                             onLike = onLike,
@@ -362,7 +374,7 @@ fun ReelCommentsSheet(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        IconButton(onClick = { replyTo = null }, modifier = Modifier.size(28.dp)) {
+                        IconButton(onClick = { replyTo = null }, modifier = Modifier.size(44.dp)) {
                             Icon(Lucide.X, "Cancel reply", tint = AppColors.textMuted, modifier = Modifier.size(15.dp))
                         }
                     }
@@ -372,7 +384,7 @@ fun ReelCommentsSheet(
                         AsyncImage(model = url, contentDescription = "Attached image", modifier = Modifier.size(42.dp).squircleClip(cornerRadius = 10.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Image attached", color = AppColors.textMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { imageUrl = null }, modifier = Modifier.size(28.dp)) {
+                        IconButton(onClick = { imageUrl = null }, modifier = Modifier.size(44.dp)) {
                             Icon(Lucide.X, "Remove image", tint = AppColors.textMuted, modifier = Modifier.size(15.dp))
                         }
                     }
@@ -382,10 +394,10 @@ fun ReelCommentsSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
                 ) {
-                    IconButton(onClick = { onLoadStickers(); showStickers = true }, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = { onLoadStickers(); showStickers = true }, modifier = Modifier.size(44.dp)) {
                         Icon(Lucide.Smile, "Stickers", tint = AppColors.textMuted, modifier = Modifier.size(19.dp))
                     }
-                    IconButton(onClick = pickImage, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = pickImage, modifier = Modifier.size(44.dp)) {
                         Icon(Lucide.Image, "Image", tint = AppColors.textMuted, modifier = Modifier.size(19.dp))
                     }
                     OutlinedTextField(
@@ -406,12 +418,24 @@ fun ReelCommentsSheet(
                         ),
                         modifier = Modifier.weight(1f),
                     )
+                    val sendBg by animateColorAsState(
+                        targetValue = if (state.submitting) AppColors.surfaceVariant else AppColors.accent,
+                        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                        label = "reelCommentSendBg",
+                    )
                     Box(
                         Modifier
-                            .size(42.dp)
+                            .size(44.dp)
+                            .mizukiPressFeedback(sendInteraction, reduceMotion = reduceMotion)
                             .clip(CircleShape)
-                            .background(if (state.submitting) AppColors.surfaceVariant else AppColors.accent)
-                            .clickable(enabled = !state.submitting, onClick = send),
+                            .background(sendBg)
+                            .hoverable(sendInteraction)
+                            .clickable(
+                                enabled = !state.submitting,
+                                interactionSource = sendInteraction,
+                                indication = null,
+                                onClick = send,
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (state.submitting) {
@@ -452,6 +476,8 @@ fun ReelCommentsSheet(
 private fun ReelCommentRow(
     comment: ReelComment,
     indented: Boolean,
+    index: Int,
+    reduceMotion: Boolean,
     playAvatarVideo: Boolean,
     onDelete: (String) -> Unit,
     onLike: (String) -> Unit,
@@ -460,8 +486,17 @@ private fun ReelCommentRow(
     val name = comment.displayName?.takeIf { it.isNotBlank() }
         ?: comment.username?.takeIf { it.isNotBlank() }
         ?: "user"
+    val likeInteraction = remember { MutableInteractionSource() }
+    val likeTint by animateColorAsState(
+        targetValue = if (comment.liked) Color(0xFFFF4D6A) else AppColors.textMuted,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "reelCommentLikeTint",
+    )
     Row(
-        Modifier.fillMaxWidth().padding(start = if (indented) 52.dp else 16.dp, end = 16.dp, top = 7.dp, bottom = 7.dp),
+        Modifier
+            .fillMaxWidth()
+            .mizukiCardEntrance(index = index.coerceAtMost(8), key = comment.id, riseDistance = 6.dp, reduceMotion = reduceMotion)
+            .padding(start = if (indented) 52.dp else 16.dp, end = 16.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.Top,
     ) {
         ChatDecoratedAvatar(
@@ -521,10 +556,15 @@ private fun ReelCommentRow(
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                 Icon(
-                    if (comment.liked) Icons.Filled.Favorite else Lucide.Heart,
+                    Lucide.Heart,
                     "Like",
-                    tint = if (comment.liked) Color(0xFFFF4D6A) else AppColors.textMuted,
-                    modifier = Modifier.size(15.dp).clickable { onLike(comment.id) },
+                    tint = likeTint,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .mizukiPressFeedback(likeInteraction, pressedScale = 0.88f, hoveredScale = 1.08f, reduceMotion = reduceMotion)
+                        .hoverable(likeInteraction)
+                        .clickable(interactionSource = likeInteraction, indication = null) { onLike(comment.id) }
+                        .padding(14.dp),
                 )
                 if (comment.likeCount > 0) {
                     Text(
@@ -539,12 +579,15 @@ private fun ReelCommentRow(
                     color = AppColors.textMuted,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(start = 14.dp).clickable { onReply(comment) },
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .clickable { onReply(comment) }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                 )
             }
         }
         if (comment.isMine) {
-            IconButton(onClick = { onDelete(comment.id) }, modifier = Modifier.size(28.dp)) {
+            IconButton(onClick = { onDelete(comment.id) }, modifier = Modifier.size(44.dp)) {
                 Icon(
                     Lucide.Trash2,
                     "Delete comment",

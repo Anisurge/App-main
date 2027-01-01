@@ -1,7 +1,9 @@
 package com.r3ap3redit.anisurgex.screens.reels
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,12 +16,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -52,6 +56,10 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Upload
 import com.composables.icons.lucide.X
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
@@ -81,10 +89,15 @@ fun AddReelPage(
 ) {
     var raw by remember { mutableStateOf("") }
     val cleaned = remember(raw) { cleanReelLink(raw) }
+    val reduceMotion = rememberMizukiReduceMotion()
+    val closeInteraction = remember { MutableInteractionSource() }
+    val importInteraction = remember { MutableInteractionSource() }
 
     Box(
         modifier
             .fillMaxSize()
+            .imePadding()
+            .navigationBarsPadding()
             .background(Color.Black.copy(alpha = 0.68f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -100,6 +113,7 @@ fun AddReelPage(
                 .widthIn(max = 560.dp)
                 .fillMaxWidth()
                 .fillMaxHeight(0.90f)
+                .mizukiCardEntrance(index = 0, key = "addReelModal", reduceMotion = reduceMotion)
                 .squircleBackground(color = AppColors.surface, cornerRadius = 28.dp)
                 .squircleClip(cornerRadius = 28.dp)
                 .clickable(
@@ -129,10 +143,12 @@ fun AddReelPage(
                 }
                 Box(
                     Modifier
-                        .size(34.dp)
+                        .size(44.dp)
+                        .mizukiPressFeedback(closeInteraction, reduceMotion = reduceMotion)
                         .clip(CircleShape)
                         .background(AppColors.surfaceVariant)
-                        .clickable(onClick = onDismiss),
+                        .hoverable(closeInteraction)
+                        .clickable(interactionSource = closeInteraction, indication = null, onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Lucide.X, "Close upload", tint = AppColors.text, modifier = Modifier.size(16.dp))
@@ -184,14 +200,26 @@ fun AddReelPage(
             }
 
             val enabled = cleaned != null
+            val importBg by animateColorAsState(
+                targetValue = if (enabled) AppColors.accent else AppColors.surfaceVariant,
+                animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                label = "addReelImportBg",
+            )
+            val importFg by animateColorAsState(
+                targetValue = if (enabled) AppColors.onAccent else AppColors.textDim,
+                animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                label = "addReelImportFg",
+            )
             Row(
                 modifier = Modifier
                     .padding(horizontal = 20.dp, vertical = 6.dp)
                     .fillMaxWidth()
                     .height(48.dp)
+                    .mizukiPressFeedback(importInteraction, reduceMotion = reduceMotion)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(if (enabled) AppColors.accent else AppColors.surfaceVariant)
-                    .clickable(enabled = enabled) {
+                    .background(importBg)
+                    .hoverable(importInteraction)
+                    .clickable(enabled = enabled, interactionSource = importInteraction, indication = null) {
                         val url = cleaned?.url ?: return@clickable
                         onSubmit(url)
                         raw = ""
@@ -202,13 +230,13 @@ fun AddReelPage(
                 Icon(
                     Lucide.Upload,
                     null,
-                    tint = if (enabled) AppColors.onAccent else AppColors.textDim,
+                    tint = importFg,
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
                     "Import",
-                    color = if (enabled) AppColors.onAccent else AppColors.textDim,
+                    color = importFg,
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -221,7 +249,9 @@ fun AddReelPage(
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(uploads, key = { it.id }) { UploadRow(it) }
+                    itemsIndexed(uploads, key = { _, it -> it.id }) { index, entry ->
+                        UploadRow(entry = entry, index = index, reduceMotion = reduceMotion)
+                    }
                 }
             }
 
@@ -234,10 +264,11 @@ fun AddReelPage(
 }
 
 @Composable
-private fun UploadRow(entry: ReelUploadEntry) {
+private fun UploadRow(entry: ReelUploadEntry, index: Int, reduceMotion: Boolean) {
     Row(
         Modifier
             .fillMaxWidth()
+            .mizukiCardEntrance(index = index.coerceAtMost(6), key = entry.id, riseDistance = 8.dp, reduceMotion = reduceMotion)
             .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 16.dp)
             .squircleClip(cornerRadius = 16.dp)
             .padding(10.dp),

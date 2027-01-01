@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,8 +42,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -88,6 +87,9 @@ import com.composables.icons.lucide.Volume2
 import com.composables.icons.lucide.VolumeX
 import com.r3ap3redit.anisurgex.data.models.ReelItem
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import org.jetbrains.compose.resources.painterResource
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -242,23 +244,22 @@ internal fun TsukiCornerHeader(
             }
             Spacer(Modifier.weight(1f))
             if (showUpload) {
+                val reduceMotion = rememberMizukiReduceMotion()
                 val uploadHover = remember { MutableInteractionSource() }
                 val hovered by uploadHover.collectIsHoveredAsState()
-                val scale by animateFloatAsState(
-                    targetValue = if (hovered) 1.04f else 1f,
-                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 400f),
-                    label = "tsukiUploadScale",
+                val uploadBg by animateColorAsState(
+                    targetValue = if (hovered) Color.White else Color.White.copy(alpha = 0.92f),
+                    animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                    label = "tsukiUploadBg",
                 )
                 Row(
                     Modifier
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                        }
+                        .mizukiPressFeedback(uploadHover, pressedScale = 0.95f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
                         .hoverable(uploadHover)
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (hovered) Color.White else Color.White.copy(alpha = 0.92f))
-                        .clickable(onClick = onUpload)
+                        .background(uploadBg)
+                        .clickable(interactionSource = uploadHover, indication = null, onClick = onUpload)
+                        .heightIn(min = 44.dp)
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -270,7 +271,7 @@ internal fun TsukiCornerHeader(
             }
             Box(
                 Modifier
-                    .size(if (compact) 34.dp else 34.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center,
@@ -296,19 +297,23 @@ internal fun GlassPlayButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
     val alpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(160),
+        animationSpec = MizukiOpenUiMotion.floatSpec(160, reduceMotion),
         label = "playAlpha",
     )
     if (alpha <= 0.01f) return
     Box(
         modifier
             .size(66.dp)
+            .mizukiPressFeedback(interaction, reduceMotion = reduceMotion)
             .graphicsLayer { this.alpha = alpha }
             .clip(CircleShape)
             .background(Color.Black.copy(alpha = 0.52f))
-            .clickable(onClick = onClick),
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -568,11 +573,17 @@ internal fun ReelActionRail(
     onVolume: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     var volumeOpen by remember { mutableStateOf(false) }
     val volumeHover = remember { MutableInteractionSource() }
     val volumeHovered by volumeHover.collectIsHoveredAsState()
+    val volumeBg by animateColorAsState(
+        targetValue = if (volumeHovered || volumeOpen || !soundOn) TsukiTokens.ControlScrimHover else TsukiTokens.ControlScrim,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "tsukiVolumeBg",
+    )
     val likeScale by animateFloatAsState(
-        targetValue = if (liked) 1.12f else 1f,
+        targetValue = if (liked && !reduceMotion) 1.12f else 1f,
         animationSpec = spring(dampingRatio = 0.70f, stiffness = Spring.StiffnessMedium),
         label = "likePulse",
     )
@@ -582,12 +593,13 @@ internal fun ReelActionRail(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         RailAction(
-            icon = if (liked) Icons.Rounded.Favorite else Lucide.Heart,
+            icon = Lucide.Heart,
             count = compactTsukiCount(likeCount),
             active = liked,
             activeTint = TsukiTokens.Like,
             tooltip = "Like",
             iconScale = likeScale,
+            reduceMotion = reduceMotion,
             onClick = onLike,
         )
         RailAction(
@@ -596,6 +608,7 @@ internal fun ReelActionRail(
             active = false,
             activeTint = Color.White,
             tooltip = "Comments",
+            reduceMotion = reduceMotion,
             onClick = onComments,
         )
         RailAction(
@@ -604,6 +617,7 @@ internal fun ReelActionRail(
             active = disliked,
             activeTint = TsukiTokens.DislikeActive,
             tooltip = "Dislike",
+            reduceMotion = reduceMotion,
             onClick = onDislike,
         )
         if (downloading) {
@@ -627,6 +641,7 @@ internal fun ReelActionRail(
                 active = false,
                 activeTint = Color.White,
                 tooltip = "Download",
+                reduceMotion = reduceMotion,
                 onClick = onDownload,
             )
         }
@@ -636,11 +651,13 @@ internal fun ReelActionRail(
             active = false,
             activeTint = Color.White,
             tooltip = "Share",
+            reduceMotion = reduceMotion,
             onClick = onShare,
         )
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
+                .mizukiPressFeedback(volumeHover, pressedScale = 0.92f, hoveredScale = 1.06f, reduceMotion = reduceMotion)
                 .hoverable(volumeHover)
                 .clickable(
                     interactionSource = volumeHover,
@@ -655,10 +672,7 @@ internal fun ReelActionRail(
                 Modifier
                     .size(TsukiTokens.ActionSize)
                     .clip(CircleShape)
-                    .background(
-                        if (volumeHovered || volumeOpen || !soundOn) TsukiTokens.ControlScrimHover
-                        else TsukiTokens.ControlScrim,
-                    ),
+                    .background(volumeBg),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -683,36 +697,34 @@ private fun RailAction(
     activeTint: Color,
     tooltip: String,
     onClick: () -> Unit,
+    reduceMotion: Boolean = false,
     iconScale: Float = 1f,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (hovered) 1.08f else 1f,
-        animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow),
-        label = "railHover",
-    )
     val tint by animateColorAsState(
         targetValue = if (active) activeTint else Color.White,
-        animationSpec = tween(160),
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
         label = "railTint",
+    )
+    val scrimBg by animateColorAsState(
+        targetValue = if (hovered || active) TsukiTokens.ControlScrimHover else TsukiTokens.ControlScrim,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "railBg",
     )
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
+            .mizukiPressFeedback(interaction, pressedScale = 0.92f, hoveredScale = 1.06f, reduceMotion = reduceMotion)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            },
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
         Box(
             Modifier
                 .size(TsukiTokens.ActionSize)
                 .clip(CircleShape)
-                .background(if (hovered || active) TsukiTokens.ControlScrimHover else TsukiTokens.ControlScrim),
+                .background(scrimBg),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

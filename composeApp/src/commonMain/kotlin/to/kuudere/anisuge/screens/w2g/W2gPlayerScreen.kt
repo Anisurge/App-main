@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -46,7 +47,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -121,7 +123,11 @@ import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 import com.r3ap3redit.anisurgex.ui.StickerInline
 import com.r3ap3redit.anisurgex.ui.StickerPickerDialog
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.r3ap3redit.anisurgex.utils.HlsPngTsStrip
 import com.r3ap3redit.anisurgex.utils.currentTimeMillis
 import kotlinx.coroutines.delay
@@ -555,14 +561,16 @@ fun W2gPlayerScreen(
                 ) {
                     val chatWidth = when {
                         maxWidth < 620.dp -> maxWidth * 0.76f
-                        maxWidth < 900.dp -> 330.dp
-                        else -> 370.dp
+                        maxWidth < 900.dp -> 380.dp
+                        else -> 420.dp
                     }
                     Box(
                         modifier = Modifier
                             .width(chatWidth)
                             .fillMaxHeight()
                             .padding(top = 10.dp, bottom = 10.dp, end = 10.dp)
+                            .imePadding()
+                            .navigationBarsPadding()
                             .w2gGlassPanel(RoundedCornerShape(20.dp)),
                     ) {
                         W2gChatPanel(
@@ -722,11 +730,15 @@ private fun W2gRoomBar(
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val reduceMotion = rememberMizukiReduceMotion()
+        val backInteraction = remember { MutableInteractionSource() }
         Box(
             Modifier
-                .size(34.dp)
+                .size(44.dp)
+                .mizukiPressFeedback(backInteraction, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = reduceMotion)
                 .clip(CircleShape)
-                .clickable(onClick = onBack),
+                .hoverable(backInteraction)
+                .clickable(interactionSource = backInteraction, indication = null, onClick = onBack),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -774,7 +786,7 @@ private fun W2gRoomBar(
                 icon = W2gIcons.Chat,
                 contentDescription = "Chat",
                 onClick = onToggleChat,
-                size = 36.dp,
+                size = 44.dp,
                 iconSize = 17.dp,
                 active = chatOpen,
             )
@@ -782,7 +794,7 @@ private fun W2gRoomBar(
                 icon = W2gIcons.More,
                 contentDescription = "Room details",
                 onClick = onOpenRoom,
-                size = 36.dp,
+                size = 44.dp,
                 iconSize = 18.dp,
             )
         }
@@ -978,9 +990,8 @@ private fun W2gControlRail(
             val hostIndex = state.members.indexOfFirst { it.userId == detail?.hostUserId }
             Row(
                 modifier = Modifier
-                    .clip(W2FieldShape)
-                    .background(W2Glass)
-                    .border(1.dp, W2GlassBorder, W2FieldShape)
+                    .squircleBackground(color = W2Glass, cornerRadius = 12.dp)
+                    .squircleClip(cornerRadius = 12.dp)
                     .clickable(onClick = onOpenRoom)
                     .padding(start = 9.dp, end = 11.dp, top = 5.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1197,6 +1208,7 @@ private fun W2gRoomSheet(
                 .heightIn(max = 620.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
+                .navigationBarsPadding()
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -1214,9 +1226,8 @@ private fun W2gRoomSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(W2FieldShape)
-                        .background(W2Glass)
-                        .border(1.dp, W2GlassBorder, W2FieldShape)
+                        .squircleBackground(color = W2Glass, cornerRadius = 12.dp)
+                        .squircleClip(cornerRadius = 12.dp)
                         .clickable(onClick = onCopyInvite)
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1388,6 +1399,7 @@ private fun W2gMemberSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
+                .navigationBarsPadding()
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -1521,8 +1533,8 @@ private fun W2gChatPanel(
                 icon = W2gIcons.Close,
                 contentDescription = "Close chat",
                 onClick = onClose,
-                size = 30.dp,
-                iconSize = 15.dp,
+                size = 44.dp,
+                iconSize = 16.dp,
                 tint = W2Muted,
             )
         }
@@ -1575,9 +1587,9 @@ private fun W2gChatPanel(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(32.dp)
-                        .clip(W2FieldShape)
-                        .background(W2Glass)
+                        .height(44.dp)
+                        .squircleBackground(color = W2Glass, cornerRadius = 12.dp)
+                        .squircleClip(cornerRadius = 12.dp)
                         .clickable { onQuickReaction(emoji) },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1587,21 +1599,25 @@ private fun W2gChatPanel(
         }
 
         // Composer
+        val reduceMotion = rememberMizukiReduceMotion()
+        val stickerInteraction = remember { MutableInteractionSource() }
+        val sendInteraction = remember { MutableInteractionSource() }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 10.dp, end = 10.dp, bottom = 12.dp)
-                .clip(W2PillShape)
-                .background(AppColors.surfaceVariant)
-                .border(1.dp, W2GlassBorder, W2PillShape)
+                .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 22.dp)
+                .squircleClip(cornerRadius = 22.dp)
                 .padding(horizontal = 5.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(44.dp)
+                    .mizukiPressFeedback(stickerInteraction, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = reduceMotion)
                     .clip(CircleShape)
-                    .clickable(onClick = onOpenStickers),
+                    .hoverable(stickerInteraction)
+                    .clickable(interactionSource = stickerInteraction, indication = null, onClick = onOpenStickers),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(W2gIcons.Sticker, "Stickers", tint = W2Muted, modifier = Modifier.size(18.dp))
@@ -1624,10 +1640,17 @@ private fun W2gChatPanel(
             )
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(44.dp)
+                    .mizukiPressFeedback(sendInteraction, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = reduceMotion)
                     .clip(CircleShape)
                     .background(if (chatInput.isNotBlank()) W2Accent else W2Glass)
-                    .clickable(enabled = chatInput.isNotBlank(), onClick = onSend),
+                    .hoverable(sendInteraction)
+                    .clickable(
+                        enabled = chatInput.isNotBlank(),
+                        interactionSource = sendInteraction,
+                        indication = null,
+                        onClick = onSend,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -1793,8 +1816,10 @@ private fun W2gChatSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.92f)
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .background(AppColors.surface),
+                .imePadding()
+                .navigationBarsPadding()
+                .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
+                .squircleClip(cornerRadius = 24.dp),
         )
     }
 }
@@ -1833,6 +1858,8 @@ private fun W2gHostPickerSheet(
                 .heightIn(max = 640.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
+                .imePadding()
+                .navigationBarsPadding()
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {

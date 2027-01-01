@@ -1,31 +1,28 @@
 package com.r3ap3redit.anisurgex.screens.w2g
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -50,6 +47,10 @@ import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.data.models.W2gRoomCreateRequest
 import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
 import com.r3ap3redit.anisurgex.screens.watch.MizukiSheetHeader
+import com.r3ap3redit.anisurgex.ui.MizukiExpandableContent
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import kotlinx.coroutines.launch
 
@@ -68,6 +69,7 @@ fun W2gCreateRoomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    val reduceMotion = rememberMizukiReduceMotion()
 
     var roomName by remember { mutableStateOf("") }
     var enablePasscode by remember { mutableStateOf(false) }
@@ -110,6 +112,8 @@ fun W2gCreateRoomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(sheetScroll)
+                .imePadding()
+                .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -125,7 +129,7 @@ fun W2gCreateRoomSheet(
             )
 
             // ── Room name ─────────────────────────────────────────────────────────
-            W2gCard {
+            W2gCard(modifier = Modifier.mizukiCardEntrance(index = 0, key = "w2gCreateName", reduceMotion = reduceMotion)) {
                 W2gSectionHeader(W2gIcons.Tv, "Room name")
                 Spacer(Modifier.height(12.dp))
                 W2gInlineField(
@@ -144,7 +148,7 @@ fun W2gCreateRoomSheet(
             }
 
             // ── Privacy ───────────────────────────────────────────────────────────
-            W2gCard {
+            W2gCard(modifier = Modifier.mizukiCardEntrance(index = 1, key = "w2gCreatePrivacy", reduceMotion = reduceMotion)) {
                 W2gSectionHeader(W2gIcons.Lock, "Privacy")
                 Spacer(Modifier.height(12.dp))
                 W2gToggleRow(
@@ -161,11 +165,7 @@ fun W2gCreateRoomSheet(
                         error = null
                     },
                 )
-                AnimatedVisibility(
-                    visible = enablePasscode,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
+                MizukiExpandableContent(visible = enablePasscode, reduceMotion = reduceMotion) {
                     Column {
                         W2gRowDivider()
                         W2gInlineField(
@@ -187,7 +187,7 @@ fun W2gCreateRoomSheet(
                                         contentDescription = if (showPassword) "Hide passcode" else "Show passcode",
                                         tint = W2Muted,
                                         modifier = Modifier
-                                            .size(20.dp)
+                                            .sizeIn(minWidth = 44.dp, minHeight = 44.dp)
                                             .clickable { showPassword = !showPassword },
                                     )
                                 }
@@ -202,7 +202,7 @@ fun W2gCreateRoomSheet(
             // create payload carries just room_name + password, and the server gates
             // play/pause/seek/change_episode on host unconditionally. Shown as a fact,
             // not a switch.
-            W2gCard {
+            W2gCard(modifier = Modifier.mizukiCardEntrance(index = 2, key = "w2gCreatePlayback", reduceMotion = reduceMotion)) {
                 W2gSectionHeader(W2gIcons.Shield, "Playback control")
                 Spacer(Modifier.height(12.dp))
                 W2gRow(
@@ -259,10 +259,14 @@ private fun W2gToggleRow(
     onCheckedChange: (Boolean) -> Unit,
     iconColor: Color = W2Accent,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) },
+            .mizukiPressFeedback(interaction, pressedScale = 0.99f, hoveredScale = 1.0f, reduceMotion = reduceMotion)
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null) { onCheckedChange(!checked) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         W2gIconBadge(icon, iconColor)
