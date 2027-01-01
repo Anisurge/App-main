@@ -78,10 +78,14 @@ data class ViewingInsights(
     val genres: List<ViewingInsightGenre>,
     val topAnime: List<ViewingInsightAnime>,
     val completedSeries: Int = 0,
+    val days: List<ViewingInsightDay> = emptyList(),
 )
 
 @Serializable
 data class ViewingInsightMonth(val month: Int, val watchSeconds: Double)
+
+@Serializable
+data class ViewingInsightDay(val date: String, val watchSeconds: Double)
 
 @Serializable
 data class ViewingInsightGenre(val name: String, val watchSeconds: Double)

@@ -126,6 +126,9 @@ class WrappedStoryModelTest {
         // Month 5 (May) should have 2600s, Month 6 (June) should have 1500s
         assertEquals(2600.0, insights.months[4].watchSeconds)
         assertEquals(1500.0, insights.months[5].watchSeconds)
+        assertEquals(1200.0, insights.days.first { it.date == "2026-05-15" }.watchSeconds)
+        assertEquals(1400.0, insights.days.first { it.date == "2026-05-16" }.watchSeconds)
+        assertEquals(1500.0, insights.days.first { it.date == "2026-06-01" }.watchSeconds)
     }
 
     @Test fun computeInsightsInfersPriorEpisodesAndCompletedWatchlistAndMergesServerStats() {

@@ -58,7 +58,12 @@ import com.composables.icons.lucide.RefreshCw
 import com.composables.icons.lucide.X
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
+import com.r3ap3redit.anisurgex.data.services.WatchTimeStore
+import com.r3ap3redit.anisurgex.data.services.mergeLocalWatchTime
+import com.r3ap3redit.anisurgex.data.services.utcToday
+import com.r3ap3redit.anisurgex.screens.profiles.computeInsightsFromContinueWatching
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.WatchTimeSummary
 import com.r3ap3redit.anisurgex.ui.MizukiEmptyState
 import com.r3ap3redit.anisurgex.ui.MizukiWindowClass
 import com.r3ap3redit.anisurgex.ui.mizukiWindowClass
@@ -70,6 +75,9 @@ import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.utils.formatDuration
 import com.r3ap3redit.anisurgex.utils.latestPerAnime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
@@ -96,6 +104,26 @@ fun ContinueWatchingScreen(
 
     val rawItems = remember(state.continueWatchingAll) {
         state.continueWatchingAll.latestPerAnime()
+    }
+    val watchTimeRevision by WatchTimeStore.revision.collectAsState()
+    val watchYear = remember { utcToday().year }
+    val watchStats = remember(watchTimeRevision, state.continueWatchingAll, watchYear) {
+        mergeLocalWatchTime(
+            computeInsightsFromContinueWatching(watchYear, state.continueWatchingAll, completedCount = 0),
+            WatchTimeStore.daysForYear(watchYear),
+            WatchTimeStore.secondsForYear(watchYear),
+        )
+    }
+    val today = utcToday()
+    val lastWatchDays = remember(watchStats, today) {
+        (6 downTo 0).map { offset ->
+            val date = today.minus(offset, kotlinx.datetime.DateTimeUnit.DAY).toString()
+            com.r3ap3redit.anisurgex.data.models.ViewingInsightDay(
+                date,
+                watchStats.days.firstOrNull { it.date == date }?.watchSeconds
+                    ?: WatchTimeStore.secondsOn(date),
+            )
+        }
     }
 
     val heroItem = rawItems.firstOrNull()
@@ -155,12 +183,26 @@ fun ContinueWatchingScreen(
                 }
             }
         ) { paddingValues ->
-            Box(
+            Column(
                 Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
                     .navigationBarsPadding()
             ) {
+                WatchTimeSummary(
+                    totalSeconds = watchStats.watchSeconds,
+                    todaySeconds = watchStats.days.firstOrNull { it.date == today.toString() }?.watchSeconds
+                        ?: WatchTimeStore.secondsOn(today.toString()),
+                    lastDays = lastWatchDays,
+                    compact = isSmall,
+                    modifier = Modifier.padding(
+                        start = if (isWideDesktop) 32.dp else if (isSmall) 14.dp else 20.dp,
+                        end = if (isWideDesktop) 32.dp else if (isSmall) 14.dp else 20.dp,
+                        top = 8.dp,
+                        bottom = 8.dp,
+                    ),
+                )
+                Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     state.isLoading && rawItems.isEmpty() -> {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -324,6 +366,7 @@ fun ContinueWatchingScreen(
                             }
                         }
                     }
+                }
                 }
             }
         }

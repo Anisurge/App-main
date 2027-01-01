@@ -9,7 +9,6 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import com.composables.icons.lucide.CircleAlert
 import com.composables.icons.lucide.CircleCheck
@@ -47,7 +46,6 @@ import com.r3ap3redit.anisurgex.platform.randomInstallUuid
 import com.r3ap3redit.anisurgex.player.VideoPlayerState
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
-import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import top.yukonga.miuix.kmp.squircle.squircleBackground
@@ -63,23 +61,24 @@ import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.TimeSource
 
+private const val LOCAL_WATCH_TIME_GENERATION = 0L
+
 @Composable
 fun NativeViewingObserver(player: VideoPlayerState, snapshot: WatchPlaybackSnapshot?, viewModel: WatchViewModel, seeking: Boolean) {
     val service = AppComponent.viewingFeaturesService
-    val feature by service.features.collectAsState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val latestSeeking by rememberUpdatedState(seeking)
-    val enabled = snapshot != null && snapshot.isOnlineCatalog && service.insightsEnabledFor()
-    LaunchedEffect(player, snapshot, enabled, feature.generation, lifecycle, viewModel) {
+    val canRecord = snapshot != null && snapshot.isOnlineCatalog
+    LaunchedEffect(player, snapshot, canRecord, lifecycle, viewModel) {
         val captured = snapshot ?: return@LaunchedEffect
-        if (!enabled) return@LaunchedEffect
+        if (!canRecord) return@LaunchedEffect
         val recorder = WatchTimeRecorder(WatchTimeIdentity(
-            captured.ownerKey, captured.playbackGeneration, feature.generation, randomInstallUuid(),
+            captured.ownerKey, captured.playbackGeneration, LOCAL_WATCH_TIME_GENERATION, randomInstallUuid(),
             captured.animeId, captured.episodeId, captured.title, captured.genres,
         ), ::randomInstallUuid)
         val started = TimeSource.Monotonic.markNow()
         fun permission() = WatchTimePermission(
-            enabled = service.insightsEnabledFor(), featureGeneration = service.features.value.generation,
+            enabled = true, featureGeneration = LOCAL_WATCH_TIME_GENERATION,
         )
         fun observation() = nativePlaybackObservation(player, latestSeeking, Clock.System.now().toEpochMilliseconds())
         val foreground = combine(lifecycle.currentStateFlow, AppLockController.needsUnlock) { state, locked ->
@@ -95,12 +94,22 @@ fun NativeViewingObserver(player: VideoPlayerState, snapshot: WatchPlaybackSnaps
             ),
             permission = ::permission,
             isCurrentPlayback = { viewModel.isCurrentPlayback(captured) },
-            submit = { events -> service.submitViewingEvents(events, expectedFeatureGeneration = recorder.identity.featureGeneration) },
+            submit = { events ->
+                com.r3ap3redit.anisurgex.data.services.WatchTimeStore.record(events)
+                if (service.insightsEnabledFor()) {
+                    service.submitViewingEvents(events, expectedFeatureGeneration = service.features.value.generation)
+                } else {
+                    Result.success(events.size)
+                }
+            },
             onFinish = { pending ->
-                // Only already observed intervals survive disposal; the service rechecks the
-                // policy before dispatch. Retries keep the same event ids.
-                AppComponent.appScope.launch {
-                    service.submitViewingEvents(pending, expectedFeatureGeneration = recorder.identity.featureGeneration)
+                // Only already observed intervals survive disposal. Local totals keep the
+                // same event ids, and the service rechecks policy before any upload.
+                com.r3ap3redit.anisurgex.data.services.WatchTimeStore.record(pending)
+                if (service.insightsEnabledFor()) {
+                    AppComponent.appScope.launch {
+                        service.submitViewingEvents(pending, expectedFeatureGeneration = service.features.value.generation)
+                    }
                 }
             },
         )
