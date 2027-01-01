@@ -35,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -49,13 +48,13 @@ import com.r3ap3redit.anisurgex.ui.MizukiEmptyState
 import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
 import com.r3ap3redit.anisurgex.ui.MizukiPageHeader
 import com.r3ap3redit.anisurgex.ui.MizukiPosterGridSkeleton
-import com.r3ap3redit.anisurgex.ui.MizukiShape
 import com.r3ap3redit.anisurgex.ui.MizukiWindowClass
 import com.r3ap3redit.anisurgex.ui.mizukiWindowClass
 import com.r3ap3redit.anisurgex.ui.OfflineState
 import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -132,7 +131,7 @@ fun LatestEpisodesScreen(
                                 hoveredScale = 1.02f,
                                 reduceMotion = reduceMotion,
                             )
-                            .clip(MizukiShape.Pill)
+                            .squircleClip(cornerRadius = 999.dp)
                             .background(pillBg)
                             .hoverable(interaction)
                             .clickable(

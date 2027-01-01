@@ -4,7 +4,6 @@ import com.r3ap3redit.anisurgex.theme.AppColors
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -69,7 +68,16 @@ import com.r3ap3redit.anisurgex.ui.mizukiWindowClass
 import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
-import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import top.yukonga.miuix.kmp.squircle.SquircleDefaults
+import top.yukonga.miuix.kmp.squircle.addSquircleRect
 import com.composables.icons.lucide.Download
 import com.composables.icons.lucide.Folder
 import com.composables.icons.lucide.Lucide
@@ -129,6 +137,27 @@ private fun taskMatchesFilter(task: DownloadTask, filter: DownloadsFilter): Bool
 }
 
 private val DownloadsReadyGreen = Color(0xFF48E27A)
+
+private data class DownloadsSquircleShape(val cornerRadius: Dp) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val radius = with(density) { cornerRadius.toPx() }
+            .coerceAtMost(minOf(size.width, size.height) / 2f)
+        val path = Path().apply {
+            addSquircleRect(
+                width = size.width,
+                height = size.height,
+                cornerRadius = radius,
+                extension = SquircleDefaults.Extension,
+                squircleEnabled = true,
+            )
+        }
+        return Outline.Generic(path)
+    }
+}
 
 @Composable
 fun DownloadsTab(
@@ -227,7 +256,7 @@ fun DownloadsTab(
                         if (finishedCount > 0) {
                             Row(
                                 modifier = Modifier
-                                    .clip(MizukiShape.Pill)
+                                    .squircleClip(cornerRadius = 999.dp)
                                     .background(DownloadsReadyGreen.copy(alpha = 0.14f))
                                     .padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -290,6 +319,7 @@ fun DownloadsTab(
                             item(key = "dl-featured") {
                                 DownloadsFeaturedCard(
                                     task = featured,
+                                    compact = mobile,
                                     onWatchOffline = onWatchOffline,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -309,6 +339,8 @@ fun DownloadsTab(
                                 item(key = "dl-more-row") {
                                     DownloadsReadyShelf(
                                         tasks = moreReady,
+                                        compact = mobile,
+                                        contentPad = hPad,
                                         onWatchOffline = onWatchOffline,
                                     )
                                 }
@@ -478,7 +510,7 @@ private fun DownloadsShelfHeader(
         if (!subtitle.isNullOrBlank()) {
             Box(
                 modifier = Modifier
-                    .clip(MizukiShape.Pill)
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(AppColors.surface)
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
@@ -583,11 +615,15 @@ private fun DownloadsPill(
                 hoveredScale = 1.02f,
                 reduceMotion = reduceMotion,
             )
-            .clip(MizukiShape.Pill)
+            .squircleClip(cornerRadius = 999.dp)
             .background(chipBg)
             .heightIn(min = 44.dp)
             .hoverable(inter)
-            .clickable(interactionSource = inter, indication = null, onClick = onClick)
+            .tvFocusableClick(
+                shape = DownloadsSquircleShape(999.dp),
+                interactionSource = inter,
+                onClick = onClick,
+            )
             .padding(horizontal = 15.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -663,10 +699,11 @@ private fun DownloadsEmptyState(modifier: Modifier = Modifier) {
 @Composable
 private fun DownloadsFeaturedCard(
     task: DownloadTask,
+    compact: Boolean,
     onWatchOffline: (String, Int, String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val mobile = !isDesktopPlatform
+    val mobile = compact
     val reduceMotion = rememberMizukiReduceMotion()
     var showConfirm by remember(task.id) { mutableStateOf(false) }
     val inter = remember { MutableInteractionSource() }
@@ -708,7 +745,11 @@ private fun DownloadsFeaturedCard(
                 .squircleBackground(color = AppColors.surface, cornerRadius = corner)
                 .squircleClip(cornerRadius = corner)
                 .hoverable(inter)
-                .clickable(interactionSource = inter, indication = null, onClick = ::play),
+                .tvFocusableClick(
+                    shape = DownloadsSquircleShape(corner),
+                    interactionSource = inter,
+                    onClick = ::play,
+                ),
         ) {
             if (task.coverImage != null) {
                 AsyncImage(
@@ -792,11 +833,15 @@ private fun DownloadsFeaturedCard(
                         .clip(CircleShape)
                         .background(folderBg)
                         .hoverable(folderInter)
-                        .clickable(interactionSource = folderInter, indication = null) {
-                            task.localPath?.let {
-                                com.r3ap3redit.anisurgex.utils.openDirectory(it)
-                            }
-                        },
+                        .tvFocusableClick(
+                            shape = CircleShape,
+                            interactionSource = folderInter,
+                            onClick = {
+                                task.localPath?.let {
+                                    com.r3ap3redit.anisurgex.utils.openDirectory(it)
+                                }
+                            },
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Lucide.Folder, "Folder", tint = Color.White, modifier = Modifier.size(16.dp))
@@ -813,7 +858,11 @@ private fun DownloadsFeaturedCard(
                         .clip(CircleShape)
                         .background(deleteBg)
                         .hoverable(deleteInter)
-                        .clickable(interactionSource = deleteInter, indication = null) { showConfirm = true },
+                        .tvFocusableClick(
+                            shape = CircleShape,
+                            interactionSource = deleteInter,
+                            onClick = { showConfirm = true },
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Lucide.X, "Delete", tint = Color.White, modifier = Modifier.size(16.dp))
@@ -876,7 +925,11 @@ private fun DownloadsFeaturedCard(
                                 ),
                             )
                             .hoverable(playInter)
-                            .clickable(interactionSource = playInter, indication = null, onClick = ::play),
+                            .tvFocusableClick(
+                                shape = CircleShape,
+                                interactionSource = playInter,
+                                onClick = ::play,
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -909,14 +962,16 @@ private fun DownloadsFeaturedCard(
 @Composable
 private fun DownloadsReadyShelf(
     tasks: List<DownloadTask>,
+    compact: Boolean,
+    contentPad: androidx.compose.ui.unit.Dp,
     onWatchOffline: (String, Int, String, String) -> Unit,
 ) {
-    val mobile = !isDesktopPlatform
+    val mobile = compact
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     LazyRow(
         state = listState,
-        contentPadding = PaddingValues(horizontal = if (mobile) 16.dp else 20.dp),
+        contentPadding = PaddingValues(horizontal = contentPad),
         horizontalArrangement = Arrangement.spacedBy(if (mobile) 12.dp else 14.dp),
         modifier = Modifier.draggable(
             orientation = Orientation.Horizontal,
@@ -929,6 +984,7 @@ private fun DownloadsReadyShelf(
             DownloadsReadyCard(
                 task = task,
                 index = index,
+                compact = compact,
                 onPlay = {
                     task.localPath?.let {
                         onWatchOffline(task.animeId, task.episodeNumber, it, task.title)
@@ -947,11 +1003,12 @@ private fun DownloadsReadyShelf(
 private fun DownloadsReadyCard(
     task: DownloadTask,
     index: Int,
+    compact: Boolean,
     onPlay: () -> Unit,
     onDelete: () -> Unit,
     onFolder: () -> Unit,
 ) {
-    val mobile = !isDesktopPlatform
+    val mobile = compact
     val reduceMotion = rememberMizukiReduceMotion()
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
@@ -976,7 +1033,11 @@ private fun DownloadsReadyCard(
                 reduceMotion = reduceMotion,
             )
             .hoverable(inter)
-            .clickable(interactionSource = inter, indication = null, onClick = onPlay),
+            .tvFocusableClick(
+                shape = DownloadsSquircleShape(16.dp),
+                interactionSource = inter,
+                onClick = onPlay,
+            ),
     ) {
         Box(
             Modifier
@@ -1037,7 +1098,7 @@ private fun DownloadsReadyCard(
                 Box(
                     Modifier
                         .align(Alignment.Center)
-                        .size(42.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = if (hovered) 1f else 0.92f)),
                     contentAlignment = Alignment.Center,
@@ -1050,7 +1111,7 @@ private fun DownloadsReadyCard(
                     )
                 }
             }
-            if (hovered) {
+            if (hovered || mobile) {
                 Row(
                     Modifier
                         .align(Alignment.TopEnd)
@@ -1069,7 +1130,11 @@ private fun DownloadsReadyCard(
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.68f))
                             .hoverable(folderInter)
-                            .clickable(interactionSource = folderInter, indication = null, onClick = onFolder),
+                            .tvFocusableClick(
+                                shape = CircleShape,
+                                interactionSource = folderInter,
+                                onClick = onFolder,
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Lucide.Folder, "Folder", tint = Color.White, modifier = Modifier.size(14.dp))
@@ -1086,7 +1151,11 @@ private fun DownloadsReadyCard(
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.68f))
                             .hoverable(deleteInter)
-                            .clickable(interactionSource = deleteInter, indication = null) { showConfirm = true },
+                            .tvFocusableClick(
+                                shape = CircleShape,
+                                interactionSource = deleteInter,
+                                onClick = { showConfirm = true },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Lucide.X, "Delete", tint = Color.White, modifier = Modifier.size(14.dp))
@@ -1465,11 +1534,16 @@ private fun DownloadSeriesEpisodeRow(
             .fillMaxWidth()
             .background(rowBg)
             .hoverable(rowInter, enabled = clickableRow)
-            .clickable(enabled = clickableRow, interactionSource = rowInter, indication = null) {
-                task.localPath?.let {
-                    onWatchOffline(task.animeId, task.episodeNumber, it, task.title)
-                }
-            }
+            .tvFocusableClick(
+                enabled = clickableRow,
+                shape = DownloadsSquircleShape(12.dp),
+                interactionSource = rowInter,
+                onClick = {
+                    task.localPath?.let {
+                        onWatchOffline(task.animeId, task.episodeNumber, it, task.title)
+                    }
+                },
+            )
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1635,7 +1709,11 @@ private fun DownloadIconBtn(
             .clip(CircleShape)
             .background(bgColor)
             .hoverable(inter)
-            .clickable(interactionSource = inter, indication = null, onClick = onClick),
+            .tvFocusableClick(
+                shape = CircleShape,
+                interactionSource = inter,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

@@ -195,6 +195,7 @@ import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import androidx.compose.runtime.SideEffect
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 import com.r3ap3redit.anisurgex.ui.navFocusChain
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import dev.chrisbanes.haze.HazeState
 import com.composables.icons.lucide.ArrowRight
@@ -3763,7 +3764,7 @@ private fun LogoutButton(isLoggingOut: Boolean, onLogout: () -> Unit) {
 
     Box(
         Modifier
-            .size(42.dp)
+            .size(44.dp)
             .squircleClip(cornerRadius = 14.dp)
             .background(bgColor)
             .hoverable(inter)
@@ -4179,7 +4180,6 @@ internal fun MobileTopBar(
     }
 }
 
-/** Apple-style minimal icon button: 40dp hit target, subtle press overlay, clean tint. */
 @Composable
 private fun NotificationsPopupContent(
     items: List<NotificationPreview>,
@@ -4190,8 +4190,9 @@ private fun NotificationsPopupContent(
     onItemClick: (NotificationPreview) -> Unit,
 ) {
     val unreadTotal = items.count { !it.isRead }
+    val reduceMotion = rememberMizukiReduceMotion()
+    val viewAllInteraction = remember { MutableInteractionSource() }
     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Header
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 "Notifications",
@@ -4207,44 +4208,62 @@ private fun NotificationsPopupContent(
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .clip(MizukiShape.Pill)
-                        .background(AppColors.accent)
+                        .squircleBackground(color = AppColors.accent, cornerRadius = 999.dp)
+                        .squircleClip(cornerRadius = 999.dp)
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 )
             }
             Spacer(Modifier.weight(1f))
             Row(
                 Modifier
-                    .clip(MizukiShape.Pill)
-                    .clickable(onClick = onViewAll)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .heightIn(min = 44.dp)
+                    .mizukiPressFeedback(viewAllInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+                    .squircleClip(cornerRadius = 14.dp)
+                    .hoverable(viewAllInteraction)
+                    .tvFocusableClick(
+                        shape = MizukiSquircleShape(14.dp),
+                        interactionSource = viewAllInteraction,
+                        onClick = onViewAll,
+                    )
+                    .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text("View all", color = AppColors.accent, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                Icon(Lucide.ArrowRight, null, tint = AppColors.accent, modifier = Modifier.size(12.dp))
+                Icon(Lucide.ArrowRight, null, tint = AppColors.accent, modifier = Modifier.size(14.dp))
             }
         }
 
-        // Segmented category tabs with unread counts
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(MizukiShape.Pill)
-                .background(AppColors.text.copy(alpha = 0.06f))
+                .height(44.dp)
+                .squircleBackground(color = AppColors.text.copy(alpha = 0.06f), cornerRadius = 14.dp)
+                .squircleClip(cornerRadius = 14.dp)
                 .padding(3.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             categories.forEach { category ->
                 val selected = selectedCategory == category
                 val unread = items.count { it.category == category && !it.isRead }
+                val tabInteraction = remember(category) { MutableInteractionSource() }
                 Row(
                     Modifier
                         .weight(1f)
-                        .clip(MizukiShape.Pill)
-                        .background(if (selected) AppColors.accent else Color.Transparent)
-                        .clickable { onSelectCategory(category) }
-                        .padding(vertical = 7.dp),
+                        .fillMaxHeight()
+                        .mizukiPressFeedback(tabInteraction, pressedScale = 0.97f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
+                        .squircleBackground(
+                            color = if (selected) AppColors.accent else Color.Transparent,
+                            cornerRadius = 11.dp,
+                        )
+                        .squircleClip(cornerRadius = 11.dp)
+                        .hoverable(tabInteraction)
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(11.dp),
+                            interactionSource = tabInteraction,
+                            onClick = { onSelectCategory(category) },
+                        ),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -4260,14 +4279,13 @@ private fun NotificationsPopupContent(
                             Modifier
                                 .size(6.dp)
                                 .clip(CircleShape)
-                                .background(if (selected) AppColors.onAccent else Color(0xFFFF453A))
+                                .background(if (selected) AppColors.onAccent else AppColors.error)
                         )
                     }
                 }
             }
         }
 
-        // Items
         val selectedItems = items.filter { it.category == selectedCategory }.take(6)
         Column(
             Modifier
@@ -4282,7 +4300,10 @@ private fun NotificationsPopupContent(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Box(
-                        Modifier.size(44.dp).clip(CircleShape).background(AppColors.text.copy(alpha = 0.06f)),
+                        Modifier
+                            .size(44.dp)
+                            .squircleBackground(color = AppColors.text.copy(alpha = 0.06f), cornerRadius = 14.dp)
+                            .squircleClip(cornerRadius = 14.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Lucide.Bell, null, tint = AppColors.textDim, modifier = Modifier.size(22.dp))
@@ -4290,16 +4311,26 @@ private fun NotificationsPopupContent(
                     Text("You're all caught up", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Text("Nothing new in $selectedCategory", color = AppColors.textMuted, fontSize = 11.5.sp)
                 }
-            } else selectedItems.forEach { item ->
+            } else selectedItems.forEachIndexed { index, item ->
+                val rowInteraction = remember(item.id) { MutableInteractionSource() }
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .squircleClip(cornerRadius = 14.dp)
-                        .background(
-                            if (item.isRead) AppColors.text.copy(alpha = 0.03f)
-                            else AppColors.accent.copy(alpha = 0.10f)
+                        .heightIn(min = 44.dp)
+                        .mizukiCardEntrance(index = index, key = item.id ?: index, reduceMotion = reduceMotion)
+                        .mizukiPressFeedback(rowInteraction, pressedScale = 0.985f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
+                        .squircleBackground(
+                            color = if (item.isRead) AppColors.text.copy(alpha = 0.03f)
+                            else AppColors.accent.copy(alpha = 0.10f),
+                            cornerRadius = 14.dp,
                         )
-                        .clickable { onItemClick(item) }
+                        .squircleClip(cornerRadius = 14.dp)
+                        .hoverable(rowInteraction)
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(14.dp),
+                            interactionSource = rowInteraction,
+                            onClick = { onItemClick(item) },
+                        )
                         .padding(10.dp),
                     verticalAlignment = Alignment.Top,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),

@@ -1,8 +1,8 @@
 package com.r3ap3redit.anisurgex.screens.schedule
 
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -25,11 +25,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -39,7 +39,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -85,11 +84,11 @@ import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
 import com.r3ap3redit.anisurgex.ui.MizukiPosterGridSkeleton
 import com.r3ap3redit.anisurgex.ui.MizukiShape
 import com.r3ap3redit.anisurgex.ui.MizukiWindowClass
-import com.r3ap3redit.anisurgex.ui.mizukiWindowClass
 import com.r3ap3redit.anisurgex.ui.OfflineState
 import com.r3ap3redit.anisurgex.ui.WatchlistBottomSheet
 import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.mizukiWindowClass
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import kotlinx.coroutines.delay
@@ -149,10 +148,8 @@ private fun formatDayChip(dateStr: String, today: String): Pair<String, String> 
     return label to d.toString().padStart(2, '0')
 }
 
-/** One show+episode that may land as multiple API rows (raw / sub / dub). */
 private data class ScheduleReleaseGroup(
     val primary: ScheduleAnime,
-    /** Normalized tags in display order: RAW, SUB, DUB. */
     val airTypes: List<String>,
 )
 
@@ -169,10 +166,6 @@ private fun normalizeAirType(raw: String?): String {
     }
 }
 
-/**
- * Collapse raw/sub/dub rows for the same anime + episode into one card with tags.
- * Prefer SUB (then RAW) as the primary metadata row.
- */
 private fun mergeScheduleReleases(episodes: List<ScheduleAnime>): List<ScheduleReleaseGroup> {
     if (episodes.isEmpty()) return emptyList()
     val groups = linkedMapOf<String, MutableList<ScheduleAnime>>()
@@ -248,9 +241,9 @@ fun ScheduleScreen(
                     Text(
                         "Schedule",
                         color = AppColors.text,
-                        fontSize = 32.sp,
+                        fontSize = 34.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.9).sp,
+                        letterSpacing = (-1.1).sp,
                     )
                     MizukiPosterGridSkeleton(rows = 2)
                 }
@@ -292,16 +285,17 @@ fun ScheduleScreen(
 
                 val gridState = rememberLazyGridState()
                 val dayRowState = rememberLazyListState()
+                val dayRailState = rememberLazyListState()
                 val coroutineScope = rememberCoroutineScope()
 
                 LaunchedEffect(visibleDates, selectedDate) {
                     val idx = visibleDates.indexOf(selectedDate)
                     if (idx >= 0) {
                         dayRowState.animateScrollToItem((idx - 1).coerceAtLeast(0))
+                        dayRailState.animateScrollToItem((idx - 1).coerceAtLeast(0))
                     }
                 }
 
-                // Remote focus graph (TV)
                 val localFilterAll = remember { FocusRequester() }
                 val filterAllFocus = contentFocus ?: localFilterAll
                 val filterListFocus = remember { FocusRequester() }
@@ -327,273 +321,212 @@ fun ScheduleScreen(
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val windowClass = mizukiWindowClass(maxWidth)
                     val isSmall = windowClass == MizukiWindowClass.Compact
+                    val splitRail = windowClass == MizukiWindowClass.Expanded && !isTv
+                    val useTimeline = !isGridView || isSmall
                     val gridColumns = when {
-                        !isGridView -> GridCells.Fixed(1)
+                        useTimeline -> GridCells.Fixed(1)
                         windowClass == MizukiWindowClass.Compact -> GridCells.Fixed(3)
                         windowClass == MizukiWindowClass.Medium -> GridCells.Fixed(4)
-                        else -> GridCells.Fixed(6)
+                        else -> GridCells.Fixed(5)
                     }
                     val hPadding = when (windowClass) {
-                        MizukiWindowClass.Compact -> 14.dp
-                        MizukiWindowClass.Medium -> 20.dp
-                        MizukiWindowClass.Expanded -> 28.dp
+                        MizukiWindowClass.Compact -> 16.dp
+                        MizukiWindowClass.Medium -> 22.dp
+                        MizukiWindowClass.Expanded -> 24.dp
                     }
-                    val endPadding = hPadding
 
-                    LazyVerticalGrid(
-                        columns = gridColumns,
-                        state = gridState,
-                        modifier = Modifier.fillMaxSize().focusGroup(),
-                        contentPadding = PaddingValues(
-                            start = hPadding,
-                            end = endPadding,
-                            top = if (isTv) 8.dp else 12.dp,
-                            bottom = LocalNavDockLayout.current.contentClearance,
-                        ),
-                        horizontalArrangement = Arrangement.spacedBy(if (isSmall) 12.dp else 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (isSmall) 14.dp else 20.dp),
-                    ) {
-                        // 1. Top Header
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 8.dp, bottom = 4.dp)
-                                    .mizukiCardEntrance(index = 0, key = "scheduleHeader", reduceMotion = reduceMotion),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                    Row(Modifier.fillMaxSize()) {
+                        if (splitRail) {
+                            ScheduleDayRail(
+                                dates = visibleDates,
+                                today = today,
+                                selectedDate = selectedDate,
+                                counts = visibleDates.associateWith { mergedByDate[it].orEmpty().size },
+                                listState = dayRailState,
+                                reduceMotion = reduceMotion,
+                                onSelect = { date ->
+                                    selectedDate = date
+                                    coroutineScope.launch { gridState.animateScrollToItem(0) }
+                                },
+                            )
+                        }
+
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                            LazyVerticalGrid(
+                                columns = gridColumns,
+                                state = gridState,
+                                modifier = Modifier.fillMaxSize().focusGroup(),
+                                contentPadding = PaddingValues(
+                                    start = hPadding,
+                                    end = hPadding,
+                                    top = if (isTv) 8.dp else 10.dp,
+                                    bottom = LocalNavDockLayout.current.contentClearance,
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(if (isSmall) 12.dp else 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(if (isSmall) 12.dp else 16.dp),
                             ) {
-                                Column(
-                                    modifier = Modifier.weight(1f).padding(end = 10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Text(
-                                        "Schedule",
-                                        color = AppColors.text,
-                                        fontSize = if (isSmall) 26.sp else 32.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = (-0.8).sp,
-                                    )
-                                    Text(
-                                        "Broadcast calendar & release countdowns",
-                                        color = AppColors.textMuted,
-                                        fontSize = if (isSmall) 12.5.sp else 13.5.sp,
-                                    )
-                                }
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    ScheduleViewModeToggle(
+                                item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
+                                    ScheduleMasthead(
+                                        isSmall = isSmall,
                                         isGridView = isGridView,
-                                        reduceMotion = reduceMotion,
-                                        onSelectGrid = { isGridView = it },
-                                    )
-
-                                    ScheduleScopeFilter(
                                         myListOnly = state.myListOnly,
                                         loading = state.isLoadingWatchlist,
                                         reduceMotion = reduceMotion,
-                                        onChange = viewModel::setMyListOnly,
-                                        allFocus = if (isTv) filterAllFocus else null,
-                                        listFocus = if (isTv) filterListFocus else null,
-                                        downFocus = if (isTv) dayFocuses.firstOrNull() else null,
+                                        isTv = isTv,
+                                        filterAllFocus = filterAllFocus,
+                                        filterListFocus = filterListFocus,
+                                        dayFocus = dayFocuses.firstOrNull(),
+                                        onSelectGrid = { isGridView = it },
+                                        onScopeChange = viewModel::setMyListOnly,
                                     )
                                 }
-                            }
-                        }
 
-                        // 2. Day Dock Ribbon
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "day_dock_ribbon") {
-                            LazyRow(
-                                state = dayRowState,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                contentPadding = PaddingValues(vertical = 2.dp),
-                                modifier = Modifier.focusGroup(),
-                            ) {
-                                itemsIndexed(visibleDates, key = { _, d -> d }) { index, date ->
-                                    ScheduleDayDockChip(
-                                        date = date,
-                                        today = today,
-                                        count = mergedByDate[date].orEmpty().size,
-                                        selected = date == selectedDate,
-                                        reduceMotion = reduceMotion,
-                                        focusRequester = if (isTv) dayFocuses.getOrNull(index) else null,
-                                        focusProps = if (isTv) {
-                                            {
-                                                if (index > 0) left = dayFocuses[index - 1]
-                                                if (index < dayFocuses.lastIndex) right = dayFocuses[index + 1]
-                                                up = filterAllFocus
-                                                down = if (selectedReleases.isNotEmpty()) {
-                                                    cardFocuses.first()
-                                                } else {
-                                                    FocusRequester.Cancel
-                                                }
+                                if (!splitRail) {
+                                    item(span = { GridItemSpan(maxLineSpan) }, key = "day_dock_ribbon") {
+                                        LazyRow(
+                                            state = dayRowState,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            contentPadding = PaddingValues(vertical = 2.dp),
+                                            modifier = Modifier.focusGroup(),
+                                        ) {
+                                            itemsIndexed(visibleDates, key = { _, d -> d }) { index, date ->
+                                                ScheduleDayDockChip(
+                                                    date = date,
+                                                    today = today,
+                                                    count = mergedByDate[date].orEmpty().size,
+                                                    selected = date == selectedDate,
+                                                    reduceMotion = reduceMotion,
+                                                    focusRequester = if (isTv) dayFocuses.getOrNull(index) else null,
+                                                    focusProps = if (isTv) {
+                                                        {
+                                                            if (index > 0) left = dayFocuses[index - 1]
+                                                            if (index < dayFocuses.lastIndex) right = dayFocuses[index + 1]
+                                                            up = filterAllFocus
+                                                            down = if (selectedReleases.isNotEmpty()) {
+                                                                cardFocuses.first()
+                                                            } else {
+                                                                FocusRequester.Cancel
+                                                            }
+                                                        }
+                                                    } else null,
+                                                    onClick = {
+                                                        selectedDate = date
+                                                        coroutineScope.launch {
+                                                            gridState.animateScrollToItem(0)
+                                                        }
+                                                    },
+                                                )
                                             }
-                                        } else null,
-                                        onClick = {
-                                            selectedDate = date
-                                            coroutineScope.launch {
-                                                gridState.animateScrollToItem(0)
-                                            }
-                                        },
-                                    )
-                                }
-                            }
-                        }
-
-                        // 3. Section Title (Date + Live Indicator)
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "date_banner") {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 6.dp, bottom = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Box(
-                                        Modifier
-                                            .width(3.5.dp)
-                                            .height(20.dp)
-                                            .squircleBackground(color = AppColors.accent, cornerRadius = 2.dp)
-                                            .squircleClip(cornerRadius = 2.dp),
-                                    )
-                                    Text(
-                                        formatDateHeader(selectedDate, today),
-                                        color = AppColors.text,
-                                        fontSize = if (isSmall) 17.sp else 21.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = (-0.4).sp,
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .squircleBackground(color = AppColors.surface, cornerRadius = 10.dp)
-                                            .squircleClip(cornerRadius = 10.dp)
-                                            .padding(horizontal = 11.dp, vertical = 4.dp),
-                                    ) {
-                                        Text(
-                                            "${selectedReleases.size} ${if (selectedReleases.size == 1) "show" else "shows"}",
-                                            color = AppColors.textMuted,
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
+                                        }
                                     }
                                 }
 
-                                if (selectedDate == today) {
-                                    Box(
-                                        Modifier
-                                            .squircleBackground(color = AppColors.accent.copy(alpha = 0.16f), cornerRadius = 10.dp)
-                                            .squircleClip(cornerRadius = 10.dp)
-                                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                        ) {
-                                            Box(
-                                                Modifier
-                                                    .size(6.dp)
-                                                    .clip(CircleShape)
-                                                    .background(AppColors.accent),
+                                item(span = { GridItemSpan(maxLineSpan) }, key = "date_banner") {
+                                    ScheduleDateBanner(
+                                        selectedDate = selectedDate,
+                                        today = today,
+                                        count = selectedReleases.size,
+                                        isSmall = isSmall,
+                                    )
+                                }
+
+                                if (selectedReleases.isEmpty()) {
+                                    item(span = { GridItemSpan(maxLineSpan) }, key = "empty_state") {
+                                        ScheduleEmptyDayCard(
+                                            myListOnly = state.myListOnly,
+                                            selectedDate = selectedDate,
+                                            reduceMotion = reduceMotion,
+                                        )
+                                    }
+                                } else {
+                                    if (!useTimeline && selectedReleases.isNotEmpty()) {
+                                        item(span = { GridItemSpan(maxLineSpan) }, key = "next-up-$selectedDate") {
+                                            val first = selectedReleases.first()
+                                            ScheduleNextUpHero(
+                                                group = first,
+                                                reduceMotion = reduceMotion,
+                                                onClick = { onAnimeClick(first.primary.activeSlug) },
+                                                onWatchlistClick = { watchlistAnime = first.primary },
+                                                focusRequester = if (isTv) cardFocuses.firstOrNull() else null,
                                             )
-                                            Text(
-                                                "LIVE AIRING",
-                                                color = AppColors.accent,
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                letterSpacing = 0.8.sp,
+                                        }
+                                    }
+
+                                    val rest = if (!useTimeline) selectedReleases.drop(1) else selectedReleases
+                                    if (useTimeline) {
+                                        itemsIndexed(
+                                            rest,
+                                            span = { _, _ -> GridItemSpan(maxLineSpan) },
+                                            key = { _, group ->
+                                                "row-$selectedDate-${group.primary.activeSlug}-${group.primary.displayEpisodeNumber}"
+                                            },
+                                        ) { index, group ->
+                                            val cardFr = cardFocuses.getOrNull(index)
+                                            ScheduleTimelineCard(
+                                                anime = group.primary,
+                                                airTypes = group.airTypes,
+                                                index = index,
+                                                entranceKey = "$selectedDate-timeline",
+                                                reduceMotion = reduceMotion,
+                                                onClick = { onAnimeClick(group.primary.activeSlug) },
+                                                onWatchlistClick = { watchlistAnime = group.primary },
+                                                focusRequester = if (isTv) cardFr else null,
+                                            )
+                                        }
+                                    } else {
+                                        itemsIndexed(
+                                            rest,
+                                            key = { _, group ->
+                                                "$selectedDate-${group.primary.activeSlug}-${group.primary.displayEpisodeNumber}"
+                                            },
+                                        ) { index, group ->
+                                            val cardFr = cardFocuses.getOrNull(index + 1)
+                                            SchedulePosterCard(
+                                                anime = group.primary,
+                                                airTypes = group.airTypes,
+                                                index = index,
+                                                entranceKey = "$selectedDate-grid",
+                                                reduceMotion = reduceMotion,
+                                                onClick = { onAnimeClick(group.primary.activeSlug) },
+                                                onWatchlistClick = { watchlistAnime = group.primary },
+                                                focusRequester = if (isTv) cardFr else null,
                                             )
                                         }
                                     }
                                 }
-                            }
-                        }
 
-                        // 4. Release Cards
-                        if (selectedReleases.isEmpty()) {
-                            item(span = { GridItemSpan(maxLineSpan) }, key = "empty_state") {
-                                ScheduleEmptyDayCard(
-                                    myListOnly = state.myListOnly,
-                                    selectedDate = selectedDate,
-                                    reduceMotion = reduceMotion,
-                                )
-                            }
-                        } else if (isGridView) {
-                            itemsIndexed(
-                                selectedReleases,
-                                key = { _, group ->
-                                    "$selectedDate-${group.primary.activeSlug}-${group.primary.displayEpisodeNumber}"
-                                },
-                            ) { index, group ->
-                                val cardFr = cardFocuses.getOrNull(index)
-                                SchedulePosterCard(
-                                    anime = group.primary,
-                                    airTypes = group.airTypes,
-                                    index = index,
-                                    entranceKey = "$selectedDate-grid",
-                                    reduceMotion = reduceMotion,
-                                    onClick = { onAnimeClick(group.primary.activeSlug) },
-                                    onWatchlistClick = { watchlistAnime = group.primary },
-                                    focusRequester = if (isTv) cardFr else null,
-                                )
-                            }
-                        } else {
-                            itemsIndexed(
-                                selectedReleases,
-                                span = { _, _ -> GridItemSpan(maxLineSpan) },
-                                key = { _, group ->
-                                    "row-$selectedDate-${group.primary.activeSlug}-${group.primary.displayEpisodeNumber}"
-                                },
-                            ) { index, group ->
-                                val cardFr = cardFocuses.getOrNull(index)
-                                ScheduleTimelineCard(
-                                    anime = group.primary,
-                                    airTypes = group.airTypes,
-                                    index = index,
-                                    entranceKey = "$selectedDate-timeline",
-                                    reduceMotion = reduceMotion,
-                                    onClick = { onAnimeClick(group.primary.activeSlug) },
-                                    onWatchlistClick = { watchlistAnime = group.primary },
-                                    focusRequester = if (isTv) cardFr else null,
-                                )
-                            }
-                        }
-
-                        if (state.isLoading) {
-                            item(span = { GridItemSpan(maxLineSpan) }, key = "schedule_refreshing") {
-                                Row(
-                                    Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    CircularProgressIndicator(
-                                        color = AppColors.accent,
-                                        strokeWidth = 2.dp,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Updating schedule…", color = AppColors.textMuted, fontSize = 12.sp)
+                                if (state.isLoading) {
+                                    item(span = { GridItemSpan(maxLineSpan) }, key = "schedule_refreshing") {
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            CircularProgressIndicator(
+                                                color = AppColors.accent,
+                                                strokeWidth = 2.dp,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Updating schedule…", color = AppColors.textMuted, fontSize = 12.sp)
+                                        }
+                                    }
                                 }
                             }
-                        }
-                    }
 
-                    if (!isTv) {
-                        val showScrollTop by remember { derivedStateOf { gridState.firstVisibleItemIndex > 1 } }
-                        AnimatedVisibility(
-                            visible = showScrollTop,
-                            enter = fadeIn(tween(if (reduceMotion) 0 else MizukiOpenUiMotion.FadeEnterMs, easing = MizukiOpenUiMotion.DecelEasing)),
-                            exit = fadeOut(tween(if (reduceMotion) 0 else MizukiOpenUiMotion.FadeExitMs, easing = MizukiOpenUiMotion.ExitEasing)),
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(24.dp),
-                        ) {
-                            ScheduleScrollToTopButton(reduceMotion = reduceMotion) {
-                                coroutineScope.launch { gridState.animateScrollToItem(0) }
+                            if (!isTv) {
+                                val showScrollTop by remember { derivedStateOf { gridState.firstVisibleItemIndex > 1 } }
+                                if (showScrollTop) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .padding(end = 20.dp, bottom = LocalNavDockLayout.current.contentClearance),
+                                    ) {
+                                        ScheduleScrollToTopButton(reduceMotion = reduceMotion) {
+                                            coroutineScope.launch { gridState.animateScrollToItem(0) }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -603,9 +536,296 @@ fun ScheduleScreen(
     }
 }
 
-/**
- * Borderless Miuix squircle segmented toggle for Grid vs Timeline view.
- */
+@Composable
+private fun ScheduleMasthead(
+    isSmall: Boolean,
+    isGridView: Boolean,
+    myListOnly: Boolean,
+    loading: Boolean,
+    reduceMotion: Boolean,
+    isTv: Boolean,
+    filterAllFocus: FocusRequester,
+    filterListFocus: FocusRequester,
+    dayFocus: FocusRequester?,
+    onSelectGrid: (Boolean) -> Unit,
+    onScopeChange: (Boolean) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, bottom = 4.dp)
+            .mizukiCardEntrance(index = 0, key = "scheduleHeader", reduceMotion = reduceMotion),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "AIRING BOARD",
+                    color = AppColors.accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.4.sp,
+                )
+                Text(
+                    "Schedule",
+                    color = AppColors.text,
+                    fontSize = if (isSmall) 30.sp else 36.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-1.1).sp,
+                )
+                Text(
+                    "Pick a day, then jump into the next drop",
+                    color = AppColors.textMuted,
+                    fontSize = if (isSmall) 12.5.sp else 13.5.sp,
+                )
+            }
+            if (!isSmall) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ScheduleViewModeToggle(isGridView, reduceMotion, onSelectGrid)
+                    ScheduleScopeFilter(
+                        myListOnly = myListOnly,
+                        loading = loading,
+                        reduceMotion = reduceMotion,
+                        onChange = onScopeChange,
+                        allFocus = if (isTv) filterAllFocus else null,
+                        listFocus = if (isTv) filterListFocus else null,
+                        downFocus = if (isTv) dayFocus else null,
+                    )
+                }
+            }
+        }
+        if (isSmall) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ScheduleViewModeToggle(isGridView, reduceMotion, onSelectGrid)
+                ScheduleScopeFilter(
+                    myListOnly = myListOnly,
+                    loading = loading,
+                    reduceMotion = reduceMotion,
+                    onChange = onScopeChange,
+                    allFocus = if (isTv) filterAllFocus else null,
+                    listFocus = if (isTv) filterListFocus else null,
+                    downFocus = if (isTv) dayFocus else null,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScheduleDayRail(
+    dates: List<String>,
+    today: String,
+    selectedDate: String,
+    counts: Map<String, Int>,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    reduceMotion: Boolean,
+    onSelect: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .width(228.dp)
+            .fillMaxHeight()
+            .padding(start = 18.dp, top = 18.dp, bottom = LocalNavDockLayout.current.contentClearance, end = 8.dp)
+            .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
+            .squircleClip(cornerRadius = 24.dp)
+            .padding(12.dp),
+    ) {
+        Text(
+            "DAYS",
+            color = AppColors.textDim,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.2.sp,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+        )
+        LazyColumn(
+            state = listState,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            itemsIndexed(dates, key = { _, d -> d }) { _, date ->
+                val (label, day) = formatDayChip(date, today)
+                val selected = date == selectedDate
+                val inter = remember(date) { MutableInteractionSource() }
+                val hovered by inter.collectIsHoveredAsState()
+                val bg by animateColorAsState(
+                    targetValue = when {
+                        selected -> AppColors.accent
+                        hovered -> AppColors.surfaceVariant
+                        else -> Color.Transparent
+                    },
+                    animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                    label = "scheduleRailBg",
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .mizukiPressFeedback(inter, pressedScale = 0.97f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
+                        .squircleBackground(color = bg, cornerRadius = 16.dp)
+                        .squircleClip(cornerRadius = 16.dp)
+                        .hoverable(inter)
+                        .clickable(interactionSource = inter, indication = null) { onSelect(date) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        day,
+                        color = if (selected) AppColors.onAccent else AppColors.text,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            label,
+                            color = if (selected) AppColors.onAccent else AppColors.textMuted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "${counts[date] ?: 0} shows",
+                            color = if (selected) AppColors.onAccent.copy(alpha = 0.75f) else AppColors.textDim,
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScheduleDateBanner(
+    selectedDate: String,
+    today: String,
+    count: Int,
+    isSmall: Boolean,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                formatDateHeader(selectedDate, today),
+                color = AppColors.text,
+                fontSize = if (isSmall) 18.sp else 22.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.4).sp,
+            )
+            Text(
+                "$count ${if (count == 1) "release" else "releases"} on this day",
+                color = AppColors.textMuted,
+                fontSize = 12.sp,
+            )
+        }
+        if (selectedDate == today) {
+            Row(
+                modifier = Modifier
+                    .squircleBackground(color = AppColors.accent.copy(alpha = 0.16f), cornerRadius = 12.dp)
+                    .squircleClip(cornerRadius = 12.dp)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(AppColors.accent))
+                Text("LIVE", color = AppColors.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScheduleNextUpHero(
+    group: ScheduleReleaseGroup,
+    reduceMotion: Boolean,
+    onClick: () -> Unit,
+    onWatchlistClick: () -> Unit,
+    focusRequester: FocusRequester? = null,
+) {
+    val anime = group.primary
+    val inter = remember { MutableInteractionSource() }
+    val bookmarkInter = remember { MutableInteractionSource() }
+    val timeText = anime.time.ifBlank { anime.airingStatus.ifBlank { "TBA" } }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(196.dp)
+            .mizukiCardEntrance(index = 1, key = "schedule-next-${anime.activeSlug}", reduceMotion = reduceMotion)
+            .mizukiPressFeedback(inter, pressedScale = 0.985f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
+            .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
+            .squircleClip(cornerRadius = 24.dp)
+            .hoverable(inter)
+            .tvFocusableClick(
+                shape = MizukiSquircleShape(24.dp),
+                focusRequester = focusRequester,
+                interactionSource = inter,
+                scaleOnFocus = 1.03f,
+                onClick = onClick,
+            ),
+    ) {
+        val hero = anime.bannerUrl?.ifBlank { null } ?: anime.imageUrl
+        if (hero.isNotBlank()) {
+            AsyncImage(
+                model = hero,
+                contentDescription = anime.resolveDisplayTitle(),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(
+                    listOf(Color.Black.copy(alpha = 0.88f), Color.Black.copy(alpha = 0.35f), Color.Transparent),
+                ),
+            ),
+        )
+        Column(
+            modifier = Modifier.align(Alignment.BottomStart).padding(18.dp).fillMaxWidth(0.78f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("NEXT UP", color = AppColors.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+            Text(
+                anime.resolveDisplayTitle(),
+                color = Color.White,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Lucide.Clock, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                Text(timeText, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(LocalAppStrings.current.episodeShort(anime.displayEpisodeNumber), color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+            }
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(12.dp)
+                .size(44.dp)
+                .mizukiPressFeedback(bookmarkInter, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = reduceMotion)
+                .squircleBackground(color = Color.White.copy(alpha = 0.18f), cornerRadius = 14.dp)
+                .squircleClip(cornerRadius = 14.dp)
+                .hoverable(bookmarkInter)
+                .clickable(interactionSource = bookmarkInter, indication = null, onClick = onWatchlistClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Lucide.Bookmark, "Watchlist", tint = Color.White, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
 @Composable
 private fun ScheduleViewModeToggle(
     isGridView: Boolean,
@@ -614,12 +834,6 @@ private fun ScheduleViewModeToggle(
 ) {
     val gridInter = remember { MutableInteractionSource() }
     val timelineInter = remember { MutableInteractionSource() }
-    val cellWidth = 44.dp
-    val indicatorOffset by animateDpAsState(
-        targetValue = if (isGridView) 0.dp else cellWidth,
-        animationSpec = MizukiOpenUiMotion.dpSpring(reduceMotion),
-        label = "scheduleViewModeSlide",
-    )
     val gridTint by animateColorAsState(
         targetValue = if (isGridView) AppColors.onAccent else AppColors.textMuted,
         animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
@@ -631,67 +845,43 @@ private fun ScheduleViewModeToggle(
         label = "scheduleTimelineTint",
     )
 
-    Box(
+    Row(
         modifier = Modifier
             .height(44.dp)
-            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 12.dp)
-            .squircleClip(cornerRadius = 12.dp)
+            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+            .squircleClip(cornerRadius = 14.dp)
             .padding(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .offset(x = indicatorOffset)
-                .width(cellWidth)
+                .width(44.dp)
                 .fillMaxHeight()
-                .squircleBackground(color = AppColors.accent, cornerRadius = 9.dp)
-                .squircleClip(cornerRadius = 9.dp),
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .width(cellWidth)
-                    .fillMaxHeight()
-                    .mizukiPressFeedback(gridInter, pressedScale = 0.92f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
-                    .hoverable(gridInter)
-                    .clickable(
-                        interactionSource = gridInter,
-                        indication = null,
-                    ) { onSelectGrid(true) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Lucide.LayoutGrid,
-                    contentDescription = "Grid View",
-                    tint = gridTint,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .width(cellWidth)
-                    .fillMaxHeight()
-                    .mizukiPressFeedback(timelineInter, pressedScale = 0.92f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
-                    .hoverable(timelineInter)
-                    .clickable(
-                        interactionSource = timelineInter,
-                        indication = null,
-                    ) { onSelectGrid(false) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Lucide.Rows3,
-                    contentDescription = "Timeline View",
-                    tint = timelineTint,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
+                .mizukiPressFeedback(gridInter, pressedScale = 0.92f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
+                .squircleBackground(color = if (isGridView) AppColors.accent else Color.Transparent, cornerRadius = 11.dp)
+                .squircleClip(cornerRadius = 11.dp)
+                .hoverable(gridInter)
+                .clickable(interactionSource = gridInter, indication = null) { onSelectGrid(true) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Lucide.LayoutGrid, "Grid View", tint = gridTint, modifier = Modifier.size(16.dp))
+        }
+        Box(
+            modifier = Modifier
+                .width(44.dp)
+                .fillMaxHeight()
+                .mizukiPressFeedback(timelineInter, pressedScale = 0.92f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
+                .squircleBackground(color = if (!isGridView) AppColors.accent else Color.Transparent, cornerRadius = 11.dp)
+                .squircleClip(cornerRadius = 11.dp)
+                .hoverable(timelineInter)
+                .clickable(interactionSource = timelineInter, indication = null) { onSelectGrid(false) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Lucide.Rows3, "Timeline View", tint = timelineTint, modifier = Modifier.size(16.dp))
         }
     }
 }
 
-/**
- * Borderless Miuix squircle poster card for Schedule grid mode.
- */
 @Composable
 private fun SchedulePosterCard(
     anime: ScheduleAnime,
@@ -711,7 +901,6 @@ private fun SchedulePosterCard(
     val tags = airTypes.map { it.uppercase() }.ifEmpty { listOf(normalizeAirType(anime.airType).uppercase()) }
     val timeText = anime.time.ifBlank { anime.airingStatus.ifBlank { "TBA" } }
     val isLiveAiring = timeText.contains("AM", true) || timeText.contains("PM", true) || timeText.contains(":")
-
     val bookmarkBg by animateColorAsState(
         targetValue = if (bookmarkHovered) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.14f),
         animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
@@ -724,7 +913,7 @@ private fun SchedulePosterCard(
             .mizukiPressFeedback(inter, pressedScale = 0.96f, hoveredScale = 1.025f, reduceMotion = reduceMotion)
             .hoverable(inter)
             .tvFocusableClick(
-                shape = RoundedCornerShape(MizukiShape.MediaRadius),
+                shape = MizukiSquircleShape(MizukiShape.MediaRadius),
                 focusRequester = focusRequester,
                 focusProps = focusProps,
                 interactionSource = inter,
@@ -748,8 +937,6 @@ private fun SchedulePosterCard(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-
-            // Top-Left Episode Badge
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
@@ -765,8 +952,6 @@ private fun SchedulePosterCard(
                     fontWeight = FontWeight.Bold,
                 )
             }
-
-            // Top-Right Score Pill
             if (anime.averageScore != null && anime.averageScore > 0) {
                 Box(
                     modifier = Modifier
@@ -776,33 +961,19 @@ private fun SchedulePosterCard(
                         .squircleClip(cornerRadius = 7.dp)
                         .padding(horizontal = 5.5.dp, vertical = 2.5.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         Icon(Lucide.Star, null, tint = AppColors.accent, modifier = Modifier.size(10.dp))
-                        Text(
-                            "${anime.averageScore}%",
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        Text("${anime.averageScore}%", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
-
-            // Bottom Airing Time Bar
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .background(
                         Brush.verticalGradient(
-                            listOf(
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.65f),
-                                Color.Black.copy(alpha = 0.94f),
-                            ),
+                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f), Color.Black.copy(alpha = 0.94f)),
                         ),
                     )
                     .padding(horizontal = 7.dp, vertical = 6.dp),
@@ -812,10 +983,7 @@ private fun SchedulePosterCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.5.dp),
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.5.dp)) {
                         Icon(
                             Lucide.Clock,
                             null,
@@ -824,13 +992,12 @@ private fun SchedulePosterCard(
                         )
                         Text(
                             timeText,
-                            color = if (isLiveAiring) Color.White else Color.White.copy(alpha = 0.85f),
+                            color = Color.White,
                             fontSize = 10.5.sp,
                             fontWeight = if (isLiveAiring) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1,
                         )
                     }
-
                     Box(
                         modifier = Modifier
                             .size(44.dp)
@@ -838,11 +1005,7 @@ private fun SchedulePosterCard(
                             .squircleBackground(color = bookmarkBg, cornerRadius = 8.dp)
                             .squircleClip(cornerRadius = 8.dp)
                             .hoverable(bookmarkInter)
-                            .clickable(
-                                interactionSource = bookmarkInter,
-                                indication = null,
-                                onClick = onWatchlistClick,
-                            ),
+                            .clickable(interactionSource = bookmarkInter, indication = null, onClick = onWatchlistClick),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Lucide.Bookmark, null, tint = Color.White, modifier = Modifier.size(12.dp))
@@ -850,9 +1013,7 @@ private fun SchedulePosterCard(
                 }
             }
         }
-
         Spacer(Modifier.height(6.dp))
-
         Text(
             anime.resolveDisplayTitle(),
             color = AppColors.text,
@@ -861,29 +1022,17 @@ private fun SchedulePosterCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.padding(top = 2.dp),
         ) {
-            tags.take(2).forEach { tag ->
-                ScheduleAirTypePill(tag)
-            }
-
-            val format = (anime.type ?: anime.format).ifBlank { "TV" }
-            Text(
-                format,
-                color = AppColors.textDim,
-                fontSize = 10.sp,
-            )
+            tags.take(2).forEach { tag -> ScheduleAirTypePill(tag) }
+            Text((anime.type ?: anime.format).ifBlank { "TV" }, color = AppColors.textDim, fontSize = 10.sp)
         }
     }
 }
 
-/**
- * Borderless Miuix squircle timeline row card.
- */
 @Composable
 private fun ScheduleTimelineCard(
     anime: ScheduleAnime,
@@ -904,7 +1053,6 @@ private fun ScheduleTimelineCard(
     val tags = airTypes.map { it.uppercase() }.ifEmpty { listOf(normalizeAirType(anime.airType).uppercase()) }
     val timeText = anime.time.ifBlank { anime.airingStatus.ifBlank { "TBA" } }
     val isLiveAiring = timeText.contains("AM", true) || timeText.contains("PM", true) || timeText.contains(":")
-
     val cardBg by animateColorAsState(
         targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surface,
         animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
@@ -921,148 +1069,95 @@ private fun ScheduleTimelineCard(
         label = "scheduleTimelineBookmarkTint",
     )
 
-    Box(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .mizukiCardEntrance(index = index, key = entranceKey, reduceMotion = reduceMotion)
-            .mizukiPressFeedback(inter, pressedScale = 0.985f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
-            .squircleBackground(color = cardBg, cornerRadius = MizukiShape.CardRadius)
-            .squircleClip(cornerRadius = MizukiShape.CardRadius)
-            .hoverable(inter)
-            .tvFocusableClick(
-                shape = RoundedCornerShape(MizukiShape.CardRadius),
-                focusRequester = focusRequester,
-                focusProps = focusProps,
-                interactionSource = inter,
-                scaleOnFocus = 1.03f,
-                onClick = onClick,
-            )
-            .padding(12.dp),
+            .mizukiPressFeedback(inter, pressedScale = 0.985f, hoveredScale = 1.01f, reduceMotion = reduceMotion),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(52.dp)) {
+            Text(
+                timeText,
+                color = if (isLiveAiring) AppColors.accent else AppColors.textMuted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+            )
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.width(2.dp).height(28.dp).background(AppColors.surfaceVariant))
+        }
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .weight(1f)
+                .squircleBackground(color = cardBg, cornerRadius = 20.dp)
+                .squircleClip(cornerRadius = 20.dp)
+                .hoverable(inter)
+                .tvFocusableClick(
+                    shape = MizukiSquircleShape(20.dp),
+                    focusRequester = focusRequester,
+                    focusProps = focusProps,
+                    interactionSource = inter,
+                    scaleOnFocus = 1.03f,
+                    onClick = onClick,
+                )
+                .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // 16:9 Thumbnail
             Box(
                 Modifier
-                    .width(114.dp)
-                    .height(68.dp)
-                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 11.dp)
-                    .squircleClip(cornerRadius = 11.dp),
+                    .width(72.dp)
+                    .height(96.dp)
+                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+                    .squircleClip(cornerRadius = 14.dp),
             ) {
-                val hero = anime.bannerUrl?.ifBlank { null } ?: anime.imageUrl
-                if (hero.isNotBlank()) {
+                val poster = anime.imageUrl.ifBlank { anime.bannerUrl.orEmpty() }
+                if (poster.isNotBlank()) {
                     AsyncImage(
-                        model = hero,
+                        model = poster,
                         contentDescription = anime.resolveDisplayTitle(),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-
-                Box(
-                    Modifier
-                        .align(Alignment.TopStart)
-                        .padding(5.dp)
-                        .squircleBackground(color = Color.Black.copy(alpha = 0.68f), cornerRadius = 6.dp)
-                        .squircleClip(cornerRadius = 6.dp)
-                        .padding(horizontal = 5.5.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        LocalAppStrings.current.episodeShort(anime.displayEpisodeNumber),
-                        color = Color.White,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
             }
-
-            // Middle Info
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(
                     anime.resolveDisplayTitle(),
                     color = AppColors.text,
-                    fontSize = 14.5.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.5.dp),
-                    ) {
-                        Icon(
-                            Lucide.Clock,
-                            contentDescription = null,
-                            tint = if (isLiveAiring) AppColors.accent else AppColors.textMuted,
-                            modifier = Modifier.size(12.dp),
-                        )
-                        Text(
-                            timeText,
-                            color = if (isLiveAiring) AppColors.text else AppColors.textMuted,
-                            fontSize = 11.5.sp,
-                            fontWeight = if (isLiveAiring) FontWeight.SemiBold else FontWeight.Normal,
-                        )
-                    }
-
-                    val format = (anime.type ?: anime.format).ifBlank { "TV" }
-                    Text("•", color = AppColors.textDim, fontSize = 10.sp)
-                    Text(format, color = AppColors.textMuted, fontSize = 11.sp)
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    tags.forEach { tag ->
-                        ScheduleAirTypePill(tag)
-                    }
-
-                    anime.genres.firstOrNull()?.let { genre ->
-                        Text(genre, color = AppColors.textDim, fontSize = 10.5.sp)
-                    }
+                Text(
+                    "${LocalAppStrings.current.episodeShort(anime.displayEpisodeNumber)} · ${(anime.type ?: anime.format).ifBlank { "TV" }}",
+                    color = AppColors.textMuted,
+                    fontSize = 12.sp,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    tags.forEach { ScheduleAirTypePill(it) }
                 }
             }
-
-            // Bookmark Action
             Box(
                 modifier = Modifier
                     .size(44.dp)
                     .mizukiPressFeedback(bookmarkInter, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = reduceMotion)
-                    .squircleBackground(color = bookmarkBg, cornerRadius = 11.dp)
-                    .squircleClip(cornerRadius = 11.dp)
+                    .squircleBackground(color = bookmarkBg, cornerRadius = 12.dp)
+                    .squircleClip(cornerRadius = 12.dp)
                     .hoverable(bookmarkInter)
-                    .clickable(
-                        interactionSource = bookmarkInter,
-                        indication = null,
-                        onClick = onWatchlistClick,
-                    ),
+                    .clickable(interactionSource = bookmarkInter, indication = null, onClick = onWatchlistClick),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    Lucide.Bookmark,
-                    contentDescription = "Watchlist",
-                    tint = bookmarkTint,
-                    modifier = Modifier.size(16.dp),
-                )
+                Icon(Lucide.Bookmark, "Watchlist", tint = bookmarkTint, modifier = Modifier.size(16.dp))
             }
         }
     }
 }
 
-/**
- * Borderless Miuix squircle Day Dock chip.
- */
 @Composable
 private fun ScheduleDayDockChip(
     date: String,
@@ -1078,7 +1173,6 @@ private fun ScheduleDayDockChip(
     val hovered by inter.collectIsHoveredAsState()
     val (label, day) = formatDayChip(date, today)
     val isToday = date == today
-
     val bg by animateColorAsState(
         targetValue = when {
             selected -> AppColors.accent
@@ -1105,49 +1199,34 @@ private fun ScheduleDayDockChip(
 
     Column(
         modifier = Modifier
-            .width(64.dp)
+            .width(68.dp)
+            .heightIn(min = 84.dp)
             .mizukiPressFeedback(inter, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
-            .squircleBackground(color = bg, cornerRadius = 16.dp)
-            .squircleClip(cornerRadius = 16.dp)
+            .squircleBackground(color = bg, cornerRadius = 18.dp)
+            .squircleClip(cornerRadius = 18.dp)
             .hoverable(inter)
             .tvFocusableClick(
-                shape = RoundedCornerShape(16.dp),
+                shape = MizukiSquircleShape(18.dp),
                 focusRequester = focusRequester,
                 focusProps = focusProps,
                 interactionSource = inter,
                 scaleOnFocus = 1.05f,
                 onClick = onClick,
             )
-            .padding(vertical = 11.dp),
+            .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(label, color = sub, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
-        Text(day, color = fg, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            if (isToday && !selected) {
-                Box(
-                    Modifier
-                        .size(4.5.dp)
-                        .clip(CircleShape)
-                        .background(AppColors.accent),
-                )
-            }
-            Text(
-                if (count == 1) "1 show" else "$count shows",
-                color = if (selected) AppColors.onAccent.copy(alpha = 0.75f) else AppColors.textDim,
-                fontSize = 10.sp,
-            )
-        }
+        Text(day, color = fg, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
+        Text(
+            if (count == 1) "1" else "$count",
+            color = if (selected) AppColors.onAccent.copy(alpha = 0.75f) else AppColors.textDim,
+            fontSize = 10.sp,
+        )
     }
 }
 
-/**
- * Borderless Miuix squircle segmented filter ("All" vs "My List").
- */
 @Composable
 private fun ScheduleScopeFilter(
     myListOnly: Boolean,
@@ -1161,15 +1240,12 @@ private fun ScheduleScopeFilter(
     Row(
         modifier = Modifier
             .height(44.dp)
-            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 12.dp)
-            .squircleClip(cornerRadius = 12.dp)
+            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+            .squircleClip(cornerRadius = 14.dp)
             .padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        listOf(
-            Triple(false, "All", allFocus),
-            Triple(true, "My List", listFocus),
-        ).forEach { (value, label, fr) ->
+        listOf(Triple(false, "All", allFocus), Triple(true, "My List", listFocus)).forEach { (value, label, fr) ->
             val selected = myListOnly == value
             val inter = remember(value) { MutableInteractionSource() }
             val pillBg by animateColorAsState(
@@ -1189,17 +1265,16 @@ private fun ScheduleScopeFilter(
                         if (downFocus != null) down = downFocus
                     }
                 } else null
-
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
                     .mizukiPressFeedback(inter, pressedScale = 0.94f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
-                    .squircleBackground(color = pillBg, cornerRadius = 9.dp)
-                    .squircleClip(cornerRadius = 9.dp)
+                    .squircleBackground(color = pillBg, cornerRadius = 11.dp)
+                    .squircleClip(cornerRadius = 11.dp)
                     .hoverable(inter)
                     .tvFocusableClick(
                         enabled = !loading || !value,
-                        shape = RoundedCornerShape(9.dp),
+                        shape = MizukiSquircleShape(11.dp),
                         focusRequester = fr,
                         focusProps = tvProps,
                         interactionSource = inter,
@@ -1209,15 +1284,9 @@ private fun ScheduleScopeFilter(
                     .padding(horizontal = 13.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    label,
-                    color = pillFg,
-                    fontSize = 11.5.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                )
+                Text(label, color = pillFg, fontSize = 11.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
             }
         }
-
         if (loading) {
             CircularProgressIndicator(
                 color = AppColors.accent,
@@ -1228,9 +1297,6 @@ private fun ScheduleScopeFilter(
     }
 }
 
-/**
- * Borderless tonal air-type badge (RAW / SUB / DUB).
- */
 @Composable
 private fun ScheduleAirTypePill(tag: String) {
     val upper = tag.uppercase()
@@ -1240,20 +1306,13 @@ private fun ScheduleAirTypePill(tag: String) {
         "DUB" -> AppColors.surfaceVariant to AppColors.text
         else -> AppColors.surfaceVariant to AppColors.text
     }
-
     Box(
         modifier = Modifier
             .squircleBackground(color = bg, cornerRadius = 6.dp)
             .squircleClip(cornerRadius = 6.dp)
             .padding(horizontal = 5.dp, vertical = 1.5.dp),
     ) {
-        Text(
-            upper,
-            color = fg,
-            fontSize = 8.5.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-        )
+        Text(upper, color = fg, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -1273,25 +1332,13 @@ private fun ScheduleEmptyDayCard(
             .padding(28.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
-                Modifier
-                    .size(52.dp)
-                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 15.dp)
-                    .squircleClip(cornerRadius = 15.dp),
+                Modifier.size(52.dp).squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 15.dp).squircleClip(cornerRadius = 15.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    Lucide.Calendar,
-                    contentDescription = null,
-                    tint = AppColors.textMuted,
-                    modifier = Modifier.size(22.dp),
-                )
+                Icon(Lucide.Calendar, null, tint = AppColors.textMuted, modifier = Modifier.size(22.dp))
             }
-            Spacer(Modifier.height(2.dp))
             Text(
                 if (myListOnly) "Nothing from My List airs on this day" else "No releases scheduled for this date",
                 color = AppColors.text,
@@ -1300,7 +1347,7 @@ private fun ScheduleEmptyDayCard(
                 textAlign = TextAlign.Center,
             )
             Text(
-                if (myListOnly) "Switch to 'All' to see every scheduled anime broadcast." else "Select another day from the timeline above.",
+                if (myListOnly) "Switch to All to see every scheduled broadcast." else "Pick another day from the calendar.",
                 color = AppColors.textMuted,
                 fontSize = 12.5.sp,
                 textAlign = TextAlign.Center,
@@ -1310,17 +1357,9 @@ private fun ScheduleEmptyDayCard(
 }
 
 @Composable
-private fun EmptyScheduleError(
-    reduceMotion: Boolean,
-    onRetry: () -> Unit,
-) {
+private fun EmptyScheduleError(reduceMotion: Boolean, onRetry: () -> Unit) {
     val strings = LocalAppStrings.current
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1331,43 +1370,16 @@ private fun EmptyScheduleError(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(
-                Modifier
-                    .size(56.dp)
-                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 16.dp)
-                    .squircleClip(cornerRadius = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Lucide.Calendar, null, tint = AppColors.textMuted, modifier = Modifier.size(26.dp))
-            }
-            Text(
-                strings.failedToLoadSchedule,
-                color = AppColors.text,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                "Could not fetch the latest release schedule",
-                color = AppColors.textMuted,
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(4.dp))
-            MizukiButton(
-                label = strings.retry,
-                onClick = onRetry,
-                height = 42.dp,
-            )
+            Icon(Lucide.Calendar, null, tint = AppColors.textMuted, modifier = Modifier.size(26.dp))
+            Text(strings.failedToLoadSchedule, color = AppColors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text("Could not fetch the latest release schedule", color = AppColors.textMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
+            MizukiButton(label = strings.retry, onClick = onRetry, height = 44.dp)
         }
     }
 }
 
 @Composable
-private fun ScheduleScrollToTopButton(
-    reduceMotion: Boolean,
-    onClick: () -> Unit,
-) {
+private fun ScheduleScrollToTopButton(reduceMotion: Boolean, onClick: () -> Unit) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
     val bg by animateColorAsState(
@@ -1380,7 +1392,6 @@ private fun ScheduleScrollToTopButton(
         animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
         label = "scheduleScrollTopFg",
     )
-
     Box(
         Modifier
             .size(44.dp)
@@ -1388,11 +1399,7 @@ private fun ScheduleScrollToTopButton(
             .squircleBackground(color = bg, cornerRadius = 14.dp)
             .squircleClip(cornerRadius = 14.dp)
             .hoverable(inter)
-            .clickable(
-                interactionSource = inter,
-                indication = null,
-                onClick = onClick,
-            ),
+            .clickable(interactionSource = inter, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(Lucide.ChevronUp, null, tint = fg, modifier = Modifier.size(20.dp))

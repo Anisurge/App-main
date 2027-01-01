@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -38,7 +40,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -94,10 +95,10 @@ import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
 import com.r3ap3redit.anisurgex.ui.MizukiPosterGridSkeleton
 import com.r3ap3redit.anisurgex.ui.MizukiShape
 import com.r3ap3redit.anisurgex.ui.MizukiWindowClass
-import com.r3ap3redit.anisurgex.ui.mizukiWindowClass
 import com.r3ap3redit.anisurgex.ui.OfflineState
 import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.mizukiWindowClass
 import com.r3ap3redit.anisurgex.ui.rememberBrowseGridState
 import com.r3ap3redit.anisurgex.ui.rememberMizukiChevronRotation
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
@@ -118,7 +119,6 @@ fun SearchScreen(
     val scrollState = rememberBrowseGridState(state.browseQueryKey())
     var showFilterSheet by remember { mutableStateOf(false) }
 
-    // Infinite-scroll collector
     LaunchedEffect(scrollState) {
         snapshotFlow {
             val info = scrollState.layoutInfo
@@ -133,36 +133,42 @@ fun SearchScreen(
         }
     }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-    ) { paddingValues ->
-        BoxWithConstraints(
-            Modifier
-                .fillMaxSize()
-                .background(AppColors.background)
-                .padding(paddingValues),
-        ) {
-            val windowClass = mizukiWindowClass(maxWidth)
-            val columns = when (windowClass) {
-                MizukiWindowClass.Compact -> GridCells.Fixed(3)
-                MizukiWindowClass.Medium -> GridCells.Fixed(4)
-                MizukiWindowClass.Expanded -> GridCells.Fixed(6)
-            }
-            val hPadding = when (windowClass) {
-                MizukiWindowClass.Compact -> 14.dp
-                MizukiWindowClass.Medium -> 20.dp
-                MizukiWindowClass.Expanded -> 24.dp
-            }
-            val itemSpacing = if (windowClass == MizukiWindowClass.Compact) 12.dp else 16.dp
-            val showOffline = state.isOffline && state.results.isEmpty()
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .background(AppColors.background)
+            .statusBarsPadding(),
+    ) {
+        val windowClass = mizukiWindowClass(maxWidth)
+        val splitFilters = windowClass == MizukiWindowClass.Expanded
+        val columns = when (windowClass) {
+            MizukiWindowClass.Compact -> GridCells.Fixed(2)
+            MizukiWindowClass.Medium -> GridCells.Fixed(4)
+            MizukiWindowClass.Expanded -> GridCells.Fixed(5)
+        }
+        val hPadding = when (windowClass) {
+            MizukiWindowClass.Compact -> 16.dp
+            MizukiWindowClass.Medium -> 20.dp
+            MizukiWindowClass.Expanded -> 22.dp
+        }
+        val itemSpacing = if (windowClass == MizukiWindowClass.Compact) 12.dp else 16.dp
+        val showOffline = state.isOffline && state.results.isEmpty()
 
-            if (showOffline) {
-                OfflineState(onRetry = { viewModel.search() }, isLoading = state.isLoading)
-            } else {
+        if (showOffline) {
+            OfflineState(onRetry = { viewModel.search() }, isLoading = state.isLoading)
+        } else {
+            Row(Modifier.fillMaxSize()) {
+                if (splitFilters) {
+                    SearchFilterRail(
+                        state = state,
+                        viewModel = viewModel,
+                        reduceMotion = reduceMotion,
+                    )
+                }
                 LazyVerticalGrid(
                     columns = columns,
                     state = scrollState,
-                    modifier = Modifier.fillMaxSize().testTag("search-results"),
+                    modifier = Modifier.weight(1f).fillMaxHeight().testTag("search-results"),
                     contentPadding = PaddingValues(
                         start = hPadding,
                         end = hPadding,
@@ -172,30 +178,29 @@ fun SearchScreen(
                     horizontalArrangement = Arrangement.spacedBy(itemSpacing),
                     verticalArrangement = Arrangement.spacedBy(itemSpacing),
                 ) {
-                    // 0. Page title
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Column(
                             modifier = Modifier
                                 .padding(top = 8.dp, bottom = 4.dp)
                                 .mizukiCardEntrance(index = 0, key = "searchHeader", reduceMotion = reduceMotion),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
+                            Text("FIND", color = AppColors.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                             Text(
                                 "Discover",
                                 color = AppColors.text,
-                                fontSize = 32.sp,
+                                fontSize = if (windowClass == MizukiWindowClass.Compact) 30.sp else 36.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = (-0.9).sp,
+                                letterSpacing = (-1.1).sp,
                             )
                             Text(
-                                "Search anime, browse genres and trending picks",
+                                "Type a title, or jump in from a mood",
                                 color = AppColors.textMuted,
                                 fontSize = 13.5.sp,
                             )
                         }
                     }
 
-                    // 1. Search Bar
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         SearchInputBar(
                             value = state.keyword,
@@ -203,94 +208,68 @@ fun SearchScreen(
                             onSearch = { viewModel.search() },
                             onOpenFilters = { showFilterSheet = true },
                             activeFilterCount = countActiveFilters(state),
+                            showFilterButton = !splitFilters,
                             reduceMotion = reduceMotion,
                         )
                     }
 
-                    // 2. Horizontal Category Pills
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        CategoryPillsRow(
-                            state = state,
-                            viewModel = viewModel,
-                            reduceMotion = reduceMotion,
-                        )
+                        CategoryPillsRow(state = state, viewModel = viewModel, reduceMotion = reduceMotion)
                     }
 
-                    // 3. Featured Bento Cards + Spotlight Banner (when no search query is typed)
                     if (state.keyword.isEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            PresetBentoSection(
+                            SearchIntentMosaic(
                                 state = state,
                                 viewModel = viewModel,
+                                compact = windowClass == MizukiWindowClass.Compact,
                                 reduceMotion = reduceMotion,
                             )
                         }
-
                         val heroItem = state.results.firstOrNull()
                         if (heroItem != null) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 DiscoverSpotlightBanner(
                                     item = heroItem,
                                     reduceMotion = reduceMotion,
+                                    tall = windowClass != MizukiWindowClass.Compact,
                                     onClick = { onAnimeClick(heroItem.activeSlug) },
                                 )
                             }
                         }
                     }
 
-                    // 4. Active Filter Chips
                     if (hasActiveFilters(state)) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            ActiveFilterChipsRow(
-                                state = state,
-                                viewModel = viewModel,
-                                reduceMotion = reduceMotion,
-                            )
+                            ActiveFilterChipsRow(state = state, viewModel = viewModel, reduceMotion = reduceMotion)
                         }
                     }
 
-                    // 5. Results Header
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 12.dp, bottom = 4.dp),
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
                                 text = if (state.keyword.isNotBlank() || hasActiveFilters(state)) strings.search else "Browse All",
                                 color = AppColors.text,
-                                fontSize = 21.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.5).sp,
+                                letterSpacing = (-0.4).sp,
                             )
-
-                            Box(
-                                modifier = Modifier
-                                    .squircleBackground(color = AppColors.surface, cornerRadius = 10.dp)
-                                    .squircleClip(cornerRadius = 10.dp)
-                                    .padding(horizontal = 12.dp, vertical = 5.dp),
-                            ) {
-                                Text(
-                                    text = strings.resultsCount(
-                                        if (state.total > 0) state.total else state.results.size,
-                                    ),
-                                    color = AppColors.textMuted,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
+                            Text(
+                                text = strings.resultsCount(if (state.total > 0) state.total else state.results.size),
+                                color = AppColors.textMuted,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                         }
                     }
 
-                    // 6. Anime Results Grid / Loading / Empty
                     if (state.isLoading && state.results.isEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            MizukiPosterGridSkeleton(
-                                modifier = Modifier.padding(top = 6.dp),
-                                rows = 2,
-                            )
+                            MizukiPosterGridSkeleton(modifier = Modifier.padding(top = 6.dp), rows = 2)
                         }
                     } else if (!state.isLoading && state.results.isEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -315,9 +294,7 @@ fun SearchScreen(
                         ) { anime ->
                             AnimeCard(
                                 item = anime,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .animateItem(),
+                                modifier = Modifier.fillMaxWidth().animateItem(),
                                 onClick = { onAnimeClick(anime.activeSlug) },
                             )
                         }
@@ -325,36 +302,89 @@ fun SearchScreen(
 
                     if (state.isLoadingMore && !state.isLoading) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CircularProgressIndicator(
-                                    color = AppColors.accent,
-                                    modifier = Modifier.size(28.dp),
-                                    strokeWidth = 2.dp,
-                                )
+                            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = AppColors.accent, modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
                             }
                         }
                     }
                 }
             }
+        }
 
-            if (showFilterSheet) {
-                SearchFilterModalSheet(
-                    state = state,
-                    viewModel = viewModel,
-                    reduceMotion = reduceMotion,
-                    onDismiss = { showFilterSheet = false },
-                )
+        if (showFilterSheet && !splitFilters) {
+            SearchFilterModalSheet(
+                state = state,
+                viewModel = viewModel,
+                reduceMotion = reduceMotion,
+                onDismiss = { showFilterSheet = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SearchFilterRail(
+    state: SearchUiState,
+    viewModel: SearchViewModel,
+    reduceMotion: Boolean,
+) {
+    Column(
+        modifier = Modifier
+            .width(280.dp)
+            .fillMaxHeight()
+            .padding(start = 16.dp, top = 16.dp, bottom = LocalNavDockLayout.current.contentClearance, end = 4.dp)
+            .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
+            .squircleClip(cornerRadius = 24.dp)
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Filters", color = AppColors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            val resetInter = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .mizukiPressFeedback(resetInter, reduceMotion = reduceMotion)
+                    .hoverable(resetInter)
+                    .clickable(interactionSource = resetInter, indication = null) { viewModel.clearFilters() }
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("Reset", color = AppColors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        FilterGroupTitle("Sort")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            KUUDERE_SORTS.forEach { sort ->
+                FilterSelectChip(sort, state.selectedSort == sort, reduceMotion) { viewModel.onSortChange(sort) }
+            }
+        }
+        FilterGroupTitle("Format")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            KUUDERE_FORMATS.forEach { fmt ->
+                FilterSelectChip(fmt, state.selectedType == fmt, reduceMotion) {
+                    viewModel.onTypeChange(if (state.selectedType == fmt) null else fmt)
+                }
+            }
+        }
+        FilterGroupTitle("Season")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            KUUDERE_SEASONS.forEach { season ->
+                FilterSelectChip(season, state.selectedSeason == season, reduceMotion) {
+                    viewModel.onSeasonChange(if (state.selectedSeason == season) null else season)
+                }
+            }
+        }
+        FilterGroupTitle("Genres")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            KUUDERE_GENRES.take(12).forEach { genre ->
+                FilterSelectChip(genre, state.selectedGenres.contains(genre), reduceMotion) { viewModel.onGenreToggle(genre) }
             }
         }
     }
 }
 
-// ─── 1. Borderless Squircle Search Bar ───────────────────────────────────────
 @Composable
 private fun SearchInputBar(
     value: String,
@@ -362,31 +392,19 @@ private fun SearchInputBar(
     onSearch: () -> Unit,
     onOpenFilters: () -> Unit,
     activeFilterCount: Int,
+    showFilterButton: Boolean,
     reduceMotion: Boolean,
 ) {
     val strings = LocalAppStrings.current
     var isFocused by remember { mutableStateOf(false) }
     val interClear = remember { MutableInteractionSource() }
-    val clearHovered by interClear.collectIsHoveredAsState()
     val interFilter = remember { MutableInteractionSource() }
     val filterHovered by interFilter.collectIsHoveredAsState()
-
     val barBg by animateColorAsState(
         targetValue = if (isFocused) AppColors.surfaceVariant else AppColors.surface,
         animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
         label = "searchBarBg",
     )
-    val searchIconTint by animateColorAsState(
-        targetValue = if (isFocused) AppColors.text else AppColors.textMuted,
-        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
-        label = "searchIconTint",
-    )
-    val clearBg by animateColorAsState(
-        targetValue = if (clearHovered) AppColors.text.copy(alpha = 0.22f) else AppColors.text.copy(alpha = 0.12f),
-        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
-        label = "searchClearBg",
-    )
-
     val hasFilters = activeFilterCount > 0
     val filterBg by animateColorAsState(
         targetValue = when {
@@ -411,118 +429,67 @@ private fun SearchInputBar(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(50.dp)
-                .squircleBackground(color = barBg, cornerRadius = 16.dp)
-                .squircleClip(cornerRadius = 16.dp)
+                .height(52.dp)
+                .squircleBackground(color = barBg, cornerRadius = 18.dp)
+                .squircleClip(cornerRadius = 18.dp)
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(
-                    Lucide.Search,
-                    contentDescription = null,
-                    tint = searchIconTint,
-                    modifier = Modifier.size(17.dp),
-                )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Icon(Lucide.Search, null, tint = if (isFocused) AppColors.text else AppColors.textMuted, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) {
-                        Text(
-                            text = "Search anime, studios, genres…",
-                            color = AppColors.textDim,
-                            fontSize = 15.sp,
-                        )
+                        Text("Search anime, studios, genres…", color = AppColors.textDim, fontSize = 15.sp)
                     }
                     BasicTextField(
                         value = value,
                         onValueChange = onValueChange,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onFocusChanged { isFocused = it.isFocused },
-                        textStyle = TextStyle(
-                            color = AppColors.text,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { isFocused = it.isFocused },
+                        textStyle = TextStyle(color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.Medium),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                         singleLine = true,
                         cursorBrush = SolidColor(AppColors.accent),
                     )
                 }
-
                 if (value.isNotEmpty()) {
-                    Spacer(Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
                             .size(44.dp)
                             .mizukiPressFeedback(interClear, pressedScale = 0.90f, hoveredScale = 1.06f, reduceMotion = reduceMotion)
                             .hoverable(interClear)
-                            .clickable(
-                                interactionSource = interClear,
-                                indication = null,
-                            ) { onValueChange("") },
+                            .clickable(interactionSource = interClear, indication = null) { onValueChange("") },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(clearBg),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Lucide.X,
-                                contentDescription = strings.clearLabel,
-                                tint = AppColors.text,
-                                modifier = Modifier.size(14.dp),
-                            )
+                        Box(Modifier.size(28.dp).clip(CircleShape).background(AppColors.text.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                            Icon(Lucide.X, strings.clearLabel, tint = AppColors.text, modifier = Modifier.size(14.dp))
                         }
                     }
                 }
             }
         }
-
-        Box(
-            modifier = Modifier
-                .mizukiPressFeedback(interFilter, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
-                .height(50.dp)
-                .squircleBackground(color = filterBg, cornerRadius = 16.dp)
-                .squircleClip(cornerRadius = 16.dp)
-                .hoverable(interFilter)
-                .clickable(
-                    interactionSource = interFilter,
-                    indication = null,
-                    onClick = onOpenFilters,
-                )
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+        if (showFilterButton) {
+            Box(
+                modifier = Modifier
+                    .mizukiPressFeedback(interFilter, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
+                    .height(52.dp)
+                    .squircleBackground(color = filterBg, cornerRadius = 18.dp)
+                    .squircleClip(cornerRadius = 18.dp)
+                    .hoverable(interFilter)
+                    .clickable(interactionSource = interFilter, indication = null, onClick = onOpenFilters)
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    Lucide.SlidersHorizontal,
-                    contentDescription = strings.filters,
-                    tint = filterFg,
-                    modifier = Modifier.size(15.dp),
-                )
-                Text(
-                    text = if (hasFilters) "$activeFilterCount" else "Filters",
-                    color = filterFg,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Lucide.SlidersHorizontal, strings.filters, tint = filterFg, modifier = Modifier.size(15.dp))
+                    Text(if (hasFilters) "$activeFilterCount" else "Filters", color = filterFg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }
 }
 
-// ─── 2. Category Pills ───────────────────────────────────────────────────────
 private data class CategoryPillData(
     val label: String,
     val sort: String? = null,
@@ -532,11 +499,7 @@ private data class CategoryPillData(
 )
 
 @Composable
-private fun CategoryPillsRow(
-    state: SearchUiState,
-    viewModel: SearchViewModel,
-    reduceMotion: Boolean,
-) {
+private fun CategoryPillsRow(state: SearchUiState, viewModel: SearchViewModel, reduceMotion: Boolean) {
     val categories = remember {
         listOf(
             CategoryPillData("Trending", sort = "Popularity", icon = Lucide.Flame),
@@ -549,11 +512,8 @@ private fun CategoryPillsRow(
             CategoryPillData("Sci-Fi", genre = "Sci-Fi", icon = Lucide.Rocket),
         )
     }
-
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -561,7 +521,6 @@ private fun CategoryPillsRow(
             val isSelected = isCategorySelected(cat, state)
             val inter = remember(cat.label) { MutableInteractionSource() }
             val hovered by inter.collectIsHoveredAsState()
-
             val bg by animateColorAsState(
                 targetValue = when {
                     isSelected -> AppColors.accent
@@ -572,15 +531,10 @@ private fun CategoryPillsRow(
                 label = "searchCategoryBg",
             )
             val fg by animateColorAsState(
-                targetValue = when {
-                    isSelected -> AppColors.onAccent
-                    hovered -> AppColors.text
-                    else -> AppColors.textMuted
-                },
+                targetValue = if (isSelected) AppColors.onAccent else if (hovered) AppColors.text else AppColors.textMuted,
                 animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
                 label = "searchCategoryFg",
             )
-
             Box(
                 modifier = Modifier
                     .mizukiPressFeedback(inter, pressedScale = 0.94f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
@@ -588,32 +542,13 @@ private fun CategoryPillsRow(
                     .squircleClip(cornerRadius = 14.dp)
                     .heightIn(min = 44.dp)
                     .hoverable(inter)
-                    .clickable(
-                        interactionSource = inter,
-                        indication = null,
-                    ) { applyCategoryFilter(cat, viewModel) }
+                    .clickable(interactionSource = inter, indication = null) { applyCategoryFilter(cat, viewModel) }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (cat.icon != null) {
-                        Icon(
-                            cat.icon,
-                            contentDescription = null,
-                            tint = fg,
-                            modifier = Modifier.size(15.dp),
-                        )
-                    }
-                    Text(
-                        text = cat.label,
-                        color = fg,
-                        fontSize = 13.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        letterSpacing = (-0.1).sp,
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    cat.icon?.let { Icon(it, null, tint = fg, modifier = Modifier.size(15.dp)) }
+                    Text(cat.label, color = fg, fontSize = 13.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
                 }
             }
         }
@@ -654,10 +589,9 @@ private fun applyCategoryFilter(cat: CategoryPillData, viewModel: SearchViewMode
         )
     } else if (cat.genre != null) {
         val isCurrent = currentState.selectedGenres.contains(cat.genre)
-        val newGenres = if (isCurrent) emptyList() else listOf(cat.genre)
         viewModel.applyPreset(
             keyword = currentState.keyword,
-            selectedGenres = newGenres,
+            selectedGenres = if (isCurrent) emptyList() else listOf(cat.genre),
             selectedSort = currentState.selectedSort ?: "Popularity",
             selectedType = null,
             selectedSeason = currentState.selectedSeason,
@@ -668,442 +602,227 @@ private fun applyCategoryFilter(cat: CategoryPillData, viewModel: SearchViewMode
     }
 }
 
-// ─── 3. Featured Preset Bento Cards ──────────────────────────────────────────
 @Composable
-private fun PresetBentoSection(
+private fun SearchIntentMosaic(
     state: SearchUiState,
     viewModel: SearchViewModel,
+    compact: Boolean,
     reduceMotion: Boolean,
 ) {
-    val popularActive = state.selectedSort == "Popularity" && state.selectedType == null && state.selectedGenres.isEmpty()
-    val moviesActive = state.selectedType == "Movie"
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        PresetBentoTile(
-            title = "Popular",
-            subtitle = "Top airings & hits",
-            badge = "Trending",
-            icon = Lucide.Flame,
-            selected = popularActive,
-            index = 0,
-            reduceMotion = reduceMotion,
-            modifier = Modifier.weight(1f),
-            onClick = {
-                val current = viewModel.uiState.value
-                viewModel.applyPreset(
-                    keyword = current.keyword,
-                    selectedSort = "Popularity",
-                    selectedType = null,
-                    selectedGenres = emptyList(),
-                    selectedSeason = current.selectedSeason,
-                    selectedYear = current.selectedYear,
-                    selectedStatus = current.selectedStatus,
-                    selectedCountry = current.selectedCountry,
-                )
-            },
-        )
-
-        PresetBentoTile(
-            title = "Movies",
-            subtitle = "High-rated feature films",
-            badge = "Top",
-            icon = Lucide.Film,
-            selected = moviesActive,
-            index = 1,
-            reduceMotion = reduceMotion,
-            modifier = Modifier.weight(1f),
-            onClick = {
-                val current = viewModel.uiState.value
-                val newFormat = if (current.selectedType == "Movie") null else "Movie"
-                viewModel.applyPreset(
-                    keyword = current.keyword,
-                    selectedType = newFormat,
-                    selectedSort = "Popularity",
-                    selectedGenres = emptyList(),
-                    selectedSeason = current.selectedSeason,
-                    selectedYear = current.selectedYear,
-                    selectedStatus = current.selectedStatus,
-                    selectedCountry = current.selectedCountry,
-                )
-            },
-        )
+    val tiles = listOf(
+        Triple("Popular now", "Trending hits", Lucide.Flame) to {
+            val current = viewModel.uiState.value
+            viewModel.applyPreset(
+                keyword = current.keyword,
+                selectedSort = "Popularity",
+                selectedType = null,
+                selectedGenres = emptyList(),
+                selectedSeason = current.selectedSeason,
+                selectedYear = current.selectedYear,
+                selectedStatus = current.selectedStatus,
+                selectedCountry = current.selectedCountry,
+            )
+        },
+        Triple("Movies", "Feature films", Lucide.Film) to {
+            val current = viewModel.uiState.value
+            viewModel.applyPreset(
+                keyword = current.keyword,
+                selectedType = if (current.selectedType == "Movie") null else "Movie",
+                selectedSort = "Popularity",
+                selectedGenres = emptyList(),
+                selectedSeason = current.selectedSeason,
+                selectedYear = current.selectedYear,
+                selectedStatus = current.selectedStatus,
+                selectedCountry = current.selectedCountry,
+            )
+        },
+        Triple("Top rated", "Highest scores", Lucide.Star) to {
+            val current = viewModel.uiState.value
+            viewModel.applyPreset(
+                keyword = current.keyword,
+                selectedSort = "Score",
+                selectedType = null,
+                selectedGenres = emptyList(),
+                selectedSeason = current.selectedSeason,
+                selectedYear = current.selectedYear,
+                selectedStatus = current.selectedStatus,
+                selectedCountry = current.selectedCountry,
+            )
+        },
+        Triple("Latest", "Just added", Lucide.Clock) to {
+            val current = viewModel.uiState.value
+            viewModel.applyPreset(
+                keyword = current.keyword,
+                selectedSort = "Latest",
+                selectedType = null,
+                selectedGenres = emptyList(),
+                selectedSeason = current.selectedSeason,
+                selectedYear = current.selectedYear,
+                selectedStatus = current.selectedStatus,
+                selectedCountry = current.selectedCountry,
+            )
+        },
+    )
+    if (compact) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            tiles.chunked(2).forEachIndexed { rowIndex, row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    row.forEachIndexed { col, (meta, action) ->
+                        SearchIntentTile(meta.first, meta.second, meta.third, rowIndex * 2 + col, reduceMotion, Modifier.weight(1f), action)
+                    }
+                }
+            }
+        }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            tiles.forEachIndexed { index, (meta, action) ->
+                SearchIntentTile(meta.first, meta.second, meta.third, index, reduceMotion, Modifier.weight(1f), action)
+            }
+        }
     }
 }
 
 @Composable
-private fun PresetBentoTile(
+private fun SearchIntentTile(
     title: String,
     subtitle: String,
-    badge: String,
     icon: ImageVector,
-    selected: Boolean,
     index: Int,
     reduceMotion: Boolean,
-    modifier: Modifier = Modifier,
+    modifier: Modifier,
     onClick: () -> Unit,
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
-    val cardBg by animateColorAsState(
-        targetValue = when {
-            hovered -> AppColors.surfaceVariant
-            selected -> AppColors.surfaceVariant.copy(alpha = 0.82f)
-            else -> AppColors.surface
-        },
+    val bg by animateColorAsState(
+        targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surface,
         animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
-        label = "presetBentoBg",
+        label = "searchIntentBg",
     )
-
-    Box(
+    Column(
         modifier = modifier
-            .height(116.dp)
-            .mizukiCardEntrance(index = index, key = "searchBento", reduceMotion = reduceMotion)
+            .height(108.dp)
+            .mizukiCardEntrance(index = index, key = "searchIntent", reduceMotion = reduceMotion)
             .mizukiPressFeedback(inter, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
-            .squircleBackground(color = cardBg, cornerRadius = MizukiShape.CardRadius)
-            .squircleClip(cornerRadius = MizukiShape.CardRadius)
+            .squircleBackground(color = bg, cornerRadius = 20.dp)
+            .squircleClip(cornerRadius = 20.dp)
             .hoverable(inter)
-            .clickable(
-                interactionSource = inter,
-                indication = null,
-                onClick = onClick,
-            )
-            .padding(16.dp),
+            .clickable(interactionSource = inter, indication = null, onClick = onClick)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .squircleBackground(
-                        color = if (selected) AppColors.accent else AppColors.text.copy(alpha = 0.09f),
-                        cornerRadius = 11.dp,
-                    )
-                    .squircleClip(cornerRadius = 11.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    tint = if (selected) AppColors.onAccent else AppColors.text,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            Text(
-                badge,
-                color = AppColors.textMuted,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .squircleBackground(color = AppColors.text.copy(alpha = 0.08f), cornerRadius = 9.dp)
-                    .squircleClip(cornerRadius = 9.dp)
-                    .padding(horizontal = 9.dp, vertical = 3.dp),
-            )
-        }
-        Column(
-            modifier = Modifier.align(Alignment.BottomStart),
-        ) {
-            Text(
-                title,
-                color = AppColors.text,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.4).sp,
-            )
-            Text(
-                subtitle,
-                color = AppColors.textMuted,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 1.dp),
-            )
+        Icon(icon, null, tint = AppColors.accent, modifier = Modifier.size(18.dp))
+        Column {
+            Text(title, color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = AppColors.textMuted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
-// ─── 4. Discover Spotlight Hero Banner ───────────────────────────────────────
 @Composable
 private fun DiscoverSpotlightBanner(
     item: AnimeItem,
     reduceMotion: Boolean,
+    tall: Boolean,
     onClick: () -> Unit,
 ) {
     val inter = remember { MutableInteractionSource() }
-
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 4.dp)
-            .mizukiCardEntrance(index = 2, key = item.activeSlug, reduceMotion = reduceMotion),
+        modifier = Modifier.fillMaxWidth().mizukiCardEntrance(index = 2, key = item.activeSlug, reduceMotion = reduceMotion),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            text = "Spotlight",
-            color = AppColors.text,
-            fontSize = 21.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.5).sp,
-        )
-
+        Text("Spotlight", color = AppColors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(230.dp)
+                .height(if (tall) 240.dp else 188.dp)
                 .mizukiPressFeedback(inter, pressedScale = 0.98f, hoveredScale = 1.015f, reduceMotion = reduceMotion)
-                .squircleBackground(color = AppColors.surface, cornerRadius = 22.dp)
-                .squircleClip(cornerRadius = 22.dp)
+                .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
+                .squircleClip(cornerRadius = 24.dp)
                 .hoverable(inter)
-                .clickable(
-                    interactionSource = inter,
-                    indication = null,
-                    onClick = onClick,
-                ),
+                .clickable(interactionSource = inter, indication = null, onClick = onClick),
         ) {
             val url = when {
                 item.imageUrl.startsWith("http") -> item.imageUrl
                 item.imageUrl.isNotBlank() -> com.r3ap3redit.anisurgex.data.services.ProjectRMirrors.posterUrl(item.imageUrl)
                 else -> ""
             }
-
-            AsyncImage(
-                model = url,
-                contentDescription = item.resolveDisplayTitle(),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-
+            AsyncImage(model = url, contentDescription = item.resolveDisplayTitle(), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.25f),
-                                Color.Black.copy(alpha = 0.88f),
-                            ),
-                        ),
-                    ),
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.88f))),
+                ),
             )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
-                verticalAlignment = Alignment.Bottom,
+            Column(
+                modifier = Modifier.align(Alignment.BottomStart).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Column(
-                    modifier = Modifier.weight(1f).padding(end = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = item.resolveDisplayTitle(),
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.4).sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val count = item.epCount
-                        val chips = buildList {
-                            item.type?.let { add(it) }
-                            if (count != null && count > 0) add("$count Eps")
-                        }
-                        chips.forEach { chip ->
-                            Text(
-                                chip,
-                                color = Color.White.copy(alpha = 0.88f),
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier
-                                    .squircleBackground(color = Color.White.copy(alpha = 0.14f), cornerRadius = 9.dp)
-                                    .squircleClip(cornerRadius = 9.dp)
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
-                        }
-                        Text(
-                            "Sub & Dub",
-                            color = Color.White,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier
-                                .squircleBackground(color = Color.White.copy(alpha = 0.22f), cornerRadius = 9.dp)
-                                .squircleClip(cornerRadius = 9.dp)
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
-                }
-
-                if ((item.score ?: 0) > 0) {
-                    Row(
-                        modifier = Modifier
-                            .squircleBackground(color = Color.White.copy(alpha = 0.20f), cornerRadius = 11.dp)
-                            .squircleClip(cornerRadius = 11.dp)
-                            .padding(horizontal = 11.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Icon(
-                            Lucide.Star,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(13.dp),
-                        )
-                        Text(
-                            text = (item.score?.toDouble() ?: 0.0).let { d ->
-                                val i = d.toInt()
-                                if (d == i.toDouble()) "$i.0" else "${(d * 10).toInt() / 10.0}"
-                            },
-                            color = Color.White,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
+                Text(item.resolveDisplayTitle(), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    listOfNotNull(item.type, item.epCount?.takeIf { it > 0 }?.let { "$it Eps" }).joinToString(" · ").ifBlank { "Open title" },
+                    color = Color.White.copy(alpha = 0.82f),
+                    fontSize = 12.sp,
+                )
             }
         }
     }
 }
 
-// ─── 5. Active Filter Chips Row ──────────────────────────────────────────────
 @Composable
-private fun ActiveFilterChipsRow(
-    state: SearchUiState,
-    viewModel: SearchViewModel,
-    reduceMotion: Boolean,
-) {
-    val interClear = remember { MutableInteractionSource() }
-    val clearHovered by interClear.collectIsHoveredAsState()
-    val clearBg by animateColorAsState(
-        targetValue = if (clearHovered) AppColors.surfaceVariant else AppColors.surface,
-        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
-        label = "searchClearAllBg",
-    )
-
+private fun ActiveFilterChipsRow(state: SearchUiState, viewModel: SearchViewModel, reduceMotion: Boolean) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = "Active:",
-            color = AppColors.textMuted,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-
         state.selectedGenres.forEach { genre ->
-            ActiveChip(label = genre, reduceMotion = reduceMotion, onRemove = { viewModel.onGenreToggle(genre) })
+            ActiveChip(genre, reduceMotion) { viewModel.onGenreToggle(genre) }
         }
-        state.selectedType?.let { type ->
-            ActiveChip(label = type, reduceMotion = reduceMotion, onRemove = { viewModel.onTypeChange(null) })
-        }
-        state.selectedSeason?.let { season ->
-            ActiveChip(label = season, reduceMotion = reduceMotion, onRemove = { viewModel.onSeasonChange(null) })
-        }
-        state.selectedYear?.let { year ->
-            ActiveChip(label = year, reduceMotion = reduceMotion, onRemove = { viewModel.onYearChange(null) })
-        }
-        state.selectedStatus?.let { status ->
-            ActiveChip(label = status, reduceMotion = reduceMotion, onRemove = { viewModel.onStatusChange(null) })
-        }
-        state.selectedCountry?.let { country ->
-            ActiveChip(label = country, reduceMotion = reduceMotion, onRemove = { viewModel.onCountryChange(null) })
-        }
-
+        state.selectedType?.let { ActiveChip(it, reduceMotion) { viewModel.onTypeChange(null) } }
+        state.selectedSeason?.let { ActiveChip(it, reduceMotion) { viewModel.onSeasonChange(null) } }
+        state.selectedYear?.let { ActiveChip(it, reduceMotion) { viewModel.onYearChange(null) } }
+        state.selectedStatus?.let { ActiveChip(it, reduceMotion) { viewModel.onStatusChange(null) } }
+        state.selectedCountry?.let { ActiveChip(it, reduceMotion) { viewModel.onCountryChange(null) } }
+        val interClear = remember { MutableInteractionSource() }
         Box(
             modifier = Modifier
-                .mizukiPressFeedback(interClear, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
-                .squircleBackground(color = clearBg, cornerRadius = 11.dp)
-                .squircleClip(cornerRadius = 11.dp)
+                .heightIn(min = 44.dp)
+                .mizukiPressFeedback(interClear, reduceMotion = reduceMotion)
+                .squircleBackground(color = AppColors.surface, cornerRadius = 12.dp)
+                .squircleClip(cornerRadius = 12.dp)
                 .hoverable(interClear)
-                .clickable(
-                    interactionSource = interClear,
-                    indication = null,
-                ) { viewModel.clearFilters() }
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .clickable(interactionSource = interClear, indication = null) { viewModel.clearFilters() }
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Icon(
-                    Lucide.RotateCcw,
-                    contentDescription = null,
-                    tint = AppColors.textMuted,
-                    modifier = Modifier.size(12.dp),
-                )
-                Text(
-                    text = "Clear all",
-                    color = AppColors.textMuted,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Icon(Lucide.RotateCcw, null, tint = AppColors.textMuted, modifier = Modifier.size(12.dp))
+                Text("Clear all", color = AppColors.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
 }
 
 @Composable
-private fun ActiveChip(
-    label: String,
-    reduceMotion: Boolean,
-    onRemove: () -> Unit,
-) {
+private fun ActiveChip(label: String, reduceMotion: Boolean, onRemove: () -> Unit) {
     val inter = remember { MutableInteractionSource() }
-    val hovered by inter.collectIsHoveredAsState()
-    val bg by animateColorAsState(
-        targetValue = if (hovered) AppColors.text.copy(alpha = 0.14f) else AppColors.surfaceVariant,
-        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
-        label = "searchActiveChipBg",
-    )
-
     Row(
         modifier = Modifier
             .mizukiPressFeedback(inter, pressedScale = 0.95f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
-            .squircleBackground(color = bg, cornerRadius = 11.dp)
-            .squircleClip(cornerRadius = 11.dp)
+            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 12.dp)
+            .squircleClip(cornerRadius = 12.dp)
             .hoverable(inter)
-            .clickable(
-                interactionSource = inter,
-                indication = null,
-                onClick = onRemove,
-            )
+            .clickable(interactionSource = inter, indication = null, onClick = onRemove)
             .heightIn(min = 44.dp)
-            .padding(start = 12.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 12.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Text(
-            text = label,
-            color = AppColors.text,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Icon(
-            imageVector = Lucide.X,
-            contentDescription = "Remove",
-            tint = AppColors.textMuted,
-            modifier = Modifier.size(12.dp),
-        )
+        Text(label, color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Icon(Lucide.X, "Remove", tint = AppColors.textMuted, modifier = Modifier.size(12.dp))
     }
 }
 
-// ─── 6. Empty State Card ─────────────────────────────────────────────────────
 @Composable
 private fun SearchEmptyCard(
     title: String,
@@ -1113,78 +832,36 @@ private fun SearchEmptyCard(
     onReset: () -> Unit,
 ) {
     val resetInter = remember { MutableInteractionSource() }
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 36.dp),
-        contentAlignment = Alignment.Center,
+            .padding(vertical = 28.dp)
+            .mizukiCardEntrance(index = 0, key = "searchEmpty", reduceMotion = reduceMotion)
+            .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.SheetRadius)
+            .squircleClip(cornerRadius = MizukiShape.SheetRadius)
+            .padding(vertical = 36.dp, horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(
+        Icon(Lucide.Search, null, tint = AppColors.textMuted, modifier = Modifier.size(24.dp))
+        Text(title, color = AppColors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(subtitle, color = AppColors.textMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .mizukiCardEntrance(index = 0, key = "searchEmpty", reduceMotion = reduceMotion)
-                .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.SheetRadius)
-                .squircleClip(cornerRadius = MizukiShape.SheetRadius)
-                .padding(vertical = 36.dp, horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .mizukiPressFeedback(resetInter, reduceMotion = reduceMotion)
+                .squircleBackground(color = AppColors.accent, cornerRadius = 14.dp)
+                .squircleClip(cornerRadius = 14.dp)
+                .heightIn(min = 44.dp)
+                .hoverable(resetInter)
+                .clickable(interactionSource = resetInter, indication = null, onClick = onReset)
+                .padding(horizontal = 22.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 16.dp)
-                    .squircleClip(cornerRadius = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Lucide.Search,
-                    contentDescription = null,
-                    tint = AppColors.textMuted,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-            Text(
-                text = title,
-                color = AppColors.text,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.2).sp,
-            )
-            Text(
-                text = subtitle,
-                color = AppColors.textMuted,
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
-            Box(
-                modifier = Modifier
-                    .padding(top = 4.dp)
-                    .mizukiPressFeedback(resetInter, pressedScale = 0.95f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
-                    .squircleBackground(color = AppColors.accent, cornerRadius = 14.dp)
-                    .squircleClip(cornerRadius = 14.dp)
-                    .heightIn(min = 44.dp)
-                    .hoverable(resetInter)
-                    .clickable(
-                        interactionSource = resetInter,
-                        indication = null,
-                        onClick = onReset,
-                    )
-                    .padding(horizontal = 22.dp, vertical = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = resetLabel,
-                    color = AppColors.onAccent,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+            Text(resetLabel, color = AppColors.onAccent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
 
-// ─── 7. Borderless Squircle Filter Modal Sheet ───────────────────────────────
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SearchFilterModalSheet(
@@ -1204,285 +881,132 @@ private fun SearchFilterModalSheet(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnBackPress = true,
-            dismissOnClickOutside = true,
-        ),
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = true, dismissOnClickOutside = true),
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.65f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss,
-                ),
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            val sheetMaxHeight = maxHeight * 0.92f
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = if (maxWidth >= 960.dp) 720.dp else if (maxWidth >= 600.dp) 640.dp else 540.dp)
-                    .heightIn(max = sheetMaxHeight)
+                    .heightIn(max = maxHeight * 0.92f)
                     .navigationBarsPadding()
                     .mizukiCardEntrance(index = 0, key = "searchFilterSheet", riseDistance = 16.dp, reduceMotion = reduceMotion)
                     .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.SheetRadius)
                     .squircleClip(cornerRadius = MizukiShape.SheetRadius)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    )
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
                     .padding(horizontal = 22.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                // Drag handle
                 Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .width(38.dp)
-                        .height(4.dp)
+                    Modifier.align(Alignment.CenterHorizontally).width(38.dp).height(4.dp)
                         .squircleBackground(color = AppColors.text.copy(alpha = 0.16f), cornerRadius = 2.dp)
                         .squircleClip(cornerRadius = 2.dp),
                 )
-
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = strings.filters,
-                        color = AppColors.text,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.3).sp,
-                    )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(strings.filters, color = AppColors.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     Box(
                         modifier = Modifier
-                            .mizukiPressFeedback(resetInter, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
+                            .heightIn(min = 44.dp)
+                            .mizukiPressFeedback(resetInter, reduceMotion = reduceMotion)
                             .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 10.dp)
                             .squircleClip(cornerRadius = 10.dp)
-                            .heightIn(min = 44.dp)
                             .hoverable(resetInter)
-                            .clickable(
-                                interactionSource = resetInter,
-                                indication = null,
-                            ) { viewModel.clearFilters() }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .clickable(interactionSource = resetInter, indication = null) { viewModel.clearFilters() }
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = strings.resetFilters,
-                            color = AppColors.text,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                        Text(strings.resetFilters, color = AppColors.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
-
-                FilterSectionDivider()
-
-                // Scrollable filter groups
                 Column(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
+                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    // Sort by
                     FilterGroupTitle(strings.sortBy)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         KUUDERE_SORTS.forEach { sort ->
-                            FilterSelectChip(
-                                label = sort,
-                                isSelected = state.selectedSort == sort,
-                                reduceMotion = reduceMotion,
-                                onClick = { viewModel.onSortChange(sort) },
-                            )
+                            FilterSelectChip(sort, state.selectedSort == sort, reduceMotion) { viewModel.onSortChange(sort) }
                         }
                     }
-
-                    FilterSectionDivider()
-
-                    // Genres
                     FilterGroupTitle(strings.genres)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         KUUDERE_GENRES.forEach { genre ->
-                            FilterSelectChip(
-                                label = genre,
-                                isSelected = state.selectedGenres.contains(genre),
-                                reduceMotion = reduceMotion,
-                                onClick = { viewModel.onGenreToggle(genre) },
-                            )
+                            FilterSelectChip(genre, state.selectedGenres.contains(genre), reduceMotion) { viewModel.onGenreToggle(genre) }
                         }
                     }
-
-                    FilterSectionDivider()
-
-                    // Format
                     FilterGroupTitle(strings.format)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         KUUDERE_FORMATS.forEach { fmt ->
-                            FilterSelectChip(
-                                label = fmt,
-                                isSelected = state.selectedType == fmt,
-                                reduceMotion = reduceMotion,
-                                onClick = { viewModel.onTypeChange(if (state.selectedType == fmt) null else fmt) },
-                            )
+                            FilterSelectChip(fmt, state.selectedType == fmt, reduceMotion) {
+                                viewModel.onTypeChange(if (state.selectedType == fmt) null else fmt)
+                            }
                         }
                     }
-
-                    FilterSectionDivider()
-
-                    // Season
                     FilterGroupTitle(strings.season)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         KUUDERE_SEASONS.forEach { season ->
-                            FilterSelectChip(
-                                label = season,
-                                isSelected = state.selectedSeason == season,
-                                reduceMotion = reduceMotion,
-                                onClick = { viewModel.onSeasonChange(if (state.selectedSeason == season) null else season) },
-                            )
+                            FilterSelectChip(season, state.selectedSeason == season, reduceMotion) {
+                                viewModel.onSeasonChange(if (state.selectedSeason == season) null else season)
+                            }
                         }
                     }
-
-                    FilterSectionDivider()
-
-                    // Status
                     FilterGroupTitle("Status")
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         KUUDERE_STATUSES.forEach { status ->
-                            FilterSelectChip(
-                                label = status,
-                                isSelected = state.selectedStatus == status,
-                                reduceMotion = reduceMotion,
-                                onClick = { viewModel.onStatusChange(if (state.selectedStatus == status) null else status) },
-                            )
+                            FilterSelectChip(status, state.selectedStatus == status, reduceMotion) {
+                                viewModel.onStatusChange(if (state.selectedStatus == status) null else status)
+                            }
                         }
                     }
-
-                    FilterSectionDivider()
-
-                    // Origin
                     FilterGroupTitle("Origin")
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         KUUDERE_ORIGINS.forEach { origin ->
-                            FilterSelectChip(
-                                label = origin,
-                                isSelected = state.selectedCountry == origin,
-                                reduceMotion = reduceMotion,
-                                onClick = { viewModel.onCountryChange(if (state.selectedCountry == origin) null else origin) },
-                            )
+                            FilterSelectChip(origin, state.selectedCountry == origin, reduceMotion) {
+                                viewModel.onCountryChange(if (state.selectedCountry == origin) null else origin)
+                            }
                         }
                     }
-
-                    FilterSectionDivider()
-
-                    // Year (recent years inline + expandable earlier archive)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         FilterGroupTitle("Year")
                         Row(
                             modifier = Modifier
-                                .mizukiPressFeedback(expandYearsInter, pressedScale = 0.95f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                                .heightIn(min = 44.dp)
+                                .mizukiPressFeedback(expandYearsInter, reduceMotion = reduceMotion)
                                 .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 10.dp)
                                 .squircleClip(cornerRadius = 10.dp)
-                                .heightIn(min = 44.dp)
                                 .hoverable(expandYearsInter)
-                                .clickable(
-                                    interactionSource = expandYearsInter,
-                                    indication = null,
-                                ) { showEarlierYears = !showEarlierYears }
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .clickable(interactionSource = expandYearsInter, indication = null) { showEarlierYears = !showEarlierYears }
+                                .padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Text(
-                                text = if (showEarlierYears) "Less years" else "1975–${earlierYears.first()}",
-                                color = AppColors.textMuted,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Icon(
-                                imageVector = Lucide.ChevronDown,
-                                contentDescription = null,
-                                tint = AppColors.textMuted,
-                                modifier = Modifier
-                                    .size(13.dp)
-                                    .graphicsLayer { rotationZ = yearChevronRotation },
-                            )
+                            Text(if (showEarlierYears) "Less years" else "1975–${earlierYears.first()}", color = AppColors.textMuted, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            Icon(Lucide.ChevronDown, null, tint = AppColors.textMuted, modifier = Modifier.size(13.dp).graphicsLayer { rotationZ = yearChevronRotation })
                         }
                     }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         recentYears.forEach { year ->
-                            FilterSelectChip(
-                                label = year,
-                                isSelected = state.selectedYear == year,
-                                reduceMotion = reduceMotion,
-                                onClick = { viewModel.onYearChange(if (state.selectedYear == year) null else year) },
-                            )
-                        }
-                        val selectedOlderYear = state.selectedYear?.takeIf { it in earlierYears && !showEarlierYears }
-                        if (selectedOlderYear != null) {
-                            FilterSelectChip(
-                                label = selectedOlderYear,
-                                isSelected = true,
-                                reduceMotion = reduceMotion,
-                                onClick = { viewModel.onYearChange(null) },
-                            )
+                            FilterSelectChip(year, state.selectedYear == year, reduceMotion) {
+                                viewModel.onYearChange(if (state.selectedYear == year) null else year)
+                            }
                         }
                     }
-                    MizukiExpandableContent(
-                        visible = showEarlierYears,
-                        reduceMotion = reduceMotion,
-                    ) {
-                        FlowRow(
-                            modifier = Modifier.padding(top = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
+                    MizukiExpandableContent(visible = showEarlierYears, reduceMotion = reduceMotion) {
+                        FlowRow(modifier = Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             earlierYears.forEach { year ->
-                                FilterSelectChip(
-                                    label = year,
-                                    isSelected = state.selectedYear == year,
-                                    reduceMotion = reduceMotion,
-                                    onClick = { viewModel.onYearChange(if (state.selectedYear == year) null else year) },
-                                )
+                                FilterSelectChip(year, state.selectedYear == year, reduceMotion) {
+                                    viewModel.onYearChange(if (state.selectedYear == year) null else year)
+                                }
                             }
                         }
                     }
                 }
-
-                // Apply button
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1491,19 +1015,10 @@ private fun SearchFilterModalSheet(
                         .squircleBackground(color = AppColors.accent, cornerRadius = 15.dp)
                         .squircleClip(cornerRadius = 15.dp)
                         .hoverable(applyInter)
-                        .clickable(
-                            interactionSource = applyInter,
-                            indication = null,
-                            onClick = onDismiss,
-                        ),
+                        .clickable(interactionSource = applyInter, indication = null, onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = "Apply Filters",
-                        color = AppColors.onAccent,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Text("Apply Filters", color = AppColors.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1511,32 +1026,14 @@ private fun SearchFilterModalSheet(
 }
 
 @Composable
-private fun FilterSectionDivider() {
-    Spacer(Modifier.height(4.dp))
-}
-
-@Composable
 private fun FilterGroupTitle(title: String) {
-    Text(
-        text = title.uppercase(),
-        color = AppColors.textDim,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.8.sp,
-        modifier = Modifier.padding(bottom = 2.dp),
-    )
+    Text(title.uppercase(), color = AppColors.textDim, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
 }
 
 @Composable
-private fun FilterSelectChip(
-    label: String,
-    isSelected: Boolean,
-    reduceMotion: Boolean,
-    onClick: () -> Unit,
-) {
+private fun FilterSelectChip(label: String, isSelected: Boolean, reduceMotion: Boolean, onClick: () -> Unit) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
-
     val bg by animateColorAsState(
         targetValue = when {
             isSelected -> AppColors.accent
@@ -1551,7 +1048,6 @@ private fun FilterSelectChip(
         animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
         label = "searchFilterChipFg",
     )
-
     Box(
         modifier = Modifier
             .mizukiPressFeedback(inter, pressedScale = 0.94f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
@@ -1559,24 +1055,14 @@ private fun FilterSelectChip(
             .squircleClip(cornerRadius = MizukiShape.ControlRadius)
             .heightIn(min = 44.dp)
             .hoverable(inter)
-            .clickable(
-                interactionSource = inter,
-                indication = null,
-                onClick = onClick,
-            )
+            .clickable(interactionSource = inter, indication = null, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = label,
-            color = fg,
-            fontSize = 13.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-        )
+        Text(label, color = fg, fontSize = 13.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
     }
 }
 
-// ─── Filter Constants ────────────────────────────────────────────────────────
 val KUUDERE_GENRES = listOf(
     "Action", "Adventure", "Comedy", "Drama", "Ecchi", "Fantasy",
     "Hentai", "Horror", "Mahou Shoujo", "Mecha", "Music", "Mystery",

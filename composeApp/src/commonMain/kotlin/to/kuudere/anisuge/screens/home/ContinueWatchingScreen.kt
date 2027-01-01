@@ -135,8 +135,8 @@ fun ContinueWatchingScreen(
                                 hoveredScale = 1.05f,
                                 reduceMotion = reduceMotion,
                             )
-                            .clip(CircleShape)
-                            .background(refreshBg)
+                            .squircleBackground(color = refreshBg, cornerRadius = 14.dp)
+                            .squircleClip(cornerRadius = 14.dp)
                             .hoverable(refreshInter)
                             .clickable(
                                 interactionSource = refreshInter,
@@ -476,7 +476,7 @@ private fun LiquidFeaturedHeroCard(
             Spacer(Modifier.height(2.dp))
             Text(
                 "Episode $ep · $pct% watched" + if (remainingText.isNotBlank()) " · $remainingText" else "",
-                color = Color(0xFFCBD5E1),
+                color = Color.White.copy(alpha = 0.78f),
                 fontSize = if (isSmall) 11.5.sp else 13.sp,
             )
             Spacer(Modifier.height(10.dp))
@@ -484,14 +484,14 @@ private fun LiquidFeaturedHeroCard(
             // Borderless pill Resume CTA
             Row(
                 modifier = Modifier
-                    .height(36.dp)
+                    .height(44.dp)
                     .mizukiPressFeedback(
                         interactionSource = ctaInter,
                         pressedScale = 0.95f,
                         hoveredScale = 1.03f,
                         reduceMotion = reduceMotion,
                     )
-                    .clip(MizukiShape.Pill)
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(LiquidAmberPrimary)
                     .hoverable(ctaInter)
                     .clickable(interactionSource = ctaInter, indication = null, onClick = onClick)
@@ -502,14 +502,14 @@ private fun LiquidFeaturedHeroCard(
                 Icon(
                     Lucide.Play,
                     contentDescription = null,
-                    tint = Color.Black,
+                    tint = AppColors.onAccent,
                     modifier = Modifier.size(15.dp)
                 )
                 Text(
                     "Resume Episode $ep",
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.Black
+                    color = AppColors.onAccent
                 )
             }
         }
@@ -851,7 +851,7 @@ private fun LiquidDesktopCinematicCard(
                     // Center Resume Pill (borderless high-contrast)
                     Box(
                         Modifier
-                            .clip(MizukiShape.Pill)
+                            .squircleClip(cornerRadius = 999.dp)
                             .background(AppColors.accent)
                             .padding(horizontal = 14.dp, vertical = 7.dp)
                     ) {
