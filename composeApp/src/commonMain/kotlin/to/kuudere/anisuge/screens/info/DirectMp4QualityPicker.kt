@@ -1,7 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.info
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -36,7 +35,9 @@ import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
 import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import com.r3ap3redit.anisurgex.utils.formatFloat
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -163,9 +164,11 @@ fun DirectMp4QualityPicker(
                             .squircleBackground(color = btnBg, cornerRadius = 12.dp)
                             .squircleClip(cornerRadius = 12.dp)
                             .hoverable(btnInteraction)
-                            .clickable(interactionSource = btnInteraction, indication = null) {
-                                onDownloadRequested(url, hdrs, quality)
-                            }
+                            .tvFocusableClick(
+                                shape = MizukiSquircleShape(12.dp),
+                                interactionSource = btnInteraction,
+                                onClick = { onDownloadRequested(url, hdrs, quality) },
+                            )
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {

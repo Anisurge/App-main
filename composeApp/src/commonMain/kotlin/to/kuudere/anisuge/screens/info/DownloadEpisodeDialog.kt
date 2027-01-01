@@ -5,7 +5,6 @@ import com.r3ap3redit.anisurgex.utils.rememberDownloadDirectoryPicker
 import com.r3ap3redit.anisurgex.utils.urlHost
 import com.r3ap3redit.anisurgex.utils.urlSchemeHost
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.hoverable
@@ -15,14 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,8 +60,8 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.X
 import com.r3ap3redit.anisurgex.ui.MizukiButton
 import com.r3ap3redit.anisurgex.ui.MizukiButtonVariant
-import top.yukonga.miuix.kmp.squircle.SquircleDefaults
-import top.yukonga.miuix.kmp.squircle.addSquircleRect
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
@@ -633,7 +625,7 @@ fun DownloadEpisodeDialog(
         modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
         containerColor = AppColors.surface.copy(alpha = 0.95f),
         scrimColor = Color.Black.copy(alpha = 0.68f),
-        shape = DownloadSquircleShape(24.dp),
+        shape = MizukiSquircleShape(24.dp),
         dragHandle = {
             Box(
                 Modifier
@@ -689,14 +681,19 @@ fun DownloadEpisodeDialog(
                 }
                 val closeInteraction = remember { MutableInteractionSource() }
                 val reduceMotion = rememberMizukiReduceMotion()
-                IconButton(
-                    onClick = onDismiss,
-                    interactionSource = closeInteraction,
+                Box(
                     modifier = Modifier
                         .size(44.dp)
                         .mizukiPressFeedback(closeInteraction, pressedScale = 0.92f, hoveredScale = 1.04f, reduceMotion = reduceMotion)
                         .squircleBackground(color = AppColors.text.copy(alpha = 0.07f), cornerRadius = 14.dp)
-                        .squircleClip(cornerRadius = 14.dp),
+                        .squircleClip(cornerRadius = 14.dp)
+                        .hoverable(closeInteraction)
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(14.dp),
+                            interactionSource = closeInteraction,
+                            onClick = onDismiss,
+                        ),
+                    contentAlignment = Alignment.Center,
                 ) { Icon(Lucide.X, "Close", tint = AppColors.text) }
             }
 
@@ -876,10 +873,14 @@ fun DownloadEpisodeDialog(
                                     .squircleBackground(color = AppColors.accent.copy(alpha = 0.14f), cornerRadius = 12.dp)
                                     .squircleClip(cornerRadius = 12.dp)
                                     .hoverable(toggleInteraction)
-                                    .clickable(interactionSource = toggleInteraction, indication = null) {
-                                        selectedSubtitleLabels =
-                                            if (allSelected) emptySet() else availableSubtitles.toSet()
-                                    }
+                                    .tvFocusableClick(
+                                        shape = MizukiSquircleShape(12.dp),
+                                        interactionSource = toggleInteraction,
+                                        onClick = {
+                                            selectedSubtitleLabels =
+                                                if (allSelected) emptySet() else availableSubtitles.toSet()
+                                        },
+                                    )
                                     .padding(horizontal = 14.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -921,13 +922,17 @@ fun DownloadEpisodeDialog(
                                         .mizukiPressFeedback(subInteraction, pressedScale = 0.985f, hoveredScale = 1.0f, reduceMotion = reduceMotion)
                                         .background(rowBg)
                                         .hoverable(subInteraction)
-                                        .clickable(interactionSource = subInteraction, indication = null) {
-                                            selectedSubtitleLabels = if (checked) {
-                                                selectedSubtitleLabels - sub
-                                            } else {
-                                                selectedSubtitleLabels + sub
-                                            }
-                                        }
+                                        .tvFocusableClick(
+                                            shape = MizukiSquircleShape(12.dp),
+                                            interactionSource = subInteraction,
+                                            onClick = {
+                                                selectedSubtitleLabels = if (checked) {
+                                                    selectedSubtitleLabels - sub
+                                                } else {
+                                                    selectedSubtitleLabels + sub
+                                                }
+                                            },
+                                        )
                                         .heightIn(min = 44.dp)
                                         .padding(horizontal = 14.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1011,7 +1016,11 @@ fun DownloadEpisodeDialog(
                                 .squircleBackground(color = AppColors.accent, cornerRadius = 12.dp)
                                 .squircleClip(cornerRadius = 12.dp)
                                 .hoverable(changeInteraction)
-                                .clickable(interactionSource = changeInteraction, indication = null) { launchDirectoryPicker() }
+                                .tvFocusableClick(
+                                    shape = MizukiSquircleShape(12.dp),
+                                    interactionSource = changeInteraction,
+                                    onClick = { launchDirectoryPicker() },
+                                )
                                 .padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -1215,7 +1224,11 @@ private fun DlChoiceChip(
             .squircleBackground(color = chipBg, cornerRadius = chipRadius)
             .squircleClip(cornerRadius = chipRadius)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .tvFocusableClick(
+                shape = MizukiSquircleShape(chipRadius),
+                interactionSource = interaction,
+                onClick = onClick,
+            )
             .padding(
                 horizontal = if (tall) 12.dp else 14.dp,
                 vertical = if (tall) 14.dp else 10.dp,
@@ -1301,25 +1314,4 @@ private fun isLikelyLanguageLabel(label: String): Boolean {
     // Known non-language values that appear in sub_N query params
     if (cleaned in setOf("home", "default", "auto", "none", "na")) return false
     return true
-}
-
-private data class DownloadSquircleShape(val cornerRadius: androidx.compose.ui.unit.Dp) : Shape {
-    override fun createOutline(
-        size: Size,
-        layoutDirection: LayoutDirection,
-        density: Density,
-    ): Outline {
-        val radius = with(density) { cornerRadius.toPx() }
-            .coerceAtMost(minOf(size.width, size.height) / 2f)
-        val path = Path().apply {
-            addSquircleRect(
-                width = size.width,
-                height = size.height,
-                cornerRadius = radius,
-                extension = SquircleDefaults.Extension,
-                squircleEnabled = true,
-            )
-        }
-        return Outline.Generic(path)
-    }
 }
