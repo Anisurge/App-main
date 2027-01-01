@@ -35,6 +35,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import com.r3ap3redit.anisurgex.screens.home.LocalNavDockLayout
 import com.r3ap3redit.anisurgex.theme.MizukiUi
 import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import androidx.compose.ui.platform.LocalDensity
@@ -132,7 +133,7 @@ fun WatchlistScreen(
                     start = hPadding,
                     end = hPadding,
                     top = 12.dp,
-                    bottom = if (isSmall) 156.dp else 100.dp
+                    bottom = LocalNavDockLayout.current.contentClearance
                 ),
                 horizontalArrangement = Arrangement.spacedBy(itemSpacing),
                 verticalArrangement = Arrangement.spacedBy(itemSpacing),

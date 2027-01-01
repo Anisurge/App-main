@@ -92,6 +92,7 @@ import com.r3ap3redit.anisurgex.i18n.LocalPreferRomajiAnimeTitles
 import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.ui.OfflineState
+import com.r3ap3redit.anisurgex.screens.home.LocalNavDockLayout
 import com.r3ap3redit.anisurgex.theme.MizukiUi
 import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.theme.AppColors
@@ -339,7 +340,7 @@ fun ScheduleScreen(
                             start = hPadding,
                             end = endPadding,
                             top = if (isTv) 8.dp else 12.dp,
-                            bottom = 120.dp, // Comfortably clear the floating dock
+                            bottom = LocalNavDockLayout.current.contentClearance,
                         ),
                         horizontalArrangement = Arrangement.spacedBy(if (isSmall) 10.dp else 16.dp),
                         verticalArrangement = Arrangement.spacedBy(if (isSmall) 12.dp else 20.dp),

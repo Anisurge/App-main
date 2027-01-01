@@ -54,4 +54,37 @@ data class ContinueWatchingItem(
 
     /** Episode number for badges and resume; `/watch/continue` typically only returns [episodeId] (e.g. `ep-4`). */
     val displayEpisode: Int get() = if (episode > 0) episode else episodeNumberFromContinueEpisodeId(episodeId)
+
+    /**
+     * 16:9 continue cards prefer an episode still, then the series banner, then the poster.
+     * Failed loads walk this list so a dead thumbnail URL does not leave a black card.
+     */
+    fun artworkCandidates(): List<String> {
+        val out = LinkedHashSet<String>()
+        fun addPoster(raw: String?) {
+            val resolved = resolveContinueArt(raw, banner = false)
+            if (resolved != null) out += resolved
+        }
+        fun addBanner(raw: String?) {
+            val resolved = resolveContinueArt(raw, banner = true)
+            if (resolved != null) out += resolved
+        }
+        addPoster(episodeThumbnail)
+        addPoster(episodeThumbnailAlt)
+        addBanner(bannerUrl)
+        addBanner(anime.bannerImage)
+        addPoster(anime.imageUrl)
+        return out.toList()
+    }
+}
+
+internal fun resolveContinueArt(raw: String?, banner: Boolean): String? {
+    val value = raw?.trim().orEmpty()
+    if (value.isEmpty()) return null
+    if (value.startsWith("http://") || value.startsWith("https://")) return value
+    return if (banner) {
+        com.r3ap3redit.anisurgex.data.services.ProjectRMirrors.bannerUrl(value)
+    } else {
+        com.r3ap3redit.anisurgex.data.services.ProjectRMirrors.posterUrl(value)
+    }
 }
