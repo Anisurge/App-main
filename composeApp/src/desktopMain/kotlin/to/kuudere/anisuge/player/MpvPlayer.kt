@@ -64,6 +64,9 @@ internal class MpvPlayer(
     private var pendingAllSubs: List<Triple<String, String, Boolean>>? = null
     /** Last successfully applied sub list — content-diff to skip identical re-loads. */
     private var lastAppliedSubUrls: List<Triple<String, String, Boolean>>? = null
+    /** The subtitle the user has on ("NONE" = off), so a reload brings back that one. */
+    @Volatile
+    private var chosenSub: String? = null
     /** Non-default temp sub files from the current batch — deleted when unattached. */
     private val orphanTempFiles = java.util.Collections.synchronizedList(mutableListOf<java.io.File>())
 
@@ -310,6 +313,8 @@ internal class MpvPlayer(
         fileLoaded = false
         pendingAllSubs = null
         lastAppliedSubUrls = null
+        chosenSub = null
+        pictureSeen = false
         subAddJob?.cancel()
         subAddJob = null
         activeTempFile?.delete()
@@ -958,7 +963,11 @@ internal class MpvPlayer(
                             }
 
                             // Prefer pending (subs that arrived mid-load) then current state.
+                            // A reload drops external subs, so attach the last list again.
                             val subsToLoad = pendingAllSubs ?: state.allSubUrls
+                                ?: lastAppliedSubUrls
+                                    ?.takeIf { chosenSub != "NONE" }
+                                    ?.map { if (chosenSub == null) it else it.copy(third = it.first == chosenSub) }
                             pendingAllSubs = null
                             if (!subsToLoad.isNullOrEmpty()) {
                                 println("[MpvPlayer] FILE_LOADED: loading ${subsToLoad.size} subtitle(s)")
@@ -1033,6 +1042,7 @@ internal class MpvPlayer(
 
                 // Handle runtime sub switch (single track, e.g. user picks from UI)
                 state.subFileUrl?.let { sub ->
+                    chosenSub = sub
                     if (state.isPlaying) {
                         println("[MpvPlayer] Runtime sub change -> $sub")
                         if (sub == "NONE") {
@@ -1236,6 +1246,10 @@ internal class MpvPlayer(
     @Volatile
     private var forcedSoftwareDecode = false
 
+    /** Once a real picture was shown, decoding works and black frames are just a dark scene. */
+    @Volatile
+    private var pictureSeen = false
+
     /** True after FILE_LOADED for the current media; used to decide when external subs can attach. */
     @Volatile
     private var fileLoaded = false
@@ -1345,7 +1359,7 @@ internal class MpvPlayer(
                     withContext(Dispatchers.Main) {
                         state.subtitleTracks = fixed
                         if (state.selectedSubtitleTrack == null && fixed.isNotEmpty()) {
-                            state.selectedSubtitleTrack = fixed.first().first
+                            state.selectedSubtitleTrack = currentSid?.toIntOrNull() ?: fixed.first().first
                         }
                     }
                 } catch (e: Exception) {
@@ -1383,7 +1397,7 @@ internal class MpvPlayer(
         hasRenderedFirstFrame = true
         val bytes = buffer.readPixels()
 
-        if (handle != null && !forcedSoftwareDecode && state.isPlaying && !state.isPaused) {
+        if (handle != null && !forcedSoftwareDecode && !pictureSeen && state.isPlaying && !state.isPaused) {
             if (isMostlyBlackFrame(bytes)) {
                 blackFrameStreak++
                 if (blackFrameStreak >= 45) {
@@ -1406,7 +1420,7 @@ internal class MpvPlayer(
                     }
                 }
             } else {
-                blackFrameStreak = 0
+                pictureSeen = true
             }
         }
 

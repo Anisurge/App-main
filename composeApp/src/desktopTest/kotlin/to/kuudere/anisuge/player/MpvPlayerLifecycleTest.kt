@@ -131,6 +131,69 @@ class MpvPlayerLifecycleTest {
     }
 
     @Test
+    fun reloadBringsBackTheChosenSubtitle() {
+        val native = FakeMpv()
+        val dir = java.nio.file.Files.createTempDirectory("subs").toFile()
+        fun subtitle(name: String) = java.io.File(dir, "$name.srt").apply {
+            writeText("1\n00:00:00,000 --> 00:00:10,000\n$name\n")
+        }.absolutePath
+        val spanish = subtitle("Spanish")
+        val english = subtitle("English")
+        val config = VideoPlayerConfig("memory-test.mp4", muted = true)
+        val state = VideoPlayerState(config)
+        val player = MpvPlayer(config, state, lib = native.library)
+        fun waitFor(what: String, count: Int = 1) {
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            while (native.commands.count { what in it } < count && System.nanoTime() < deadline) Thread.sleep(20)
+            assertTrue(native.commands.count { what in it } >= count, "$what: ${native.commands}")
+        }
+        try {
+            state.allSubUrls = listOf(Triple(spanish, "Spanish", true), Triple(english, "English", false))
+            player.initAndPlay(config.url)
+            native.loadFile()
+            waitFor("auto English")
+            state.subFileName = "English"
+            state.subFileUrl = english
+            waitFor("select English")
+            native.commands.clear()
+            native.loadFile()
+            waitFor("select English")
+            waitFor("auto Spanish")
+        } finally {
+            player.destroy()
+            native.terminated.await(5, TimeUnit.SECONDS)
+            native.close()
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun darkSceneAfterARealPictureDoesNotReload() {
+        val native = FakeMpv()
+        val config = VideoPlayerConfig("memory-test.mp4", muted = true)
+        val state = VideoPlayerState(config).apply { isPlaying = true }
+        val player = MpvPlayer(config, state, lib = native.library)
+        try {
+            player.initAndPlay(config.url)
+            var brightness: Byte = 120
+            native.onRender = {
+                val buffer = MpvPlayer::class.java.getDeclaredField("renderBuffer")
+                    .apply { isAccessible = true }.get(player) as MpvSoftwareRenderBuffer
+                buffer.params[3].data!!.setMemory(0, 16L * 16 * 4, brightness)
+            }
+            assertTrue(player.renderFrame(16, 16) {})
+            brightness = 0
+            repeat(60) { player.renderFrame(16, 16) {} }
+            Thread.sleep(300)
+            assertEquals(1, native.loadCount.get())
+        } finally {
+            player.destroy()
+            native.terminated.await(5, TimeUnit.SECONDS)
+            native.close()
+        }
+    }
+
+    @Test
     fun onlyOnlineVideosThatStopWellBeforeTheEndCountAsDropped() {
         assertTrue(stoppedEarly("https://cdn.test/a.m3u8", 300.0, 1400.0))
         assertFalse(stoppedEarly("https://cdn.test/a.m3u8", 1396.0, 1400.0))
@@ -158,6 +221,7 @@ class MpvPlayerLifecycleTest {
         @Volatile var blockRender = false
         @Volatile var blockInitialize = false
         @Volatile var frameFlags = 1L
+        @Volatile var onRender: () -> Unit = {}
         private val event = Memory(32).apply { clear() }
 
         val library = Proxy.newProxyInstance(
@@ -181,6 +245,7 @@ class MpvPlayerLifecycleTest {
                 "mpv_render_context_update" -> frameFlags
                 "mpv_render_context_render" -> {
                     renderCount.incrementAndGet()
+                    onRender()
                     renderEntered.countDown()
                     if (blockRender) check(releaseRender.await(5, TimeUnit.SECONDS))
                     0
