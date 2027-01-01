@@ -14,11 +14,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -67,7 +68,6 @@ internal fun DiscordRichPresenceTab(
     onRefreshConnection: () -> Unit,
     onConnectDiscordChannel: () -> Unit,
     onDisconnectDiscordChannel: () -> Unit,
-    showPageHeader: Boolean = false,
 ) {
     val manager = DiscordRichPresenceManager
     val availability = manager.availability
@@ -76,7 +76,8 @@ internal fun DiscordRichPresenceTab(
 
     LaunchedEffect(Unit) { onRefreshConnection() }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    SettingsAdaptiveColumns(
+        left = {
         DiscordOptionCard(
             icon = painterResource(Res.drawable.ic_discord),
             title = "Connect for RPC",
@@ -86,16 +87,16 @@ internal fun DiscordRichPresenceTab(
             actionColor = Color(0xFF5865F2),
             entranceIndex = 0,
         )
-
-        Spacer(Modifier.height(12.dp))
-
+        },
+        right = {
         DiscordChannelConnectionCard(
             uiState = uiState,
             onConnect = onConnectDiscordChannel,
             onDisconnect = onDisconnectDiscordChannel,
             entranceIndex = 1,
         )
-    }
+        },
+    )
 }
 
 @Composable
@@ -132,6 +133,7 @@ private fun DiscordOptionCard(
                         indication = null,
                         onClick = action,
                     )
+                    .heightIn(min = 44.dp)
                     .padding(horizontal = 16.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -204,6 +206,7 @@ private fun DiscordChannelConnectionCard(
                         indication = null,
                         onClick = if (connected) onDisconnect else onConnect,
                     )
+                    .heightIn(min = 44.dp)
                     .padding(horizontal = 16.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -234,14 +237,12 @@ internal fun ConnectTab(
     onConnectDiscord: () -> Unit,
     onDisconnectDiscord: () -> Unit,
     onRefreshProfile: () -> Unit,
-    onSyncLibrary: () -> Unit = {},
     onImportReanime: () -> Unit,
     onExportReanime: () -> Unit,
     onConnectLunar: () -> Unit,
     onDisconnectLunar: () -> Unit,
     onImportLunar: () -> Unit,
     onExportLunar: () -> Unit,
-    showPageHeader: Boolean = false,
 ) {
     val reduceMotion = rememberSettingsReduceMotion()
     var showConnectReanimeDialog by remember { mutableStateOf(false) }
@@ -268,7 +269,9 @@ internal fun ConnectTab(
         ) {
             Box(
                 modifier = Modifier
-                    .width(360.dp)
+                    .padding(horizontal = 16.dp)
+                    .widthIn(max = 360.dp)
+                    .fillMaxWidth()
                     .settingsCardEntrance(0)
                     .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.SheetRadius)
                     .squircleClip(cornerRadius = MizukiShape.SheetRadius)
@@ -295,7 +298,7 @@ internal fun ConnectTab(
                         onValueChange = { reanimeEmail = it },
                         placeholder = { Text("Email or Username", color = AppColors.textMuted) },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = SettingsFieldShape,
                         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = AppColors.text,
@@ -311,7 +314,7 @@ internal fun ConnectTab(
                         onValueChange = { reanimePassword = it },
                         placeholder = { Text("Password", color = AppColors.textMuted) },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = SettingsFieldShape,
                         modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),
                         visualTransformation = PasswordVisualTransformation(),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -351,7 +354,7 @@ internal fun ConnectTab(
                             modifier = Modifier
                                 .weight(1.5f)
                                 .settingsPressFeedback(connectInteraction, pressedScale = 0.96f, hoveredScale = 1.02f),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = SettingsButtonShape,
                         ) {
                             if (uiState.isConnectingReanime) {
                                 CircularProgressIndicator(
@@ -369,8 +372,8 @@ internal fun ConnectTab(
         }
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        // ReAnime Section
+    SettingsAdaptiveColumns(
+        left = {
         Text(
             "ReAnime",
             color = AppColors.text,
@@ -508,9 +511,8 @@ internal fun ConnectTab(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Discord Section
+        },
+        right = {
         Text(
             "Discord",
             color = AppColors.text,
@@ -852,7 +854,8 @@ internal fun ConnectTab(
                 }
             }
         }
-    }
+        },
+    )
 }
 
 @Composable
@@ -929,7 +932,7 @@ private fun ConnectionActionButton(
     )
     Box(
         modifier = modifier
-            .height(40.dp)
+            .height(44.dp)
             .settingsPressFeedback(interaction, pressedScale = 0.96f, hoveredScale = 1.015f)
             .squircleBackground(color = bg, cornerRadius = 12.dp)
             .squircleClip(cornerRadius = 12.dp)

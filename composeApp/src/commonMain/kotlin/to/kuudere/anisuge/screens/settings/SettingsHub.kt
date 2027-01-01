@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -65,7 +66,6 @@ import com.composables.icons.lucide.WifiOff
 import com.r3ap3redit.anisurgex.platform.AppBuildNumber
 import com.r3ap3redit.anisurgex.platform.AppVersion
 import com.r3ap3redit.anisurgex.platform.PlatformName
-import com.r3ap3redit.anisurgex.screens.home.LocalNavDockLayout
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 import top.yukonga.miuix.kmp.squircle.squircleBackground
@@ -142,7 +142,7 @@ internal fun MobileSettingsHub(
             .statusBarsPadding()
             .verticalScroll(hubScroll)
             .padding(horizontal = 16.dp)
-            .padding(top = 10.dp, bottom = LocalNavDockLayout.current.contentClearance),
+            .padding(top = 10.dp, bottom = settingsBottomClearance()),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         SettingsHubHeader(
@@ -192,36 +192,44 @@ internal fun DesktopSettingsDirectory(
                     ),
                 ),
             )
-            .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = LocalNavDockLayout.current.contentClearance),
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = settingsBottomClearance()),
     ) {
         Text(
             "Settings",
             color = AppColors.text,
-            fontSize = 22.sp,
+            fontSize = 24.sp,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.4).sp,
+            letterSpacing = (-0.5).sp,
         )
-        Spacer(Modifier.height(10.dp))
+        Text(
+            "Account, playback, and app",
+            color = AppColors.textMuted,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+        Spacer(Modifier.height(12.dp))
         SettingsSearchField(onClick = onSearchClick)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         SettingsIdentityCard(
             uiState = uiState,
             onClick = onProfileClick,
             compact = true,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         SettingsDirectoryRow(
             item = SettingsNavItem(
                 tab = SettingsTab.Profile,
                 label = "Overview",
                 icon = Lucide.LayoutDashboard,
                 subtitle = "Status and shortcuts",
+                accent = Color(0xFF8B5CF6),
             ),
             selected = selectedTab == SettingsTab.Profile && !showAccount,
             onClick = onOverviewClick,
-            showSubtitle = false,
+            showSubtitle = true,
+            roomy = true,
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(8.dp))
         val listState = rememberLazyListState()
         val selectedIndex = remember(selectedTab, showAccount, byTab) {
             var index = 0
@@ -229,16 +237,11 @@ internal fun DesktopSettingsDirectory(
             SETTINGS_HUB_GROUPS.forEach { group ->
                 val items = hubItems(group, byTab)
                 if (items.isEmpty()) return@forEach
-                index += 1
-                items.forEach { item ->
-                    val selected = if (item.tab == SettingsTab.Profile) {
-                        showAccount
-                    } else {
-                        selectedTab == item.tab
-                    }
-                    if (selected) found = index
-                    index += 1
+                val selected = items.any { item ->
+                    if (item.tab == SettingsTab.Profile) showAccount else selectedTab == item.tab
                 }
+                if (selected) found = index
+                index += 1
             }
             found
         }
@@ -254,35 +257,44 @@ internal fun DesktopSettingsDirectory(
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             SETTINGS_HUB_GROUPS.forEach { group ->
                 val items = hubItems(group, byTab)
                 if (items.isEmpty()) return@forEach
                 item(key = "group-${group.title}") {
-                    Text(
-                        group.title,
-                        color = AppColors.text,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(start = 8.dp, top = 10.dp, bottom = 4.dp),
-                    )
-                }
-                items.forEach { nav ->
-                    item(key = nav.tab.toString()) {
-                        val selected = if (nav.tab == SettingsTab.Profile) {
-                            showAccount
-                        } else {
-                            selectedTab == nav.tab
-                        }
-                        SettingsDirectoryRow(
-                            item = nav,
-                            selected = selected,
-                            onClick = {
-                                if (nav.tab == SettingsTab.Profile) onProfileClick() else onItemClick(nav.tab)
-                            },
-                            showSubtitle = false,
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .squircleBackground(color = AppColors.surface.copy(alpha = 0.72f), cornerRadius = 18.dp)
+                            .squircleClip(cornerRadius = 18.dp)
+                            .padding(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            group.title,
+                            color = AppColors.textMuted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.4.sp,
+                            modifier = Modifier.padding(start = 10.dp, top = 6.dp, bottom = 4.dp),
                         )
+                        items.forEach { nav ->
+                            val selected = if (nav.tab == SettingsTab.Profile) {
+                                showAccount
+                            } else {
+                                selectedTab == nav.tab
+                            }
+                            SettingsDirectoryRow(
+                                item = nav,
+                                selected = selected,
+                                onClick = {
+                                    if (nav.tab == SettingsTab.Profile) onProfileClick() else onItemClick(nav.tab)
+                                },
+                                showSubtitle = true,
+                                roomy = true,
+                            )
+                        }
                     }
                 }
             }
@@ -324,139 +336,227 @@ private fun SettingsOverviewDashboard(
     onOpenAccount: () -> Unit,
     onRetry: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        when {
-            uiState.isOffline && uiState.userProfile == null -> SettingsHubOffline(
-                onRetry = onRetry,
-                modifier = Modifier.settingsCardEntrance(index = 0),
-            )
-            uiState.isLoadingProfile && uiState.userProfile == null -> Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(72.dp)
-                    .settingsCardEntrance(index = 0),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(color = AppColors.accent, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val wideOverview = maxWidth >= 640.dp
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            when {
+                uiState.isOffline && uiState.userProfile == null -> SettingsHubOffline(
+                    onRetry = onRetry,
+                    modifier = Modifier.settingsCardEntrance(index = 0),
+                )
+                uiState.isLoadingProfile && uiState.userProfile == null -> Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(72.dp)
+                        .settingsCardEntrance(index = 0),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(color = AppColors.accent, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                }
+                else -> SettingsIdentityCard(
+                    uiState = uiState,
+                    onClick = onOpenAccount,
+                    modifier = Modifier.settingsCardEntrance(index = 0),
+                )
             }
-            else -> SettingsIdentityCard(
-                uiState = uiState,
-                onClick = onOpenAccount,
-                modifier = Modifier.settingsCardEntrance(index = 0),
-            )
-        }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .settingsCardEntrance(index = 1),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            SettingsOverviewStat(
-                label = "Level",
-                value = uiState.userProfile?.level?.toString() ?: "—",
-                onClick = { onItemClick(SettingsTab.Level) },
-                modifier = Modifier.weight(1f),
-            )
-            SettingsOverviewStat(
-                label = "Berries",
-                value = uiState.userProfile?.coins?.let { "฿$it" } ?: "—",
-                onClick = { onItemClick(SettingsTab.Berries) },
-                modifier = Modifier.weight(1f),
-            )
-            SettingsOverviewStat(
-                label = "Plan",
-                value = if (uiState.userProfile?.isPremium == true) "Premium" else "Free",
-                onClick = onOpenAccount,
-                modifier = Modifier.weight(1f),
-            )
-        }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .settingsCardEntrance(index = 1),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                SettingsOverviewStat(
+                    label = "Level",
+                    value = uiState.userProfile?.level?.toString() ?: "—",
+                    onClick = { onItemClick(SettingsTab.Level) },
+                    modifier = Modifier.weight(1f),
+                )
+                SettingsOverviewStat(
+                    label = "Berries",
+                    value = uiState.userProfile?.coins?.let { "฿$it" } ?: "—",
+                    onClick = { onItemClick(SettingsTab.Berries) },
+                    modifier = Modifier.weight(1f),
+                )
+                SettingsOverviewStat(
+                    label = "Plan",
+                    value = if (uiState.userProfile?.isPremium == true) "Premium" else "Free",
+                    onClick = onOpenAccount,
+                    modifier = Modifier.weight(1f),
+                )
+            }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .settingsCardEntrance(index = 2)
-                .squircleBackground(color = AppColors.surface, cornerRadius = 20.dp)
-                .squircleClip(cornerRadius = 20.dp)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-        ) {
-            SettingsOverviewLink(
-                icon = Lucide.SlidersHorizontal,
-                title = "Playback",
-                accent = Color(0xFFA855F7),
-                caption = "Language, skip, and player defaults",
-                onClick = { onItemClick(SettingsTab.Preferences) },
-            )
-            SettingsOverviewLink(
-                icon = Lucide.RefreshCw,
-                title = "Tracking sync",
-                accent = Color(0xFF14B8A6),
-                caption = when {
-                    uiState.malConnected || uiState.anilistConnected -> buildString {
-                        if (uiState.malConnected) append("MAL")
-                        if (uiState.malConnected && uiState.anilistConnected) append(" · ")
-                        if (uiState.anilistConnected) append("AniList")
-                        append(" connected")
+            val trackingCaption = when {
+                uiState.malConnected || uiState.anilistConnected -> buildString {
+                    if (uiState.malConnected) append("MAL")
+                    if (uiState.malConnected && uiState.anilistConnected) append(" · ")
+                    if (uiState.anilistConnected) append("AniList")
+                    append(" connected")
+                }
+                else -> "Connect MAL or AniList"
+            }
+
+            if (wideOverview) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .settingsCardEntrance(index = 2)
+                            .squircleBackground(color = AppColors.surface, cornerRadius = 20.dp)
+                            .squircleClip(cornerRadius = 20.dp)
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                    ) {
+                        SettingsOverviewLink(
+                            icon = Lucide.SlidersHorizontal,
+                            title = "Playback",
+                            accent = Color(0xFFA855F7),
+                            caption = "Language, skip, and player defaults",
+                            onClick = { onItemClick(SettingsTab.Preferences) },
+                        )
+                        SettingsOverviewLink(
+                            icon = Lucide.RefreshCw,
+                            title = "Tracking sync",
+                            accent = Color(0xFF14B8A6),
+                            caption = trackingCaption,
+                            onClick = { onItemClick(SettingsTab.Sync) },
+                        )
+                        SettingsOverviewLink(
+                            icon = Lucide.Palette,
+                            title = "Appearance",
+                            accent = Color(0xFF6366F1),
+                            caption = "Theme, home layout, and cards",
+                            onClick = { onItemClick(SettingsTab.Appearance) },
+                        )
+                        SettingsOverviewLink(
+                            icon = Lucide.Bell,
+                            title = "Notifications",
+                            accent = Color(0xFFF97316),
+                            caption = "Episode alerts and timing",
+                            onClick = { onItemClick(SettingsTab.Notifications) },
+                        )
                     }
-                    else -> "Connect MAL or AniList"
-                },
-                onClick = { onItemClick(SettingsTab.Sync) },
-            )
-        }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .settingsCardEntrance(index = 3)
+                            .squircleBackground(color = AppColors.surface, cornerRadius = 20.dp)
+                            .squircleClip(cornerRadius = 20.dp)
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                    ) {
+                        SettingsOverviewLink(
+                            icon = Lucide.User,
+                            title = "Account",
+                            accent = Color(0xFF8B5CF6),
+                            caption = "Photo, username, and password",
+                            onClick = onOpenAccount,
+                        )
+                        SettingsOverviewLink(
+                            icon = Lucide.ShoppingBag,
+                            title = "Store",
+                            accent = Color(0xFFEC4899),
+                            caption = "Frames and stickers",
+                            onClick = { onItemClick(SettingsTab.Shop) },
+                        )
+                        SettingsOverviewLink(
+                            icon = Lucide.MonitorSmartphone,
+                            title = "Sessions",
+                            accent = Color(0xFF0EA5E9),
+                            caption = "Signed-in devices",
+                            onClick = { onItemClick(SettingsTab.Sessions) },
+                        )
+                        SettingsOverviewLink(
+                            icon = Lucide.Shield,
+                            title = "Security",
+                            accent = Color(0xFFEF4444),
+                            caption = "Lock and two-factor auth",
+                            onClick = { onItemClick(SettingsTab.Security) },
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .settingsCardEntrance(index = 2)
+                        .squircleBackground(color = AppColors.surface, cornerRadius = 20.dp)
+                        .squircleClip(cornerRadius = 20.dp)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                ) {
+                    SettingsOverviewLink(
+                        icon = Lucide.SlidersHorizontal,
+                        title = "Playback",
+                        accent = Color(0xFFA855F7),
+                        caption = "Language, skip, and player defaults",
+                        onClick = { onItemClick(SettingsTab.Preferences) },
+                    )
+                    SettingsOverviewLink(
+                        icon = Lucide.RefreshCw,
+                        title = "Tracking sync",
+                        accent = Color(0xFF14B8A6),
+                        caption = trackingCaption,
+                        onClick = { onItemClick(SettingsTab.Sync) },
+                    )
+                }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .settingsCardEntrance(index = 3)
-                .squircleBackground(color = AppColors.surface, cornerRadius = 20.dp)
-                .squircleClip(cornerRadius = 20.dp)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-        ) {
-            SettingsOverviewLink(
-                icon = Lucide.User,
-                title = "Account",
-                accent = Color(0xFF8B5CF6),
-                caption = "Photo, username, and password",
-                onClick = onOpenAccount,
-            )
-            SettingsOverviewLink(
-                icon = Lucide.ShoppingBag,
-                title = "Store",
-                accent = Color(0xFFEC4899),
-                caption = "Frames and stickers",
-                onClick = { onItemClick(SettingsTab.Shop) },
-            )
-            SettingsOverviewLink(
-                icon = Lucide.Palette,
-                title = "Appearance",
-                accent = Color(0xFF6366F1),
-                caption = "Theme, home layout, and cards",
-                onClick = { onItemClick(SettingsTab.Appearance) },
-            )
-            SettingsOverviewLink(
-                icon = Lucide.Bell,
-                title = "Notifications",
-                accent = Color(0xFFF97316),
-                caption = "Episode alerts and timing",
-                onClick = { onItemClick(SettingsTab.Notifications) },
-            )
-            SettingsOverviewLink(
-                icon = Lucide.MonitorSmartphone,
-                title = "Sessions",
-                accent = Color(0xFF0EA5E9),
-                caption = "Signed-in devices",
-                onClick = { onItemClick(SettingsTab.Sessions) },
-            )
-            SettingsOverviewLink(
-                icon = Lucide.Shield,
-                title = "Security",
-                accent = Color(0xFFEF4444),
-                caption = "Lock and two-factor auth",
-                onClick = { onItemClick(SettingsTab.Security) },
-            )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .settingsCardEntrance(index = 3)
+                        .squircleBackground(color = AppColors.surface, cornerRadius = 20.dp)
+                        .squircleClip(cornerRadius = 20.dp)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                ) {
+                    SettingsOverviewLink(
+                        icon = Lucide.User,
+                        title = "Account",
+                        accent = Color(0xFF8B5CF6),
+                        caption = "Photo, username, and password",
+                        onClick = onOpenAccount,
+                    )
+                    SettingsOverviewLink(
+                        icon = Lucide.ShoppingBag,
+                        title = "Store",
+                        accent = Color(0xFFEC4899),
+                        caption = "Frames and stickers",
+                        onClick = { onItemClick(SettingsTab.Shop) },
+                    )
+                    SettingsOverviewLink(
+                        icon = Lucide.Palette,
+                        title = "Appearance",
+                        accent = Color(0xFF6366F1),
+                        caption = "Theme, home layout, and cards",
+                        onClick = { onItemClick(SettingsTab.Appearance) },
+                    )
+                    SettingsOverviewLink(
+                        icon = Lucide.Bell,
+                        title = "Notifications",
+                        accent = Color(0xFFF97316),
+                        caption = "Episode alerts and timing",
+                        onClick = { onItemClick(SettingsTab.Notifications) },
+                    )
+                    SettingsOverviewLink(
+                        icon = Lucide.MonitorSmartphone,
+                        title = "Sessions",
+                        accent = Color(0xFF0EA5E9),
+                        caption = "Signed-in devices",
+                        onClick = { onItemClick(SettingsTab.Sessions) },
+                    )
+                    SettingsOverviewLink(
+                        icon = Lucide.Shield,
+                        title = "Security",
+                        accent = Color(0xFFEF4444),
+                        caption = "Lock and two-factor auth",
+                        onClick = { onItemClick(SettingsTab.Security) },
+                    )
+                }
+            }
         }
     }
 }
@@ -605,6 +705,7 @@ private fun SettingsHubHeader(
                         .background(berriesBg)
                         .hoverable(berriesInteraction)
                         .clickable(interactionSource = berriesInteraction, indication = null, onClick = onBerriesClick)
+                        .heightIn(min = 44.dp)
                         .padding(horizontal = 12.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -641,6 +742,7 @@ private fun SettingsSearchField(onClick: () -> Unit) {
             .squircleClip(cornerRadius = 16.dp)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .heightIn(min = 44.dp)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -690,7 +792,7 @@ private fun SettingsHubBody(
 
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val hubWidth = maxWidth.value
-            val groupColumns = settingsHubGroupColumns(hubWidth)
+            val groupColumns = if (hubWidth >= 700f) 2 else settingsHubGroupColumns(hubWidth)
             val open: (SettingsTab) -> Unit = { tab ->
                 if (tab == SettingsTab.Profile) onProfileClick() else onItemClick(tab)
             }
@@ -995,6 +1097,7 @@ private fun SettingsDirectoryRow(
     selected: Boolean,
     onClick: () -> Unit,
     showSubtitle: Boolean = true,
+    roomy: Boolean = false,
 ) {
     val reduceMotion = rememberSettingsReduceMotion()
     val interaction = remember { MutableInteractionSource() }
@@ -1026,12 +1129,13 @@ private fun SettingsDirectoryRow(
             .squircleClip(cornerRadius = 12.dp)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .heightIn(min = 44.dp)
+            .padding(horizontal = if (roomy) 10.dp else 8.dp, vertical = if (roomy) 8.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
-                .size(30.dp)
+                .size(if (roomy) 34.dp else 30.dp)
                 .squircleBackground(color = badgeBg, cornerRadius = 9.dp)
                 .squircleClip(cornerRadius = 9.dp),
             contentAlignment = Alignment.Center,
@@ -1043,7 +1147,7 @@ private fun SettingsDirectoryRow(
                     item.icon,
                     contentDescription = null,
                     tint = item.iconColor,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(if (roomy) 17.dp else 16.dp),
                 )
             }
         }
@@ -1052,7 +1156,7 @@ private fun SettingsDirectoryRow(
             Text(
                 item.label,
                 color = AppColors.text,
-                fontSize = 13.sp,
+                fontSize = if (roomy) 14.sp else 13.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

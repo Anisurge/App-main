@@ -1,7 +1,11 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,17 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,11 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -46,22 +42,22 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.r3ap3redit.anisurgex.platform.QrCodeImage
-import com.r3ap3redit.anisurgex.theme.AppColors
-import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.CircleCheck
 import com.composables.icons.lucide.Copy
 import com.composables.icons.lucide.FingerprintPattern
 import com.composables.icons.lucide.Info
 import com.composables.icons.lucide.Key
 import com.composables.icons.lucide.Lock
+import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.QrCode
 import com.composables.icons.lucide.Shield
+import com.r3ap3redit.anisurgex.platform.QrCodeImage
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiShape
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
-private val CardShape = RoundedCornerShape(18.dp)
-private val ButtonShape = RoundedCornerShape(14.dp)
-private val FieldShape = RoundedCornerShape(14.dp)
-private val IconBadgeShape = RoundedCornerShape(8.dp)
+private val FieldShape = SettingsFieldShape
 
 @Composable
 fun SecurityTab(
@@ -87,7 +83,6 @@ fun SecurityTab(
     errorMessage: String?,
     showPageHeader: Boolean = false,
 ) {
-
     var copiedHint by remember { mutableStateOf<String?>(null) }
 
     fun copy(text: String, hint: String) {
@@ -109,9 +104,10 @@ fun SecurityTab(
             )
         }
 
-        // ── Device lock ───────────────────────────────────────────────────
+        SettingsAdaptiveColumns(
+            left = {
         SectionHeader(icon = Lucide.FingerprintPattern, title = "Device lock")
-        SurfaceCard {
+        SurfaceCard(modifier = Modifier.settingsCardEntrance(0)) {
             if (!appLockAvailable) {
                 EmptyHint(
                     icon = Lucide.FingerprintPattern,
@@ -132,11 +128,11 @@ fun SecurityTab(
                 )
             }
         }
-
-        // ── Two-factor ────────────────────────────────────────────────────
+            },
+            right = {
         SectionHeader(icon = Lucide.Shield, title = "Two-factor authentication")
 
-        SurfaceCard {
+        SurfaceCard(modifier = Modifier.settingsCardEntrance(1)) {
             when {
                 isLoadingTotp -> {
                     Box(
@@ -271,12 +267,12 @@ fun SecurityTab(
                 ErrorBanner(message = errorMessage)
             }
         }
+            },
+        )
 
         Spacer(Modifier.height(20.dp))
     }
 }
-
-// ── Setup ─────────────────────────────────────────────────────────────────────
 
 @Composable
 private fun TotpSetupPanel(
@@ -312,9 +308,8 @@ private fun TotpSetupPanel(
     ) {
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
-                .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
-                .background(AppColors.text)
+                .squircleBackground(color = AppColors.text, cornerRadius = 16.dp)
+                .squircleClip(cornerRadius = 16.dp)
                 .padding(12.dp),
         ) {
             QrCodeImage(
@@ -360,9 +355,8 @@ private fun TotpSetupPanel(
         textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(AppColors.background)
-            .border(1.dp, AppColors.border, RoundedCornerShape(12.dp))
+            .squircleBackground(color = AppColors.background, cornerRadius = MizukiShape.ControlRadius)
+            .squircleClip(cornerRadius = MizukiShape.ControlRadius)
             .padding(horizontal = 14.dp, vertical = 14.dp),
     )
     Spacer(Modifier.height(8.dp))
@@ -442,9 +436,8 @@ private fun BackupCodesPanel(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(AppColors.background)
-            .border(1.dp, AppColors.border, RoundedCornerShape(12.dp))
+            .squircleBackground(color = AppColors.background, cornerRadius = MizukiShape.MediaRadius)
+            .squircleClip(cornerRadius = MizukiShape.MediaRadius)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -463,8 +456,7 @@ private fun BackupCodesPanel(
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(AppColors.surfaceVariant)
+                            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 10.dp)
                             .padding(vertical = 10.dp),
                     )
                 }
@@ -492,6 +484,7 @@ private fun SectionHeader(icon: ImageVector, title: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Icon(icon, contentDescription = null, tint = AppColors.textMuted, modifier = Modifier.size(16.dp))
         Text(
             title,
             color = AppColors.text,
@@ -502,17 +495,15 @@ private fun SectionHeader(icon: ImageVector, title: String) {
 }
 
 @Composable
-private fun SurfaceCard(content: @Composable () -> Unit) {
+private fun SurfaceCard(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clip(CardShape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFFEF4444).copy(alpha = 0.10f), AppColors.surface),
-                ),
-            )
-            .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.22f), CardShape)
+            .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+            .squircleClip(cornerRadius = MizukiShape.CardRadius)
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         content()
@@ -533,21 +524,15 @@ private fun ToggleRow(
     ) {
         Box(
             modifier = Modifier
-                .size(32.dp)
-                .clip(IconBadgeShape)
-                .background(AppColors.accent.copy(alpha = 0.14f))
-                .border(
-                    0.8.dp,
-                    AppColors.accent.copy(alpha = 0.28f),
-                    IconBadgeShape,
-                ),
+                .size(34.dp)
+                .squircleBackground(color = AppColors.accent.copy(alpha = 0.16f), cornerRadius = 11.dp),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(17.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(title, color = AppColors.text, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(2.dp))
             Text(subtitle, color = AppColors.textMuted, fontSize = 12.sp, lineHeight = 16.sp)
         }
@@ -565,9 +550,8 @@ private fun StatusBanner(enabled: Boolean, title: String, body: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(tint.copy(alpha = 0.10f))
-            .border(1.dp, tint.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
+            .squircleBackground(color = tint.copy(alpha = 0.12f), cornerRadius = MizukiShape.MediaRadius)
+            .squircleClip(cornerRadius = MizukiShape.MediaRadius)
             .padding(12.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -595,9 +579,8 @@ private fun ErrorBanner(message: String) {
         lineHeight = 17.sp,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(AppColors.error.copy(alpha = 0.10f))
-            .border(1.dp, AppColors.error.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+            .squircleBackground(color = AppColors.error.copy(alpha = 0.12f), cornerRadius = MizukiShape.ControlRadius)
+            .squircleClip(cornerRadius = MizukiShape.ControlRadius)
             .padding(12.dp),
     )
 }
@@ -651,9 +634,8 @@ private fun MetaGrid(items: List<Pair<String, String>>) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(AppColors.background)
-            .border(1.dp, AppColors.border, RoundedCornerShape(12.dp))
+            .squircleBackground(color = AppColors.background, cornerRadius = MizukiShape.ControlRadius)
+            .squircleClip(cornerRadius = MizukiShape.ControlRadius)
             .padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
         items.forEachIndexed { index, (label, value) ->
@@ -668,12 +650,7 @@ private fun MetaGrid(items: List<Pair<String, String>>) {
                 Text(value, color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
             if (index < items.lastIndex) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(AppColors.border),
-                )
+                SettingsRowDivider()
             }
         }
     }
@@ -688,18 +665,31 @@ private fun PrimaryButton(
     icon: ImageVector? = null,
     modifier: Modifier = Modifier.fillMaxWidth(),
 ) {
-    Button(
-        onClick = onClick,
-        enabled = enabled && !loading,
-        modifier = modifier.height(48.dp),
-        shape = ButtonShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = AppColors.accent,
-            contentColor = AppColors.onAccent,
-            disabledContainerColor = AppColors.accent.copy(alpha = 0.35f),
-            disabledContentColor = AppColors.onAccent.copy(alpha = 0.55f),
-        ),
-        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
+    val reduceMotion = rememberSettingsReduceMotion()
+    val interactive = enabled && !loading
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = when {
+            !interactive -> AppColors.accent.copy(alpha = 0.35f)
+            hovered -> AppColors.accent.copy(alpha = 0.90f)
+            else -> AppColors.accent
+        },
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "secPrimaryBtnBg",
+    )
+    val fg = if (interactive) AppColors.onAccent else AppColors.onAccent.copy(alpha = 0.55f)
+    Row(
+        modifier = modifier
+            .height(48.dp)
+            .then(if (interactive) Modifier.settingsPressFeedback(inter, 0.96f, 1.015f) else Modifier)
+            .squircleBackground(color = bg, cornerRadius = MizukiShape.MediaRadius)
+            .squircleClip(cornerRadius = MizukiShape.MediaRadius)
+            .hoverable(inter, enabled = interactive)
+            .clickable(enabled = interactive, interactionSource = inter, indication = null, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         if (loading) {
             CircularProgressIndicator(
@@ -709,11 +699,12 @@ private fun PrimaryButton(
             )
         } else {
             if (icon != null) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
             }
             Text(
                 label,
+                color = fg,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -732,17 +723,25 @@ private fun SecondaryButton(
     icon: ImageVector? = null,
     modifier: Modifier = Modifier,
 ) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.height(44.dp),
-        shape = ButtonShape,
-        colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = AppColors.text,
-            disabledContentColor = AppColors.textDim,
-        ),
-        border = BorderStroke(1.dp, AppColors.border),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    val reduceMotion = rememberSettingsReduceMotion()
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = if (hovered && enabled) AppColors.surfaceVariant else AppColors.surfaceVariant.copy(alpha = 0.7f),
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "secSecondaryBtnBg",
+    )
+    Row(
+        modifier = modifier
+            .height(44.dp)
+            .then(if (enabled) Modifier.settingsPressFeedback(inter, 0.96f, 1.015f) else Modifier)
+            .squircleBackground(color = bg, cornerRadius = MizukiShape.MediaRadius)
+            .squircleClip(cornerRadius = MizukiShape.MediaRadius)
+            .hoverable(inter, enabled = enabled)
+            .clickable(enabled = enabled, interactionSource = inter, indication = null, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = AppColors.accent)
@@ -750,6 +749,7 @@ private fun SecondaryButton(
         }
         Text(
             label,
+            color = if (enabled) AppColors.text else AppColors.textDim,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -766,19 +766,31 @@ private fun DangerOutlinedButton(
     enabled: Boolean = true,
     loading: Boolean = false,
 ) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled && !loading,
-        modifier = Modifier.fillMaxWidth().height(48.dp),
-        shape = ButtonShape,
-        colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = AppColors.error,
-            disabledContentColor = AppColors.error.copy(alpha = 0.4f),
-        ),
-        border = BorderStroke(
-            1.dp,
-            if (enabled) AppColors.error.copy(alpha = 0.55f) else AppColors.error.copy(alpha = 0.2f),
-        ),
+    val reduceMotion = rememberSettingsReduceMotion()
+    val interactive = enabled && !loading
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = when {
+            !interactive -> AppColors.error.copy(alpha = 0.06f)
+            hovered -> AppColors.error.copy(alpha = 0.18f)
+            else -> AppColors.error.copy(alpha = 0.12f)
+        },
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "secDangerBtnBg",
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .then(if (interactive) Modifier.settingsPressFeedback(inter, 0.96f, 1.015f) else Modifier)
+            .squircleBackground(color = bg, cornerRadius = MizukiShape.MediaRadius)
+            .squircleClip(cornerRadius = MizukiShape.MediaRadius)
+            .hoverable(inter, enabled = interactive)
+            .clickable(enabled = interactive, interactionSource = inter, indication = null, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         if (loading) {
             CircularProgressIndicator(
@@ -790,6 +802,7 @@ private fun DangerOutlinedButton(
         }
         Text(
             label,
+            color = if (interactive) AppColors.error else AppColors.error.copy(alpha = 0.4f),
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -818,7 +831,7 @@ private fun SecurityField(
         modifier = Modifier.fillMaxWidth(),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = AppColors.accent,
-            unfocusedBorderColor = AppColors.border,
+            unfocusedBorderColor = Color.Transparent,
             focusedContainerColor = AppColors.background,
             unfocusedContainerColor = AppColors.background,
             focusedTextColor = AppColors.text,

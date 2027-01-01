@@ -19,11 +19,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -46,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.Lucide
+import com.r3ap3redit.anisurgex.screens.home.LocalNavDockLayout
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.MizukiShape
 import com.r3ap3redit.anisurgex.ui.MizukiSpace
@@ -65,6 +70,67 @@ internal val SETTINGS_GROUP: Color
     get() = if (AppColors.background == Color.Black) AppColors.background else AppColors.surface
 internal val SETTINGS_GROUP_BORDER: Color
     get() = if (AppColors.background == Color.Black) AppColors.text.copy(alpha = 0.20f) else AppColors.border
+
+/** Material3 shape tokens aligned to Mizuki radii (fields, dialogs, pills). */
+internal val SettingsFieldShape = RoundedCornerShape(MizukiShape.MediaRadius)
+internal val SettingsButtonShape = RoundedCornerShape(MizukiShape.ControlRadius)
+internal val SettingsDialogShape = RoundedCornerShape(MizukiShape.SheetRadius)
+internal val SettingsPillShape = MizukiShape.Pill
+internal val SettingsBackSize = 44.dp
+
+/**
+ * Bottom pad so the last settings row clears the dock. When the dock is hidden
+ * (phone detail stack), also reserve the system navigation / gesture inset.
+ */
+@Composable
+internal fun settingsBottomClearance(): Dp {
+    val dock = LocalNavDockLayout.current
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    return if (!dock.navVisible) dock.contentClearance + navBottom else dock.contentClearance
+}
+
+@Composable
+internal fun SettingsBackButton(
+    onClick: () -> Unit,
+    contentDescription: String = "Back",
+    modifier: Modifier = Modifier,
+) {
+    val reduceMotion = rememberSettingsReduceMotion()
+    val backInteraction = remember { MutableInteractionSource() }
+    val backHovered by backInteraction.collectIsHoveredAsState()
+    val backBg by animateColorAsState(
+        targetValue = if (backHovered) AppColors.surfaceVariant else AppColors.surface,
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "settingsBackBg",
+    )
+    Box(
+        modifier = modifier
+            .size(SettingsBackSize)
+            .settingsPressFeedback(
+                interactionSource = backInteraction,
+                pressedScale = 0.94f,
+                hoveredScale = 1.04f,
+                reduceMotion = reduceMotion,
+            )
+            .clip(CircleShape)
+            .background(backBg)
+            .hoverable(backInteraction)
+            .clickable(
+                interactionSource = backInteraction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Lucide.ArrowLeft,
+            contentDescription = contentDescription,
+            tint = AppColors.text,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
 
 // ── Dock Frost tokens (shared with W2gDesign.kt & ProfileDashboardUi.kt) ─────
 internal val DockFrostCardBrush: Brush
@@ -87,7 +153,6 @@ internal fun SettingsPageHeader(
     modifier: Modifier = Modifier,
 ) {
     val tint = iconColor ?: AppColors.accent
-    val reduceMotion = rememberSettingsReduceMotion()
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -101,40 +166,7 @@ internal fun SettingsPageHeader(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (onBack != null) {
-                val backInteraction = remember { MutableInteractionSource() }
-                val backHovered by backInteraction.collectIsHoveredAsState()
-                val backBg by animateColorAsState(
-                    targetValue = if (backHovered) AppColors.surfaceVariant else AppColors.surfaceVariant.copy(alpha = 0.72f),
-                    animationSpec = SettingsMotion.colorSpec(reduceMotion),
-                    label = "settingsHeaderBackBg",
-                )
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .settingsPressFeedback(
-                            interactionSource = backInteraction,
-                            pressedScale = 0.94f,
-                            hoveredScale = 1.04f,
-                            reduceMotion = reduceMotion,
-                        )
-                        .clip(CircleShape)
-                        .background(backBg)
-                        .hoverable(backInteraction)
-                        .clickable(
-                            interactionSource = backInteraction,
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onBack,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Lucide.ArrowLeft,
-                        contentDescription = "Back",
-                        tint = AppColors.text,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                SettingsBackButton(onClick = onBack, contentDescription = "Back")
             }
             if (icon != null) {
                 Box(
@@ -184,7 +216,6 @@ internal fun IosPageHeader(
     trailingContent: @Composable (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val reduceMotion = rememberSettingsReduceMotion()
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -203,40 +234,7 @@ internal fun IosPageHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                val backInteraction = remember { MutableInteractionSource() }
-                val backHovered by backInteraction.collectIsHoveredAsState()
-                val backBg by animateColorAsState(
-                    targetValue = if (backHovered) AppColors.surfaceVariant else AppColors.surface,
-                    animationSpec = SettingsMotion.colorSpec(reduceMotion),
-                    label = "iosHeaderBackBg",
-                )
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .settingsPressFeedback(
-                            interactionSource = backInteraction,
-                            pressedScale = 0.94f,
-                            hoveredScale = 1.04f,
-                            reduceMotion = reduceMotion,
-                        )
-                        .clip(CircleShape)
-                        .background(backBg)
-                        .hoverable(backInteraction)
-                        .clickable(
-                            interactionSource = backInteraction,
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onBack,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Lucide.ArrowLeft,
-                        contentDescription = "Back to settings",
-                        tint = AppColors.text,
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
+                SettingsBackButton(onClick = onBack, contentDescription = "Back to settings")
 
                 if (icon != null || useBeliIcon) {
                     Box(
@@ -739,6 +737,43 @@ internal fun SettingsInlineRow(
                 Box(contentAlignment = Alignment.CenterEnd) {
                     trailingContent()
                 }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SettingsAdaptiveColumns(
+    breakpoint: Dp = 700.dp,
+    gap: Dp = 16.dp,
+    left: @Composable ColumnScope.() -> Unit,
+    right: @Composable ColumnScope.() -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= breakpoint) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(gap),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(gap),
+                    content = left,
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(gap),
+                    content = right,
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                left()
+                right()
             }
         }
     }

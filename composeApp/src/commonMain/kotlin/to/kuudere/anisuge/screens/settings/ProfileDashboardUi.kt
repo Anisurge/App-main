@@ -1,23 +1,36 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
-import anisurge.composeapp.generated.resources.Res
-import anisurge.composeapp.generated.resources.chat_bg
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -26,49 +39,39 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import anisurge.composeapp.generated.resources.Res
+import anisurge.composeapp.generated.resources.chat_bg
 import coil3.compose.AsyncImage
-import com.r3ap3redit.anisurgex.data.models.UserProfile
-import com.r3ap3redit.anisurgex.theme.AppColors
-import top.yukonga.miuix.kmp.squircle.squircleBackground
-import top.yukonga.miuix.kmp.squircle.squircleClip
-import com.r3ap3redit.anisurgex.ui.ProfileAvatar
-import org.jetbrains.compose.resources.painterResource
-import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Award
 import com.composables.icons.lucide.BadgeCheck
-import com.composables.icons.lucide.Bell
-import com.composables.icons.lucide.Bug
 import com.composables.icons.lucide.Calendar
 import com.composables.icons.lucide.Code
 import com.composables.icons.lucide.Coins
 import com.composables.icons.lucide.Crown
-import com.composables.icons.lucide.HardDrive
 import com.composables.icons.lucide.Heart
-import com.composables.icons.lucide.Info
 import com.composables.icons.lucide.Link
+import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.MapPin
 import com.composables.icons.lucide.MessageCircle
-import com.composables.icons.lucide.MessagesSquare
-import com.composables.icons.lucide.MonitorSmartphone
 import com.composables.icons.lucide.Palette
 import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.RefreshCw
-import com.composables.icons.lucide.Server
-import com.composables.icons.lucide.Settings
 import com.composables.icons.lucide.Shield
 import com.composables.icons.lucide.ShoppingBag
 import com.composables.icons.lucide.Star
 import com.composables.icons.lucide.Trophy
 import com.composables.icons.lucide.User
 import com.composables.icons.lucide.Zap
+import com.r3ap3redit.anisurgex.data.models.UserProfile
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.ProfileAvatar
+import org.jetbrains.compose.resources.painterResource
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
-// ── Theme-aware Accent Colors ───────────────────────────────────────────────
 internal val ProfileOnlineGreen = Color(0xFF22C55E)
 internal val ProfileGoldAccent = Color(0xFFF59E0B)
 
-/**
- * Modern Anime Profile Cover Banner with theme-aware bottom gradient fade.
- */
 @Composable
 internal fun ProfileCoverBanner(
     coverUrl: String?,
@@ -79,7 +82,7 @@ internal fun ProfileCoverBanner(
         modifier = modifier
             .fillMaxWidth()
             .height(height.dp)
-            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
+            .squircleClip(cornerRadius = 22.dp),
     ) {
         if (!coverUrl.isNullOrBlank()) {
             AsyncImage(
@@ -97,7 +100,6 @@ internal fun ProfileCoverBanner(
             )
         }
 
-        // Cinematic gradient wash that fades directly into the current active theme's surface
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -114,9 +116,6 @@ internal fun ProfileCoverBanner(
     }
 }
 
-/**
- * Real user badges derived from genuine account properties.
- */
 internal data class ProfileBadge(
     val label: String,
     val color: Color,
@@ -164,9 +163,6 @@ internal fun resolveUserBadges(user: UserProfile?): List<ProfileBadge> {
     }
 }
 
-/**
- * Glowing Badge Pill (Theme-adaptive).
- */
 @Composable
 internal fun ProfileBadgePill(
     text: String,
@@ -174,134 +170,30 @@ internal fun ProfileBadgePill(
     icon: ImageVector? = null,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = accentColor.copy(alpha = if (AppColors.isDark) 0.16f else 0.12f),
-        border = BorderStroke(1.dp, accentColor.copy(alpha = if (AppColors.isDark) 0.65f else 0.50f)),
-        modifier = modifier,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            if (icon != null) {
-                Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(12.dp))
-            }
-            Text(
-                text = text,
-                color = accentColor,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.6.sp,
-            )
-        }
-    }
-}
-
-/**
- * Left-side action pill buttons stack using the active theme's DockFrost glass tokens.
- */
-@Composable
-internal fun ProfileActionButtonsColumn(
-    onEditProfile: () -> Unit,
-    onTabSelect: (SettingsTab) -> Unit,
-    coins: Int,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.width(175.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        ProfileActionButton(
-            label = "Edit Profile",
-            icon = Lucide.Pencil,
-            onClick = onEditProfile,
-        )
-        ProfileActionButton(
-            label = "Appearance",
-            icon = Lucide.Palette,
-            onClick = { onTabSelect(SettingsTab.Appearance) },
-        )
-        ProfileActionButton(
-            label = "Store",
-            icon = Lucide.ShoppingBag,
-            onClick = { onTabSelect(SettingsTab.Shop) },
-        )
-        ProfileActionButton(
-            label = "Berries",
-            icon = Lucide.Coins,
-            badge = "฿$coins",
-            badgeColor = ProfileGoldAccent,
-            onClick = { onTabSelect(SettingsTab.Berries) },
-        )
-        ProfileActionButton(
-            label = "Community",
-            icon = Lucide.MessagesSquare,
-            onClick = { onTabSelect(SettingsTab.Community) },
-        )
-    }
-}
-
-/**
- * Theme-aware Liquid Glass Action Button Pill.
- */
-@Composable
-internal fun ProfileActionButton(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    badge: String? = null,
-    badgeColor: Color = Color(0xFFEC4899),
-    modifier: Modifier = Modifier,
-) {
-    Box(
+    Row(
         modifier = modifier
-            .fillMaxWidth()
-            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 12.dp)
-            .squircleClip(cornerRadius = 12.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .squircleBackground(
+                color = accentColor.copy(alpha = if (AppColors.isDark) 0.16f else 0.12f),
+                cornerRadius = 8.dp,
+            )
+            .squircleClip(cornerRadius = 8.dp)
+            .padding(horizontal = 9.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = AppColors.text.copy(alpha = 0.85f),
-                modifier = Modifier.size(15.dp),
-            )
-            Text(
-                text = label,
-                color = AppColors.text,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-            )
-            if (badge != null) {
-                Surface(
-                    shape = CircleShape,
-                    color = badgeColor,
-                ) {
-                    Text(
-                        text = badge,
-                        color = Color.Black,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
-            }
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(12.dp))
         }
+        Text(
+            text = text,
+            color = accentColor,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.6.sp,
+        )
     }
 }
 
-/**
- * Mobile-friendly quick action shortcut pill button.
- */
 @Composable
 internal fun ProfileQuickPill(
     label: String,
@@ -310,22 +202,25 @@ internal fun ProfileQuickPill(
     badge: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    val reduceMotion = rememberSettingsReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val pillBg by animateColorAsState(
+        targetValue = if (hovered) AppColors.accent.copy(alpha = 0.18f) else AppColors.surfaceVariant,
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "profileQuickPillBg",
+    )
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        AppColors.text.copy(alpha = 0.08f),
-                        AppColors.text.copy(alpha = 0.03f),
-                    )
-                )
+            .settingsPressFeedback(interaction, pressedScale = 0.96f, hoveredScale = 1.02f)
+            .squircleBackground(color = pillBg, cornerRadius = 12.dp)
+            .squircleClip(cornerRadius = 12.dp)
+            .hoverable(interaction)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
             )
-            .border(
-                BorderStroke(0.75.dp, AppColors.text.copy(alpha = 0.14f)),
-                RoundedCornerShape(12.dp)
-            )
-            .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -351,9 +246,6 @@ internal fun ProfileQuickPill(
     }
 }
 
-/**
- * Theme-aware Stat Counter Tile using DockFrost glass styling.
- */
 @Composable
 internal fun ProfileStatCounterTile(
     icon: ImageVector,
@@ -364,33 +256,22 @@ internal fun ProfileStatCounterTile(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        AppColors.text.copy(alpha = 0.07f),
-                        AppColors.text.copy(alpha = 0.03f),
-                    )
-                )
-            )
-            .border(
-                BorderStroke(0.75.dp, AppColors.text.copy(alpha = 0.12f)),
-                RoundedCornerShape(14.dp)
-            )
+            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+            .squircleClip(cornerRadius = 14.dp)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Surface(
-                shape = CircleShape,
-                color = iconColor.copy(alpha = 0.16f),
-                modifier = Modifier.size(34.dp),
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(iconColor.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(17.dp))
-                }
+                Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(17.dp))
             }
             Column {
                 Text(
@@ -411,9 +292,6 @@ internal fun ProfileStatCounterTile(
     }
 }
 
-/**
- * Level & XP Progress Bar using genuine user data and theme-adaptive styling.
- */
 @Composable
 internal fun ProfileLevelProgressBar(
     level: Int,
@@ -427,19 +305,8 @@ internal fun ProfileLevelProgressBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        AppColors.text.copy(alpha = 0.07f),
-                        AppColors.text.copy(alpha = 0.03f),
-                    )
-                )
-            )
-            .border(
-                BorderStroke(0.75.dp, AppColors.text.copy(alpha = 0.12f)),
-                RoundedCornerShape(14.dp)
-            )
+            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+            .squircleClip(cornerRadius = 14.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -462,7 +329,6 @@ internal fun ProfileLevelProgressBar(
             )
         }
 
-        // Glowing progress track with amber gradient fill
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -485,9 +351,6 @@ internal fun ProfileLevelProgressBar(
     }
 }
 
-/**
- * Real About Me Card with bio, website link, and location.
- */
 @Composable
 internal fun ProfileAboutMeCard(
     bio: String?,
@@ -498,7 +361,7 @@ internal fun ProfileAboutMeCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .squircleBackground(color = AppColors.surface, cornerRadius = 18.dp)
+            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 18.dp)
             .squircleClip(cornerRadius = 18.dp)
             .padding(18.dp),
     ) {
@@ -566,386 +429,7 @@ internal fun ProfileAboutMeCard(
     }
 }
 
-/**
- * Full Desktop Anime Profile Dashboard.
- * Includes the complete Anime Profile Card + ALL 4 Bento Sections across all 16 settings categories.
- * Fully follows the active app theme.
- */
-@Composable
-internal fun ModernDesktopProfileDashboard(
-    uiState: SettingsUiState,
-    onTabSelect: (SettingsTab) -> Unit,
-    onOpenAccount: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val user = uiState.userProfile
-    val displayName = user?.displayName?.takeIf { it.isNotBlank() }
-        ?: user?.username?.takeIf { it.isNotBlank() }
-        ?: user?.name?.takeIf { it.isNotBlank() }
-        ?: if (uiState.isSignedIn) "User" else "Guest"
-    val level = user?.level ?: 1
-    val xp = user?.xp ?: 0L
-    val xpToNext = user?.xpToNext ?: 0
-    val coins = user?.coins ?: 0
-
-    val isOnline = !uiState.isOffline && uiState.isSignedIn
-    val statusText = when {
-        uiState.isOffline -> "Offline"
-        uiState.isSignedIn -> "Online"
-        else -> "Guest"
-    }
-    val statusColor = if (isOnline) ProfileOnlineGreen else AppColors.textMuted
-    val badges = resolveUserBadges(user)
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        // Master Profile Card with Cover Banner & Theme-adaptive Liquid Glass Styling
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .shadow(
-                    elevation = 18.dp,
-                    shape = RoundedCornerShape(24.dp),
-                    ambientColor = Color.Black.copy(alpha = if (AppColors.isDark) 0.50f else 0.15f),
-                    spotColor = Color.Black.copy(alpha = if (AppColors.isDark) 0.70f else 0.25f),
-                )
-                .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
-                .squircleClip(cornerRadius = 24.dp),
-        ) {
-            Column(Modifier.fillMaxWidth()) {
-                // Cover Art Header with Gradient Scrim
-                ProfileCoverBanner(coverUrl = user?.chatWallpaperUrl, height = 200)
-
-                // Main Profile Body (Two-Column Layout)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    // LEFT COLUMN: Avatar + Real Action Stack
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        // Offset Avatar with Glow
-                        Box(
-                            modifier = Modifier
-                                .offset(y = (-44).dp)
-                                .shadow(18.dp, CircleShape, ambientColor = AppColors.accent.copy(alpha = 0.4f)),
-                        ) {
-                            ProfileAvatar(
-                                url = user?.effectiveAvatar,
-                                avatarSize = 100.dp,
-                                frameUrl = user?.equippedFrameUrl,
-                                frameCacheKey = user?.equippedFrameItemId,
-                                contentDescription = displayName,
-                            )
-                        }
-
-                        // Real Action Buttons Pill Stack
-                        Box(Modifier.offset(y = (-32).dp)) {
-                            ProfileActionButtonsColumn(
-                                onEditProfile = onOpenAccount,
-                                onTabSelect = onTabSelect,
-                                coins = coins,
-                            )
-                        }
-                    }
-
-                    // RIGHT COLUMN: Username, Real Badges, Stats, Level Progress, About Me
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        // Username + Real Status Badge + PRO Badge
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                text = displayName,
-                                color = AppColors.text,
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = (-0.5).sp,
-                            )
-                            if (user?.isPremium == true) {
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = ProfileGoldAccent,
-                                ) {
-                                    Text(
-                                        "PRO",
-                                        color = Color.Black,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Black,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.width(4.dp))
-                            Surface(
-                                shape = CircleShape,
-                                color = statusColor.copy(alpha = 0.12f),
-                                border = BorderStroke(1.dp, statusColor.copy(alpha = 0.40f)),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                ) {
-                                    Box(Modifier.size(6.dp).clip(CircleShape).background(statusColor))
-                                    Text(statusText, color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-
-                        if (!user?.username.isNullOrBlank() && user.username != displayName) {
-                            Text(
-                                text = "@${user.username}",
-                                color = AppColors.textMuted,
-                                fontSize = 13.sp,
-                                modifier = Modifier.offset(y = (-8).dp),
-                            )
-                        }
-
-                        // Real Badges Showcase with FlowRow
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            badges.forEach { badge ->
-                                ProfileBadgePill(badge.label, badge.color, icon = badge.icon)
-                            }
-                        }
-
-                        // Real Stat Counters Row
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            ProfileStatCounterTile(
-                                icon = Lucide.Star,
-                                iconColor = ProfileGoldAccent,
-                                value = "Level $level",
-                                label = "User Level",
-                                modifier = Modifier.weight(1f),
-                            )
-                            ProfileStatCounterTile(
-                                icon = Lucide.Coins,
-                                iconColor = ProfileGoldAccent,
-                                value = "฿ $coins",
-                                label = "Berries",
-                                modifier = Modifier.weight(1f),
-                            )
-                            ProfileStatCounterTile(
-                                icon = Lucide.Zap,
-                                iconColor = Color(0xFFA855F7),
-                                value = "$xp XP",
-                                label = "Experience",
-                                modifier = Modifier.weight(1f),
-                            )
-                            val joinedDate = user?.joinDate?.split("T")?.firstOrNull() ?: user?.ago
-                            ProfileStatCounterTile(
-                                icon = if ((user?.karmaPoints ?: 0) > 0) Lucide.Heart else Lucide.Calendar,
-                                iconColor = AppColors.accent,
-                                value = if ((user?.karmaPoints ?: 0) > 0) "${user?.karmaPoints} Karma" else joinedDate ?: "Active",
-                                label = if ((user?.karmaPoints ?: 0) > 0) "Reputation" else "Joined",
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-
-                        // Real Level Progress Bar
-                        ProfileLevelProgressBar(
-                            level = level,
-                            xp = xp,
-                            xpToNext = xpToNext,
-                        )
-
-                        // Real About Me Card
-                        ProfileAboutMeCard(
-                            bio = user?.bio,
-                            website = user?.website,
-                            location = user?.location,
-                        )
-                    }
-                }
-            }
-        }
-
-        // ══════════════════════════════════════════════════════════════════════════
-        // SECTION 1: Economy & Social
-        // ══════════════════════════════════════════════════════════════════════════
-        BentoSectionHeader("Economy & Social")
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            BentoNavCard(
-                title = "Store",
-                subtitle = "Frames & Cosmetics",
-                icon = Lucide.ShoppingBag,
-                iconColor = Color(0xFFEC4899),
-                onClick = { onTabSelect(SettingsTab.Shop) },
-                modifier = Modifier.weight(1f),
-            )
-            BentoNavCard(
-                title = "Berries",
-                subtitle = "Balance & Claim",
-                icon = Lucide.Star,
-                iconColor = Color(0xFFF59E0B),
-                onClick = { onTabSelect(SettingsTab.Berries) },
-                modifier = Modifier.weight(1f),
-            )
-            BentoNavCard(
-                title = "Level",
-                subtitle = "Rank & Leaderboard",
-                icon = Lucide.Trophy,
-                iconColor = Color(0xFFEAB308),
-                onClick = { onTabSelect(SettingsTab.Level) },
-                modifier = Modifier.weight(1f),
-            )
-            BentoNavCard(
-                title = "Sessions",
-                subtitle = "Active Devices",
-                icon = Lucide.MonitorSmartphone,
-                iconColor = Color(0xFF8B5CF6),
-                onClick = { onTabSelect(SettingsTab.Sessions) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        // ══════════════════════════════════════════════════════════════════════════
-        // SECTION 2: Streaming & Interface
-        // ══════════════════════════════════════════════════════════════════════════
-        BentoSectionHeader("Streaming & Interface")
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            BentoNavCard(
-                title = "Servers",
-                subtitle = "Source Priority",
-                icon = Lucide.Server,
-                iconColor = Color(0xFF3B82F6),
-                onClick = { onTabSelect(SettingsTab.Servers) },
-                modifier = Modifier.weight(1f),
-            )
-            BentoNavCard(
-                title = "Preferences",
-                subtitle = "Playback & Audio",
-                icon = Lucide.Settings,
-                iconColor = Color(0xFFA855F7),
-                onClick = { onTabSelect(SettingsTab.Preferences) },
-                modifier = Modifier.weight(1f),
-            )
-            BentoNavCard(
-                title = "Appearance",
-                subtitle = "Theme & Layout",
-                icon = Lucide.Palette,
-                iconColor = Color(0xFF6366F1),
-                onClick = { onTabSelect(SettingsTab.Appearance) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        // ══════════════════════════════════════════════════════════════════════════
-        // SECTION 3: Data & Integrations
-        // ══════════════════════════════════════════════════════════════════════════
-        BentoSectionHeader("Data & Integrations")
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            BentoNavCard(
-                title = "Sync",
-                subtitle = "MAL & AniList",
-                icon = Lucide.RefreshCw,
-                iconColor = Color(0xFF14B8A6),
-                onClick = { onTabSelect(SettingsTab.Sync) },
-                modifier = Modifier.weight(1f),
-            )
-            BentoNavCard(
-                title = "Backup",
-                subtitle = "Restore & Export",
-                icon = Lucide.HardDrive,
-                iconColor = Color(0xFF0EA5E9),
-                onClick = { onTabSelect(SettingsTab.Backup) },
-                modifier = Modifier.weight(1f),
-            )
-            BentoNavCard(
-                title = "Discord",
-                subtitle = "Rich Presence",
-                icon = Lucide.Link,
-                iconColor = Color(0xFF5865F2),
-                onClick = { onTabSelect(SettingsTab.Discord) },
-                modifier = Modifier.weight(1f),
-            )
-            BentoNavCard(
-                title = "Storage",
-                subtitle = "Cache & Downloads",
-                icon = Lucide.HardDrive,
-                iconColor = Color(0xFF64748B),
-                onClick = { onTabSelect(SettingsTab.Storage) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        // ══════════════════════════════════════════════════════════════════════════
-        // SECTION 4: System & Diagnostics
-        // ══════════════════════════════════════════════════════════════════════════
-        BentoSectionHeader("System & Diagnostics")
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            BentoNavCard(
-                title = "Security",
-                subtitle = "App Lock & Password",
-                icon = Lucide.Shield,
-                iconColor = Color(0xFFEF4444),
-                onClick = { onTabSelect(SettingsTab.Security) },
-                modifier = Modifier.weight(1f),
-            )
-            BentoNavCard(
-                title = "Notifications",
-                subtitle = "Episode Alerts",
-                icon = Lucide.Bell,
-                iconColor = Color(0xFFF43F5E),
-                onClick = { onTabSelect(SettingsTab.Notifications) },
-                modifier = Modifier.weight(1f),
-            )
-            BentoNavCard(
-                title = "Status",
-                subtitle = "Service Health",
-                icon = Lucide.Info,
-                iconColor = Color(0xFF10B981),
-                onClick = { onTabSelect(SettingsTab.Status) },
-                modifier = Modifier.weight(1f),
-            )
-            BentoNavCard(
-                title = "Developer",
-                subtitle = "Debug Tools & Logs",
-                icon = Lucide.Bug,
-                iconColor = Color(0xFFE11D48),
-                onClick = { onTabSelect(SettingsTab.Developer) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-/**
- * Mobile-Optimized Anime Profile Dashboard.
- * Fluidly responsive and theme-adaptive.
- */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ModernMobileProfileDashboard(
     uiState: SettingsUiState,
@@ -971,6 +455,7 @@ internal fun ModernMobileProfileDashboard(
     }
     val statusColor = if (isOnline) ProfileOnlineGreen else AppColors.textMuted
     val badges = resolveUserBadges(user)
+    val editInteraction = remember { MutableInteractionSource() }
 
     Column(
         modifier = modifier
@@ -978,27 +463,17 @@ internal fun ModernMobileProfileDashboard(
             .padding(bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Mobile Profile Hero Card with Banner & Liquid Glass Border
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(
-                    elevation = 14.dp,
-                    shape = RoundedCornerShape(22.dp),
-                    ambientColor = Color.Black.copy(alpha = if (AppColors.isDark) 0.45f else 0.12f),
-                    spotColor = Color.Black.copy(alpha = if (AppColors.isDark) 0.65f else 0.20f),
-                )
+                .settingsCardEntrance(0)
                 .squircleBackground(color = AppColors.surface, cornerRadius = 22.dp)
                 .squircleClip(cornerRadius = 22.dp),
         ) {
             Column(Modifier.fillMaxWidth()) {
-                // Banner area with Seated Avatar & Edit Profile Button
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
                     ProfileCoverBanner(coverUrl = user?.chatWallpaperUrl, height = 130)
 
-                    // Seated Row anchored over the banner seam
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1007,18 +482,13 @@ internal fun ModernMobileProfileDashboard(
                         verticalAlignment = Alignment.Bottom,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        // Avatar with glowing ambient halo
                         val hasFrame = !user?.equippedFrameUrl.isNullOrBlank()
                         Box(
-                            modifier = Modifier
-                                .shadow(12.dp, CircleShape, ambientColor = AppColors.accent.copy(alpha = if (hasFrame) 0.25f else 0.45f))
-                                .then(
-                                    if (!hasFrame) {
-                                        Modifier.border(2.5.dp, AppColors.background, CircleShape)
-                                    } else {
-                                        Modifier
-                                    }
-                                ),
+                            modifier = if (!hasFrame) {
+                                Modifier.border(2.5.dp, AppColors.background, CircleShape)
+                            } else {
+                                Modifier
+                            },
                         ) {
                             ProfileAvatar(
                                 url = user?.effectiveAvatar,
@@ -1029,32 +499,18 @@ internal fun ModernMobileProfileDashboard(
                             )
                         }
 
-                        // Tactile Edit Profile Button seated gracefully beside avatar on banner seam
                         Box(
                             modifier = Modifier
                                 .padding(bottom = 6.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            AppColors.text.copy(alpha = 0.16f),
-                                            AppColors.text.copy(alpha = 0.08f),
-                                        )
-                                    )
+                                .settingsPressFeedback(editInteraction, pressedScale = 0.95f, hoveredScale = 1.02f)
+                                .squircleBackground(color = AppColors.surfaceVariant.copy(alpha = 0.92f), cornerRadius = 12.dp)
+                                .squircleClip(cornerRadius = 12.dp)
+                                .hoverable(editInteraction)
+                                .clickable(
+                                    interactionSource = editInteraction,
+                                    indication = null,
+                                    onClick = onOpenAccount,
                                 )
-                                .border(
-                                    BorderStroke(
-                                        1.dp,
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                AppColors.text.copy(alpha = 0.35f),
-                                                AppColors.text.copy(alpha = 0.12f),
-                                            )
-                                        )
-                                    ),
-                                    RoundedCornerShape(12.dp)
-                                )
-                                .clickable(onClick = onOpenAccount)
                                 .padding(horizontal = 14.dp, vertical = 8.dp),
                         ) {
                             Row(
@@ -1078,7 +534,6 @@ internal fun ModernMobileProfileDashboard(
                     }
                 }
 
-                // Profile Details Body
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1086,7 +541,6 @@ internal fun ModernMobileProfileDashboard(
                         .padding(top = 10.dp, bottom = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(13.dp),
                 ) {
-                    // Display Name + PRO Badge + Handle + Online Status
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1103,7 +557,7 @@ internal fun ModernMobileProfileDashboard(
                             )
                             if (user?.isPremium == true) {
                                 Surface(
-                                    shape = RoundedCornerShape(5.dp),
+                                    shape = SettingsButtonShape,
                                     color = ProfileGoldAccent,
                                 ) {
                                     Text(
@@ -1138,8 +592,7 @@ internal fun ModernMobileProfileDashboard(
                                     Modifier
                                         .size(7.dp)
                                         .clip(CircleShape)
-                                        .background(statusColor)
-                                        .shadow(4.dp, CircleShape, ambientColor = statusColor)
+                                        .background(statusColor),
                                 )
                                 Text(
                                     statusText,
@@ -1151,7 +604,6 @@ internal fun ModernMobileProfileDashboard(
                         }
                     }
 
-                    // Badges Shelf using FlowRow (Never cuts off or truncates!)
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1162,7 +614,6 @@ internal fun ModernMobileProfileDashboard(
                         }
                     }
 
-                    // Symmetrical Quick Action Pills (Appearance, Store, Berries)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1188,7 +639,6 @@ internal fun ModernMobileProfileDashboard(
                         )
                     }
 
-                    // Genuine 2x2 Stats Grid
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1229,14 +679,12 @@ internal fun ModernMobileProfileDashboard(
                         )
                     }
 
-                    // Level Progress Bar
                     ProfileLevelProgressBar(
                         level = level,
                         xp = xp,
                         xpToNext = xpToNext,
                     )
 
-                    // Genuine About Me Card (only if profile info is present)
                     if (!user?.bio.isNullOrBlank() || !user?.website.isNullOrBlank() || !user?.location.isNullOrBlank()) {
                         ProfileAboutMeCard(
                             bio = user.bio,

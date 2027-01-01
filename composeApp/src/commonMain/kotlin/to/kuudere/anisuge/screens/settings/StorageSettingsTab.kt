@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -69,6 +68,8 @@ internal fun StorageTab(
             val downloadInfo = uiState.downloadStorageInfo
 
             if (storageInfo != null) {
+                SettingsAdaptiveColumns(
+                    left = {
                 SettingCard(
                     title = "Disk usage",
                     description = "Downloads, cache, and free space on this device",
@@ -78,7 +79,8 @@ internal fun StorageTab(
                         StorageOverviewCard(storageInfo, formatBytes, formatBytesCompact, embedded = true)
                     }
                 }
-
+                    },
+                    right = {
                 SettingCard(
                     title = "Downloads",
                     description = if (downloadInfo != null && downloadInfo.animeFolders.isNotEmpty()) {
@@ -130,7 +132,7 @@ internal fun StorageTab(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(40.dp)
+                                .height(44.dp)
                                 .settingsPressFeedback(clearInteraction, pressedScale = 0.96f, hoveredScale = 1.015f)
                                 .squircleBackground(color = clearBg, cornerRadius = 12.dp)
                                 .squircleClip(cornerRadius = 12.dp)
@@ -162,7 +164,7 @@ internal fun StorageTab(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(40.dp)
+                                .height(44.dp)
                                 .settingsPressFeedback(refreshInteraction, pressedScale = 0.96f, hoveredScale = 1.015f)
                                 .squircleBackground(color = refreshBg, cornerRadius = 12.dp)
                                 .squircleClip(cornerRadius = 12.dp)
@@ -184,6 +186,8 @@ internal fun StorageTab(
                         }
                     }
                 }
+                    },
+                )
             }
         }
     }
@@ -224,7 +228,7 @@ private fun StorageOverviewCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(8.dp)
-                .clip(RoundedCornerShape(4.dp))
+                .squircleClip(cornerRadius = 4.dp)
                 .background(AppColors.surfaceVariant),
         ) {
             Row(modifier = Modifier.fillMaxSize()) {
@@ -346,7 +350,7 @@ private fun AnimeStorageCard(
 
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(44.dp)
                     .settingsPressFeedback(deleteInteraction, pressedScale = 0.92f, hoveredScale = 1.06f)
                     .clip(CircleShape)
                     .background(Color(0xFFE50914).copy(alpha = 0.14f))

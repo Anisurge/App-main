@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -265,7 +264,7 @@ fun BerriesSettingsTab(
                         placeholder = { Text("LAUNCH-2026", color = AppColors.textDim, fontSize = 13.sp) },
                         singleLine = true,
                         enabled = !uiState.isRedeemingCode,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = SettingsFieldShape,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = AppColors.text,
                             unfocusedTextColor = AppColors.text,

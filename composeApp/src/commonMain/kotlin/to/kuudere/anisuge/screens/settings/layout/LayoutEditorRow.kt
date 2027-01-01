@@ -1,22 +1,21 @@
 package com.r3ap3redit.anisurgex.screens.settings.layout
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DragIndicator
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.foundation.border
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,9 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
@@ -37,12 +34,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.ChevronUp
+import com.composables.icons.lucide.GripVertical
+import com.composables.icons.lucide.Lucide
 import com.r3ap3redit.anisurgex.data.models.LayoutRow
 import com.r3ap3redit.anisurgex.data.models.RowId
 import com.r3ap3redit.anisurgex.i18n.AppStrings
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
-import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.screens.settings.SettingsMotion
 import com.r3ap3redit.anisurgex.screens.settings.SkeuoSwitch
+import com.r3ap3redit.anisurgex.screens.settings.rememberSettingsReduceMotion
+import com.r3ap3redit.anisurgex.screens.settings.settingsCardEntrance
+import com.r3ap3redit.anisurgex.screens.settings.settingsPressFeedback
+import com.r3ap3redit.anisurgex.theme.AppColors
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 @Composable
 fun LayoutEditorRow(
@@ -63,13 +70,9 @@ fun LayoutEditorRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF6366F1).copy(alpha = 0.16f), AppColors.surface),
-                ),
-            )
-            .border(1.dp, Color(0xFF6366F1).copy(alpha = 0.24f), RoundedCornerShape(16.dp))
+            .settingsCardEntrance(index)
+            .squircleBackground(color = AppColors.surface, cornerRadius = 18.dp)
+            .squircleClip(cornerRadius = 18.dp)
             .semantics {
                 stateDescription = "$title, ${index + 1} of $total, ${if (row.visible) strings.shownLabel else strings.hiddenLabel}"
             }
@@ -78,7 +81,7 @@ fun LayoutEditorRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
-            Icons.Rounded.DragIndicator,
+            Lucide.GripVertical,
             contentDescription = null,
             tint = AppColors.textMuted,
             modifier = Modifier
@@ -98,7 +101,7 @@ fun LayoutEditorRow(
             Text(
                 title,
                 color = AppColors.text,
-                fontSize = 16.sp,
+                fontSize = 15.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -109,24 +112,53 @@ fun LayoutEditorRow(
             checked = row.visible,
             onCheckedChange = onToggle,
         )
-        IconButton(
-            onClick = onMoveUp,
+        LayoutRowMoveButton(
+            icon = Lucide.ChevronUp,
+            contentDescription = strings.moveUp,
             enabled = index > 0,
-            modifier = Modifier
-                .size(32.dp)
-                .semantics { if (index == 0) disabled() },
-        ) {
-            Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = strings.moveUp, tint = AppColors.text, modifier = Modifier.size(18.dp))
-        }
-        IconButton(
-            onClick = onMoveDown,
+            onClick = onMoveUp,
+        )
+        LayoutRowMoveButton(
+            icon = Lucide.ChevronDown,
+            contentDescription = strings.moveDown,
             enabled = index < total - 1,
-            modifier = Modifier
-                .size(32.dp)
-                .semantics { if (index == total - 1) disabled() },
-        ) {
-            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = strings.moveDown, tint = AppColors.text, modifier = Modifier.size(18.dp))
-        }
+            onClick = onMoveDown,
+        )
+    }
+}
+
+@Composable
+private fun LayoutRowMoveButton(
+    icon: ImageVector,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val reduceMotion = rememberSettingsReduceMotion()
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = if (hovered && enabled) AppColors.surfaceVariant else AppColors.surfaceVariant.copy(alpha = 0.55f),
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "layoutMoveBtnBg",
+    )
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .then(if (enabled) Modifier.settingsPressFeedback(inter, 0.92f, 1.04f) else Modifier)
+            .clip(CircleShape)
+            .background(bg)
+            .hoverable(inter, enabled = enabled)
+            .clickable(enabled = enabled, interactionSource = inter, indication = null, onClick = onClick)
+            .semantics { if (!enabled) disabled() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (enabled) AppColors.text else AppColors.textDim,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 

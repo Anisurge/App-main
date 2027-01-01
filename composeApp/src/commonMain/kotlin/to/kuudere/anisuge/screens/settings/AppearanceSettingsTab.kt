@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -57,6 +58,7 @@ import org.jetbrains.compose.resources.painterResource
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AppearanceTab(
     uiState: SettingsUiState,
@@ -64,7 +66,6 @@ internal fun AppearanceTab(
     onQuickActionMenuChange: (Boolean) -> Unit,
     onPreferRomajiAnimeTitlesChange: (Boolean) -> Unit,
     onShowFullAnimeTitlesChange: (Boolean) -> Unit,
-    onLegacyScheduleUiChange: (Boolean) -> Unit = {},
     onThemeSelected: (AppThemeId) -> Unit,
     onOpenHomeLayout: () -> Unit,
     onCompactCardsChange: (Boolean) -> Unit,
@@ -90,11 +91,20 @@ internal fun AppearanceTab(
     }
     var cardIndex = 0
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val wide = maxWidth >= 720.dp
+        val gap = 16.dp
+        val cardMod = if (wide) Modifier.width((maxWidth - gap) / 2) else Modifier.fillMaxWidth()
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
+            maxItemsInEachRow = if (wide) 2 else 1,
+        ) {
         SettingCard(
             title = "Theme",
             description = "Dantotsu / ReDantotsu also apply matching layout style",
-            modifier = Modifier.fillMaxWidth().settingsCardEntrance(cardIndex++),
+            modifier = cardMod.settingsCardEntrance(cardIndex++),
         ) {
             BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 val gap = 8.dp
@@ -124,7 +134,7 @@ internal fun AppearanceTab(
             SettingCard(
                 title = "App icon",
                 description = "Applies to the launcher within a few seconds",
-                modifier = Modifier.fillMaxWidth().settingsCardEntrance(cardIndex++),
+                modifier = cardMod.settingsCardEntrance(cardIndex++),
             ) {
                 var iconChoice by remember { mutableStateOf(AppIconVariant.current()) }
                 val options = AppIconOptions.all
@@ -167,7 +177,7 @@ internal fun AppearanceTab(
         SettingCard(
             title = strings.animeTitlesDisplay,
             description = strings.animeTitlesDisplayDescription,
-            modifier = Modifier.fillMaxWidth().settingsCardEntrance(cardIndex++),
+            modifier = cardMod.settingsCardEntrance(cardIndex++),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SettingsToggleRow(
@@ -189,7 +199,7 @@ internal fun AppearanceTab(
         SettingCard(
             title = "Home screen",
             description = "Layout and quick actions",
-            modifier = Modifier.fillMaxWidth().settingsCardEntrance(cardIndex++),
+            modifier = cardMod.settingsCardEntrance(cardIndex++),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 @OptIn(ExperimentalLayoutApi::class)
@@ -302,7 +312,7 @@ internal fun AppearanceTab(
         SettingCard(
             title = "Cards & badges",
             description = "Media cards in lists and rows",
-            modifier = Modifier.fillMaxWidth().settingsCardEntrance(cardIndex++),
+            modifier = cardMod.settingsCardEntrance(cardIndex++),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SettingsToggleRow(
@@ -331,7 +341,7 @@ internal fun AppearanceTab(
         SettingCard(
             title = strings.mobileNavigation,
             description = strings.mobileNavigationDescription,
-            modifier = Modifier.fillMaxWidth().settingsCardEntrance(cardIndex),
+            modifier = cardMod.settingsCardEntrance(cardIndex),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SettingsToggleRow(
@@ -345,6 +355,7 @@ internal fun AppearanceTab(
                     },
                 )
             }
+        }
         }
     }
 }

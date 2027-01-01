@@ -101,7 +101,8 @@ internal fun StatusTab(
         else -> Color(0xFFFBBF24)
     }
 
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    SettingsAdaptiveColumns(
+        left = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -144,7 +145,8 @@ internal fun StatusTab(
                 }
             }
         }
-
+        },
+        right = {
         val actionInteraction = remember { MutableInteractionSource() }
         val actionHovered by actionInteraction.collectIsHoveredAsState()
         val actionBg by animateColorAsState(
@@ -189,5 +191,6 @@ internal fun StatusTab(
                 modifier = Modifier.size(18.dp),
             )
         }
-    }
+        },
+    )
 }

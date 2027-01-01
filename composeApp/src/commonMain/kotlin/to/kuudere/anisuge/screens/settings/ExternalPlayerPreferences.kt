@@ -1,17 +1,22 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -22,19 +27,26 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.RefreshCw
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.services.SettingsStore
 import com.r3ap3redit.anisurgex.player.ExternalPlayer
 import com.r3ap3redit.anisurgex.player.ExternalPlayerApp
 import com.r3ap3redit.anisurgex.player.ExternalPlayerSettings
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiShape
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 @Composable
 internal fun ExternalPlayerPreferences(
@@ -42,6 +54,7 @@ internal fun ExternalPlayerPreferences(
     settingsStore: SettingsStore = AppComponent.settingsStore,
     loadApps: () -> List<ExternalPlayerApp> = { ExternalPlayer.supportedApps() },
 ) {
+    val reduceMotion = rememberSettingsReduceMotion()
     val settings by settingsStore.externalPlayerSettingsFlow.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
     var apps by remember { mutableStateOf(emptyList<ExternalPlayerApp>()) }
@@ -88,23 +101,63 @@ internal fun ExternalPlayerPreferences(
     val selectedApp = installedApps.firstOrNull { it.id == current.appId }
     val canEdit = settings != null && !saving && !refreshing
 
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Text(
             "Saved immediately on this device only. The manual player picker uses the same selection.",
             color = AppColors.textMuted,
             fontSize = 13.sp,
         )
-        TextButton(
-            onClick = {
-                refreshing = true
-                refreshKey++
+        val refreshEnabled = !refreshing && !saving
+        val refreshInter = remember { MutableInteractionSource() }
+        val refreshHovered by refreshInter.collectIsHoveredAsState()
+        val refreshBg by animateColorAsState(
+            targetValue = if (refreshHovered && refreshEnabled) {
+                AppColors.accent.copy(alpha = 0.20f)
+            } else {
+                AppColors.accent.copy(alpha = 0.12f)
             },
-            enabled = !refreshing && !saving,
-            colors = ButtonDefaults.textButtonColors(contentColor = AppColors.accent),
+            animationSpec = SettingsMotion.colorSpec(reduceMotion),
+            label = "extPlayerRefreshBg",
+        )
+        Row(
+            modifier = Modifier
+                .then(if (refreshEnabled) Modifier.settingsPressFeedback(refreshInter, 0.95f, 1.02f) else Modifier)
+                .squircleBackground(color = refreshBg, cornerRadius = MizukiShape.ControlRadius)
+                .squircleClip(cornerRadius = MizukiShape.ControlRadius)
+                .hoverable(refreshInter, enabled = refreshEnabled)
+                .clickable(
+                    enabled = refreshEnabled,
+                    interactionSource = refreshInter,
+                    indication = null,
+                    onClick = {
+                        refreshing = true
+                        refreshKey++
+                    },
+                )
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(if (refreshing) "Checking installed players…" else "Refresh installed players")
+            Icon(
+                imageVector = Lucide.RefreshCw,
+                contentDescription = null,
+                tint = if (refreshEnabled) AppColors.accent else AppColors.textDim,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                text = if (refreshing) "Checking installed players…" else "Refresh installed players",
+                color = if (refreshEnabled) AppColors.accent else AppColors.textDim,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
         }
-        Column(Modifier.selectableGroup()) {
+        Column(
+            modifier = Modifier.selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             ExternalPlayerChoice(
                 title = "System chooser / none",
                 selected = current.appId.isEmpty(),
@@ -157,11 +210,34 @@ private fun ExternalPlayerChoice(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    val reduceMotion = rememberSettingsReduceMotion()
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = when {
+            selected -> AppColors.surfaceVariant.copy(alpha = 0.72f)
+            hovered && enabled -> AppColors.surfaceVariant.copy(alpha = 0.45f)
+            else -> Color.Transparent
+        },
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "extPlayerChoiceBg",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .padding(vertical = 8.dp),
+            .then(if (enabled) Modifier.settingsPressFeedback(inter, 0.99f, 1.0f) else Modifier)
+            .squircleBackground(color = bg, cornerRadius = MizukiShape.ControlRadius)
+            .squircleClip(cornerRadius = MizukiShape.ControlRadius)
+            .hoverable(inter, enabled = enabled)
+            .selectable(
+                selected = selected,
+                enabled = enabled,
+                role = Role.RadioButton,
+                interactionSource = inter,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

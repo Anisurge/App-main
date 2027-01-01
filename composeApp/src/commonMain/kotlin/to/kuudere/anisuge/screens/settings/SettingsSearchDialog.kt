@@ -8,13 +8,17 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -135,7 +139,10 @@ internal fun SettingsSearchDialog(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 48.dp),
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(
@@ -235,6 +242,8 @@ internal fun SettingsSearchDialog(
                 }
 
                 if (query.isBlank()) {
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val twoCol = maxWidth >= 480.dp
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             "QUICK ACCESS",
@@ -244,12 +253,18 @@ internal fun SettingsSearchDialog(
                             letterSpacing = 0.8.sp,
                             modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
                         )
-                        listOf(
+                        val shortcuts = listOf(
                             "player" to Lucide.Play,
                             "appearance" to Lucide.Palette,
                             "downloads" to Lucide.Download,
                             "servers" to Lucide.Server,
-                        ).forEach { (kw, icon) ->
+                        )
+                        shortcuts.chunked(if (twoCol) 2 else 1).forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                            rowItems.forEach { (kw, icon) ->
                             val col = categoryColor(kw)
                             val rowInteraction = remember { MutableInteractionSource() }
                             val hovered by rowInteraction.collectIsHoveredAsState()
@@ -260,7 +275,8 @@ internal fun SettingsSearchDialog(
                             )
                             Row(
                                 modifier = Modifier
-                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .heightIn(min = 44.dp)
                                     .settingsPressFeedback(rowInteraction, pressedScale = 0.985f, hoveredScale = 1.008f)
                                     .squircleBackground(color = rowBg, cornerRadius = 12.dp)
                                     .squircleClip(cornerRadius = 12.dp)
@@ -297,7 +313,11 @@ internal fun SettingsSearchDialog(
                                     modifier = Modifier.size(16.dp),
                                 )
                             }
+                            }
+                            if (twoCol && rowItems.size == 1) Spacer(Modifier.weight(1f))
+                            }
                         }
+                    }
                     }
                 } else if (results.isEmpty()) {
                     Row(

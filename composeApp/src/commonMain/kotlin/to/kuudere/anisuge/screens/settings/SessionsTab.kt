@@ -1,94 +1,48 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.MonitorSmartphone
+import com.composables.icons.lucide.RefreshCw
 import com.r3ap3redit.anisurgex.data.services.AuthDeviceSession
 import com.r3ap3redit.anisurgex.platform.TvQrPairingAction
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.theme.AppColors
-
-@Composable
-private fun Modifier.bouncyClick(
-    enabled: Boolean = true,
-    pressedScale: Float = 0.94f,
-    hoverScale: Float = 1.02f,
-    onClick: () -> Unit,
-): Modifier {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val scale by animateFloatAsState(
-        targetValue = when {
-            !enabled -> 1.0f
-            isPressed -> pressedScale
-            isHovered -> hoverScale
-            else -> 1.0f
-        },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "sessionsBouncyScale",
-    )
-    return this
-        .graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        }
-        .clickable(
-            interactionSource = interactionSource,
-            indication = null,
-            enabled = enabled,
-            onClick = onClick,
-        )
-}
+import com.r3ap3redit.anisurgex.ui.MizukiShape
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 @Composable
 fun SessionsTab(
@@ -101,16 +55,7 @@ fun SessionsTab(
     onRevokeOthers: () -> Unit,
     showPageHeader: Boolean = false,
 ) {
-    val refreshInfinite = rememberInfiniteTransition(label = "refreshAnim")
-    val refreshAngle by refreshInfinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "refreshSpin",
-    )
+    val reduceMotion = rememberSettingsReduceMotion()
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -120,77 +65,25 @@ fun SessionsTab(
             SettingsPageHeader(
                 title = "Sessions",
                 subtitle = "Devices signed in · location from IP only",
-                icon = Icons.Rounded.Devices,
-                iconColor = AppColors.accent,
-                trailing = {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(AppColors.surfaceVariant.copy(alpha = 0.85f))
-                            .border(1.dp, AppColors.border, CircleShape)
-                            .bouncyClick(enabled = !isLoading, onClick = onRefresh),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                                color = AppColors.accent,
-                            )
-                        } else {
-                            Icon(
-                                Icons.Rounded.Refresh,
-                                contentDescription = "Refresh",
-                                tint = AppColors.accent,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                },
+                icon = Lucide.MonitorSmartphone,
+                iconColor = Color(0xFF0EA5E9),
+                trailing = { SessionRefreshButton(isLoading = isLoading, onRefresh = onRefresh) },
             )
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(AppColors.surfaceVariant.copy(alpha = 0.85f))
-                        .border(1.dp, AppColors.border, CircleShape)
-                        .bouncyClick(enabled = !isLoading, onClick = onRefresh),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
-                            color = AppColors.accent,
-                        )
-                    } else {
-                        Icon(
-                            Icons.Rounded.Refresh,
-                            contentDescription = "Refresh",
-                            tint = AppColors.accent,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
+                SessionRefreshButton(isLoading = isLoading, onRefresh = onRefresh)
             }
         }
 
-        // Link a TV Card
+        SettingsAdaptiveColumns(
+            left = {
         if (!isAndroidTvPlatform) {
-            val tvCardShape = RoundedCornerShape(20.dp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(tvCardShape)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xFF0EA5E9).copy(alpha = 0.14f), AppColors.surface),
-                        ),
-                    )
-                    .border(1.dp, Color(0xFF0EA5E9).copy(alpha = 0.24f), tvCardShape)
+                    .settingsCardEntrance(0)
+                    .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+                    .squircleClip(cornerRadius = MizukiShape.CardRadius)
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -200,16 +93,14 @@ fun SessionsTab(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(AppColors.accent.copy(alpha = 0.15f))
-                            .border(0.8.dp, AppColors.accent.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+                            .size(44.dp)
+                            .squircleBackground(color = Color(0xFF0EA5E9).copy(alpha = 0.16f), cornerRadius = 11.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Rounded.Devices,
+                            Lucide.MonitorSmartphone,
                             contentDescription = null,
-                            tint = AppColors.accent,
+                            tint = Color(0xFF0EA5E9),
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -239,15 +130,15 @@ fun SessionsTab(
                 )
             }
         }
-
+            },
+            right = {
         if (!isLoading && sessions.isEmpty()) {
-            val emptyCardShape = RoundedCornerShape(20.dp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(emptyCardShape)
-                    .background(AppColors.surface)
-                    .border(1.dp, AppColors.border, emptyCardShape)
+                    .settingsCardEntrance(1)
+                    .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+                    .squircleClip(cornerRadius = MizukiShape.CardRadius)
                     .padding(26.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -255,15 +146,14 @@ fun SessionsTab(
                     modifier = Modifier
                         .size(52.dp)
                         .clip(CircleShape)
-                        .background(AppColors.surfaceVariant)
-                        .border(1.dp, AppColors.border, CircleShape),
+                        .background(AppColors.surfaceVariant),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Rounded.Devices,
+                        Lucide.MonitorSmartphone,
                         contentDescription = null,
                         tint = AppColors.textMuted,
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(24.dp),
                     )
                 }
                 Spacer(Modifier.height(14.dp))
@@ -293,25 +183,44 @@ fun SessionsTab(
             )
         }
 
-        sessions.forEach { session ->
+        sessions.forEachIndexed { index, session ->
             SessionDeviceCard(
                 session = session,
                 isRevoking = revokingId == session.id,
                 onRevoke = { onRevoke(session.id) },
+                modifier = Modifier.settingsCardEntrance(index + 1),
             )
         }
 
         if (sessions.any { !it.current }) {
-            OutlinedButton(
-                onClick = onRevokeOthers,
-                enabled = !isRevokingOthers && revokingId == null,
-                shape = RoundedCornerShape(12.dp),
+            val revokeOthersEnabled = !isRevokingOthers && revokingId == null
+            val revokeOthersInter = remember { MutableInteractionSource() }
+            val revokeOthersHovered by revokeOthersInter.collectIsHoveredAsState()
+            val revokeOthersBg by animateColorAsState(
+                targetValue = if (revokeOthersHovered && revokeOthersEnabled) {
+                    AppColors.error.copy(alpha = 0.18f)
+                } else {
+                    AppColors.error.copy(alpha = 0.12f)
+                },
+                animationSpec = SettingsMotion.colorSpec(reduceMotion),
+                label = "revokeOthersBg",
+            )
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
-                    .bouncyClick(enabled = !isRevokingOthers && revokingId == null, onClick = onRevokeOthers),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = AppColors.error),
-                border = androidx.compose.foundation.BorderStroke(1.dp, AppColors.error.copy(alpha = 0.45f)),
+                    .then(if (revokeOthersEnabled) Modifier.settingsPressFeedback(revokeOthersInter, 0.96f, 1.015f) else Modifier)
+                    .squircleBackground(color = revokeOthersBg, cornerRadius = MizukiShape.ControlRadius)
+                    .squircleClip(cornerRadius = MizukiShape.ControlRadius)
+                    .hoverable(revokeOthersInter, enabled = revokeOthersEnabled)
+                    .clickable(
+                        enabled = revokeOthersEnabled,
+                        interactionSource = revokeOthersInter,
+                        indication = null,
+                        onClick = onRevokeOthers,
+                    ),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (isRevokingOthers) {
                     CircularProgressIndicator(
@@ -321,39 +230,77 @@ fun SessionsTab(
                     )
                     Spacer(Modifier.size(8.dp))
                 }
-                Text("Sign out other devices", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Sign out other devices",
+                    color = AppColors.error,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
+            },
+        )
 
         Spacer(Modifier.height(24.dp))
     }
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun SessionRefreshButton(
+    isLoading: Boolean,
+    onRefresh: () -> Unit,
+) {
+    val reduceMotion = rememberSettingsReduceMotion()
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surface,
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "sessionRefreshBg",
+    )
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .settingsPressFeedback(inter, 0.92f, 1.04f)
+            .clip(CircleShape)
+            .background(bg)
+            .hoverable(inter, enabled = !isLoading)
+            .clickable(enabled = !isLoading, interactionSource = inter, indication = null, onClick = onRefresh),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+                color = AppColors.accent,
+            )
+        } else {
+            Icon(
+                Lucide.RefreshCw,
+                contentDescription = "Refresh",
+                tint = AppColors.accent,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SessionDeviceCard(
     session: AuthDeviceSession,
     isRevoking: Boolean,
     onRevoke: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val reduceMotion = rememberSettingsReduceMotion()
     val isTv = sessionLooksLikeTv(session)
-    val deviceIcon = androidx.compose.material.icons.Icons.Rounded.Devices
     val green = Color(0xFF34C759)
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(AppColors.surfaceVariant.copy(alpha = 0.72f), AppColors.surface),
-                ),
-            )
-            .border(
-                1.dp,
-                if (session.current) green.copy(alpha = 0.45f) else AppColors.border,
-                shape,
-            )
+            .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+            .squircleClip(cornerRadius = MizukiShape.CardRadius)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -365,12 +312,18 @@ private fun SessionDeviceCard(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background((if (session.current) green else AppColors.accent).copy(alpha = 0.16f))
-                    .border(0.8.dp, (if (session.current) green else AppColors.accent).copy(alpha = 0.40f), RoundedCornerShape(14.dp)),
+                    .squircleBackground(
+                        color = (if (session.current) green else AppColors.accent).copy(alpha = 0.16f),
+                        cornerRadius = MizukiShape.MediaRadius,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(deviceIcon, null, tint = if (session.current) green else AppColors.accent, modifier = Modifier.size(22.dp))
+                Icon(
+                    Lucide.MonitorSmartphone,
+                    contentDescription = null,
+                    tint = if (session.current) green else AppColors.accent,
+                    modifier = Modifier.size(21.dp),
+                )
             }
             Column(Modifier.weight(1f)) {
                 Text(
@@ -379,7 +332,7 @@ private fun SessionDeviceCard(
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
                     maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     listOfNotNull(
@@ -397,9 +350,8 @@ private fun SessionDeviceCard(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(green.copy(alpha = 0.15f))
-                        .border(0.8.dp, green.copy(alpha = 0.30f), RoundedCornerShape(999.dp))
+                        .clip(MizukiShape.Pill)
+                        .background(green.copy(alpha = 0.16f))
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             } else if (isTv) {
@@ -409,14 +361,14 @@ private fun SessionDeviceCard(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(AppColors.accent.copy(alpha = 0.15f))
+                        .clip(MizukiShape.Pill)
+                        .background(AppColors.accent.copy(alpha = 0.16f))
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
         }
 
-        androidx.compose.foundation.layout.FlowRow(
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -431,22 +383,34 @@ private fun SessionDeviceCard(
                     color = AppColors.textMuted,
                     fontSize = 11.5.sp,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(AppColors.text.copy(alpha = 0.06f))
-                        .border(0.5.dp, AppColors.border, RoundedCornerShape(999.dp))
+                        .clip(MizukiShape.Pill)
+                        .background(AppColors.surfaceVariant)
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                 )
             }
         }
 
         if (!session.current) {
+            val revokeInter = remember { MutableInteractionSource() }
+            val revokeHovered by revokeInter.collectIsHoveredAsState()
+            val revokeBg by animateColorAsState(
+                targetValue = if (revokeHovered && !isRevoking) {
+                    AppColors.error.copy(alpha = 0.18f)
+                } else {
+                    AppColors.error.copy(alpha = 0.11f)
+                },
+                animationSpec = SettingsMotion.colorSpec(reduceMotion),
+                label = "sessionRevokeBg",
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(AppColors.error.copy(alpha = 0.10f))
-                    .border(0.8.dp, AppColors.error.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                    .bouncyClick(enabled = !isRevoking, onClick = onRevoke)
+                    .then(if (!isRevoking) Modifier.settingsPressFeedback(revokeInter, 0.96f, 1.015f) else Modifier)
+                    .squircleBackground(color = revokeBg, cornerRadius = MizukiShape.ControlRadius)
+                    .squircleClip(cornerRadius = MizukiShape.ControlRadius)
+                    .hoverable(revokeInter, enabled = !isRevoking)
+                    .clickable(enabled = !isRevoking, interactionSource = revokeInter, indication = null, onClick = onRevoke)
+                    .heightIn(min = 44.dp)
                     .padding(vertical = 10.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,

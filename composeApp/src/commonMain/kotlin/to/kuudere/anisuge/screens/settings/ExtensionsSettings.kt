@@ -2,14 +2,17 @@ package com.r3ap3redit.anisurgex.screens.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,45 +24,22 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Build
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.foundation.layout.heightIn
-import com.r3ap3redit.anisurgex.extensions.ExtensionMedia
-import com.r3ap3redit.anisurgex.extensions.ExtensionEpisode
-import com.r3ap3redit.anisurgex.extensions.selectableServerId
-import androidx.compose.material.icons.automirrored.rounded.Sort
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Update
-import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -68,10 +48,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -94,24 +75,43 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import com.composables.icons.lucide.ArrowUpDown
+import com.composables.icons.lucide.Bug
+import com.composables.icons.lucide.Download
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Puzzle
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.Settings
+import com.composables.icons.lucide.Share2
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.TriangleAlert
+import com.composables.icons.lucide.Wrench
+import com.composables.icons.lucide.X
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.ChatExtensionShare
 import com.r3ap3redit.anisurgex.data.models.ChatMessageMetadata
-import com.r3ap3redit.anisurgex.extensions.CloudflareBypassDialog
 import com.r3ap3redit.anisurgex.extensions.CloudflareBypassButton
+import com.r3ap3redit.anisurgex.extensions.CloudflareBypassDialog
 import com.r3ap3redit.anisurgex.extensions.ExtensionEngine
+import com.r3ap3redit.anisurgex.extensions.ExtensionEpisode
 import com.r3ap3redit.anisurgex.extensions.ExtensionManager
+import com.r3ap3redit.anisurgex.extensions.ExtensionMedia
 import com.r3ap3redit.anisurgex.extensions.ExtensionRepository
-import com.r3ap3redit.anisurgex.extensions.ExtensionSource
 import com.r3ap3redit.anisurgex.extensions.ExtensionRuntimeState
+import com.r3ap3redit.anisurgex.extensions.ExtensionSource
 import com.r3ap3redit.anisurgex.extensions.isAnisurgePack
-import com.r3ap3redit.anisurgex.screens.home.LocalNavDockLayout
+import com.r3ap3redit.anisurgex.extensions.selectableServerId
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.AppToastHost
 import com.r3ap3redit.anisurgex.ui.AppToastKind
+import com.r3ap3redit.anisurgex.ui.MizukiShape
 import com.r3ap3redit.anisurgex.ui.showAppToast
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 private const val DeleteAnimDurationMs = 280L
 
@@ -231,7 +231,7 @@ fun ExtensionsSettings(
                         iconUrl = source.iconUrl,
                         version = source.version,
                         repoUrl = source.repositoryUrl.takeIf { it.isNotBlank() },
-                    )
+                    ),
                 )
                 val body = "Shared extension: ${source.name}\n${source.downloadUrl ?: ""}"
                 val res = AppComponent.chatService.postMessage(body = body, metadata = meta)
@@ -316,7 +316,7 @@ fun ExtensionsSettings(
             SettingsPageHeader(
                 title = "Extensions",
                 subtitle = "Anisurge .asx packs only (official + community)",
-                icon = Icons.Rounded.Extension,
+                icon = Lucide.Puzzle,
                 iconColor = AppColors.accent,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
@@ -334,45 +334,27 @@ fun ExtensionsSettings(
                 fontSize = 12.sp,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(
+            ExtensionToolbarButton(
+                icon = Lucide.ArrowUpDown,
+                contentDescription = "Sort & Filter",
                 onClick = { changeSortDialog(true) },
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(AppColors.surface)
-                    .border(1.dp, AppColors.border, RoundedCornerShape(10.dp)),
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.Sort, "Sort & Filter", tint = AppColors.text, modifier = Modifier.size(18.dp))
-            }
-            IconButton(
+            )
+            ExtensionToolbarButton(
+                icon = Lucide.RefreshCw,
+                contentDescription = "Refresh",
                 onClick = { guarded { manager.refresh() } },
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(AppColors.surface)
-                    .border(1.dp, AppColors.border, RoundedCornerShape(10.dp)),
-            ) {
-                Icon(Icons.Rounded.Refresh, "Refresh", tint = AppColors.text, modifier = Modifier.size(18.dp))
-            }
-            IconButton(
+            )
+            ExtensionToolbarButton(
+                icon = Lucide.Wrench,
+                contentDescription = "Runtime",
                 onClick = { changeRuntimeDialog(true) },
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(AppColors.surface)
-                    .border(1.dp, AppColors.border, RoundedCornerShape(10.dp)),
-            ) {
-                Icon(Icons.Rounded.Build, "Runtime", tint = AppColors.text, modifier = Modifier.size(18.dp))
-            }
-            IconButton(
+            )
+            ExtensionToolbarButton(
+                icon = Lucide.Settings,
+                contentDescription = "Repositories",
+                highlighted = true,
                 onClick = { changeRepoDialog(true) },
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(AppColors.accent.copy(alpha = 0.14f)),
-            ) {
-                Icon(Icons.Rounded.Settings, "Repositories", tint = AppColors.accent, modifier = Modifier.size(18.dp))
-            }
+            )
         }
         OutlinedTextField(
             value = query,
@@ -380,35 +362,35 @@ fun ExtensionsSettings(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 2.dp, vertical = 4.dp),
-            placeholder = { Text("Search extensions", color = AppColors.text.copy(alpha = 0.45f), fontSize = 13.sp) },
+            placeholder = { Text("Search extensions", color = AppColors.textMuted, fontSize = 13.sp) },
             singleLine = true,
-            leadingIcon = { Icon(Icons.Rounded.Search, null, tint = AppColors.text.copy(alpha = 0.5f), modifier = Modifier.size(18.dp)) },
+            leadingIcon = { Icon(Lucide.Search, null, tint = AppColors.textMuted, modifier = Modifier.size(18.dp)) },
             trailingIcon = if (query.isNotEmpty()) {
                 {
                     IconButton(onClick = { query = "" }) {
-                        Icon(Icons.Rounded.Close, "Clear", tint = AppColors.text.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
+                        Icon(Lucide.X, "Clear", tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
                     }
                 }
             } else null,
-            shape = RoundedCornerShape(99.dp),
+            shape = SettingsPillShape,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = AppColors.accent.copy(alpha = 0.6f),
-                unfocusedBorderColor = AppColors.text.copy(alpha = 0.12f),
+                unfocusedBorderColor = Color.Transparent,
                 cursorColor = AppColors.accent,
                 focusedTextColor = AppColors.text,
                 unfocusedTextColor = AppColors.text,
-                focusedPlaceholderColor = AppColors.text.copy(alpha = 0.45f),
-                unfocusedPlaceholderColor = AppColors.text.copy(alpha = 0.45f),
-                focusedContainerColor = AppColors.text.copy(alpha = 0.08f),
-                unfocusedContainerColor = AppColors.text.copy(alpha = 0.05f),
+                focusedPlaceholderColor = AppColors.textMuted,
+                unfocusedPlaceholderColor = AppColors.textMuted,
+                focusedContainerColor = AppColors.surfaceVariant,
+                unfocusedContainerColor = AppColors.surface,
             ),
         )
         Spacer(Modifier.height(10.dp))
 
         val filtered = available.filter { source ->
             val matchesQuery = query.isBlank() || source.name.contains(query, ignoreCase = true) ||
-                    source.language.contains(query, ignoreCase = true) ||
-                    source.engine.displayName.contains(query, ignoreCase = true)
+                source.language.contains(query, ignoreCase = true) ||
+                source.engine.displayName.contains(query, ignoreCase = true)
             val matchesEngine = filterEngine == null || source.engine == filterEngine
             val matchesInstalled = filterInstalled == null || source.installed == filterInstalled
             val matchesNsfw = !showOnlyNsfw || source.isNsfw
@@ -423,9 +405,17 @@ fun ExtensionsSettings(
                 CircularProgressIndicator(color = AppColors.accent)
             }
         } else if (installedItems.isEmpty() && availableItems.isEmpty()) {
-            Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .settingsCardEntrance(0)
+                    .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+                    .squircleClip(cornerRadius = MizukiShape.CardRadius)
+                    .padding(vertical = 44.dp, horizontal = 20.dp),
+                contentAlignment = Alignment.Center,
+            ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Rounded.Extension, null, tint = AppColors.textMuted, modifier = Modifier.size(48.dp))
+                    Icon(Lucide.Puzzle, null, tint = AppColors.textMuted, modifier = Modifier.size(44.dp))
                     Spacer(Modifier.height(12.dp))
                     Text(
                         if (config.repositories.isEmpty()) "Add a repository to discover extensions."
@@ -441,18 +431,21 @@ fun ExtensionsSettings(
                                     manager.refresh()
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
-                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = AppColors.accent,
+                                contentColor = AppColors.onAccent,
+                            ),
+                            shape = SettingsButtonShape,
                         ) {
-                            Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp))
+                            Icon(Lucide.Download, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Load Official Repo", fontSize = 13.sp)
                         }
                         OutlinedButton(
                             onClick = { changeRepoDialog(true) },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = SettingsButtonShape,
                         ) {
-                            Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
+                            Icon(Lucide.Plus, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Manage Repos", fontSize = 13.sp)
                         }
@@ -460,11 +453,12 @@ fun ExtensionsSettings(
                 }
             }
         } else {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val columns = if (maxWidth >= 720.dp) 2 else 1
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = LocalNavDockLayout.current.contentClearance),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = settingsBottomClearance()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (updateCount > 0) {
@@ -494,6 +488,7 @@ fun ExtensionsSettings(
                         }
                         extensionListItems(
                             items = installedItems,
+                            columns = columns,
                             animatingOutIds = animatingOutIds,
                             busy = busy,
                             chipScrollState = chipScrollState,
@@ -521,6 +516,7 @@ fun ExtensionsSettings(
                         }
                         extensionListItems(
                             items = availableItems,
+                            columns = columns,
                             animatingOutIds = animatingOutIds,
                             busy = busy,
                             chipScrollState = chipScrollState,
@@ -541,7 +537,6 @@ fun ExtensionsSettings(
         }
     }
 
-    // Confirmation dialog for shared extension/repo from chat
     pendingShare?.let { share ->
         ExtensionInstallConfirmDialog(
             share = share,
@@ -588,67 +583,123 @@ fun ExtensionsSettings(
                     isConfirmInstalling = false
                     AppComponent.clearPendingExtensionInstall()
                 }
-            }
+            },
         )
     }
 
     if (browseSourceId != null) {
         Dialog(onDismissRequest = { browseSourceId = null }) {
-            val manager = AppComponent.extensionManager
+            val extManager = AppComponent.extensionManager
             var q by remember { mutableStateOf("") }
             var res by remember { mutableStateOf(listOf<ExtensionMedia>()) }
             var sel by remember { mutableStateOf<ExtensionMedia?>(null) }
             var epList by remember { mutableStateOf(listOf<ExtensionEpisode>()) }
             val s = rememberCoroutineScope()
-            Column(Modifier.padding(12.dp).heightIn(max = 480.dp)) {
-                Row {
-                    IconButton(onClick = { browseSourceId = null }) { Icon(Icons.Rounded.Close, null) }
-                    Text("Browse extension standalone (internal only)", fontWeight = FontWeight.Bold)
+            Column(
+                modifier = Modifier
+                    .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+                    .squircleClip(cornerRadius = MizukiShape.CardRadius)
+                    .padding(14.dp)
+                    .heightIn(max = 480.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { browseSourceId = null }) {
+                        Icon(Lucide.X, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
+                    }
+                    Text("Browse extension standalone (internal only)", color = AppColors.text, fontWeight = FontWeight.Bold)
                 }
                 OutlinedTextField(
                     value = q,
                     onValueChange = { q = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Search") })
-                Button(onClick = { s.launch { res = manager.searchExtension(browseSourceId!!, q) } }) { Text("Search") }
+                    label = { Text("Search") },
+                )
+                Button(onClick = { s.launch { res = extManager.searchExtension(browseSourceId!!, q) } }) { Text("Search") }
                 LazyColumn(Modifier.weight(1f)) {
                     items(res) { m ->
-                        Text(m.title, modifier = Modifier.clickable {
-                            sel = m
-                            s.launch { epList = manager.getExtensionEpisodes(browseSourceId!!, m) }
-                        }.padding(6.dp))
+                        Text(
+                            m.title,
+                            color = AppColors.text,
+                            modifier = Modifier.clickable {
+                                sel = m
+                                s.launch { epList = extManager.getExtensionEpisodes(browseSourceId!!, m) }
+                            }.padding(6.dp),
+                        )
                     }
                 }
                 sel?.let { m ->
-                    Text("Episodes for ${m.title}")
+                    Text("Episodes for ${m.title}", color = AppColors.text)
                     LazyColumn(Modifier.heightIn(max = 180.dp)) {
                         items(epList) { e ->
-                            Text(e.name, modifier = Modifier.clickable {
-                                val src = installed.firstOrNull { it.id == browseSourceId }
-                                    ?: available.firstOrNull { it.id == browseSourceId }
-                                src?.let {
-                                    AppComponent.requestStandaloneExtensionPlay(
-                                        AppComponent.StandaloneExtensionPlay(
-                                            browseSourceId!!,
-                                            m.title,
-                                            e.number.toInt(),
-                                            it.selectableServerId()
+                            Text(
+                                e.name,
+                                color = AppColors.text,
+                                modifier = Modifier.clickable {
+                                    val src = installed.firstOrNull { it.id == browseSourceId }
+                                        ?: available.firstOrNull { it.id == browseSourceId }
+                                    src?.let {
+                                        AppComponent.requestStandaloneExtensionPlay(
+                                            AppComponent.StandaloneExtensionPlay(
+                                                browseSourceId!!,
+                                                m.title,
+                                                e.number.toInt(),
+                                                it.selectableServerId(),
+                                            ),
                                         )
-                                    )
-                                }
-                                browseSourceId = null
-                            }.padding(4.dp))
+                                    }
+                                    browseSourceId = null
+                                }.padding(4.dp),
+                            )
                         }
                     }
                 }
             }
         }
     }
+}
 
+@Composable
+private fun ExtensionToolbarButton(
+    icon: ImageVector,
+    contentDescription: String,
+    highlighted: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val reduceMotion = rememberSettingsReduceMotion()
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = when {
+            highlighted && hovered -> AppColors.accent.copy(alpha = 0.22f)
+            highlighted -> AppColors.accent.copy(alpha = 0.14f)
+            hovered -> AppColors.surfaceVariant
+            else -> AppColors.surface
+        },
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "extToolbarBg",
+    )
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .settingsPressFeedback(inter, 0.92f, 1.04f)
+            .squircleBackground(color = bg, cornerRadius = 11.dp)
+            .squircleClip(cornerRadius = 11.dp)
+            .hoverable(inter)
+            .clickable(interactionSource = inter, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (highlighted) AppColors.accent else AppColors.text,
+            modifier = Modifier.size(18.dp),
+        )
+    }
 }
 
 private fun LazyListScope.extensionListItems(
     items: List<ExtensionSource>,
+    columns: Int,
     animatingOutIds: Set<String>,
     busy: Boolean,
     chipScrollState: ScrollState,
@@ -659,27 +710,80 @@ private fun LazyListScope.extensionListItems(
     onShare: (ExtensionSource) -> Unit,
     onBrowse: (ExtensionSource) -> Unit = {},
 ) {
-    items(items, key = { extensionItemKey(it) }) { source ->
-        val itemKey = extensionItemKey(source)
-        AnimatedVisibility(
-            visible = itemKey !in animatingOutIds,
-            enter = EnterTransition.None,
-            exit = shrinkVertically(animationSpec = tween(DeleteAnimDurationMs.toInt())) +
-                    fadeOut(animationSpec = tween(DeleteAnimDurationMs.toInt())),
-            modifier = Modifier.animateItem(),
-        ) {
-            ExtensionSourceCard(
+    if (columns <= 1) {
+        items(items, key = { extensionItemKey(it) }) { source ->
+            ExtensionListCard(
                 source = source,
-                isBusy = busy || itemKey in animatingOutIds,
+                animatingOutIds = animatingOutIds,
+                busy = busy,
                 chipScrollState = chipScrollState,
-                onInstall = { onInstall(source) },
-                onUpdate = { onUpdate(source) },
-                onUninstall = { onUninstall(source) },
-                onRepair = { onRepair(source) },
-                onShare = { onShare(source) },
+                onInstall = onInstall,
+                onUpdate = onUpdate,
+                onUninstall = onUninstall,
+                onRepair = onRepair,
+                onShare = onShare,
                 onBrowse = onBrowse,
             )
         }
+    } else {
+        items(items.chunked(columns), key = { row -> row.joinToString("|") { extensionItemKey(it) } }) { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                row.forEach { source ->
+                    Box(Modifier.weight(1f)) {
+                        ExtensionListCard(
+                            source = source,
+                            animatingOutIds = animatingOutIds,
+                            busy = busy,
+                            chipScrollState = chipScrollState,
+                            onInstall = onInstall,
+                            onUpdate = onUpdate,
+                            onUninstall = onUninstall,
+                            onRepair = onRepair,
+                            onShare = onShare,
+                            onBrowse = onBrowse,
+                        )
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExtensionListCard(
+    source: ExtensionSource,
+    animatingOutIds: Set<String>,
+    busy: Boolean,
+    chipScrollState: ScrollState,
+    onInstall: (ExtensionSource) -> Unit,
+    onUpdate: (ExtensionSource) -> Unit,
+    onUninstall: (ExtensionSource) -> Unit,
+    onRepair: (ExtensionSource) -> Unit,
+    onShare: (ExtensionSource) -> Unit,
+    onBrowse: (ExtensionSource) -> Unit,
+) {
+    val itemKey = extensionItemKey(source)
+    AnimatedVisibility(
+        visible = itemKey !in animatingOutIds,
+        enter = EnterTransition.None,
+        exit = shrinkVertically(animationSpec = tween(DeleteAnimDurationMs.toInt())) +
+            fadeOut(animationSpec = tween(DeleteAnimDurationMs.toInt())),
+    ) {
+        ExtensionSourceCard(
+            source = source,
+            isBusy = busy || itemKey in animatingOutIds,
+            chipScrollState = chipScrollState,
+            onInstall = { onInstall(source) },
+            onUpdate = { onUpdate(source) },
+            onUninstall = { onUninstall(source) },
+            onRepair = { onRepair(source) },
+            onShare = { onShare(source) },
+            onBrowse = onBrowse,
+        )
     }
 }
 
@@ -701,7 +805,7 @@ private fun ExtensionSectionHeader(title: String, count: Int) {
         Box(
             modifier = Modifier
                 .clip(CircleShape)
-                .background(AppColors.text.copy(alpha = 0.12f))
+                .background(AppColors.surfaceVariant)
                 .padding(horizontal = 8.dp, vertical = 2.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -724,13 +828,12 @@ private fun UpdatesAvailableBanner(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(AppColors.accent.copy(alpha = 0.16f))
-            .border(1.dp, AppColors.accent.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+            .squircleBackground(color = AppColors.accent.copy(alpha = 0.16f), cornerRadius = MizukiShape.CardRadius)
+            .squircleClip(cornerRadius = MizukiShape.CardRadius)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Update, null, tint = AppColors.accent, modifier = Modifier.size(22.dp))
+        Icon(Lucide.RefreshCw, null, tint = AppColors.accent, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
         Text(
             "$count update${if (count == 1) "" else "s"} available",
@@ -747,11 +850,14 @@ private fun UpdatesAvailableBanner(
 
 @Composable
 internal fun HeaderActionButton(icon: ImageVector, contentDesc: String, onClick: () -> Unit) {
+    val inter = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
+            .settingsPressFeedback(inter, 0.92f, 1.04f)
             .clip(CircleShape)
             .background(AppColors.accent.copy(alpha = 0.18f))
-            .clickable(onClick = onClick)
+            .hoverable(inter)
+            .clickable(interactionSource = inter, indication = null, onClick = onClick)
             .padding(10.dp),
     ) {
         Icon(icon, contentDesc, tint = AppColors.accent, modifier = Modifier.size(20.dp))
@@ -781,9 +887,8 @@ private fun ExtensionSourceCard(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
-            .background(AppColors.surfaceVariant)
-            .border(1.dp, AppColors.text.copy(alpha = 0.08f), RoundedCornerShape(26.dp))
+            .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+            .squircleClip(cornerRadius = MizukiShape.CardRadius)
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         val stacked = maxWidth < 420.dp
@@ -831,8 +936,8 @@ private fun ExtensionSourceCard(
         val actions: @Composable () -> Unit = {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 ActionIconButton(
-                    icon = Icons.Rounded.Share,
-                    containerColor = AppColors.text.copy(alpha = 0.08f),
+                    icon = Lucide.Share2,
+                    containerColor = AppColors.surfaceVariant,
                     iconColor = AppColors.text,
                     contentDesc = "Share to chat",
                     onClick = onShare,
@@ -845,7 +950,7 @@ private fun ExtensionSourceCard(
                     if (testDialog != null) {
                         AlertDialog(
                             onDismissRequest = { testDialog = null },
-                            shape = RoundedCornerShape(24.dp),
+                            shape = SettingsDialogShape,
                             containerColor = AppColors.surface,
                             titleContentColor = AppColors.text,
                             textContentColor = AppColors.textMuted,
@@ -857,7 +962,7 @@ private fun ExtensionSourceCard(
                     }
 
                     ActionIconButton(
-                        icon = Icons.Rounded.BugReport,
+                        icon = Lucide.Bug,
                         containerColor = Color(0xFF4ADE80).copy(alpha = 0.18f),
                         iconColor = Color(0xFF4ADE80),
                         contentDesc = "Test extension",
@@ -883,7 +988,7 @@ private fun ExtensionSourceCard(
                 if (source.installed) {
                     if (source.hasUpdate) {
                         ActionIconButton(
-                            icon = Icons.Rounded.Update,
+                            icon = Lucide.RefreshCw,
                             containerColor = Color(0xFFA3E635),
                             iconColor = Color.Black,
                             contentDesc = "Update",
@@ -892,7 +997,7 @@ private fun ExtensionSourceCard(
                         )
                     }
                     ActionIconButton(
-                        icon = Icons.Rounded.Refresh,
+                        icon = Lucide.RefreshCw,
                         containerColor = Color(0xFF38BDF8).copy(alpha = 0.18f),
                         iconColor = Color(0xFF38BDF8),
                         contentDesc = "Repair",
@@ -900,7 +1005,7 @@ private fun ExtensionSourceCard(
                         enabled = !isBusy,
                     )
                     ActionIconButton(
-                        icon = Icons.Rounded.Delete,
+                        icon = Lucide.Trash2,
                         containerColor = Color(0xFFF87171).copy(alpha = 0.18f),
                         iconColor = Color(0xFFF87171),
                         contentDesc = "Uninstall",
@@ -908,35 +1013,42 @@ private fun ExtensionSourceCard(
                         enabled = !isBusy,
                     )
                 } else {
+                    val installInter = remember { MutableInteractionSource() }
+                    val installEnabled = source.engine.nativeRuntime && !showSpinner
                     Box(
                         modifier = Modifier
+                            .size(44.dp)
+                            .then(if (installEnabled) Modifier.settingsPressFeedback(installInter, 0.92f, 1.04f) else Modifier)
                             .clip(CircleShape)
                             .background(
                                 if (source.engine.nativeRuntime) Color(0xFFA3E635)
-                                else AppColors.text.copy(alpha = 0.08f)
-                            ),
-                    ) {
-                        if (showSpinner) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp).padding(4.dp),
-                                strokeWidth = 2.5.dp,
-                                color = Color.Black,
+                                else AppColors.surfaceVariant,
                             )
-                        } else {
-                            IconButton(
+                            .hoverable(installInter, enabled = installEnabled)
+                            .clickable(
+                                enabled = installEnabled,
+                                interactionSource = installInter,
+                                indication = null,
                                 onClick = {
                                     installing = true
                                     onInstall()
                                 },
-                                enabled = source.engine.nativeRuntime,
-                                modifier = Modifier.size(38.dp),
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Download, null, tint =
-                                        if (source.engine.nativeRuntime) Color.Black else AppColors.textMuted,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (showSpinner) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.5.dp,
+                                color = Color.Black,
+                            )
+                        } else {
+                            Icon(
+                                Lucide.Download,
+                                contentDescription = "Install",
+                                tint = if (source.engine.nativeRuntime) Color.Black else AppColors.textMuted,
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                     }
                 }
@@ -970,22 +1082,28 @@ private fun ExtensionIcon(source: ExtensionSource, accent: Color, modifier: Modi
     val dotSize = 8.dp
 
     Box(
-        modifier = modifier.size(outerSize).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = 0.3f)),
+        modifier = modifier
+            .size(outerSize)
+            .squircleBackground(color = accent.copy(alpha = 0.25f), cornerRadius = 13.dp)
+            .squircleClip(cornerRadius = 13.dp),
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            modifier = Modifier.size(innerSize).clip(RoundedCornerShape(10.dp)).background(AppColors.surfaceVariant),
+            modifier = Modifier
+                .size(innerSize)
+                .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 11.dp)
+                .squircleClip(cornerRadius = 11.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (!source.iconUrl.isNullOrBlank()) {
                 AsyncImage(
                     model = source.iconUrl,
                     contentDescription = source.name,
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)),
+                    modifier = Modifier.fillMaxSize().squircleClip(cornerRadius = 11.dp),
                     contentScale = ContentScale.Crop,
                 )
             } else {
-                Icon(Icons.Rounded.Extension, null, tint = AppColors.textMuted, modifier = Modifier.size(22.dp))
+                Icon(Lucide.Puzzle, null, tint = AppColors.textMuted, modifier = Modifier.size(20.dp))
             }
             Box(
                 modifier = Modifier
@@ -1036,17 +1154,20 @@ private fun ActionIconButton(
     contentDesc: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
-    size: Dp = 38.dp,
+    size: Dp = 44.dp,
 ) {
+    val inter = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
+            .size(size)
+            .then(if (enabled) Modifier.settingsPressFeedback(inter, 0.92f, 1.04f) else Modifier)
             .clip(CircleShape)
-            .background(containerColor),
+            .background(containerColor)
+            .hoverable(inter, enabled = enabled)
+            .clickable(enabled = enabled, interactionSource = inter, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(size)) {
-            Icon(icon, contentDesc, tint = iconColor, modifier = Modifier.size(18.dp))
-        }
+        Icon(icon, contentDesc, tint = iconColor, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -1068,9 +1189,9 @@ private fun RepoManagementDialog(
     val scope = rememberCoroutineScope()
 
     if (showWarning) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { showWarning = false },
-            shape = RoundedCornerShape(24.dp),
+            shape = SettingsDialogShape,
             containerColor = AppColors.surface,
             titleContentColor = AppColors.text,
             textContentColor = AppColors.textMuted,
@@ -1109,183 +1230,191 @@ private fun RepoManagementDialog(
     }
 
     Dialog(onDismissRequest = onDismiss) {
-        Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = AppColors.background),
+        Column(
+            modifier = Modifier
+                .squircleBackground(color = AppColors.background, cornerRadius = MizukiShape.CardRadius)
+                .squircleClip(cornerRadius = MizukiShape.CardRadius)
+                .padding(20.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .widthIn(max = 400.dp)
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Column(
-                Modifier.padding(20.dp).verticalScroll(rememberScrollState()).width(400.dp).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Repositories",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                    Spacer(Modifier.weight(1f))
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, "Close", tint = AppColors.textMuted)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Repositories",
+                    color = AppColors.text,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                )
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = onDismiss) {
+                    Icon(Lucide.X, "Close", tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
+                }
+            }
+
+            RuntimeStatusInline(state = runtimeState, onInstall = onInstallRuntime, onRemove = onRemoveRuntime)
+
+            Text(
+                "ADD REPOSITORY",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                color = AppColors.textMuted,
+            )
+
+            OutlinedTextField(
+                value = url,
+                onValueChange = { url = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("https://raw.githubusercontent.com/...", color = AppColors.textMuted) },
+                singleLine = true,
+                shape = SettingsFieldShape,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = AppColors.accent,
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedContainerColor = AppColors.surfaceVariant,
+                    unfocusedContainerColor = AppColors.surface,
+                    cursorColor = AppColors.accent,
+                    focusedTextColor = AppColors.text,
+                    unfocusedTextColor = AppColors.text,
+                ),
+            )
+
+            Button(
+                onClick = {
+                    val repoUrl = url.trim()
+                    if (!repoUrl.startsWith("https://") && !repoUrl.startsWith("http://")) {
+                        repoError = "Enter a valid HTTP/HTTPS URL"
+                        return@Button
                     }
-                }
+                    if (config.any { it.url == repoUrl }) {
+                        repoError = "Repository already added"
+                        return@Button
+                    }
+                    if (!manager.config.value.acceptedWarning) {
+                        pendingUrl = repoUrl
+                        showWarning = true
+                        return@Button
+                    }
+                    adding = true
+                    repoError = null
+                    scope.launch {
+                        try {
+                            manager.addRepositoryAutoDetect(repoUrl)
+                            url = ""
+                            onDismiss()
+                        } catch (e: Throwable) {
+                            val cause = generateSequence(e) { it.cause }.last()
+                            repoError = cause.message?.takeIf { it.isNotBlank() }
+                                ?: cause::class.simpleName ?: "Failed to add repository"
+                        } finally {
+                            adding = false
+                        }
+                    }
+                },
+                enabled = url.isNotBlank() && !adding,
+                modifier = Modifier.fillMaxWidth(),
+                shape = SettingsButtonShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AppColors.accent,
+                    contentColor = AppColors.onAccent,
+                ),
+                contentPadding = PaddingValues(vertical = 12.dp),
+            ) {
+                Icon(Lucide.Plus, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Add Repository")
+            }
+            if (adding) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            }
+            repoError?.let {
+                Text(it, color = AppColors.error, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+            }
+            Text(
+                "Only Anisurge (.asx) extension index URLs are supported.",
+                color = AppColors.textMuted,
+                fontSize = 11.sp,
+            )
 
-                RuntimeStatusInline(state = runtimeState, onInstall = onInstallRuntime, onRemove = onRemoveRuntime)
-
+            if (config.isEmpty()) {
                 Text(
-                    "ADD REPOSITORY",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
-                    color = AppColors.textMuted
+                    "No repositories yet. Add one to discover extensions.",
+                    color = AppColors.textMuted,
+                    fontSize = 13.sp,
                 )
-
-                OutlinedTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("https://raw.githubusercontent.com/...", color = AppColors.textMuted) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AppColors.accent,
-                        unfocusedBorderColor = AppColors.border,
-                        cursorColor = AppColors.accent,
-                        focusedTextColor = AppColors.text,
-                        unfocusedTextColor = AppColors.text,
-                    ),
-                )
-
-                Button(
-                    onClick = {
-                        val repoUrl = url.trim()
-                        if (!repoUrl.startsWith("https://") && !repoUrl.startsWith("http://")) {
-                            repoError = "Enter a valid HTTP/HTTPS URL"
-                            return@Button
-                        }
-                        if (config.any { it.url == repoUrl }) {
-                            repoError = "Repository already added"
-                            return@Button
-                        }
-                        if (!manager.config.value.acceptedWarning) {
-                            pendingUrl = repoUrl
-                            showWarning = true
-                            return@Button
-                        }
-                        adding = true
-                        repoError = null
-                        scope.launch {
-                            try {
-                                manager.addRepositoryAutoDetect(repoUrl)
-                                url = ""
-                                onDismiss()
-                            } catch (e: Throwable) {
-                                val cause = generateSequence(e) { it.cause }.last()
-                                repoError = cause.message?.takeIf { it.isNotBlank() }
-                                    ?: cause::class.simpleName ?: "Failed to add repository"
-                            } finally {
-                                adding = false
-                            }
-                        }
-                    },
-                    enabled = url.isNotBlank() && !adding,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
-                    contentPadding = PaddingValues(vertical = 12.dp),
-                ) {
-                    Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Add Repository")
-                }
-                if (adding) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                }
-                repoError?.let {
-                    Text(it, color = AppColors.error, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
-                }
-                Text(
-                    "Only Anisurge (.asx) extension index URLs are supported.",
-                    color = AppColors.textMuted, fontSize = 11.sp,
-                )
-
-                if (config.isEmpty()) {
-                    Text(
-                        "No repositories yet. Add one to discover extensions.",
-                        color = AppColors.textMuted,
-                        fontSize = 13.sp
-                    )
-                } else {
-                    config.forEach { repo ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(AppColors.surface)
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+            } else {
+                config.forEach { repo ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.ControlRadius)
+                            .squircleClip(cornerRadius = MizukiShape.ControlRadius)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 10.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Box(
-                                modifier = Modifier.size(36.dp)
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(AppColors.surfaceVariant),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Extension,
-                                    null,
-                                    tint = AppColors.textMuted,
-                                    modifier = Modifier.size(18.dp)
+                            Icon(
+                                Lucide.Puzzle,
+                                null,
+                                tint = AppColors.textMuted,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                repo.name ?: repo.engine.displayName,
+                                color = AppColors.text,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.sp,
+                            )
+                            Text(
+                                repo.url,
+                                color = AppColors.textMuted,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        IconButton(onClick = {
+                            scope.launch {
+                                val meta = ChatMessageMetadata(
+                                    kind = "extension",
+                                    extension = ChatExtensionShare(
+                                        type = "repo",
+                                        url = repo.url,
+                                        name = repo.name ?: repo.engine.displayName,
+                                        engine = repo.engine.name,
+                                    ),
                                 )
+                                val body =
+                                    "Shared extension repository: ${repo.name ?: repo.engine.displayName}\n${repo.url}"
+                                AppComponent.chatService.postMessage(body = body, metadata = meta)
                             }
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    repo.name ?: repo.engine.displayName,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 13.sp,
-                                )
-                                Text(
-                                    repo.url,
-                                    color = AppColors.textMuted,
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            IconButton(onClick = {
-                                scope.launch {
-                                    val meta = ChatMessageMetadata(
-                                        kind = "extension",
-                                        extension = ChatExtensionShare(
-                                            type = "repo",
-                                            url = repo.url,
-                                            name = repo.name ?: repo.engine.displayName,
-                                            engine = repo.engine.name,
-                                        )
-                                    )
-                                    val body =
-                                        "Shared extension repository: ${repo.name ?: repo.engine.displayName}\n${repo.url}"
-                                    val res = AppComponent.chatService.postMessage(body = body, metadata = meta)
-                                    if (res.isSuccess) {
-                                        // non blocking notice via parent if possible; dialog just posts
-                                    }
-                                }
-                            }) {
-                                Icon(
-                                    Icons.Rounded.Share,
-                                    "Share to chat",
-                                    tint = AppColors.accent,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            IconButton(onClick = {
-                                scope.launch { onRemoveRepo(repo) }
-                            }) {
-                                Icon(
-                                    Icons.Rounded.Delete,
-                                    "Remove",
-                                    tint = Color(0xFFE53935),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                        }) {
+                            Icon(
+                                Lucide.Share2,
+                                "Share to chat",
+                                tint = AppColors.accent,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        IconButton(onClick = {
+                            scope.launch { onRemoveRepo(repo) }
+                        }) {
+                            Icon(
+                                Lucide.Trash2,
+                                "Remove",
+                                tint = Color(0xFFE53935),
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                     }
                 }
@@ -1300,71 +1429,75 @@ private fun RuntimeStatusInline(
     onInstall: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = AppColors.surface),
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .squircleBackground(color = AppColors.surface, cornerRadius = 16.dp)
+            .squircleClip(cornerRadius = 16.dp)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(42.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            if (state.installed) AppColors.accent.copy(alpha = 0.2f)
-                            else Color(0xFFE53935).copy(alpha = 0.2f)
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (state.busy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            strokeWidth = 2.dp,
-                            color = AppColors.text,
-                        )
-                    } else {
-                        Icon(
-                            if (state.installed) Icons.Rounded.Download else Icons.Rounded.Warning,
-                            null,
-                            tint = if (state.installed) AppColors.accent else Color(0xFFE53935),
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        if (state.busy) "Downloading Plugin..."
-                        else if (state.installed) "Plugin Installed"
-                        else "Plugin Not Installed",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .squircleBackground(
+                        color = if (state.installed) AppColors.accent.copy(alpha = 0.2f)
+                        else Color(0xFFE53935).copy(alpha = 0.2f),
+                        cornerRadius = MizukiShape.ControlRadius,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (state.busy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp,
+                        color = AppColors.text,
                     )
-                    Text(
-                        if (state.busy) state.status
-                        else if (state.installed) "Anisurge .asx runtime ready"
-                        else "Download plugin to unlock extensions",
-                        color = AppColors.textMuted,
-                        fontSize = 12.sp,
+                } else {
+                    Icon(
+                        if (state.installed) Lucide.Download else Lucide.TriangleAlert,
+                        null,
+                        tint = if (state.installed) AppColors.accent else Color(0xFFE53935),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
-            if (state.busy && state.progress > 0f) {
-                LinearProgressIndicator(
-                    progress = { state.progress },
-                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                    color = AppColors.accent,
-                    trackColor = AppColors.surfaceVariant,
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (state.busy) "Downloading Plugin..."
+                    else if (state.installed) "Plugin Installed"
+                    else "Plugin Not Installed",
+                    color = AppColors.text,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                )
+                Text(
+                    if (state.busy) state.status
+                    else if (state.installed) "Anisurge .asx runtime ready"
+                    else "Download plugin to unlock extensions",
+                    color = AppColors.textMuted,
+                    fontSize = 12.sp,
                 )
             }
-            state.error?.let {
-                Text(it, color = Color(0xFFE53935), fontSize = 12.sp)
-            }
-            if (state.installed && !state.busy) {
-                state.version?.let { v ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Version", color = AppColors.textMuted, fontSize = 12.sp)
-                        Text(v, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                    }
+        }
+        if (state.busy && state.progress > 0f) {
+            LinearProgressIndicator(
+                progress = { state.progress },
+                modifier = Modifier.fillMaxWidth().height(6.dp).squircleClip(cornerRadius = 3.dp),
+                color = AppColors.accent,
+                trackColor = AppColors.surfaceVariant,
+            )
+        }
+        state.error?.let {
+            Text(it, color = Color(0xFFE53935), fontSize = 12.sp)
+        }
+        if (state.installed && !state.busy) {
+            state.version?.let { v ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Version", color = AppColors.textMuted, fontSize = 12.sp)
+                    Text(v, color = AppColors.text, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 }
             }
         }
@@ -1381,92 +1514,102 @@ private fun RuntimeStatusDialog(
     logs: List<String>,
 ) {
     Dialog(onDismissRequest = onDismiss) {
-        Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = AppColors.background),
+        Column(
+            modifier = Modifier
+                .squircleBackground(color = AppColors.background, cornerRadius = MizukiShape.CardRadius)
+                .squircleClip(cornerRadius = MizukiShape.CardRadius)
+                .padding(20.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .widthIn(max = 400.dp)
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Column(
-                Modifier.padding(20.dp).verticalScroll(rememberScrollState()).width(400.dp).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Runtime Helper",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                    Spacer(Modifier.weight(1f))
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, "Close", tint = AppColors.textMuted)
-                    }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Runtime Helper",
+                    color = AppColors.text,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                )
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = onDismiss) {
+                    Icon(Lucide.X, "Close", tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
                 }
+            }
 
-                RuntimeStatusInline(state = state, onInstall = onInstall, onRemove = onRemove)
+            RuntimeStatusInline(state = state, onInstall = onInstall, onRemove = onRemove)
 
-                if (state.installed && !state.busy) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = onInstall,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
-                        ) {
-                            Text("Repair / Update", fontSize = 12.sp)
-                        }
-                        OutlinedButton(
-                            onClick = onRemove,
-                            shape = RoundedCornerShape(12.dp),
-                        ) {
-                            Text("Remove", fontSize = 12.sp, color = Color(0xFFE53935))
-                        }
-                    }
-                } else if (!state.installed && !state.busy) {
+            if (state.installed && !state.busy) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = onInstall,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
+                        shape = SettingsButtonShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AppColors.accent,
+                            contentColor = AppColors.onAccent,
+                        ),
                     ) {
-                        Icon(Icons.Rounded.Download, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Install Plugin")
+                        Text("Repair / Update", fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = onRemove,
+                        shape = SettingsButtonShape,
+                    ) {
+                        Text("Remove", fontSize = 12.sp, color = Color(0xFFE53935))
                     }
                 }
-
-                if (logs.isNotEmpty()) {
-                    Text(
-                        "LOGS",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp,
-                        color = AppColors.textMuted
-                    )
-                    Card(
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = AppColors.surface),
-                    ) {
-                        Column(Modifier.padding(12.dp)) {
-                            logs.takeLast(6).forEach { line ->
-                                Text(
-                                    line,
-                                    fontSize = 11.sp,
-                                    color = AppColors.textMuted,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
-                        }
-                    }
+            } else if (!state.installed && !state.busy) {
+                Button(
+                    onClick = onInstall,
+                    shape = SettingsButtonShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AppColors.accent,
+                        contentColor = AppColors.onAccent,
+                    ),
+                ) {
+                    Icon(Lucide.Download, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Install Plugin")
                 }
-
-                if (state.installed && !state.busy) {
-                    CloudflareBypassButton(onBypass = onBypass)
-                }
-
-                Text(
-                    "Supports Anisurge (.asx) extension packs only.",
-                    color = AppColors.textMuted,
-                    fontSize = 11.sp,
-                )
-
-                Text(state.status, color = AppColors.textMuted, fontSize = 12.sp)
             }
+
+            if (logs.isNotEmpty()) {
+                Text(
+                    "LOGS",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = AppColors.textMuted,
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.ControlRadius)
+                        .squircleClip(cornerRadius = MizukiShape.ControlRadius)
+                        .padding(12.dp),
+                ) {
+                    logs.takeLast(6).forEach { line ->
+                        Text(
+                            line,
+                            fontSize = 11.sp,
+                            color = AppColors.textMuted,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    }
+                }
+            }
+
+            if (state.installed && !state.busy) {
+                CloudflareBypassButton(onBypass = onBypass)
+            }
+
+            Text(
+                "Supports Anisurge (.asx) extension packs only.",
+                color = AppColors.textMuted,
+                fontSize = 11.sp,
+            )
+
+            Text(state.status, color = AppColors.textMuted, fontSize = 12.sp)
         }
     }
 }
@@ -1492,7 +1635,7 @@ private fun ExtensionInstallConfirmDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
+        shape = SettingsDialogShape,
         containerColor = AppColors.surface,
         titleContentColor = AppColors.text,
         textContentColor = AppColors.textMuted,
@@ -1501,19 +1644,19 @@ private fun ExtensionInstallConfirmDialog(
             if (isInstalling) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp,
-                        color = accent
+                        color = accent,
                     )
                     Text("Installing...", color = AppColors.text)
                 }
             } else {
                 Button(
                     onClick = onConfirm,
-                    colors = ButtonDefaults.buttonColors(containerColor = accent)
+                    colors = ButtonDefaults.buttonColors(containerColor = accent),
                 ) {
                     Text(actionLabel)
                 }
@@ -1535,19 +1678,19 @@ private fun ExtensionInstallConfirmDialog(
                     Box(
                         modifier = Modifier
                             .size(40.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(accent.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center
+                            .squircleBackground(color = accent.copy(alpha = 0.2f), cornerRadius = 10.dp)
+                            .squircleClip(cornerRadius = 10.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         if (!share.iconUrl.isNullOrBlank()) {
                             AsyncImage(
                                 model = share.iconUrl,
                                 contentDescription = share.name,
-                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp)),
-                                contentScale = ContentScale.Crop
+                                modifier = Modifier.fillMaxSize().squircleClip(cornerRadius = 8.dp),
+                                contentScale = ContentScale.Crop,
                             )
                         } else {
-                            Icon(Icons.Rounded.Extension, null, tint = accent, modifier = Modifier.size(20.dp))
+                            Icon(Lucide.Puzzle, null, tint = accent, modifier = Modifier.size(20.dp))
                         }
                     }
                     Spacer(Modifier.width(12.dp))
@@ -1556,12 +1699,12 @@ private fun ExtensionInstallConfirmDialog(
                             share.name.ifBlank { "Unnamed" },
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 15.sp,
-                            color = AppColors.text
+                            color = AppColors.text,
                         )
                         Text(
                             if (isRepo) "Repository • ${share.engine ?: "Unknown"}" else "Extension • ${share.engine ?: "Unknown"}",
                             fontSize = 12.sp,
-                            color = AppColors.textMuted
+                            color = AppColors.textMuted,
                         )
                         if (!share.version.isNullOrBlank()) {
                             Text("v${share.version}", fontSize = 11.sp, color = AppColors.textMuted)
@@ -1575,14 +1718,12 @@ private fun ExtensionInstallConfirmDialog(
                     else
                         "This will download and install the shared extension/plugin.",
                     fontSize = 13.sp,
-                    color = AppColors.textMuted
+                    color = AppColors.textMuted,
                 )
             }
-        }
+        },
     )
 }
-
-// Standalone browser defined inline in dialog below to avoid scope issues
 
 @Composable
 private fun SortFilterDialog(
@@ -1597,93 +1738,101 @@ private fun SortFilterDialog(
     var selectedNsfw by remember { mutableStateOf(showNsfw) }
 
     Dialog(onDismissRequest = onDismiss) {
-        Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = AppColors.background),
+        Column(
+            modifier = Modifier
+                .squircleBackground(color = AppColors.background, cornerRadius = MizukiShape.CardRadius)
+                .squircleClip(cornerRadius = MizukiShape.CardRadius)
+                .padding(20.dp)
+                .padding(horizontal = 16.dp)
+                .widthIn(max = 350.dp)
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Column(
-                Modifier.padding(20.dp).width(350.dp).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Sort & Filter",
+                    color = AppColors.text,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                )
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = onDismiss) {
+                    Icon(Lucide.X, "Close", tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
+                }
+            }
+
+            Text(
+                "SOURCE TYPE",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                color = AppColors.textMuted,
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Sort & Filter",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                    Spacer(Modifier.weight(1f))
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, "Close", tint = AppColors.textMuted)
-                    }
-                }
-
-                Text(
-                    "SOURCE TYPE",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
-                    color = AppColors.textMuted
+                FilterChip(
+                    selected = selectedEngine == null,
+                    onClick = { selectedEngine = null },
+                    label = { Text("All", fontSize = 12.sp) },
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                ) {
+                listOf(ExtensionEngine.ANISURGE, ExtensionEngine.BUILTIN).forEach { value ->
                     FilterChip(
-                        selected = selectedEngine == null,
-                        onClick = { selectedEngine = null },
-                        label = { Text("All", fontSize = 12.sp) },
+                        selected = selectedEngine == value,
+                        onClick = { selectedEngine = value },
+                        label = { Text(value.displayName, fontSize = 12.sp) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = (EngineAccent[value] ?: AppColors.accent).copy(alpha = 0.3f),
+                        ),
                     )
-                    listOf(ExtensionEngine.ANISURGE, ExtensionEngine.BUILTIN).forEach { value ->
-                        FilterChip(
-                            selected = selectedEngine == value,
-                            onClick = { selectedEngine = value },
-                            label = { Text(value.displayName, fontSize = 12.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = (EngineAccent[value] ?: AppColors.accent).copy(alpha = 0.3f),
-                            ),
-                        )
-                    }
                 }
+            }
 
-                Text(
-                    "STATUS",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
-                    color = AppColors.textMuted
+            Text(
+                "STATUS",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                color = AppColors.textMuted,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(
+                    selected = selectedInstalled == null,
+                    onClick = { selectedInstalled = null },
+                    label = { Text("All", fontSize = 12.sp) },
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
-                        selected = selectedInstalled == null,
-                        onClick = { selectedInstalled = null },
-                        label = { Text("All", fontSize = 12.sp) })
-                    FilterChip(
-                        selected = selectedInstalled == true,
-                        onClick = { selectedInstalled = true },
-                        label = { Text("Installed", fontSize = 12.sp) })
-                    FilterChip(
-                        selected = selectedInstalled == false,
-                        onClick = { selectedInstalled = false },
-                        label = { Text("Available", fontSize = 12.sp) })
-                }
+                FilterChip(
+                    selected = selectedInstalled == true,
+                    onClick = { selectedInstalled = true },
+                    label = { Text("Installed", fontSize = 12.sp) },
+                )
+                FilterChip(
+                    selected = selectedInstalled == false,
+                    onClick = { selectedInstalled = false },
+                    label = { Text("Available", fontSize = 12.sp) },
+                )
+            }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SkeuoSwitch(
-                        checked = selectedNsfw,
-                        onCheckedChange = { selectedNsfw = it },
-                        activeColor = AppColors.accent,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text("Show 18+ only", fontSize = 13.sp)
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SkeuoSwitch(
+                    checked = selectedNsfw,
+                    onCheckedChange = { selectedNsfw = it },
+                    activeColor = AppColors.accent,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Show 18+ only", color = AppColors.text, fontSize = 13.sp)
+            }
 
-                Button(
-                    onClick = { onApply(selectedEngine, selectedInstalled, selectedNsfw) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
-                ) {
-                    Text("Apply")
-                }
+            Button(
+                onClick = { onApply(selectedEngine, selectedInstalled, selectedNsfw) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = SettingsButtonShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AppColors.accent,
+                    contentColor = AppColors.onAccent,
+                ),
+            ) {
+                Text("Apply")
             }
         }
     }

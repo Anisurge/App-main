@@ -47,7 +47,6 @@ import com.composables.icons.lucide.RefreshCw
 import com.composables.icons.lucide.ShoppingBag
 import com.r3ap3redit.anisurgex.data.models.BffShopItem
 import com.r3ap3redit.anisurgex.data.models.StickerMessage
-import com.r3ap3redit.anisurgex.screens.home.LocalNavDockLayout
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.MizukiShape
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
@@ -100,7 +99,7 @@ fun ShopSettingsTab(
         columns = GridCells.Adaptive(minSize = 175.dp),
         state = gridState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = LocalNavDockLayout.current.contentClearance),
+        contentPadding = PaddingValues(bottom = settingsBottomClearance()),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -189,7 +188,7 @@ private fun ShopHeader(
                 icon = Lucide.ShoppingBag,
                 iconColor = headerIconColor,
                 trailing = {
-                    ShopRefreshButton(isRefreshing = isRefreshing, onRefresh = onRefresh, size = 38)
+                    ShopRefreshButton(isRefreshing = isRefreshing, onRefresh = onRefresh, size = 44)
                 },
             )
         }
@@ -218,7 +217,7 @@ private fun ShopHeader(
                             fontWeight = FontWeight.ExtraBold,
                         )
                     }
-                    ShopRefreshButton(isRefreshing = isRefreshing, onRefresh = onRefresh, size = 34)
+                    ShopRefreshButton(isRefreshing = isRefreshing, onRefresh = onRefresh, size = 44)
                 }
 
                 Spacer(Modifier.height(14.dp))

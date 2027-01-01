@@ -1,38 +1,25 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.CalendarToday
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -46,23 +33,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.Bookmark
+import com.composables.icons.lucide.Calendar
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.MessageCircle
+import com.composables.icons.lucide.Palette
+import com.composables.icons.lucide.Play
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.Trophy
 import com.r3ap3redit.anisurgex.data.services.LevelLeaderboardEntry
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.LevelRankTag
+import com.r3ap3redit.anisurgex.ui.MizukiShape
 import com.r3ap3redit.anisurgex.ui.RankTier
 import com.r3ap3redit.anisurgex.ui.rankRoadmap
 import com.r3ap3redit.anisurgex.ui.rankTitleForLevel
-
-private val BG_CARD: Color get() = AppColors.surfaceVariant
-private val TEXT: Color get() = AppColors.text
-private val MUTED: Color get() = AppColors.textMuted
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 private val XP_COLOR = Color(0xFFBF80FF)
 private val DAILY_COLOR = Color(0xFF4ADE80)
@@ -74,11 +69,11 @@ private data class PerkItem(val level: Int, val title: String, val desc: String)
 private data class XpSource(val icon: ImageVector, val title: String, val subtitle: String)
 
 private val XP_SOURCES = listOf(
-    XpSource(Icons.Rounded.ChatBubbleOutline, "Chat Message", "+10 XP · per message"),
-    XpSource(Icons.Rounded.PlayArrow, "Watch Episode", "+75 XP · once per episode"),
-    XpSource(Icons.Rounded.CalendarToday, "Daily Login", "+15 XP · once per day"),
-    XpSource(Icons.Rounded.EmojiEvents, "Game Win", "+10 XP · per win"),
-    XpSource(Icons.Rounded.Bookmark, "Add Watchlist", "+5 XP · once per anime"),
+    XpSource(Lucide.MessageCircle, "Chat Message", "+10 XP · per message"),
+    XpSource(Lucide.Play, "Watch Episode", "+75 XP · once per episode"),
+    XpSource(Lucide.Calendar, "Daily Login", "+15 XP · once per day"),
+    XpSource(Lucide.Trophy, "Game Win", "+10 XP · per win"),
+    XpSource(Lucide.Bookmark, "Add Watchlist", "+5 XP · once per anime"),
 )
 
 private val PERKS = listOf(
@@ -114,29 +109,22 @@ fun LevelSettingsTab(
             SettingsPageHeader(
                 title = "Level",
                 subtitle = "XP, ranks, perks, and leaderboard",
-                icon = Icons.Rounded.EmojiEvents,
+                icon = Lucide.Trophy,
                 iconColor = Color(0xFFEAB308),
-                trailing = {
-                    IconButton(onClick = onRefresh) {
-                        Icon(Icons.Rounded.Refresh, "Refresh", tint = MUTED)
-                    }
-                },
+                trailing = { LevelRefreshButton(onRefresh = onRefresh) },
             )
         } else {
-            // Mobile: outer bar has title; keep a compact refresh control.
             Row(
                 Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 horizontalArrangement = Arrangement.End,
             ) {
-                IconButton(onClick = onRefresh) {
-                    Icon(Icons.Rounded.Refresh, "Refresh", tint = MUTED)
-                }
+                LevelRefreshButton(onRefresh = onRefresh)
             }
         }
 
         if (user == null) {
             Box(Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
-                Text("Please log in to view your level", color = MUTED, fontSize = 14.sp)
+                Text("Please log in to view your level", color = AppColors.textMuted, fontSize = 14.sp)
             }
             return
         }
@@ -146,8 +134,8 @@ fun LevelSettingsTab(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(XP_COLOR.copy(alpha = 0.15f))
+                    .squircleBackground(color = XP_COLOR.copy(alpha = 0.16f), cornerRadius = MizukiShape.ControlRadius)
+                    .squircleClip(cornerRadius = MizukiShape.ControlRadius)
                     .padding(14.dp),
             ) {
                 Text(msg, color = XP_COLOR, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -155,119 +143,136 @@ fun LevelSettingsTab(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            LevelProgressCard(user)
-            RankRoadmapCard(user.level)
-            if (user.level >= 3 || user.level >= 20) {
-                NameColorCard(
-                    currentColor = user.nameColor,
-                    unlockedFree = user.level >= 20,
-                    onSelect = onSaveNameColor,
-                    isSaving = uiState.isSavingNameColor,
-                )
-            }
-            HowToGainXpCard()
-            PerksCard(user.level)
-            LeaderboardCard(uiState.levelLeaderboard, uiState.isLoadingLevel, user.id)
+            SettingsAdaptiveColumns(
+                left = {
+                    LevelProgressCard(user, Modifier.settingsCardEntrance(0))
+                    RankRoadmapCard(user.level, Modifier.settingsCardEntrance(1))
+                    if (user.level >= 3 || user.level >= 20) {
+                        NameColorCard(
+                            currentColor = user.nameColor,
+                            unlockedFree = user.level >= 20,
+                            onSelect = onSaveNameColor,
+                            isSaving = uiState.isSavingNameColor,
+                            modifier = Modifier.settingsCardEntrance(2),
+                        )
+                    }
+                },
+                right = {
+                    HowToGainXpCard(Modifier.settingsCardEntrance(3))
+                    PerksCard(user.level, Modifier.settingsCardEntrance(4))
+                },
+            )
+            LeaderboardCard(uiState.levelLeaderboard, uiState.isLoadingLevel, user.id, Modifier.settingsCardEntrance(5))
             Spacer(Modifier.height(24.dp))
         }
     }
 }
 
 @Composable
-private fun LevelProgressCard(user: com.r3ap3redit.anisurgex.data.models.UserProfile) {
+private fun LevelRefreshButton(onRefresh: () -> Unit) {
+    val reduceMotion = rememberSettingsReduceMotion()
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surface,
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "levelRefreshBg",
+    )
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .settingsPressFeedback(inter, 0.92f, 1.04f)
+            .clip(CircleShape)
+            .background(bg)
+            .hoverable(inter)
+            .clickable(interactionSource = inter, indication = null, onClick = onRefresh),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Lucide.RefreshCw, contentDescription = "Refresh", tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun LevelProgressCard(
+    user: com.r3ap3redit.anisurgex.data.models.UserProfile,
+    modifier: Modifier = Modifier,
+) {
     val tier = RankTier.fromApi(user.rankTier, user.level)
     val title = rankTitleForLevel(user.level, user.rankTitle)
     val accent = AppColors.accent
-    val cardShape = RoundedCornerShape(18.dp)
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        shape = cardShape,
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+            .squircleClip(cornerRadius = MizukiShape.CardRadius)
+            .padding(18.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(cardShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFFEAB308).copy(alpha = 0.16f), AppColors.surface),
-                    ),
-                )
-                .border(BorderStroke(1.dp, Color(0xFFEAB308).copy(alpha = 0.28f)), cardShape)
-                .padding(18.dp),
-        ) {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Level Badge Icon Tile
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(accent.copy(alpha = 0.16f))
-                            .border(1.dp, accent.copy(alpha = 0.40f), RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("${user.level}", color = TEXT, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    }
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .squircleBackground(color = accent.copy(alpha = 0.16f), cornerRadius = MizukiShape.ControlRadius),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("${user.level}", color = AppColors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
 
-                    Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(14.dp))
 
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Level ${user.level}",
-                            color = accent,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(title, color = TEXT, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text("${user.xp} Total XP", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.Normal)
-                    }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Level ${user.level}",
+                        color = accent,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(title, color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${user.xp} Total XP", color = AppColors.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Normal)
+                }
 
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        LevelRankTag(
-                            level = user.level,
-                            rankTitle = user.rankTitle,
-                            rankTier = tier,
-                            showTitle = false,
-                            compact = false,
-                            fontSize = 11.sp,
-                        )
-                        if (user.canSendChatImages) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(DAILY_COLOR.copy(alpha = 0.18f))
-                                    .border(0.8.dp, DAILY_COLOR.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 9.dp, vertical = 4.dp),
-                            ) {
-                                Text("Chat Images", color = DAILY_COLOR, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LevelRankTag(
+                        level = user.level,
+                        rankTitle = user.rankTitle,
+                        rankTier = tier,
+                        showTitle = false,
+                        compact = false,
+                        fontSize = 11.sp,
+                    )
+                    if (user.canSendChatImages) {
+                        Box(
+                            modifier = Modifier
+                                .squircleBackground(color = DAILY_COLOR.copy(alpha = 0.18f), cornerRadius = 8.dp)
+                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                        ) {
+                            Text("Chat Images", color = DAILY_COLOR, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
+            }
 
-                Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(18.dp))
 
-                val totalForThisLevel = if (user.xpToNext > 0) user.xp + user.xpToNext else user.xp.coerceAtLeast(1)
-                val progress = (user.xp.toFloat() / totalForThisLevel.toFloat()).coerceIn(0f, 1f)
+            val totalForThisLevel = if (user.xpToNext > 0) user.xp + user.xpToNext else user.xp.coerceAtLeast(1)
+            val progress = (user.xp.toFloat() / totalForThisLevel.toFloat()).coerceIn(0f, 1f)
 
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp)),
-                    color = accent,
-                    trackColor = AppColors.text.copy(alpha = 0.08f),
-                )
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .squircleClip(cornerRadius = 4.dp),
+                color = accent,
+                trackColor = AppColors.surfaceVariant,
+            )
 
-                Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp))
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("${user.xp} XP", color = TEXT, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text("${user.xpToNext} XP to Level ${user.level + 1}", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.Normal)
-                }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("${user.xp} XP", color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("${user.xpToNext} XP to Level ${user.level + 1}", color = AppColors.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Normal)
             }
         }
     }
@@ -276,37 +281,29 @@ private fun LevelProgressCard(user: com.r3ap3redit.anisurgex.data.models.UserPro
 @Composable
 private fun LevelSkeuoCard(
     modifier: Modifier = Modifier,
-    shape: RoundedCornerShape = RoundedCornerShape(18.dp),
+    cornerRadius: Dp = MizukiShape.CardRadius,
     content: @Composable () -> Unit,
 ) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(AppColors.surfaceVariant.copy(alpha = 0.72f), AppColors.surface),
-                ),
-            )
-            .border(
-                BorderStroke(1.dp, AppColors.border),
-                shape,
-            )
-            .padding(18.dp)
+            .squircleBackground(color = AppColors.surface, cornerRadius = cornerRadius)
+            .squircleClip(cornerRadius = cornerRadius)
+            .padding(18.dp),
     ) {
         content()
     }
 }
 
 @Composable
-private fun RankRoadmapCard(currentLevel: Int) {
+private fun RankRoadmapCard(currentLevel: Int, modifier: Modifier = Modifier) {
     val accent = AppColors.accent
-    LevelSkeuoCard {
+    LevelSkeuoCard(modifier = modifier) {
         Column {
-            Text("Rank Roadmap", color = TEXT, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Rank Roadmap", color = AppColors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text(
                 "Bronze 1–19 · Silver 20–39 · Gold 40–49 · Diamond 50+",
-                color = MUTED,
+                color = AppColors.textMuted,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 2.dp),
             )
@@ -320,8 +317,10 @@ private fun RankRoadmapCard(currentLevel: Int) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (unlocked) accent.copy(alpha = 0.08f) else Color.Transparent)
+                        .squircleBackground(
+                            color = if (unlocked) accent.copy(alpha = 0.08f) else Color.Transparent,
+                            cornerRadius = MizukiShape.ControlRadius,
+                        )
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -335,13 +334,13 @@ private fun RankRoadmapCard(currentLevel: Int) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             title,
-                            color = if (unlocked) TEXT else MUTED,
+                            color = if (unlocked) AppColors.text else AppColors.textMuted,
                             fontSize = 14.sp,
                             fontWeight = if (unlocked) FontWeight.Bold else FontWeight.Medium,
                         )
                         Text(
                             "Unlocks at Level $minLevel",
-                            color = MUTED,
+                            color = AppColors.textMuted,
                             fontSize = 11.sp,
                         )
                     }
@@ -349,12 +348,12 @@ private fun RankRoadmapCard(currentLevel: Int) {
                         modifier = Modifier
                             .size(24.dp)
                             .clip(CircleShape)
-                            .background(if (unlocked) DAILY_COLOR.copy(alpha = 0.2f) else AppColors.text.copy(alpha = 0.05f)),
+                            .background(if (unlocked) DAILY_COLOR.copy(alpha = 0.2f) else AppColors.surfaceVariant),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             if (unlocked) "✓" else "·",
-                            color = if (unlocked) DAILY_COLOR else MUTED,
+                            color = if (unlocked) DAILY_COLOR else AppColors.textMuted,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                         )
@@ -366,10 +365,10 @@ private fun RankRoadmapCard(currentLevel: Int) {
 }
 
 @Composable
-private fun HowToGainXpCard() {
-    LevelSkeuoCard {
+private fun HowToGainXpCard(modifier: Modifier = Modifier) {
+    LevelSkeuoCard(modifier = modifier) {
         Column {
-            Text("How to earn XP", color = TEXT, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("How to earn XP", color = AppColors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(14.dp))
             XP_SOURCES.forEach { source -> XpSourceRow(source.icon, source.title, source.subtitle) }
         }
@@ -383,36 +382,32 @@ private fun XpSourceRow(icon: ImageVector, title: String, subtitle: String) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(AppColors.text.copy(alpha = 0.04f))
-            .border(0.8.dp, AppColors.text.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
+            .squircleBackground(color = AppColors.surfaceVariant.copy(alpha = 0.65f), cornerRadius = MizukiShape.ControlRadius)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(32.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(accent.copy(alpha = 0.14f))
-                .border(0.8.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(8.dp)),
+                .size(34.dp)
+                .squircleBackground(color = accent.copy(alpha = 0.16f), cornerRadius = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(17.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column {
-            Text(title, color = TEXT, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = MUTED, fontSize = 11.sp, fontWeight = FontWeight.Normal)
+            Text(title, color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = AppColors.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Normal)
         }
     }
 }
 
 @Composable
-private fun PerksCard(currentLevel: Int) {
+private fun PerksCard(currentLevel: Int, modifier: Modifier = Modifier) {
     val accent = AppColors.accent
-    LevelSkeuoCard {
+    LevelSkeuoCard(modifier = modifier) {
         Column {
-            Text("Unlocks & Perks", color = TEXT, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("Unlocks & Perks", color = AppColors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(14.dp))
             PERKS.forEach { perk ->
                 val unlocked = currentLevel >= perk.level
@@ -420,8 +415,10 @@ private fun PerksCard(currentLevel: Int) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (unlocked) accent.copy(alpha = 0.08f) else Color.Transparent)
+                        .squircleBackground(
+                            color = if (unlocked) accent.copy(alpha = 0.08f) else Color.Transparent,
+                            cornerRadius = MizukiShape.MediaRadius,
+                        )
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -435,24 +432,24 @@ private fun PerksCard(currentLevel: Int) {
                         if (unlocked) {
                             Text("✓", color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         } else {
-                            Text("${perk.level}", color = MUTED, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("${perk.level}", color = AppColors.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             "Level ${perk.level}",
-                            color = if (unlocked) DAILY_COLOR else MUTED,
+                            color = if (unlocked) DAILY_COLOR else AppColors.textMuted,
                             fontSize = 11.sp,
                             fontWeight = if (unlocked) FontWeight.Bold else FontWeight.Normal,
                         )
                         Text(
                             perk.title,
-                            color = if (unlocked) TEXT else MUTED.copy(alpha = 0.6f),
+                            color = if (unlocked) AppColors.text else AppColors.textMuted.copy(alpha = 0.6f),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                         )
-                        Text(perk.desc, color = MUTED.copy(alpha = 0.7f), fontSize = 11.sp)
+                        Text(perk.desc, color = AppColors.textMuted.copy(alpha = 0.7f), fontSize = 11.sp)
                     }
                 }
             }
@@ -465,10 +462,10 @@ private fun LeaderboardCard(
     leaderboard: List<LevelLeaderboardEntry>,
     isLoading: Boolean,
     currentUserId: String?,
+    modifier: Modifier = Modifier,
 ) {
-    LevelSkeuoCard {
+    LevelSkeuoCard(modifier = modifier) {
         Column {
-            // Header Bar with Title + Info
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -483,16 +480,16 @@ private fun LeaderboardCard(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Rounded.EmojiEvents,
+                            Lucide.Trophy,
                             contentDescription = null,
                             tint = GOLD_COLOR,
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text("Leaderboard", color = TEXT, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Top community members", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text("Leaderboard", color = AppColors.text, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Top community members", color = AppColors.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }
@@ -504,7 +501,7 @@ private fun LeaderboardCard(
             } else if (leaderboard.isEmpty()) {
                 Text(
                     "No leaderboard data yet",
-                    color = MUTED,
+                    color = AppColors.textMuted,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(32.dp),
@@ -514,7 +511,6 @@ private fun LeaderboardCard(
                 val top2 = leaderboard.getOrNull(1)
                 val top3 = leaderboard.getOrNull(2)
 
-                // ── TOP 3 PODIUM SECTION ──
                 if (top1 != null) {
                     Row(
                         modifier = Modifier
@@ -523,7 +519,6 @@ private fun LeaderboardCard(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.Bottom,
                     ) {
-                        // #2 Rank (Left)
                         top2?.let { entry ->
                             LeaderboardPodiumItem(
                                 entry = entry,
@@ -534,7 +529,6 @@ private fun LeaderboardCard(
                             )
                         }
 
-                        // #1 Rank (Center - Largest)
                         LeaderboardPodiumItem(
                             entry = top1,
                             rank = 1,
@@ -543,7 +537,6 @@ private fun LeaderboardCard(
                             isMe = top1.userId == currentUserId,
                         )
 
-                        // #3 Rank (Right)
                         top3?.let { entry ->
                             LeaderboardPodiumItem(
                                 entry = entry,
@@ -558,30 +551,29 @@ private fun LeaderboardCard(
                     Spacer(Modifier.height(16.dp))
                 }
 
-                // ── RANKINGS LIST (#4+) ──
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     leaderboard.drop(3).take(17).forEach { entry ->
                         val isMe = entry.userId == currentUserId
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (isMe) XP_COLOR.copy(alpha = 0.12f) else AppColors.text.copy(alpha = 0.04f))
-                                .border(0.8.dp, if (isMe) XP_COLOR.copy(alpha = 0.35f) else AppColors.text.copy(alpha = 0.07f), RoundedCornerShape(14.dp))
+                                .squircleBackground(
+                                    color = if (isMe) XP_COLOR.copy(alpha = 0.14f) else AppColors.surfaceVariant.copy(alpha = 0.65f),
+                                    cornerRadius = MizukiShape.MediaRadius,
+                                )
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            // Avatar
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(AppColors.text.copy(alpha = 0.08f)),
+                                    .background(AppColors.surface),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     (entry.username ?: "U").take(1).uppercase(),
-                                    color = TEXT,
+                                    color = AppColors.text,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                 )
@@ -590,11 +582,11 @@ private fun LeaderboardCard(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     entry.username ?: "User",
-                                    color = if (isMe) XP_COLOR else TEXT,
+                                    color = if (isMe) XP_COLOR else AppColors.text,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     "${formatXpShort(entry.xp)} XP · Level ${entry.level}",
@@ -605,17 +597,16 @@ private fun LeaderboardCard(
                                 )
                             }
 
-                            // Rank Badge Pill on Right
                             Box(
                                 modifier = Modifier
                                     .size(30.dp)
                                     .clip(CircleShape)
-                                    .background(AppColors.text.copy(alpha = 0.08f)),
+                                    .background(AppColors.surface),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     "${entry.rank}",
-                                    color = TEXT,
+                                    color = AppColors.text,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -633,7 +624,7 @@ private fun LeaderboardPodiumItem(
     entry: LevelLeaderboardEntry,
     rank: Int,
     badgeColor: Color,
-    avatarSize: androidx.compose.ui.unit.Dp,
+    avatarSize: Dp,
     isMe: Boolean,
 ) {
     Column(
@@ -645,19 +636,18 @@ private fun LeaderboardPodiumItem(
                 modifier = Modifier
                     .size(avatarSize)
                     .clip(CircleShape)
-                    .background(AppColors.text.copy(alpha = 0.1f))
+                    .background(AppColors.surfaceVariant)
                     .border(2.5.dp, badgeColor, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     (entry.username ?: "U").take(1).uppercase(),
-                    color = TEXT,
+                    color = AppColors.text,
                     fontSize = if (rank == 1) 24.sp else 18.sp,
                     fontWeight = FontWeight.ExtraBold,
                 )
             }
 
-            // Rank Badge Number
             Box(
                 modifier = Modifier
                     .size(22.dp)
@@ -678,11 +668,11 @@ private fun LeaderboardPodiumItem(
 
         Text(
             entry.username ?: "User",
-            color = if (isMe) XP_COLOR else TEXT,
+            color = if (isMe) XP_COLOR else AppColors.text,
             fontSize = if (rank == 1) 14.sp else 12.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
 
@@ -722,32 +712,41 @@ private fun NameColorCard(
     unlockedFree: Boolean,
     onSelect: (String?) -> Unit,
     isSaving: Boolean,
+    modifier: Modifier = Modifier,
 ) {
-    LevelSkeuoCard(shape = RoundedCornerShape(20.dp)) {
+    val reduceMotion = rememberSettingsReduceMotion()
+    LevelSkeuoCard(modifier = modifier, cornerRadius = MizukiShape.CardRadius) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    Icons.Rounded.Palette,
+                    Lucide.Palette,
                     contentDescription = null,
                     tint = DAILY_COLOR,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(20.dp),
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("Chat name color", color = TEXT, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Chat name color", color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
                 if (currentColor != null) {
+                    val clearInter = remember { MutableInteractionSource() }
                     Text(
                         "Clear",
-                        color = MUTED,
+                        color = AppColors.textMuted,
                         fontSize = 12.sp,
-                        modifier = Modifier.clickable { onSelect(null) },
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .settingsPressFeedback(clearInter, 0.94f, 1.03f)
+                            .squircleClip(8.dp)
+                            .hoverable(clearInter)
+                            .clickable(interactionSource = clearInter, indication = null) { onSelect(null) }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
             }
             Spacer(Modifier.height(4.dp))
             Text(
                 if (unlockedFree) "Custom color or pick a preset" else "Pick a preset color (unlock free picker at Lv.20)",
-                color = MUTED,
+                color = AppColors.textMuted,
                 fontSize = 12.sp,
             )
             Spacer(Modifier.height(14.dp))
@@ -758,16 +757,23 @@ private fun NameColorCard(
             ) {
                 NAME_COLOR_PRESETS.forEach { hex ->
                     val isSelected = currentColor?.equals(hex, ignoreCase = true) == true
+                    val swatchInter = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .size(32.dp)
+                            .settingsPressFeedback(swatchInter, 0.88f, 1.08f)
                             .clip(CircleShape)
                             .background(Color(hex.toColorInt()))
                             .then(
                                 if (isSelected) Modifier.border(3.dp, AppColors.text, CircleShape)
-                                else Modifier.border(1.dp, AppColors.text.copy(alpha = 0.15f), CircleShape)
+                                else Modifier
                             )
-                            .clickable(enabled = !isSaving) { onSelect(hex) },
+                            .hoverable(swatchInter, enabled = !isSaving)
+                            .clickable(
+                                enabled = !isSaving,
+                                interactionSource = swatchInter,
+                                indication = null,
+                            ) { onSelect(hex) },
                     )
                 }
             }
@@ -775,6 +781,8 @@ private fun NameColorCard(
             if (unlockedFree) {
                 Spacer(Modifier.height(14.dp))
                 var hexInput by remember { mutableStateOf("") }
+                val validHex = Regex("^#[0-9a-fA-F]{6}$").matches(hexInput.trim())
+                val canApply = !isSaving && validHex
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -785,37 +793,57 @@ private fun NameColorCard(
                         onValueChange = { hexInput = it.take(7) },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
-                        placeholder = { Text("#FF5733", color = MUTED, fontSize = 13.sp) },
+                        placeholder = { Text("#FF5733", color = AppColors.textMuted, fontSize = 13.sp) },
                         colors = TextFieldDefaults.colors(
-                            focusedTextColor = TEXT,
-                            unfocusedTextColor = TEXT,
+                            focusedTextColor = AppColors.text,
+                            unfocusedTextColor = AppColors.text,
                             cursorColor = XP_COLOR,
                             focusedContainerColor = LOCKED_COLOR,
                             unfocusedContainerColor = LOCKED_COLOR,
-                            focusedIndicatorColor = XP_COLOR,
+                            focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent,
                         ),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = SettingsFieldShape,
                     )
-                    Button(
-                        onClick = {
-                            val trimmed = hexInput.trim()
-                            if (Regex("^#[0-9a-fA-F]{6}$").matches(trimmed)) {
-                                onSelect(trimmed)
+                    val applyInter = remember { MutableInteractionSource() }
+                    val applyBg by animateColorAsState(
+                        targetValue = if (canApply) XP_COLOR else AppColors.surfaceVariant,
+                        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+                        label = "nameColorApplyBg",
+                    )
+                    Box(
+                        modifier = Modifier
+                            .height(48.dp)
+                            .then(if (canApply) Modifier.settingsPressFeedback(applyInter, 0.95f, 1.02f) else Modifier)
+                            .squircleBackground(color = applyBg, cornerRadius = MizukiShape.ControlRadius)
+                            .squircleClip(cornerRadius = MizukiShape.ControlRadius)
+                            .hoverable(applyInter, enabled = canApply)
+                            .clickable(
+                                enabled = canApply,
+                                interactionSource = applyInter,
+                                indication = null,
+                            ) {
+                                val trimmed = hexInput.trim()
+                                if (Regex("^#[0-9a-fA-F]{6}$").matches(trimmed)) {
+                                    onSelect(trimmed)
+                                }
                             }
-                        },
-                        enabled = !isSaving && Regex("^#[0-9a-fA-F]{6}$").matches(hexInput.trim()),
-                        colors = ButtonDefaults.buttonColors(containerColor = XP_COLOR),
-                        shape = RoundedCornerShape(10.dp),
+                            .padding(horizontal = 18.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         if (isSaving) {
                             CircularProgressIndicator(
-                                color = AppColors.text,
+                                color = Color.White,
                                 modifier = Modifier.size(16.dp),
                                 strokeWidth = 2.dp,
                             )
                         } else {
-                            Text("Apply", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Apply",
+                                color = if (canApply) Color.White else AppColors.textDim,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                         }
                     }
                 }

@@ -1,9 +1,11 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
-import com.r3ap3redit.anisurgex.theme.AppColors
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,21 +14,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Campaign
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.Tag
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,19 +27,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.BellRing
+import com.composables.icons.lucide.CircleCheck
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Megaphone
+import com.composables.icons.lucide.Pin
+import com.composables.icons.lucide.Tag
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiShape
 import com.r3ap3redit.anisurgex.utils.RequestNotificationPermission
 import com.r3ap3redit.anisurgex.utils.hasNotificationPermission
-
-private val NotificationPanelShape = RoundedCornerShape(18.dp)
-private val NotificationRowShape = RoundedCornerShape(12.dp)
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 @Composable
 fun NotificationsTab(
@@ -89,12 +87,13 @@ fun NotificationsTab(
             SettingsPageHeader(
                 title = strings.notifications,
                 subtitle = "Choose what reaches you and where every alert opens",
-                icon = Icons.Rounded.NotificationsActive,
+                icon = Lucide.BellRing,
+                iconColor = Color(0xFFF97316),
             )
         }
 
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val useColumns = isDesktopPlatform && maxWidth >= 980.dp
+            val useColumns = maxWidth >= 700.dp
             if (useColumns) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -107,7 +106,7 @@ fun NotificationsTab(
                         enabledSummary = strings.notificationsEnabledSummary,
                         disabledSummary = strings.disabled,
                         onEnabledChange = changeEnabled,
-                        modifier = Modifier.weight(1.08f),
+                        modifier = Modifier.weight(1.08f).settingsCardEntrance(0),
                     )
                     Column(
                         modifier = Modifier.weight(0.92f),
@@ -120,8 +119,9 @@ fun NotificationsTab(
                             reminderOptions = reminderOptions,
                             onNewEpisodesChange = onNewEpisodesChange,
                             onReminderMinutesChange = onReminderMinutesChange,
+                            modifier = Modifier.settingsCardEntrance(1),
                         )
-                        NotificationDestinationPanel()
+                        NotificationDestinationPanel(modifier = Modifier.settingsCardEntrance(2))
                     }
                 }
             } else {
@@ -132,6 +132,7 @@ fun NotificationsTab(
                         enabledSummary = strings.notificationsEnabledSummary,
                         disabledSummary = strings.disabled,
                         onEnabledChange = changeEnabled,
+                        modifier = Modifier.settingsCardEntrance(0),
                     )
                     EpisodeAlertsPanel(
                         enabled = enabled,
@@ -140,8 +141,9 @@ fun NotificationsTab(
                         reminderOptions = reminderOptions,
                         onNewEpisodesChange = onNewEpisodesChange,
                         onReminderMinutesChange = onReminderMinutesChange,
+                        modifier = Modifier.settingsCardEntrance(1),
                     )
-                    NotificationDestinationPanel()
+                    NotificationDestinationPanel(modifier = Modifier.settingsCardEntrance(2))
                 }
             }
         }
@@ -163,6 +165,12 @@ private fun NotificationOverviewPanel(
     onEnabledChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val reduceMotion = rememberSettingsReduceMotion()
+    val masterBg by animateColorAsState(
+        targetValue = if (enabled) AppColors.accent.copy(alpha = 0.12f) else AppColors.surfaceVariant,
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "notifMasterBg",
+    )
     NotificationGlassPanel(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -184,13 +192,12 @@ private fun NotificationOverviewPanel(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(NotificationRowShape)
-                .background(if (enabled) AppColors.accent.copy(alpha = 0.10f) else AppColors.surfaceVariant)
-                .border(1.dp, if (enabled) AppColors.accent.copy(alpha = 0.22f) else AppColors.border, NotificationRowShape)
+                .squircleBackground(color = masterBg, cornerRadius = MizukiShape.MediaRadius)
+                .squircleClip(cornerRadius = MizukiShape.MediaRadius)
                 .padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            NotificationIconTile(Icons.Rounded.NotificationsActive, selected = enabled)
+            NotificationIconTile(Lucide.BellRing, selected = enabled)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(masterTitle, color = AppColors.text, fontWeight = FontWeight.SemiBold)
@@ -203,19 +210,19 @@ private fun NotificationOverviewPanel(
             NotificationSwitch(enabled, true, onEnabledChange)
         }
 
-        Box(Modifier.fillMaxWidth().height(0.6.dp).background(AppColors.text.copy(alpha = 0.07f)))
+        SettingsRowDivider()
         NotificationFeatureRow(
-            Icons.Rounded.Tag,
+            Lucide.Tag,
             "Mentions and replies",
             "Alerts addressed to you open and highlight that exact message.",
         )
         NotificationFeatureRow(
-            Icons.Rounded.PushPin,
+            Lucide.Pin,
             "Pinned messages",
             "Important pinned posts open directly in their chat context.",
         )
         NotificationFeatureRow(
-            Icons.Rounded.Campaign,
+            Lucide.Megaphone,
             "Staff announcements",
             "Community announcements stay distinct from ordinary chat alerts.",
         )
@@ -230,8 +237,9 @@ private fun EpisodeAlertsPanel(
     reminderOptions: List<Pair<Int, String>>,
     onNewEpisodesChange: (Boolean) -> Unit,
     onReminderMinutesChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    NotificationGlassPanel {
+    NotificationGlassPanel(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
@@ -249,7 +257,7 @@ private fun EpisodeAlertsPanel(
             NotificationSwitch(newEpisodes, enabled, onNewEpisodesChange)
         }
 
-        Box(Modifier.fillMaxWidth().height(0.6.dp).background(AppColors.text.copy(alpha = 0.07f)))
+        SettingsRowDivider()
         Text(
             "Notify me",
             color = AppColors.text,
@@ -289,39 +297,53 @@ private fun ReminderChip(
 ) {
     val (minutes, label) = option
     val selected = reminderMinutes == minutes
+    val reduceMotion = rememberSettingsReduceMotion()
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = when {
+            selected -> AppColors.accent.copy(alpha = 0.20f)
+            hovered && enabled -> AppColors.surfaceVariant
+            else -> AppColors.surfaceVariant.copy(alpha = 0.65f)
+        },
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "reminderChipBg",
+    )
+    val fg by animateColorAsState(
+        targetValue = when {
+            selected -> AppColors.accent
+            hovered && enabled -> AppColors.text
+            else -> AppColors.textMuted
+        },
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "reminderChipFg",
+    )
     Box(
         modifier = modifier
-            .height(36.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(
-                if (selected) AppColors.text.copy(alpha = 0.14f)
-                else AppColors.text.copy(alpha = 0.05f)
-            )
-            .border(
-                0.8.dp,
-                if (selected) AppColors.text.copy(alpha = 0.28f)
-                else AppColors.text.copy(alpha = 0.08f),
-                RoundedCornerShape(8.dp)
-            )
-            .clickable(enabled = enabled) { onReminderMinutesChange(minutes) },
-        contentAlignment = Alignment.Center
+            .height(38.dp)
+            .then(if (enabled) Modifier.settingsPressFeedback(inter, 0.95f, 1.02f) else Modifier)
+            .squircleBackground(color = bg, cornerRadius = MizukiShape.ControlRadius)
+            .squircleClip(cornerRadius = MizukiShape.ControlRadius)
+            .hoverable(inter, enabled = enabled)
+            .clickable(enabled = enabled, interactionSource = inter, indication = null) { onReminderMinutesChange(minutes) },
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
-            color = if (selected) AppColors.text else AppColors.text.copy(alpha = 0.65f),
+            color = fg,
             fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 @Composable
-private fun NotificationDestinationPanel() {
-    NotificationGlassPanel {
+private fun NotificationDestinationPanel(modifier: Modifier = Modifier) {
+    NotificationGlassPanel(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            NotificationIconTile(Icons.Rounded.CheckCircle, selected = true)
+            NotificationIconTile(Lucide.CircleCheck, selected = true)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -348,9 +370,8 @@ private fun NotificationGlassPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(NotificationPanelShape)
-            .background(AppColors.surface)
-            .border(1.dp, AppColors.border, NotificationPanelShape)
+            .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+            .squircleClip(cornerRadius = MizukiShape.CardRadius)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -374,7 +395,7 @@ private fun NotificationFeatureRow(
             Text(title, color = AppColors.text, fontWeight = FontWeight.SemiBold)
             Text(
                 subtitle,
-                color = AppColors.text.copy(alpha = 0.65f),
+                color = AppColors.textMuted,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -386,19 +407,16 @@ private fun NotificationIconTile(icon: ImageVector, selected: Boolean) {
     Box(
         modifier = Modifier
             .size(36.dp)
-            .clip(RoundedCornerShape(9.dp))
-            .background(if (selected) AppColors.accent.copy(alpha = 0.16f) else AppColors.surfaceVariant)
-            .border(
-                0.8.dp,
-                if (selected) AppColors.accent.copy(alpha = 0.28f) else AppColors.border,
-                RoundedCornerShape(9.dp)
+            .squircleBackground(
+                color = if (selected) AppColors.accent.copy(alpha = 0.16f) else AppColors.surfaceVariant,
+                cornerRadius = 11.dp,
             ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             icon,
             contentDescription = null,
-            tint = if (selected) AppColors.accent else AppColors.text.copy(alpha = 0.85f),
+            tint = if (selected) AppColors.accent else AppColors.textMuted,
             modifier = Modifier.size(18.dp),
         )
     }
@@ -408,14 +426,13 @@ private fun NotificationIconTile(icon: ImageVector, selected: Boolean) {
 private fun NotificationStatusPill(active: Boolean) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (active) Color(0xFF34C759).copy(alpha = 0.18f) else AppColors.text.copy(alpha = 0.08f))
-            .border(0.8.dp, if (active) Color(0xFF34C759).copy(alpha = 0.35f) else AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
-            .padding(horizontal = 9.dp, vertical = 4.dp),
+            .clip(MizukiShape.Pill)
+            .background(if (active) Color(0xFF34C759).copy(alpha = 0.18f) else AppColors.surfaceVariant)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
         Text(
             if (active) "Active" else "Disabled",
-            color = if (active) Color(0xFF34C759) else AppColors.text.copy(alpha = 0.60f),
+            color = if (active) Color(0xFF34C759) else AppColors.textMuted,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
         )

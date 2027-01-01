@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -112,11 +112,21 @@ internal fun PreferencesTab(
         }
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val wide = maxWidth >= 720.dp
+        val gap = 16.dp
+        val cardMod = if (wide) Modifier.width((maxWidth - gap) / 2) else Modifier.fillMaxWidth()
+        Column(modifier = Modifier.fillMaxWidth()) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
+            maxItemsInEachRow = if (wide) 2 else 1,
+        ) {
         SettingCard(
             title = strings.defaultAudioLanguage,
             description = strings.defaultAudioLanguageDescription,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = cardMod,
             entranceIndex = 0,
         ) {
             SettingsInlineRow(
@@ -146,7 +156,7 @@ internal fun PreferencesTab(
         SettingCard(
             title = strings.appLanguage,
             description = strings.appLanguageDescription,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = cardMod,
             entranceIndex = 1,
         ) {
             SettingsInlineRow(
@@ -167,7 +177,7 @@ internal fun PreferencesTab(
         SettingCard(
             title = "Playback & Automation",
             description = "Auto-play, next episode, and skip ranges",
-            modifier = Modifier.fillMaxWidth(),
+            modifier = cardMod,
             entranceIndex = 2,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -221,7 +231,7 @@ internal fun PreferencesTab(
         SettingCard(
             title = strings.watchProgressSync,
             description = strings.watchProgressSyncDescription,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = cardMod,
             entranceIndex = 3,
         ) {
             Column(
@@ -288,7 +298,7 @@ internal fun PreferencesTab(
         SettingCard(
             title = strings.subtitleSize,
             description = strings.subtitleSizeDescription,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = cardMod,
             entranceIndex = 4,
         ) {
             Column(
@@ -360,7 +370,7 @@ internal fun PreferencesTab(
         SettingCard(
             title = "External player",
             description = "Choose an installed player for this device",
-            modifier = Modifier.fillMaxWidth(),
+            modifier = cardMod,
             entranceIndex = 5,
         ) {
             ExternalPlayerPreferences()
@@ -370,7 +380,7 @@ internal fun PreferencesTab(
             SettingCard(
                 title = "Player enhancements",
                 description = "Global defaults for Anime4K, color, and mpv rendering. Player changes remain session-only.",
-                modifier = Modifier.fillMaxWidth(),
+                modifier = cardMod,
                 entranceIndex = 6,
             ) {
                 GlobalEnhancementSettings(
@@ -383,7 +393,7 @@ internal fun PreferencesTab(
             SettingCard(
                 title = "Player utilities",
                 description = "Global subtitle styling, sync, and double-tap seek defaults.",
-                modifier = Modifier.fillMaxWidth(),
+                modifier = cardMod,
                 entranceIndex = 6,
             ) {
                 GlobalPlayerUtilitySettings(
@@ -396,7 +406,7 @@ internal fun PreferencesTab(
         SettingCard(
             title = strings.downloadPath,
             description = strings.downloadPathDescription,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = cardMod,
             entranceIndex = 6,
         ) {
             val fixedAndroidDownloadPath = PlatformName == "Android"
@@ -469,7 +479,13 @@ internal fun PreferencesTab(
             Spacer(modifier = Modifier.height(16.dp))
         }
 
-        NowPlayingSettingsCard(uiState, onShareNowPlayingChange, onRotateNowPlayingKey)
+        NowPlayingSettingsCard(
+            uiState = uiState,
+            onShareNowPlayingChange = onShareNowPlayingChange,
+            onRotateNowPlayingKey = onRotateNowPlayingKey,
+            modifier = cardMod,
+        )
+        }
 
         Spacer(modifier = Modifier.height(8.dp))
         Text(
@@ -478,6 +494,7 @@ internal fun PreferencesTab(
             fontSize = 12.sp,
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
         )
+        }
     }
 }
 
@@ -486,6 +503,7 @@ private fun NowPlayingSettingsCard(
     uiState: SettingsUiState,
     onShareNowPlayingChange: (Boolean) -> Unit,
     onRotateNowPlayingKey: () -> Unit,
+    modifier: Modifier = Modifier.fillMaxWidth(),
 ) {
     val reduceMotion = rememberSettingsReduceMotion()
     var copied by remember { mutableStateOf<String?>(null) }
@@ -503,7 +521,7 @@ private fun NowPlayingSettingsCard(
     SettingCard(
         title = "Now playing",
         description = "Off by default. Turn it on to show what you are watching on a public link.",
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         entranceIndex = 6,
     ) {
         SettingsToggleRow(
@@ -1077,7 +1095,7 @@ private fun SubtitleStylePreview(settings: PlayerUtilitySettings) {
     val textModifier = Modifier.fillMaxWidth(previewWidth).let { base ->
         when (settings.subtitleBackgroundMode) {
             PlayerUtilitySettings.SUBTITLE_BACKGROUND_BOX -> base
-                .clip(RoundedCornerShape(5.dp))
+                .squircleClip(cornerRadius = 8.dp)
                 .background(backgroundColor)
                 .padding(horizontal = 8.dp, vertical = 4.dp)
             else -> base.padding(horizontal = 8.dp, vertical = 4.dp)

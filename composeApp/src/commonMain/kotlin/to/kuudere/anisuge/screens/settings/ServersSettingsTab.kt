@@ -1,12 +1,12 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -17,26 +17,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DragIndicator
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -57,18 +48,72 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.ChevronUp
+import com.composables.icons.lucide.GripVertical
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.RotateCcw
 import com.r3ap3redit.anisurgex.data.models.ServerInfo
+import com.r3ap3redit.anisurgex.data.models.StreamingServerStatusItem
 import com.r3ap3redit.anisurgex.data.models.isServerVisibleInSettings
 import com.r3ap3redit.anisurgex.data.repository.ServerRepository
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiShape
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
+
+@Composable
+internal fun ServersTab(
+    uiState: SettingsUiState,
+    onReorder: (List<String>) -> Unit,
+    onSave: () -> Unit,
+    onReset: () -> Unit,
+    onServerVisibilityChange: (String, Boolean) -> Unit,
+    onRename: (String, String) -> Unit,
+    onDefaultServerMode: (String) -> Unit = {},
+) {
+    ServersSettingsTab(
+        uiState = uiState,
+        onReorder = onReorder,
+        onSave = onSave,
+        onReset = onReset,
+        onServerVisibilityChange = onServerVisibilityChange,
+        onRename = onRename,
+        onDefaultServerMode = onDefaultServerMode,
+        isMobile = false,
+    )
+}
+
+@Composable
+internal fun MobileServersContent(
+    uiState: SettingsUiState,
+    onReorder: (List<String>) -> Unit,
+    onSave: () -> Unit,
+    onReset: () -> Unit,
+    onServerVisibilityChange: (String, Boolean) -> Unit,
+    onRename: (String, String) -> Unit,
+    onDefaultServerMode: (String) -> Unit = {},
+) {
+    ServersSettingsTab(
+        uiState = uiState,
+        onReorder = onReorder,
+        onSave = onSave,
+        onReset = onReset,
+        onServerVisibilityChange = onServerVisibilityChange,
+        onRename = onRename,
+        onDefaultServerMode = onDefaultServerMode,
+        isMobile = true,
+    )
+}
 
 /**
- * Clean, minimalist Apple iOS-style liquid frosted glass server priority list.
- * Uncluttered, elegant, and focused on usability.
+ * Minimalist borderless server priority list with drag-to-reorder and live health badges.
  */
 @Composable
 fun ServersSettingsTab(
@@ -82,6 +127,7 @@ fun ServersSettingsTab(
     isMobile: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
+    val reduceMotion = rememberSettingsReduceMotion()
     val serverList = remember(uiState.availableServers, uiState.serverPriority) {
         ServerRepository.sortServersForSettingsDisplay(uiState.availableServers, uiState.serverPriority)
     }
@@ -102,11 +148,11 @@ fun ServersSettingsTab(
     val density = LocalDensity.current.density
     val rowHeights = remember { mutableMapOf<String, Int>() }
 
+    BoxWithConstraints(modifier.fillMaxWidth()) {
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Clean Header with contextual reset
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -123,22 +169,29 @@ fun ServersSettingsTab(
 
             val resetInter = remember { MutableInteractionSource() }
             val resetHovered by resetInter.collectIsHoveredAsState()
+            val resetBg by animateColorAsState(
+                targetValue = if (resetHovered) AppColors.surfaceVariant else AppColors.surface,
+                animationSpec = SettingsMotion.colorSpec(reduceMotion),
+                label = "serverResetBg",
+            )
             Row(
                 modifier = Modifier
+                    .settingsPressFeedback(resetInter, 0.94f, 1.02f)
                     .clip(CircleShape)
-                    .background(if (resetHovered) AppColors.text.copy(alpha = 0.16f) else AppColors.text.copy(alpha = 0.08f))
-                    .border(0.75.dp, if (resetHovered) AppColors.text.copy(alpha = 0.30f) else AppColors.text.copy(alpha = 0.14f), CircleShape)
+                    .background(resetBg)
+                    .hoverable(resetInter)
                     .clickable(
                         interactionSource = resetInter,
                         indication = null,
                         onClick = onReset,
                     )
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .heightIn(min = 44.dp)
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.RestartAlt,
+                    imageVector = Lucide.RotateCcw,
                     contentDescription = "Reset to Default",
                     tint = AppColors.textMuted,
                     modifier = Modifier.size(14.dp),
@@ -156,17 +209,17 @@ fun ServersSettingsTab(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(AppColors.surface)
-                .border(1.dp, AppColors.border, RoundedCornerShape(18.dp))
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .settingsCardEntrance(0)
+                .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+                .squircleClip(cornerRadius = MizukiShape.CardRadius)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(
                     text = "Start playback with",
                     color = AppColors.text,
-                    fontSize = 13.5.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
@@ -177,15 +230,14 @@ fun ServersSettingsTab(
                     color = AppColors.textMuted,
                     fontSize = 11.5.sp,
                     lineHeight = 15.sp,
-                    modifier = Modifier.padding(top = 1.dp),
+                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
             Row(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(AppColors.text.copy(alpha = 0.08f))
-                    .border(0.75.dp, AppColors.text.copy(alpha = 0.14f), CircleShape)
-                    .padding(2.dp),
+                    .background(AppColors.surfaceVariant)
+                    .padding(3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 DefaultModeOption("Auto", uiState.defaultServerMode != "priority") { onDefaultServerMode("auto") }
@@ -193,16 +245,15 @@ fun ServersSettingsTab(
             }
         }
 
-        // Main Inset-Grouped Frosted Glass Card
         when {
             uiState.isLoadingServers -> {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(160.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(AppColors.surface)
-                        .border(1.dp, AppColors.border, RoundedCornerShape(18.dp)),
+                        .settingsCardEntrance(1)
+                        .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+                        .squircleClip(cornerRadius = MizukiShape.CardRadius),
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator(
@@ -218,9 +269,9 @@ fun ServersSettingsTab(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(120.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(AppColors.surface)
-                        .border(1.dp, AppColors.border, RoundedCornerShape(18.dp)),
+                        .settingsCardEntrance(1)
+                        .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+                        .squircleClip(cornerRadius = MizukiShape.CardRadius),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -235,9 +286,9 @@ fun ServersSettingsTab(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(AppColors.surface)
-                        .border(1.dp, AppColors.border, RoundedCornerShape(18.dp)),
+                        .settingsCardEntrance(1)
+                        .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+                        .squircleClip(cornerRadius = MizukiShape.CardRadius),
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         localServerList.forEachIndexed { index, server ->
@@ -304,20 +355,18 @@ fun ServersSettingsTab(
             }
         }
     }
+    }
 }
 
-/**
- * Refined, calm single row for a stream source within the frosted panel.
- */
 @Composable
 private fun ServerListRow(
     server: ServerInfo,
     priority: Int,
     visible: Boolean,
     serverLabelOverrides: Map<String, String>,
-    health: com.r3ap3redit.anisurgex.data.models.StreamingServerStatusItem? = null,
+    health: StreamingServerStatusItem? = null,
     isDragging: Boolean,
-    offsetY: androidx.compose.ui.unit.Dp,
+    offsetY: Dp,
     showDivider: Boolean,
     onVisibilityChange: (Boolean) -> Unit,
     onDragStart: () -> Unit,
@@ -328,20 +377,25 @@ private fun ServerListRow(
     onRename: (String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val reduceMotion = rememberSettingsReduceMotion()
     val inter = remember { MutableInteractionSource() }
     val isHovered by inter.collectIsHoveredAsState()
 
     val scale by animateFloatAsState(
-        targetValue = if (isDragging) 1.015f else 1f,
-        animationSpec = tween(120),
+        targetValue = if (isDragging && !reduceMotion) 1.015f else 1f,
+        animationSpec = tween(if (reduceMotion) 0 else 120),
         label = "server_row_scale",
     )
 
-    val rowBg = when {
-        isDragging -> AppColors.text.copy(alpha = 0.12f)
-        isHovered -> AppColors.text.copy(alpha = 0.05f)
-        else -> Color.Transparent
-    }
+    val rowBg by animateColorAsState(
+        targetValue = when {
+            isDragging -> AppColors.surfaceVariant
+            isHovered -> AppColors.surfaceVariant.copy(alpha = 0.55f)
+            else -> Color.Transparent
+        },
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "server_row_bg",
+    )
 
     var showRenameDialog by remember { mutableStateOf(false) }
     if (showRenameDialog) {
@@ -363,69 +417,36 @@ private fun ServerListRow(
 
     @Composable
     fun ServerControls() {
-                // Action Controls: Rename & Reorder Arrows
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    // Rename button
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(AppColors.text.copy(alpha = 0.05f))
-                            .clickable { showRenameDialog = true },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = "Rename",
-                            tint = AppColors.text.copy(alpha = 0.55f),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ServerRowActionCircle(
+                icon = Lucide.Pencil,
+                contentDescription = "Rename",
+                iconSize = 17.dp,
+                onClick = { showRenameDialog = true },
+            )
+            ServerRowActionCircle(
+                icon = Lucide.ChevronUp,
+                contentDescription = "Move Up",
+                iconSize = 19.dp,
+                onClick = onMoveUp,
+            )
+            ServerRowActionCircle(
+                icon = Lucide.ChevronDown,
+                contentDescription = "Move Down",
+                iconSize = 19.dp,
+                onClick = onMoveDown,
+            )
 
-                    // Move Up
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(AppColors.text.copy(alpha = 0.05f))
-                            .clickable(onClick = onMoveUp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowUp,
-                            contentDescription = "Move Up",
-                            tint = AppColors.text.copy(alpha = 0.55f),
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
+            Spacer(Modifier.width(4.dp))
 
-                    // Move Down
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(AppColors.text.copy(alpha = 0.05f))
-                            .clickable(onClick = onMoveDown),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = "Move Down",
-                            tint = AppColors.text.copy(alpha = 0.55f),
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-
-                    Spacer(Modifier.width(4.dp))
-
-                    SkeuoSwitch(
-                        checked = visible,
-                        onCheckedChange = onVisibilityChange,
-                    )
-                }
+            SkeuoSwitch(
+                checked = visible,
+                onCheckedChange = onVisibilityChange,
+            )
+        }
     }
 
     BoxWithConstraints(
@@ -434,6 +455,7 @@ private fun ServerListRow(
             .offset(y = offsetY)
             .scale(scale)
             .zIndex(if (isDragging) 10f else 0f)
+            .hoverable(inter)
             .background(rowBg),
     ) {
         val compact = maxWidth < 520.dp
@@ -445,12 +467,11 @@ private fun ServerListRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                // Drag handle
                 Box(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(if (isHovered) AppColors.text.copy(alpha = 0.08f) else Color.Transparent)
+                        .background(if (isHovered) AppColors.surfaceVariant else Color.Transparent)
                         .pointerInput(Unit) {
                             detectDragGestures(
                                 onDragStart = { onDragStart() },
@@ -462,14 +483,13 @@ private fun ServerListRow(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.DragIndicator,
+                        imageVector = Lucide.GripVertical,
                         contentDescription = "Drag to reorder",
                         tint = if (isHovered || isDragging) AppColors.text.copy(alpha = 0.75f) else AppColors.text.copy(alpha = 0.35f),
                         modifier = Modifier.size(17.dp),
                     )
                 }
 
-                // Priority Rank number
                 Text(
                     text = "$priority",
                     color = if (priority == 1) Color(0xFFFBBF24) else AppColors.text.copy(alpha = 0.40f),
@@ -478,7 +498,6 @@ private fun ServerListRow(
                     modifier = Modifier.widthIn(min = 18.dp),
                 )
 
-                // Let status occupy its own line instead of squeezing it beside the name.
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -492,7 +511,6 @@ private fun ServerListRow(
                         overflow = TextOverflow.Ellipsis,
                     )
 
-                    // Minimal tags
                     if (server.id in serverLabelOverrides) {
                         Text(
                             text = "(renamed)",
@@ -504,41 +522,37 @@ private fun ServerListRow(
                     if (server.isExtensionServer) {
                         Text(
                             text = "EXT",
-                            color = Color(0xFFA855F7).copy(alpha = 0.85f),
+                            color = Color(0xFFA855F7).copy(alpha = 0.90f),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0xFFA855F7).copy(alpha = 0.12f))
-                                .border(0.5.dp, Color(0xFFA855F7).copy(alpha = 0.30f), RoundedCornerShape(4.dp))
-                                .padding(horizontal = 4.dp, vertical = 1.dp),
+                                .squircleClip(cornerRadius = 8.dp)
+                                .background(Color(0xFFA855F7).copy(alpha = 0.14f))
+                                .padding(horizontal = 5.dp, vertical = 1.5.dp),
                         )
                     } else if (server.supportsDub && !server.supportsSub) {
                         Text(
                             text = "DUB",
-                            color = Color(0xFFF59E0B).copy(alpha = 0.85f),
+                            color = Color(0xFFF59E0B).copy(alpha = 0.90f),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0xFFF59E0B).copy(alpha = 0.12f))
-                                .border(0.5.dp, Color(0xFFF59E0B).copy(alpha = 0.30f), RoundedCornerShape(4.dp))
-                                .padding(horizontal = 4.dp, vertical = 1.dp),
+                                .squircleClip(cornerRadius = 8.dp)
+                                .background(Color(0xFFF59E0B).copy(alpha = 0.14f))
+                                .padding(horizontal = 5.dp, vertical = 1.5.dp),
                         )
                     }
 
-                    // Live Health & Latency Status
                     if (health != null && !server.isExtensionServer) {
                         if (health.isUp) {
                             val latency = health.responseTimeMs ?: 0L
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(Color(0xFF10B981).copy(alpha = 0.12f))
-                                    .border(0.5.dp, Color(0xFF10B981).copy(alpha = 0.30f), RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                                    .squircleClip(cornerRadius = 8.dp)
+                                    .background(Color(0xFF10B981).copy(alpha = 0.14f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -559,12 +573,11 @@ private fun ServerListRow(
                         } else if (health.failStreak > 0) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(Color(0xFFEF4444).copy(alpha = 0.12f))
-                                    .border(0.5.dp, Color(0xFFEF4444).copy(alpha = 0.30f), RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                                    .squircleClip(cornerRadius = 8.dp)
+                                    .background(Color(0xFFEF4444).copy(alpha = 0.14f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -587,7 +600,6 @@ private fun ServerListRow(
                 }
 
                 if (!compact) ServerControls()
-
             }
 
             if (compact) {
@@ -597,40 +609,76 @@ private fun ServerListRow(
                 ) { ServerControls() }
             }
 
-            // Inset Divider between rows
             if (showDivider) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 54.dp, end = 16.dp)
-                        .height(0.75.dp)
-                        .background(AppColors.text.copy(alpha = 0.07f)),
+                SettingsRowDivider(
+                    modifier = Modifier.padding(start = 54.dp, end = 16.dp),
                 )
             }
         }
     }
 }
 
-/**
- * Segmented option pill for the "Start playback with" selector.
- */
 @Composable
-private fun DefaultModeOption(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun ServerRowActionCircle(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    iconSize: Dp,
+    onClick: () -> Unit,
+) {
+    val reduceMotion = rememberSettingsReduceMotion()
     val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surfaceVariant.copy(alpha = 0.55f),
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "serverActionBg",
+    )
     Box(
         modifier = Modifier
+            .size(48.dp)
+            .settingsPressFeedback(inter, 0.92f, 1.04f)
             .clip(CircleShape)
-            .background(
-                if (selected) AppColors.text.copy(alpha = 0.85f)
-                else Color.Transparent
-            )
+            .background(bg)
+            .hoverable(inter)
+            .clickable(interactionSource = inter, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (hovered) AppColors.text else AppColors.textMuted,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
+@Composable
+private fun DefaultModeOption(label: String, selected: Boolean, onClick: () -> Unit) {
+    val reduceMotion = rememberSettingsReduceMotion()
+    val inter = remember { MutableInteractionSource() }
+    val bg by animateColorAsState(
+        targetValue = if (selected) AppColors.accent else Color.Transparent,
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "defaultModeBg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) AppColors.onAccent else AppColors.textMuted,
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "defaultModeFg",
+    )
+    Box(
+        modifier = Modifier
+            .settingsPressFeedback(inter, 0.95f, 1.02f)
+            .clip(CircleShape)
+            .background(bg)
+            .hoverable(inter)
             .clickable(interactionSource = inter, indication = null, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 5.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            color = if (selected) AppColors.surface else AppColors.textMuted,
+            color = fg,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -638,9 +686,6 @@ private fun DefaultModeOption(label: String, selected: Boolean, onClick: () -> U
     }
 }
 
-/**
- * Minimalist Frosted Rename Modal
- */
 @Composable
 private fun ServerRenameDialog(
     currentLabel: String,
@@ -659,7 +704,7 @@ private fun ServerRenameDialog(
             focusManager.safeClearFocus(force = true)
             onDismiss()
         },
-        shape = RoundedCornerShape(24.dp),
+        shape = SettingsDialogShape,
         containerColor = AppColors.surface,
         modifier = Modifier.widthIn(max = 400.dp),
         title = {
@@ -678,12 +723,15 @@ private fun ServerRenameDialog(
                     },
                     label = { Text("Display Name", color = AppColors.textMuted, fontSize = 12.sp) },
                     singleLine = true,
+                    shape = SettingsFieldShape,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = AppColors.text,
                         unfocusedTextColor = AppColors.text,
-                        focusedBorderColor = AppColors.text.copy(alpha = 0.60f),
-                        unfocusedBorderColor = AppColors.text.copy(alpha = 0.20f),
-                        cursorColor = AppColors.text,
+                        focusedBorderColor = AppColors.accent,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedContainerColor = AppColors.surfaceVariant,
+                        unfocusedContainerColor = AppColors.surfaceVariant,
+                        cursorColor = AppColors.accent,
                     ),
                     isError = isError,
                     supportingText = if (isError) {
@@ -714,7 +762,7 @@ private fun ServerRenameDialog(
                     }
                 },
             ) {
-                Text("Save", color = AppColors.text, fontWeight = FontWeight.Bold)
+                Text("Save", color = AppColors.accent, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {

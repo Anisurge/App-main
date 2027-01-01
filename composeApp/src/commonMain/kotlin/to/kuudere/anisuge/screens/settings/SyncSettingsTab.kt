@@ -50,7 +50,8 @@ internal fun SyncTab(
     onAutoSyncChange: (Boolean) -> Unit,
     showPageHeader: Boolean = false,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    SettingsAdaptiveColumns(
+        left = {
         SettingCard(
             title = "Trackers",
             description = "Connect MAL or AniList to keep your lists in sync",
@@ -144,6 +145,8 @@ internal fun SyncTab(
             }
         }
 
+        },
+        right = {
         val trackingBusy =
             uiState.isSyncingMal ||
                 uiState.isSyncingAnilist ||
@@ -226,7 +229,8 @@ internal fun SyncTab(
                 }
             }
         }
-    }
+        },
+    )
 }
 
 @Composable
@@ -252,7 +256,7 @@ private fun TrackerSyncButton(
     )
     Row(
         modifier = modifier
-            .height(40.dp)
+            .height(44.dp)
             .settingsPressFeedback(interaction, pressedScale = 0.96f, hoveredScale = 1.015f)
             .squircleBackground(color = bg, cornerRadius = 12.dp)
             .squircleClip(cornerRadius = 12.dp)

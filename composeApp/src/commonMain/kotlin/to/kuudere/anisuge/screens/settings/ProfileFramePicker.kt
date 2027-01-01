@@ -1,7 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -15,14 +14,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,6 +30,8 @@ import com.r3ap3redit.anisurgex.data.models.BffShopItem
 import com.r3ap3redit.anisurgex.data.models.UserProfile
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 @Composable
 fun ProfileFramePickerSection(
@@ -51,9 +50,8 @@ fun ProfileFramePickerSection(
             .then(
                 if (showChrome) {
                     Modifier
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(AppColors.surface)
-                        .border(1.dp, AppColors.border, RoundedCornerShape(18.dp))
+                        .squircleBackground(color = AppColors.surface, cornerRadius = 20.dp)
+                        .squircleClip(cornerRadius = 20.dp)
                         .padding(16.dp)
                 } else {
                     Modifier
@@ -117,8 +115,7 @@ fun ProfileFramePickerSection(
                     Modifier
                         .size(56.dp)
                         .clip(CircleShape)
-                        .background(AppColors.surfaceVariant)
-                        .border(1.dp, AppColors.border, CircleShape),
+                        .background(AppColors.surfaceVariant),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("Off", color = AppColors.textMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
@@ -164,25 +161,15 @@ private fun FramePickChip(
     onClick: () -> Unit,
     preview: @Composable () -> Unit,
 ) {
-    val shape = RoundedCornerShape(16.dp)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .width(112.dp)
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        if (selected) accent.copy(alpha = 0.22f) else AppColors.surfaceVariant,
-                        AppColors.surface,
-                    ),
-                ),
+            .squircleBackground(
+                color = if (selected) accent.copy(alpha = 0.22f) else AppColors.surfaceVariant,
+                cornerRadius = 16.dp,
             )
-            .border(
-                width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) accent else AppColors.border,
-                shape = shape,
-            )
+            .squircleClip(cornerRadius = 16.dp)
             .clickable(enabled = !isSaving, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 10.dp),
     ) {

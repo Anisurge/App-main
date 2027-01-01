@@ -130,7 +130,6 @@ data class SettingsUiState(
     val rememberAudioLang: Boolean = false,
     val themeId: AppThemeId = AppThemeId.Default,
     val uiStyle: AppUiStyle = AppUiStyle.Anisurge,
-    val legacyScheduleUi: Boolean = false,
     val homeLayout: LayoutConfig = LayoutConfig.DEFAULT,
     val layoutSaveError: String? = null,
 
@@ -262,7 +261,6 @@ data class SettingsUiState(
 
     // Name color
     val isSavingNameColor: Boolean = false,
-    val nameColorPickerOpen: Boolean = false,
 
     // Login sessions (devices)
     val authSessions: List<com.r3ap3redit.anisurgex.data.services.AuthDeviceSession> = emptyList(),
@@ -695,11 +693,6 @@ class SettingsViewModel(
         viewModelScope.launch {
             settingsStore.includeHentaiFlow.collect { v ->
                 _uiState.update { it.copy(includeHentai = v) }
-            }
-        }
-        viewModelScope.launch {
-            settingsStore.legacyScheduleUiFlow.collect { v ->
-                _uiState.update { it.copy(legacyScheduleUi = v) }
             }
         }
         viewModelScope.launch {
@@ -1515,10 +1508,6 @@ class SettingsViewModel(
         _uiState.update { it.copy(levelClaimResult = null) }
     }
 
-    fun setNameColorPickerOpen(open: Boolean) {
-        _uiState.update { it.copy(nameColorPickerOpen = open) }
-    }
-
     fun saveNameColor(nameColor: String?) {
         if (_uiState.value.isSavingNameColor) return
         viewModelScope.launch {
@@ -1529,7 +1518,6 @@ class SettingsViewModel(
                         it.copy(
                             userProfile = profile,
                             isSavingNameColor = false,
-                            nameColorPickerOpen = false,
                         )
                     }
                 },
@@ -1643,10 +1631,6 @@ class SettingsViewModel(
                 }
             }
         }
-    }
-
-    fun setLegacyScheduleUi(enabled: Boolean) {
-        viewModelScope.launch { settingsStore.setLegacyScheduleUi(enabled) }
     }
 
     fun setHomeLayout(next: LayoutConfig) {
@@ -3213,7 +3197,15 @@ class SettingsViewModel(
     fun disconnectLunar() {
         viewModelScope.launch {
             trackingService.disconnectLunar()
-            _uiState.update { it.copy(lunarConnected = false, lunarUsername = null) }
+            _uiState.update {
+                it.copy(
+                    lunarConnected = false,
+                    lunarUsername = null,
+                    lunarSyncCurrent = 0,
+                    lunarSyncTotal = 0,
+                    lunarSyncDetail = null,
+                )
+            }
         }
     }
 

@@ -1,13 +1,12 @@
 package com.r3ap3redit.anisurgex.screens.settings.layout
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -16,18 +15,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,10 +41,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.LayoutList
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.X
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
+import com.r3ap3redit.anisurgex.screens.settings.SettingsBackButton
+import com.r3ap3redit.anisurgex.screens.settings.SettingsButtonShape
+import com.r3ap3redit.anisurgex.screens.settings.SettingsMotion
 import com.r3ap3redit.anisurgex.screens.settings.SettingsViewModel
+import com.r3ap3redit.anisurgex.screens.settings.rememberSettingsReduceMotion
+import com.r3ap3redit.anisurgex.screens.settings.settingsPressFeedback
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.ConfirmDialog
+import com.r3ap3redit.anisurgex.ui.MizukiShape
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 @Composable
 fun LayoutEditorScreen(
@@ -53,6 +63,7 @@ fun LayoutEditorScreen(
     onBack: () -> Unit,
 ) {
     val strings = LocalAppStrings.current
+    val reduceMotion = rememberSettingsReduceMotion()
     val uiState by settingsViewModel.uiState.collectAsState()
     var pendingLayout by remember { mutableStateOf(uiState.homeLayout) }
     var showResetConfirm by remember { mutableStateOf(false) }
@@ -77,10 +88,18 @@ fun LayoutEditorScreen(
 
     val layoutScroll = rememberScrollState()
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(AppColors.backgroundGradient)
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+    Column(
+        modifier = Modifier
+            .widthIn(max = 760.dp)
+            .fillMaxWidth()
             .verticalScroll(layoutScroll)
             .padding(horizontal = 20.dp, vertical = 20.dp)
             .padding(bottom = 24.dp),
@@ -93,27 +112,16 @@ fun LayoutEditorScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(AppColors.surface)
-                            .border(1.dp, AppColors.border, CircleShape)
-                            .clickable(onClick = onBack),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = AppColors.text, modifier = Modifier.size(16.dp))
-                    }
+                    SettingsBackButton(onClick = onBack, contentDescription = "Back")
                     Box(
                         modifier = Modifier
                             .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF6366F1).copy(alpha = 0.18f))
-                            .border(1.dp, Color(0xFF6366F1).copy(alpha = 0.36f), RoundedCornerShape(12.dp)),
+                            .squircleBackground(color = Color(0xFF6366F1).copy(alpha = 0.16f), cornerRadius = 13.dp)
+                            .squircleClip(cornerRadius = 13.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Rounded.ViewAgenda,
+                            Lucide.LayoutList,
                             contentDescription = null,
                             tint = Color(0xFF6366F1),
                             modifier = Modifier.size(20.dp),
@@ -124,28 +132,16 @@ fun LayoutEditorScreen(
                         Text("Show, hide, and reorder rows on Home", color = AppColors.textMuted, fontSize = 12.sp)
                     }
                     if (!stacked) {
-                        Text(
-                            strings.resetToDefaults,
-                            color = AppColors.accent,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { showResetConfirm = true }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                        LayoutResetPill(
+                            label = strings.resetToDefaults,
+                            onClick = { showResetConfirm = true },
                         )
                     }
                 }
                 if (stacked) {
-                    Text(
-                        strings.resetToDefaults,
-                        color = AppColors.accent,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { showResetConfirm = true }
-                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                    LayoutResetPill(
+                        label = strings.resetToDefaults,
+                        onClick = { showResetConfirm = true },
                     )
                 }
             }
@@ -156,9 +152,8 @@ fun LayoutEditorScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFF3A1212))
-                    .border(1.dp, AppColors.border, RoundedCornerShape(14.dp))
+                    .squircleBackground(color = AppColors.error.copy(alpha = 0.16f), cornerRadius = MizukiShape.MediaRadius)
+                    .squircleClip(cornerRadius = MizukiShape.MediaRadius)
                     .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -166,10 +161,14 @@ fun LayoutEditorScreen(
                 Text(strings.homeLayoutSaveFailed, color = AppColors.text, modifier = Modifier.weight(1f))
                 Button(
                     onClick = settingsViewModel::retrySaveHomeLayout,
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
+                    shape = SettingsButtonShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AppColors.accent,
+                        contentColor = AppColors.onAccent,
+                    ),
                 ) { Text(strings.retry) }
                 IconButton(onClick = settingsViewModel::dismissLayoutSaveError) {
-                    Icon(Icons.Rounded.Close, contentDescription = null, tint = AppColors.text)
+                    Icon(Lucide.X, contentDescription = null, tint = AppColors.text, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -209,5 +208,38 @@ fun LayoutEditorScreen(
         }
 
         Box(Modifier.height(40.dp))
+    }
+    }
+}
+
+@Composable
+private fun LayoutResetPill(
+    label: String,
+    onClick: () -> Unit,
+) {
+    val reduceMotion = rememberSettingsReduceMotion()
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = if (hovered) AppColors.accent.copy(alpha = 0.18f) else AppColors.accent.copy(alpha = 0.10f),
+        animationSpec = SettingsMotion.colorSpec(reduceMotion),
+        label = "layoutResetBg",
+    )
+    Box(
+        modifier = Modifier
+            .settingsPressFeedback(inter, 0.95f, 1.02f)
+            .squircleBackground(color = bg, cornerRadius = 10.dp)
+            .squircleClip(cornerRadius = 10.dp)
+            .hoverable(inter)
+            .clickable(interactionSource = inter, indication = null, onClick = onClick)
+            .heightIn(min = 44.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = label,
+            color = AppColors.accent,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }

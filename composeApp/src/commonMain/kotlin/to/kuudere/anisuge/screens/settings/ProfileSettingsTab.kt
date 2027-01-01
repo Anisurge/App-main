@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -62,7 +61,6 @@ import com.r3ap3redit.anisurgex.data.models.BffShopItem
 import com.r3ap3redit.anisurgex.data.models.UserProfile
 import com.r3ap3redit.anisurgex.platform.ChatImagePick
 import com.r3ap3redit.anisurgex.platform.rememberProfileImagePicker
-import com.r3ap3redit.anisurgex.screens.home.LocalNavDockLayout
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.MizukiShape
 import com.r3ap3redit.anisurgex.ui.OfflineState
@@ -212,7 +210,7 @@ private fun ProfileHeroCard(
                     )
                     if (user.isPremium) {
                         Surface(
-                            shape = RoundedCornerShape(5.dp),
+                            shape = SettingsButtonShape,
                             color = ProfileGoldAccent,
                         ) {
                             Text(
@@ -361,7 +359,7 @@ private fun ProfileAccountSection(
                     modifier = Modifier.weight(1f),
                     leadingIcon = { Text("@", color = AppColors.textMuted, fontSize = 16.sp, fontWeight = FontWeight.Bold) },
                     placeholder = { Text(user.username ?: "Enter username", color = AppColors.textMuted) },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = SettingsFieldShape,
                     colors = fieldColors,
                 )
                 val saveUserInteraction = remember { MutableInteractionSource() }
@@ -375,7 +373,7 @@ private fun ProfileAccountSection(
                         disabledContainerColor = AppColors.text.copy(alpha = 0.08f),
                         disabledContentColor = AppColors.textMuted,
                     ),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = SettingsButtonShape,
                     modifier = Modifier
                         .height(56.dp)
                         .settingsPressFeedback(saveUserInteraction, pressedScale = 0.96f, hoveredScale = 1.02f),
@@ -407,7 +405,7 @@ private fun ProfileAccountSection(
                     maxLines = 5,
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text("What you watch, favorite genres…", color = AppColors.textMuted) },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = SettingsFieldShape,
                     colors = fieldColors,
                 )
                 Text(
@@ -427,7 +425,7 @@ private fun ProfileAccountSection(
                     modifier = Modifier.fillMaxWidth(),
                     leadingIcon = { Icon(Lucide.Link, null, tint = AppColors.textMuted, modifier = Modifier.size(18.dp)) },
                     placeholder = { Text("https://your-site.com", color = AppColors.textMuted) },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = SettingsFieldShape,
                     colors = fieldColors,
                 )
             }
@@ -442,7 +440,7 @@ private fun ProfileAccountSection(
                         .fillMaxWidth()
                         .height(46.dp)
                         .settingsPressFeedback(saveDetailsInteraction, pressedScale = 0.97f, hoveredScale = 1.015f),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = SettingsButtonShape,
                 ) {
                     if (uiState.isSavingProfileDetails) {
                         CircularProgressIndicator(color = AppColors.onAccent, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -488,7 +486,7 @@ private fun ProfileAccountSection(
     }
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= 980.dp) {
+        if (maxWidth >= 720.dp) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     hero()
@@ -556,7 +554,7 @@ private fun ChangePasswordSection(
                 disabledContainerColor = AppColors.text.copy(alpha = 0.08f),
                 disabledContentColor = AppColors.textMuted,
             ),
-            shape = RoundedCornerShape(14.dp),
+            shape = SettingsButtonShape,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(44.dp)
@@ -601,7 +599,7 @@ private fun SettingsPasswordField(
                 )
             }
         },
-        shape = RoundedCornerShape(14.dp),
+        shape = SettingsFieldShape,
         colors = profileFieldColors(),
     )
 }
@@ -637,7 +635,7 @@ internal fun MobileProfileAccountDetail(
                 .fillMaxWidth()
                 .verticalScroll(accountScrollState)
                 .padding(horizontal = 20.dp, vertical = 16.dp)
-                .padding(bottom = LocalNavDockLayout.current.contentClearance),
+                .padding(bottom = settingsBottomClearance()),
         ) {
             if (uiState.userProfile != null) {
                 ProfileAccountSection(
@@ -729,7 +727,6 @@ internal fun MobileProfileContent(
     onPickCustomPfp: () -> Unit = {},
     onEquipFrame: (BffShopItem?) -> Unit = {},
     onEditProfile: () -> Unit = {},
-    onBuyPremium: () -> Unit = {},
     onTabSelect: (SettingsTab) -> Unit = {},
 ) {
     if (uiState.isOffline && uiState.userProfile == null) {
