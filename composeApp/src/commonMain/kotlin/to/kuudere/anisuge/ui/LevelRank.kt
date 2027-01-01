@@ -10,7 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.runtime.Composable
@@ -183,7 +182,7 @@ fun LevelRankTag(
         return
     }
 
-    val shape = RoundedCornerShape(999.dp)
+    val shape = MizukiSquircleShape(999.dp)
     val bgBrush: Brush = when {
         style.useGoldSweep -> {
             val transition = rememberInfiniteTransition(label = "goldSweep")

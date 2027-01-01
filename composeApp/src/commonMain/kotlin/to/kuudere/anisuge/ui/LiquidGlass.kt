@@ -42,7 +42,7 @@ import dev.chrisbanes.haze.hazeEffect
  */
 @Composable
 fun Modifier.liquidGlassSurface(
-    shape: Shape = RoundedCornerShape(28.dp),
+    shape: Shape = MizukiSquircleShape(28.dp),
     hazeState: HazeState? = null,
     /** 0..1 strength of the vibrancy fill over the blur. */
     fillAlpha: Float = 0.72f,
@@ -91,6 +91,10 @@ fun Modifier.liquidGlassSurface(
                 is RoundedCornerShape -> {
                     val tl = shape.topStart.toPx(size, this)
                     CornerRadius(tl.coerceAtMost(size.height / 2f))
+                }
+                is MizukiSquircleShape -> {
+                    val r = with(this) { shape.cornerRadius.toPx() }
+                    CornerRadius(r.coerceAtMost(size.height / 2f))
                 }
                 else -> CornerRadius(size.height / 2f)
             }

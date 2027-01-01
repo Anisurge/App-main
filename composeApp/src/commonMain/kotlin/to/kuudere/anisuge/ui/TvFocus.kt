@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
  */
 fun Modifier.tvFocusableClick(
     enabled: Boolean = true,
-    shape: Shape = RoundedCornerShape(TvTheme.cardRadius),
+    shape: Shape = MizukiSquircleShape(TvTheme.cardRadius),
     borderWidth: Dp = TvTheme.focusBorder,
     focusColor: Color? = null,
     glowColor: Color? = null,

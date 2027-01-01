@@ -44,9 +44,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,20 +61,28 @@ import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.theme.AppColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.squircle.SquircleDefaults
+import top.yukonga.miuix.kmp.squircle.addSquircleRect
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
@@ -92,8 +100,30 @@ object MizukiSpace {
     val xxxl: Dp = 32.dp
 }
 
+/** Material3 `shape` stand-in that draws the same Miuix squircle path as [squircleClip]. */
+data class MizukiSquircleShape(val cornerRadius: Dp) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val radius = with(density) { cornerRadius.toPx() }
+            .coerceAtMost(minOf(size.width, size.height) / 2f)
+        val path = Path().apply {
+            addSquircleRect(
+                width = size.width,
+                height = size.height,
+                cornerRadius = radius,
+                extension = SquircleDefaults.Extension,
+                squircleEnabled = true,
+            )
+        }
+        return Outline.Generic(path)
+    }
+}
+
 object MizukiShape {
-    val Pill = RoundedCornerShape(999.dp)
+    val Pill: Shape = MizukiSquircleShape(999.dp)
     val ControlRadius: Dp = 12.dp
     val MediaRadius: Dp = 14.dp
     val CardRadius: Dp = 20.dp
@@ -317,10 +347,10 @@ fun MizukiButton(
     )
     Row(
         modifier = modifier
-            .height(height)
+            .height(height.coerceAtLeast(44.dp))
             .mizukiPressFeedback(interaction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
-            .clip(MizukiShape.Pill)
-            .background(bg)
+            .squircleBackground(color = bg, cornerRadius = 999.dp)
+            .squircleClip(cornerRadius = 999.dp)
             .hoverable(interaction)
             .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
             .padding(contentPadding),
@@ -374,6 +404,7 @@ fun MizukiChip(
     )
     Row(
         modifier = modifier
+            .heightIn(min = 44.dp)
             .mizukiPressFeedback(interaction, pressedScale = 0.94f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
             .squircleBackground(color = bg, cornerRadius = 14.dp)
             .squircleClip(cornerRadius = 14.dp)

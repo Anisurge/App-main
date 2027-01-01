@@ -13,7 +13,6 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Play
@@ -108,7 +107,7 @@ fun AnimeCard(
         label = "anime_card_alpha",
     )
 
-    val posterShape = RoundedCornerShape(MizukiShape.MediaRadius)
+    val posterShape = MizukiSquircleShape(MizukiShape.MediaRadius)
     val reduceMotion = rememberMizukiReduceMotion()
 
     Column(

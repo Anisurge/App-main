@@ -14,6 +14,7 @@
 - Berries and shop cosmetics are **cosmetic-only**—never gate streaming, server choice, or downloads
 - Planned monetization idea: add an option to buy Berries later, while keeping Berries/shop items cosmetic-only
 - **anisurge.lol releases:** one stable release per platform in admin (edit the current row, bump build); keep `GET /api/app/updates` JSON compatible with the shipped KMP client (`success`, `version`, `build`, `changelog`, `downloadUrl`, `updateAvailable`)
+- Take UI/UX inspiration from OpenUI motion (`https://openui.lol/home#section=motion`) for subsequent interface work: keep persistent anchors, settle destinations with short fade/slide motion, spring-settle segmented controls, group content into quiet inset lists, and avoid layout jumps. Keep Mizuki’s existing dark tokens rather than copying OpenUI’s light paper theme.
 
 ## Learned Workspace Facts
 

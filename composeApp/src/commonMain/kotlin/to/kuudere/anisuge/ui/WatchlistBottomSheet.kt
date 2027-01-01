@@ -7,7 +7,6 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.CircleCheck
@@ -114,7 +113,7 @@ fun WatchlistBottomSheet(
                 WATCHLIST_OPTIONS.forEachIndexed { index, option ->
                     val isSelected = option.label.equals(currentFolder, ignoreCase = true)
                     val isRemove = option.label == "Remove"
-                    val shape = RoundedCornerShape(14.dp)
+                    val shape = MizukiSquircleShape(14.dp)
                     val reduceMotion = rememberMizukiReduceMotion()
                     val rowInteraction = remember(option.label) { MutableInteractionSource() }
                     val rowBg by animateColorAsState(
@@ -158,7 +157,7 @@ fun WatchlistBottomSheet(
                                 .size(36.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (isRemove) Color(0xFFFF6B6B).copy(alpha = 0.14f)
+                                    if (isRemove) AppColors.error.copy(alpha = 0.14f)
                                     else AppColors.text.copy(alpha = 0.10f)
                                 ),
                             contentAlignment = Alignment.Center,
@@ -166,7 +165,7 @@ fun WatchlistBottomSheet(
                             Icon(
                                 option.icon,
                                 contentDescription = null,
-                                tint = if (isRemove) Color(0xFFFF8A8A) else AppColors.text,
+                                tint = if (isRemove) AppColors.error else AppColors.text,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -333,7 +332,7 @@ private fun AudioLangCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = MizukiSquircleShape(16.dp)
     val cardInteraction = remember { MutableInteractionSource() }
     val cardReduceMotion = rememberMizukiReduceMotion()
     Column(

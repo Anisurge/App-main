@@ -47,6 +47,7 @@ import com.r3ap3redit.anisurgex.platform.CHAT_IMAGE_MAX_BYTES
 import com.r3ap3redit.anisurgex.platform.cropSquareBitmap
 import com.r3ap3redit.anisurgex.platform.decodeImageBitmap
 import com.r3ap3redit.anisurgex.platform.encodeJpeg
+import com.r3ap3redit.anisurgex.theme.AppColors
 
 private const val MIN_CROP_PX = 96f
 private const val INITIAL_CROP_FRACTION = 0.88f
@@ -69,14 +70,14 @@ fun ProfileImageCropSheet(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF0D0D0D)),
+                .background(AppColors.background),
         ) {
             if (bitmap == null) {
                 Column(
                     modifier = Modifier.align(Alignment.Center),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text("Could not load image", color = Color.White)
+                    Text("Could not load image", color = AppColors.text)
                     MizukiButton(
                         label = "Close",
                         onClick = onCancel,
@@ -159,7 +160,7 @@ private fun ProfileImageCropContent(
     Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
         Text(
             text = "Drag the square to move. Drag a corner to resize. The circle shows your profile preview.",
-            color = Color.White.copy(alpha = 0.85f),
+            color = AppColors.text.copy(alpha = 0.85f),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp, vertical = 20.dp),
@@ -288,7 +289,7 @@ private fun ProfileImageCropContent(
                             center = corner,
                         )
                         drawCircle(
-                            color = Color(0xFF0D0D0D),
+                            color = AppColors.background,
                             radius = handleRadius * 0.55f,
                             center = corner,
                         )

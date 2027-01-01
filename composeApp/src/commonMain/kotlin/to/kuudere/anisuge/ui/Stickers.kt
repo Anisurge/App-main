@@ -66,7 +66,6 @@ internal fun Sticker.matchesPickerFilter(filter: StickerPickerFilter): Boolean =
 
 private val PickerSheet get() = AppColors.surface.copy(alpha = 0.95f)
 private val PickerElevated get() = AppColors.surfaceVariant.copy(alpha = 0.90f)
-private val BerryGold = Color(0xFFFFB000)
 
 @Composable
 fun StickerMedia(
@@ -328,9 +327,10 @@ fun StickerPickerDialog(
                 Row(
                     Modifier
                         .fillMaxWidth()
+                        .height(44.dp)
                         .squircleBackground(color = AppColors.text.copy(alpha = 0.05f), cornerRadius = 14.dp)
                         .squircleClip(cornerRadius = 14.dp)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -341,7 +341,7 @@ fun StickerPickerDialog(
                     )
                     Text(
                         "฿ $coins",
-                        color = BerryGold,
+                        color = AppColors.accent,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -424,7 +424,7 @@ internal fun StickerPickerTile(
                         .fillMaxWidth()
                         .squircleClip(cornerRadius = 10.dp)
                         .background(
-                            if (it == "PRO") Color(0xFFFFB300).copy(alpha = 0.85f)
+                            if (it == "PRO") AppColors.accent.copy(alpha = 0.85f)
                             else Color.Black.copy(alpha = 0.72f),
                         )
                         .padding(horizontal = 4.dp, vertical = 3.dp),
@@ -494,12 +494,12 @@ internal fun StickerPickerFilterRow(
             val isSelected = option == selected
             val interaction = remember { MutableInteractionSource() }
             val chipBg by animateColorAsState(
-                targetValue = if (isSelected) AppColors.text else Color.Transparent,
+                targetValue = if (isSelected) AppColors.accent else Color.Transparent,
                 animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
                 label = "stickerFilterBg",
             )
             val chipFg by animateColorAsState(
-                targetValue = if (isSelected) Color.Black else AppColors.text.copy(alpha = 0.65f),
+                targetValue = if (isSelected) AppColors.onAccent else AppColors.text.copy(alpha = 0.65f),
                 animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
                 label = "stickerFilterFg",
             )

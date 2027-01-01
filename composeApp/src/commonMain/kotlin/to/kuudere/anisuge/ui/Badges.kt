@@ -147,7 +147,7 @@ fun LiquidBadge(
         modifier = modifier
             .squircleClip(cornerRadius = 999.dp)
             .background(fillBrush)
-            .border(0.8.dp, borderBrush, androidx.compose.foundation.shape.RoundedCornerShape(999.dp))
+            .border(0.8.dp, borderBrush, MizukiSquircleShape(999.dp))
             .padding(horizontal = horizontalPadding, vertical = verticalPadding),
         contentAlignment = Alignment.Center,
     ) {
@@ -193,7 +193,7 @@ fun SoftBadge(
         modifier = modifier
             .squircleClip(cornerRadius = radius)
             .background(fill)
-            .border(0.6.dp, border, androidx.compose.foundation.shape.RoundedCornerShape(radius))
+            .border(0.6.dp, border, MizukiSquircleShape(radius))
             .padding(horizontal = horizontalPadding, vertical = verticalPadding),
     ) {
         Text(

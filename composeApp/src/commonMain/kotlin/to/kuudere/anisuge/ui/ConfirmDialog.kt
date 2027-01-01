@@ -11,7 +11,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -161,7 +160,7 @@ fun ConfirmDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // Dismiss / Cancel Button
-                        val cancelShape = RoundedCornerShape(999.dp)
+                        val cancelShape = MizukiSquircleShape(999.dp)
                         var isCancelFocused by remember { mutableStateOf(false) }
                         val cancelBg by animateColorAsState(
                             targetValue = if (isCancelFocused) AppColors.text.copy(alpha = 0.22f)
@@ -198,7 +197,7 @@ fun ConfirmDialog(
                         }
 
                         // Confirm / Exit Button
-                        val confirmShape = RoundedCornerShape(999.dp)
+                        val confirmShape = MizukiSquircleShape(999.dp)
                         var isConfirmFocused by remember { mutableStateOf(false) }
                         val btnBgTarget = when {
                             isConfirmFocused -> if (isExitDialog || isDanger) AppColors.error else AppColors.accent
