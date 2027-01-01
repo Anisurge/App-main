@@ -6,11 +6,17 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,19 +33,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FileUpload
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.ThumbDown
-import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,52 +43,67 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.r3ap3redit.anisurgex.data.models.ReelItem
+import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.platform.isLowMemoryDevice
+import com.r3ap3redit.anisurgex.player.VideoPlayerState
 import com.r3ap3redit.anisurgex.player.rememberVideoPlayerState
-import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
+import com.r3ap3redit.anisurgex.ui.liquidGlassSurface
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val LikeRed = Color(0xFFFF2D55)
-private val Scrim = Color.Black
+private val LikeRed = TsukiTokens.Like
+private val Scrim = TsukiTokens.Void
 
 /**
- * Full-bleed vertical feed. Video mounts only on the settled page so a slow
- * link is never split across three MP4s. Neighbours stay as stills.
+ * Full-bleed vertical feed on phones; a cinematic stage on wide screens.
+ * Video mounts only on the settled page so a slow link is never split across three MP4s.
+ * Neighbours stay as stills.
  */
 @Composable
 fun ReelsScreen(
@@ -104,6 +115,7 @@ fun ReelsScreen(
      */
     barInset: Dp = 0.dp,
     onShareInChat: (String) -> Unit = {},
+    avatarUrl: String? = null,
 ) {
     val state by viewModel.uiState.collectAsState()
     val commentsState by viewModel.commentsState.collectAsState()
@@ -113,33 +125,40 @@ fun ReelsScreen(
     LaunchedEffect(Unit) { viewModel.ensureLoaded() }
     var addOpen by remember { mutableStateOf(false) }
     var shareUrl by remember { mutableStateOf<String?>(null) }
+    var immersive by remember { mutableStateOf(false) }
+    var soundOn by remember { mutableStateOf(true) }
+    var volume by remember { mutableFloatStateOf(1f) }
 
     shareUrl?.let { url ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { shareUrl = null },
-            title = { Text("Share reel") },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    shareUrl = null
-                    com.r3ap3redit.anisurgex.platform.shareText(url, "Share Tsuki reel")
-                }) { Text("Share link") }
+        TsukiShareMenu(
+            onShareLink = {
+                shareUrl = null
+                com.r3ap3redit.anisurgex.platform.shareText(url, "Share Tsuki reel")
             },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    shareUrl = null
-                    onShareInChat(url)
-                }) { Text("Community Chat") }
+            onShareChat = {
+                shareUrl = null
+                onShareInChat(url)
             },
+            onDismiss = { shareUrl = null },
         )
     }
 
     when {
-        state.isLoading && state.items.isEmpty() -> ReelsCentered {
-            CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+        state.isLoading && state.items.isEmpty() -> BoxWithConstraints(Modifier.fillMaxSize()) {
+            ReelLoadingSkeleton(cinematic = tsukiUsesCinematicStage(maxWidth.value), modifier = Modifier.fillMaxSize())
         }
 
         state.items.isEmpty() -> ReelsCentered {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .liquidGlassSurface(
+                        shape = RoundedCornerShape(24.dp),
+                        hazeState = LocalMizukiHazeState.current,
+                        fillAlpha = 0.78f,
+                    )
+                    .padding(horizontal = 28.dp, vertical = 24.dp),
+            ) {
                 Text(
                     if (state.error != null) "Couldn't load Tsuki" else "Nothing in Tsuki yet",
                     color = Color.White,
@@ -172,6 +191,10 @@ fun ReelsScreen(
         else -> {
             val pagerState = rememberPagerState(pageCount = { state.items.size })
             val lifecycle = LocalLifecycleOwner.current.lifecycle
+            val scope = rememberCoroutineScope()
+            val focusRequester = remember { FocusRequester() }
+            var activePlayer by remember { mutableStateOf<VideoPlayerState?>(null) }
+
             DisposableEffect(lifecycle) {
                 val obs = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) viewModel.pullLatest(pagerState.currentPage)
@@ -185,7 +208,8 @@ fun ReelsScreen(
                     viewModel.pullLatest(pagerState.currentPage)
                 }
             }
-            var soundOn by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
+
             val lowMemory = remember { isLowMemoryDevice() }
             val dragAway = abs(pagerState.currentPageOffsetFraction)
             val chromeAlpha by animateFloatAsState(
@@ -194,7 +218,6 @@ fun ReelsScreen(
                 label = "reelChrome",
             )
 
-            // Posters for the next few reels go into Coil's bounded caches ahead of the swipe.
             val imageContext = LocalPlatformContext.current
             val settled = pagerState.settledPage
             DisposableEffect(settled, state.items.size) {
@@ -213,7 +236,63 @@ fun ReelsScreen(
                     .collect { page -> viewModel.loadMoreIfNeeded(page) }
             }
 
-            Box(Modifier.fillMaxSize().background(Scrim)) {
+            BoxWithConstraints(
+                Modifier
+                    .fillMaxSize()
+                    .background(Scrim)
+                    .focusRequester(focusRequester)
+                    .focusable()
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (event.key) {
+                            Key.Spacebar -> {
+                                activePlayer?.let { it.pauseRequested = !it.pauseRequested }
+                                true
+                            }
+                            Key.DirectionDown, Key.PageDown -> {
+                                val next = (pagerState.currentPage + 1).coerceAtMost(state.items.lastIndex)
+                                scope.launch { pagerState.animateScrollToPage(next) }
+                                true
+                            }
+                            Key.DirectionUp, Key.PageUp -> {
+                                val prev = (pagerState.currentPage - 1).coerceAtLeast(0)
+                                scope.launch { pagerState.animateScrollToPage(prev) }
+                                true
+                            }
+                            Key.DirectionRight -> {
+                                activePlayer?.let { player ->
+                                    val dur = player.duration.takeIf { it > 0.2 } ?: return@let
+                                    player.seekTarget = (player.position + 5.0).coerceAtMost(dur)
+                                }
+                                true
+                            }
+                            Key.DirectionLeft -> {
+                                activePlayer?.let { player ->
+                                    player.seekTarget = (player.position - 5.0).coerceAtLeast(0.0)
+                                }
+                                true
+                            }
+                            Key.M -> {
+                                soundOn = !soundOn
+                                true
+                            }
+                            Key.F -> {
+                                immersive = !immersive
+                                true
+                            }
+                            Key.Escape -> {
+                                when {
+                                    addOpen -> addOpen = false
+                                    commentsState != null -> viewModel.dismissComments()
+                                    immersive -> immersive = false
+                                    else -> onExit()
+                                }
+                                true
+                            }
+                            else -> false
+                        }
+                    },
+            ) {
                 VerticalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize(),
@@ -230,8 +309,10 @@ fun ReelsScreen(
                         isActive = isActive,
                         upcoming = upcoming,
                         soundOn = soundOn,
+                        volume = volume,
                         barInset = barInset,
                         chromeAlpha = if (isActive) chromeAlpha else 0.35f,
+                        immersive = immersive && isActive,
                         onLike = { viewModel.toggleLike(item) },
                         onDislike = { viewModel.toggleDislike(item) },
                         onComments = { viewModel.openComments(item) },
@@ -239,38 +320,27 @@ fun ReelsScreen(
                         onShare = { shareUrl = com.r3ap3redit.anisurgex.navigation.tsukiShareUrl(item.shortcode) },
                         downloading = item.shortcode in downloading,
                         onToggleSound = { soundOn = !soundOn },
+                        onVolume = { next ->
+                            volume = next
+                            soundOn = next > 0.02f
+                        },
+                        onToggleImmersive = { immersive = !immersive },
+                        onPlayer = { if (isActive) activePlayer = it },
                         onWatched = { watchMs, durationMs ->
                             viewModel.recordView(item.shortcode, watchMs, durationMs)
                         },
                     )
                 }
 
-                Text(
-                    "Tsuki",
-                    color = Color.White.copy(alpha = chromeAlpha),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.4).sp,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .statusBarsPadding()
-                        .padding(start = if (viewModel.sharedShortcode == null) 16.dp else 52.dp, top = 10.dp)
-                        .graphicsLayer { alpha = chromeAlpha },
-                )
-
-                if (viewModel.sharedShortcode == null) Box(
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .statusBarsPadding()
-                        .padding(end = 12.dp, top = 6.dp)
-                        .size(36.dp)
-                        .graphicsLayer { alpha = chromeAlpha }
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.38f))
-                        .clickable { addOpen = true },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Filled.FileUpload, "Upload a reel", tint = Color.White, modifier = Modifier.size(20.dp))
+                if (!immersive) {
+                    TsukiCornerHeader(
+                        showUpload = viewModel.sharedShortcode == null,
+                        avatarUrl = avatarUrl,
+                        chromeAlpha = chromeAlpha,
+                        compact = !tsukiUsesCinematicStage(maxWidth.value),
+                        onUpload = { addOpen = true },
+                        modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+                    )
                 }
 
                 downloadMessage?.let { message ->
@@ -326,7 +396,7 @@ fun SharedReelScreen(
         ReelsScreen(viewModel = viewModel, onShareInChat = onShareInChat)
         androidx.compose.material3.IconButton(
             onClick = onBack,
-            modifier = Modifier.align(Alignment.TopStart).statusBarsPadding(),
+            modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(top = 8.dp),
         ) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
         }
@@ -339,8 +409,10 @@ private fun ReelPage(
     isActive: Boolean,
     upcoming: List<ReelPrefetchTarget>,
     soundOn: Boolean,
+    volume: Float,
     barInset: Dp,
     chromeAlpha: Float,
+    immersive: Boolean,
     onLike: () -> Unit,
     onDislike: () -> Unit,
     onComments: () -> Unit,
@@ -348,49 +420,90 @@ private fun ReelPage(
     onShare: () -> Unit,
     downloading: Boolean,
     onToggleSound: () -> Unit,
+    onVolume: (Float) -> Unit,
+    onToggleImmersive: () -> Unit,
+    onPlayer: (VideoPlayerState?) -> Unit,
     onWatched: (Long, Long) -> Unit,
 ) {
     var heartBurst by remember(item.shortcode) { mutableStateOf<Offset?>(null) }
     var captionOpen by remember(item.shortcode) { mutableStateOf(false) }
-    val playerHolder = remember { mutableStateOf<com.r3ap3redit.anisurgex.player.VideoPlayerState?>(null) }
+    val playerHolder = remember { mutableStateOf<VideoPlayerState?>(null) }
+    val density = LocalDensity.current
+    val stageHover = remember { MutableInteractionSource() }
+    val stageHovered by stageHover.collectIsHoveredAsState()
+    val pausedNow = playerHolder.value?.pauseRequested == true
 
-    Box(Modifier.fillMaxSize().background(Scrim)) {
-        if (item.thumbUrl.isNotBlank()) {
-            AsyncImage(
-                model = item.thumbUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+    BoxWithConstraints(Modifier.fillMaxSize().background(Scrim)) {
+        val cinematic = tsukiUsesCinematicStage(maxWidth.value)
+        val controlsVisible = pausedNow || stageHovered || !isActive || !cinematic
+        AmbientVideoBackground(thumbUrl = item.thumbUrl, modifier = Modifier.fillMaxSize())
+
         val player = playerHolder.value
+        val aspect = reelStageAspect(
+            width = item.width,
+            height = item.height,
+            decodedWidth = player?.videoWidth ?: 0,
+            decodedHeight = player?.videoHeight ?: 0,
+        )
         val reaction by rememberUpdatedState(item.userReaction)
         val likeAction by rememberUpdatedState(onLike)
+        val immersiveAction by rememberUpdatedState(onToggleImmersive)
         LaunchedEffect(player?.surfaceDoubleTap) {
             val p = player ?: return@LaunchedEffect
             if (p.surfaceDoubleTap == 0) return@LaunchedEffect
-            heartBurst = Offset(p.surfaceDoubleTapX, p.surfaceDoubleTapY)
-            if (reaction != "like") likeAction()
+            if (isDesktopPlatform) {
+                immersiveAction()
+            } else {
+                heartBurst = Offset(p.surfaceDoubleTapX, p.surfaceDoubleTapY)
+                if (reaction != "like") likeAction()
+            }
+        }
+        LaunchedEffect(player, isActive) {
+            onPlayer(if (isActive) player else null)
         }
 
-        if (isActive) {
-            ReelVideo(
+        val stage = if (cinematic) {
+            tsukiCinematicStage(
+                viewportWidth = maxWidth.value,
+                viewportHeight = maxHeight.value,
+                videoAspect = aspect,
+                bottomInset = barInset.value,
+                immersive = immersive,
+            )
+        } else {
+            TsukiStageSize(maxWidth.value, maxHeight.value)
+        }
+        val stageW = with(density) { stage.width.dp }
+        val stageH = with(density) { stage.height.dp }
+
+        val stageContent: @Composable () -> Unit = {
+            CinematicVideoPlayer(
                 item = item,
+                isActive = isActive,
                 upcoming = upcoming,
                 soundOn = soundOn,
+                volume = volume,
+                cinematic = cinematic,
+                barInset = barInset,
+                captionOpen = captionOpen,
+                chromeAlpha = chromeAlpha,
+                controlsVisible = controlsVisible,
+                heartBurst = heartBurst,
+                playerHolder = playerHolder,
+                onToggleCaption = { captionOpen = !captionOpen },
+                onHeartDone = { heartBurst = null },
+                onSeek = { frac ->
+                    val p = playerHolder.value ?: return@CinematicVideoPlayer
+                    val dur = when {
+                        p.duration > 0.2 -> p.duration
+                        item.duration > 0.2 -> item.duration
+                        else -> return@CinematicVideoPlayer
+                    }
+                    p.seekTarget = dur * frac
+                },
                 onWatched = onWatched,
                 onPlayer = { playerHolder.value = it },
-            )
-        }
-
-        // Gestures sit above the video and below the chrome so buttons still win hits.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .padding(end = 72.dp, bottom = barInset + 88.dp, top = 72.dp)
-                .pointerInput(item.shortcode) {
-                    // Do not consume the pointer. detectTapGestures ate the drag, so the
-                    // pager stopped scrolling until the process restarted.
+                gestureModifier = Modifier.pointerInput(item.shortcode) {
                     coroutineScope {
                         var lastUpMs = 0L
                         var pendingPause: kotlinx.coroutines.Job? = null
@@ -401,6 +514,7 @@ private fun ReelPage(
                             )
                             val origin = down.position
                             val pointerId = down.id
+                            val mouse = down.type == PointerType.Mouse
                             var dragged = false
                             var up: Offset? = null
                             while (true) {
@@ -426,8 +540,12 @@ private fun ReelPage(
                                 pendingPause?.cancel()
                                 pendingPause = null
                                 lastUpMs = 0L
-                                heartBurst = up
-                                if (reaction != "like") likeAction()
+                                if (mouse || isDesktopPlatform) {
+                                    immersiveAction()
+                                } else {
+                                    heartBurst = up
+                                    if (reaction != "like") likeAction()
+                                }
                             } else {
                                 lastUpMs = now
                                 pendingPause?.cancel()
@@ -439,43 +557,205 @@ private fun ReelPage(
                         }
                     }
                 },
-        )
+            )
+        }
+
+        if (cinematic) {
+            Row(
+                Modifier
+                    .align(Alignment.Center)
+                    .padding(top = if (immersive) 6.dp else 36.dp, bottom = barInset),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(stageW, stageH)
+                        .shadow(28.dp, RoundedCornerShape(TsukiTokens.StageRadius), clip = false)
+                        .clip(RoundedCornerShape(TsukiTokens.StageRadius))
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(TsukiTokens.StageRadius))
+                        .hoverable(stageHover),
+                ) {
+                    stageContent()
+                }
+                if (!immersive) {
+                    Box(
+                        Modifier
+                            .height(stageH)
+                            .padding(bottom = stageH * 0.12f),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        ReelActionRail(
+                            liked = item.userReaction == "like",
+                            disliked = item.userReaction == "dislike",
+                            likeCount = item.likeCount,
+                            commentCount = item.commentCount,
+                            dislikeCount = item.dislikeCount,
+                            downloading = downloading,
+                            soundOn = soundOn,
+                            volume = volume,
+                            onLike = onLike,
+                            onComments = onComments,
+                            onDislike = onDislike,
+                            onDownload = onDownload,
+                            onShare = onShare,
+                            onToggleSound = onToggleSound,
+                            onVolume = onVolume,
+                            modifier = Modifier.graphicsLayer { alpha = chromeAlpha },
+                        )
+                    }
+                }
+            }
+        } else {
+            Box(Modifier.fillMaxSize()) {
+                stageContent()
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 8.dp, bottom = barInset + 78.dp)
+                        .graphicsLayer { alpha = chromeAlpha },
+                ) {
+                    ReelActionRail(
+                        liked = item.userReaction == "like",
+                        disliked = item.userReaction == "dislike",
+                        likeCount = item.likeCount,
+                        commentCount = item.commentCount,
+                        dislikeCount = item.dislikeCount,
+                        downloading = downloading,
+                        soundOn = soundOn,
+                        volume = volume,
+                        onLike = onLike,
+                        onComments = onComments,
+                        onDislike = onDislike,
+                        onDownload = onDownload,
+                        onShare = onShare,
+                        onToggleSound = onToggleSound,
+                        onVolume = onVolume,
+                    )
+                }
+            }
+        }
 
         heartBurst?.let { at ->
             HeartBurst(at = at, onDone = { heartBurst = null })
         }
+    }
+}
 
-        val paused = playerHolder.value?.pauseRequested == true && isActive
-        if (paused) {
-            Box(
-                Modifier
-                    .align(Alignment.Center)
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.38f))
-                    .clickable { playerHolder.value?.pauseRequested = false },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Filled.PlayArrow, "Play", tint = Color.White, modifier = Modifier.size(40.dp))
-            }
+@Composable
+private fun CinematicVideoPlayer(
+    item: ReelItem,
+    isActive: Boolean,
+    upcoming: List<ReelPrefetchTarget>,
+    soundOn: Boolean,
+    volume: Float,
+    cinematic: Boolean,
+    barInset: Dp,
+    captionOpen: Boolean,
+    chromeAlpha: Float,
+    controlsVisible: Boolean,
+    heartBurst: Offset?,
+    playerHolder: androidx.compose.runtime.MutableState<VideoPlayerState?>,
+    onToggleCaption: () -> Unit,
+    onHeartDone: () -> Unit,
+    onSeek: (Float) -> Unit,
+    onWatched: (Long, Long) -> Unit,
+    onPlayer: (VideoPlayerState) -> Unit,
+    gestureModifier: Modifier,
+) {
+    Box(Modifier.fillMaxSize()) {
+        if (item.thumbUrl.isNotBlank()) {
+            AsyncImage(
+                model = item.thumbUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        if (isActive) {
+            ReelVideo(
+                item = item,
+                upcoming = upcoming,
+                soundOn = soundOn,
+                volume = volume,
+                fillFrame = !cinematic,
+                onWatched = onWatched,
+                onPlayer = onPlayer,
+            )
         }
 
-        ReelChrome(
-            item = item,
-            chromeAlpha = chromeAlpha,
-            captionOpen = captionOpen,
-            soundOn = soundOn,
-            progress = reelProgress(playerHolder.value, item),
-            barInset = barInset,
-            onLike = onLike,
-            onDislike = onDislike,
-            onComments = onComments,
-            onDownload = onDownload,
-            onShare = onShare,
-            downloading = downloading,
-            onToggleCaption = { captionOpen = !captionOpen },
-            onToggleSound = onToggleSound,
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(
+                    end = if (cinematic) 0.dp else 72.dp,
+                    bottom = if (cinematic) 72.dp else barInset + 108.dp,
+                    top = if (cinematic) 12.dp else 64.dp,
+                )
+                .then(gestureModifier),
         )
+
+        val player = playerHolder.value
+        val paused = player?.pauseRequested == true && isActive
+        val buffering = isActive && player?.isBuffering == true && player.hasLoadedMedia.not()
+        if (buffering) {
+            ReelBufferingPulse(Modifier.align(Alignment.Center))
+        }
+        GlassPlayButton(
+            visible = paused,
+            onClick = { playerHolder.value?.pauseRequested = false },
+            modifier = Modifier.align(Alignment.Center),
+        )
+
+        val duration = when {
+            player != null && player.duration > 0.2 -> player.duration
+            item.duration > 0.2 -> item.duration
+            else -> 0.0
+        }
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(if (cinematic) 168.dp else 220.dp + barInset)
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.45f to Color.Black.copy(alpha = 0.28f),
+                        1f to Color.Black.copy(alpha = 0.62f),
+                    ),
+                ),
+        )
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .graphicsLayer { alpha = chromeAlpha }
+                .padding(
+                    start = if (cinematic) 4.dp else 4.dp,
+                    end = if (cinematic) 4.dp else 4.dp,
+                    top = 10.dp,
+                    bottom = if (cinematic) 10.dp else barInset + 8.dp,
+                ),
+        ) {
+            CreatorInfoOverlay(
+                item = item,
+                captionOpen = captionOpen,
+                onToggleCaption = onToggleCaption,
+                modifier = Modifier
+                    .padding(end = if (cinematic) 8.dp else 72.dp, bottom = 8.dp)
+                    .fillMaxWidth(),
+            )
+            PlaybackProgress(
+                progress = reelProgress(player, item),
+                durationSec = duration,
+                visible = controlsVisible,
+                alwaysVisible = !cinematic,
+                onSeek = onSeek,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = if (cinematic) 12.dp else 14.dp),
+            )
+        }
     }
 }
 
@@ -484,8 +764,10 @@ private fun ReelVideo(
     item: ReelItem,
     upcoming: List<ReelPrefetchTarget>,
     soundOn: Boolean,
+    volume: Float,
+    fillFrame: Boolean,
     onWatched: (Long, Long) -> Unit,
-    onPlayer: (com.r3ap3redit.anisurgex.player.VideoPlayerState) -> Unit,
+    onPlayer: (VideoPlayerState) -> Unit,
 ) {
     val playerState = rememberVideoPlayerState(
         url = item.videoUrl,
@@ -497,12 +779,10 @@ private fun ReelVideo(
     )
     val currentOnWatched by rememberUpdatedState(onWatched)
     val durationMs = remember(item.duration) { (item.duration * 1000).toLong() }
-    // The shared desktop mpv renderer must fit, not crop, a reel (see ReelVideoSurface).
-    playerState.lockAspectFit = true
+    playerState.lockAspectFit = !fillFrame
+    playerState.aspectRatio = if (fillFrame) "Zoom" else "Fit"
     DisposableEffect(playerState) { onDispose { playerState.lockAspectFit = false } }
 
-    // Backgrounding the app must stop the clip instead of leaving it playing behind
-    // the launcher. Resume on return only when the viewer had not paused it by hand.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, playerState) {
         var resumeOnStart = false
@@ -523,7 +803,10 @@ private fun ReelVideo(
     }
 
     LaunchedEffect(playerState) { onPlayer(playerState) }
-    LaunchedEffect(soundOn) { playerState.isMuted = !soundOn }
+    LaunchedEffect(soundOn, volume) {
+        playerState.isMuted = !soundOn
+        playerState.volume = (volume * 100.0).coerceIn(0.0, 100.0)
+    }
 
     LaunchedEffect(item.shortcode) {
         delay(1_000)
@@ -532,225 +815,8 @@ private fun ReelVideo(
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         ReelVideoSurface(state = playerState, modifier = Modifier.fillMaxSize(), upcoming = upcoming)
-        if (playerState.isBuffering && !playerState.hasLoadedMedia) {
-            CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
-        }
         if (playerState.error != null) {
             Text("This clip can't play", color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp)
-        }
-    }
-}
-
-@Composable
-private fun ReelChrome(
-    item: ReelItem,
-    chromeAlpha: Float,
-    captionOpen: Boolean,
-    soundOn: Boolean,
-    progress: Float,
-    barInset: Dp,
-    onLike: () -> Unit,
-    onDislike: () -> Unit,
-    onComments: () -> Unit,
-    onDownload: () -> Unit,
-    onShare: () -> Unit,
-    downloading: Boolean,
-    onToggleCaption: () -> Unit,
-    onToggleSound: () -> Unit,
-) {
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = chromeAlpha }) {
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(220.dp)
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.45f to Scrim.copy(alpha = 0.28f),
-                        1f to Scrim.copy(alpha = 0.72f),
-                    ),
-                ),
-        )
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 14.dp, end = 84.dp, bottom = barInset + 12.dp)
-                .fillMaxWidth(),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "@${item.handle.ifBlank { "anisurge" }}",
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.2).sp,
-                )
-                val chip = item.anime ?: item.game
-                if (!chip.isNullOrBlank()) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        chip,
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color.White.copy(alpha = 0.16f))
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    )
-                }
-            }
-            val caption = item.caption.ifBlank { item.title }.ifBlank { item.description }
-            if (caption.isNotBlank()) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    caption,
-                    color = Color.White.copy(alpha = 0.94f),
-                    fontSize = 13.5.sp,
-                    lineHeight = 18.sp,
-                    maxLines = if (captionOpen) 8 else 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clickable(onClick = onToggleCaption),
-                )
-            }
-        }
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 10.dp, bottom = barInset + 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            RailButton(
-                icon = {
-                    Icon(
-                        if (item.userReaction == "like") Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                        "Like",
-                        tint = if (item.userReaction == "like") LikeRed else Color.White,
-                        modifier = Modifier.size(30.dp),
-                    )
-                },
-                label = compactCount(item.likeCount),
-                pop = item.userReaction == "like",
-                onClick = onLike,
-            )
-            RailButton(
-                icon = {
-                    Icon(
-                        Icons.Outlined.ChatBubbleOutline,
-                        "Comments",
-                        tint = Color.White,
-                        modifier = Modifier.size(28.dp),
-                    )
-                },
-                label = compactCount(item.commentCount),
-                pop = false,
-                onClick = onComments,
-            )
-            RailButton(
-                icon = {
-                    Icon(
-                        Icons.Filled.ThumbDown,
-                        "Not for me",
-                        tint = if (item.userReaction == "dislike") AppColors.accent else Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(24.dp),
-                    )
-                },
-                label = compactCount(item.dislikeCount),
-                pop = false,
-                onClick = onDislike,
-            )
-            RailButton(
-                icon = {
-                    if (downloading) {
-                        CircularProgressIndicator(
-                            color = Color.White,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    } else {
-                        Icon(
-                            Icons.Filled.Download,
-                            "Download",
-                            tint = Color.White.copy(alpha = 0.9f),
-                            modifier = Modifier.size(26.dp),
-                        )
-                    }
-                },
-                label = "",
-                pop = false,
-                onClick = { if (!downloading) onDownload() },
-            )
-            RailButton(
-                icon = { Icon(Icons.Filled.Share, "Share reel", tint = Color.White, modifier = Modifier.size(24.dp)) },
-                label = "",
-                pop = false,
-                onClick = onShare,
-            )
-            Box(
-                Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.35f))
-                    .clickable(onClick = onToggleSound),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    if (soundOn) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
-                    if (soundOn) "Mute" else "Unmute",
-                    tint = Color.White,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                // Sits directly on top of the nav chrome; barInset already includes system insets.
-                .padding(bottom = barInset)
-                .fillMaxWidth()
-                .height(2.dp)
-                .background(Color.White.copy(alpha = 0.22f)),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth(progress.coerceIn(0.02f, 1f))
-                    .height(2.dp)
-                    .background(Color.White),
-            )
-        }
-    }
-}
-
-@Composable
-private fun RailButton(
-    icon: @Composable () -> Unit,
-    label: String,
-    pop: Boolean,
-    onClick: () -> Unit,
-) {
-    val scale by animateFloatAsState(
-        targetValue = if (pop) 1.12f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "railPop",
-    )
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable(onClick = onClick).graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        },
-    ) {
-        icon()
-        if (label.isNotEmpty()) {
-            Spacer(Modifier.height(3.dp))
-            Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -780,10 +846,7 @@ private fun HeartBurst(at: Offset, onDone: () -> Unit) {
     )
 }
 
-private fun reelProgress(
-    player: com.r3ap3redit.anisurgex.player.VideoPlayerState?,
-    item: ReelItem,
-): Float {
+private fun reelProgress(player: VideoPlayerState?, item: ReelItem): Float {
     val dur = when {
         player != null && player.duration > 0.2 -> player.duration
         item.duration > 0.2 -> item.duration
@@ -793,14 +856,66 @@ private fun reelProgress(
     return (pos / dur).toFloat().coerceIn(0f, 1f)
 }
 
-private fun compactCount(n: Int): String = when {
-    n <= 0 -> ""
-    n < 1_000 -> n.toString()
-    n < 1_000_000 -> {
-        val v = n / 1000.0
-        if (v >= 10) "${v.roundToInt()}k" else "${((v * 10).roundToInt() / 10.0)}k".replace(".0k", "k")
+@Composable
+private fun TsukiShareMenu(
+    onShareLink: () -> Unit,
+    onShareChat: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.42f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .width(280.dp)
+                .liquidGlassSurface(
+                    shape = RoundedCornerShape(20.dp),
+                    hazeState = LocalMizukiHazeState.current,
+                    fillAlpha = 0.88f,
+                    specularAlpha = 0.12f,
+                    blurRadius = 24.dp,
+                )
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("Share", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Share link",
+                color = Color.White,
+                fontSize = 14.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .clickable(onClick = onShareLink)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            )
+            Text(
+                "Community Chat",
+                color = Color.White,
+                fontSize = 14.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .clickable(onClick = onShareChat)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            )
+        }
     }
-    else -> "${(n / 1_000_000.0).let { ((it * 10).roundToInt() / 10.0) }}m".replace(".0m", "m")
 }
 
 @Composable

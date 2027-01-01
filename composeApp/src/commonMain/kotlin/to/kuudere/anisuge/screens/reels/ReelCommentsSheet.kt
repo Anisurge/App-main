@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -52,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -79,6 +82,8 @@ import com.r3ap3redit.anisurgex.ui.StickerPickerDialog
 import com.r3ap3redit.anisurgex.ui.isProfileVideoUrl
 import com.r3ap3redit.anisurgex.ui.resolveProfileMediaUrl
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
+import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
+import com.r3ap3redit.anisurgex.ui.liquidGlassSurface
 import com.r3ap3redit.anisurgex.utils.LinkDetection
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
@@ -123,7 +128,7 @@ fun ReelCommentsSheet(
     val playingVideoIds by remember(listState, state.comments) {
         derivedStateOf {
             listState.layoutInfo.visibleItemsInfo.asSequence()
-                .mapNotNull { item -> state.comments.getOrNull(item.index)?.takeIf { it.id == item.key } }
+                .mapNotNull { item -> state.comments.firstOrNull { it.id == item.key } }
                 .filter { comment -> comment.avatarUrl?.let(::isProfileVideoUrl) == true }
                 .take(2)
                 .map { it.id }
@@ -131,9 +136,8 @@ fun ReelCommentsSheet(
         }
     }
 
-    // Rise from below the screen instead of popping in.
     val rise = remember { Animatable(1f) }
-    LaunchedEffect(Unit) { rise.animateTo(0f, tween(durationMillis = 240, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(Unit) { rise.animateTo(0f, tween(durationMillis = 280, easing = FastOutSlowInEasing)) }
 
     // A posted comment is prepended, so pull it into view.
     LaunchedEffect(state.comments.firstOrNull()?.id) {
@@ -153,11 +157,12 @@ fun ReelCommentsSheet(
     val imePx = WindowInsets.ime.getBottom(density)
     val lift = with(density) { imePx.toDp() }
 
-    Box(Modifier.fillMaxSize().padding(bottom = lift)) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = lift)) {
+        val sideSheet = maxWidth >= 900.dp
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.45f))
+                .background(Color.Black.copy(alpha = 0.48f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -165,33 +170,55 @@ fun ReelCommentsSheet(
                 ),
         )
 
+        val sheetShape = if (sideSheet) {
+            RoundedCornerShape(24.dp)
+        } else {
+            RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        }
         Column(
             Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .fillMaxHeight(0.92f)
-                .graphicsLayer { translationY = rise.value * size.height }
-                .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                .background(SheetBg)
-                // Keep the sheet in the hit path even over text and empty space.
+                .align(if (sideSheet) Alignment.CenterEnd else Alignment.BottomCenter)
+                .then(
+                    if (sideSheet) {
+                        Modifier
+                            .padding(end = 16.dp, top = 16.dp, bottom = 16.dp)
+                            .width(380.dp)
+                            .fillMaxHeight()
+                    } else {
+                        Modifier.fillMaxWidth().fillMaxHeight(0.88f)
+                    },
+                )
+                .graphicsLayer {
+                    if (sideSheet) translationX = rise.value * size.width
+                    else translationY = rise.value * size.height
+                }
+                .shadow(28.dp, sheetShape, clip = false)
+                .liquidGlassSurface(
+                    shape = sheetShape,
+                    hazeState = LocalMizukiHazeState.current,
+                    fillAlpha = 0.90f,
+                    specularAlpha = 0.14f,
+                    blurRadius = 32.dp,
+                )
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) awaitPointerEvent()
                     }
                 },
         ) {
-            // Grabber
-            Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier
-                        .size(width = 36.dp, height = 4.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.3f)),
-                )
+            if (!sideSheet) {
+                Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier
+                            .size(width = 36.dp, height = 4.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.3f)),
+                    )
+                }
             }
 
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -200,7 +227,11 @@ fun ReelCommentsSheet(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.2).sp,
+                    modifier = Modifier.weight(1f),
                 )
+                IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Filled.Close, "Close comments", tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(18.dp))
+                }
             }
 
             when {
@@ -211,12 +242,20 @@ fun ReelCommentsSheet(
                     CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(26.dp))
                 }
 
-                state.comments.isEmpty() -> Box(
+                state.comments.isEmpty() -> Column(
                     Modifier.fillMaxWidth().weight(1f),
-                    contentAlignment = Alignment.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                 ) {
                     Text(
-                        state.error ?: "No comments yet. Say something.",
+                        if (state.error != null) "Couldn't load comments" else "No comments yet",
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.size(6.dp))
+                    Text(
+                        state.error ?: "Be the first to say something.",
                         color = Muted,
                         fontSize = 13.sp,
                     )

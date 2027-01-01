@@ -2,26 +2,28 @@ package com.r3ap3redit.anisurgex.screens.reels
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -35,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -45,8 +48,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
+import com.r3ap3redit.anisurgex.ui.liquidGlassSurface
 
-private val PageBg = Color(0xFF101014)
+private val PageBg = Color(0xFF050506)
 private val Muted = Color.White.copy(alpha = 0.55f)
 private val FailedRed = Color(0xFFFF8A80)
 
@@ -75,32 +80,65 @@ fun AddReelPage(
     var raw by remember { mutableStateOf("") }
     val cleaned = remember(raw) { cleanReelLink(raw) }
 
-    Column(
+    Box(
         modifier
             .fillMaxSize()
-            .background(PageBg)
-            .statusBarsPadding(),
+            .background(Color.Black.copy(alpha = 0.58f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+    Column(
+        Modifier
+            .padding(horizontal = 20.dp, vertical = 28.dp)
+            .padding(bottom = bottomInset)
+            .widthIn(max = 560.dp)
+            .fillMaxWidth()
+            .fillMaxHeight(0.90f)
+            .shadow(32.dp, RoundedCornerShape(28.dp), clip = false)
+            .liquidGlassSurface(
+                shape = RoundedCornerShape(28.dp),
+                hazeState = LocalMizukiHazeState.current,
+                fillAlpha = 0.92f,
+                specularAlpha = 0.16f,
+                blurRadius = 34.dp,
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {},
+            )
+            .padding(top = 8.dp),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 8.dp, end = 18.dp, top = 8.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Upload reel",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "Paste an Instagram or TikTok link to import.",
+                    color = Muted,
+                    fontSize = 12.sp,
+                )
+            }
             Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                "Back",
+                Icons.Filled.Close,
+                "Close upload",
                 tint = Color.White,
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(18.dp))
                     .clickable(onClick = onDismiss)
                     .padding(8.dp),
-            )
-            Text(
-                "Uploads",
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 4.dp),
             )
         }
 
@@ -173,8 +211,9 @@ fun AddReelPage(
 
         SharedQueueView(
             url = "https://uploader.n92app.me/queue",
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = bottomInset),
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp),
         )
+    }
     }
 }
 
