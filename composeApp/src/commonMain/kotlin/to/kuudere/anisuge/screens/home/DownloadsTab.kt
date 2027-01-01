@@ -69,15 +69,7 @@ import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
-import top.yukonga.miuix.kmp.squircle.SquircleDefaults
-import top.yukonga.miuix.kmp.squircle.addSquircleRect
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import com.composables.icons.lucide.Download
 import com.composables.icons.lucide.Folder
 import com.composables.icons.lucide.Lucide
@@ -136,28 +128,7 @@ private fun taskMatchesFilter(task: DownloadTask, filter: DownloadsFilter): Bool
     DownloadsFilter.Failed -> task.status.startsWith("Failed")
 }
 
-private val DownloadsReadyGreen = Color(0xFF48E27A)
-
-private data class DownloadsSquircleShape(val cornerRadius: Dp) : Shape {
-    override fun createOutline(
-        size: Size,
-        layoutDirection: LayoutDirection,
-        density: Density,
-    ): Outline {
-        val radius = with(density) { cornerRadius.toPx() }
-            .coerceAtMost(minOf(size.width, size.height) / 2f)
-        val path = Path().apply {
-            addSquircleRect(
-                width = size.width,
-                height = size.height,
-                cornerRadius = radius,
-                extension = SquircleDefaults.Extension,
-                squircleEnabled = true,
-            )
-        }
-        return Outline.Generic(path)
-    }
-}
+private val DownloadsReadyGreen get() = AppColors.accent
 
 @Composable
 fun DownloadsTab(
@@ -340,6 +311,7 @@ fun DownloadsTab(
                                     DownloadsReadyShelf(
                                         tasks = moreReady,
                                         compact = mobile,
+                                        alwaysShowActions = windowClass != MizukiWindowClass.Expanded,
                                         contentPad = hPad,
                                         onWatchOffline = onWatchOffline,
                                     )
@@ -620,7 +592,7 @@ private fun DownloadsPill(
             .heightIn(min = 44.dp)
             .hoverable(inter)
             .tvFocusableClick(
-                shape = DownloadsSquircleShape(999.dp),
+                shape = MizukiSquircleShape(999.dp),
                 interactionSource = inter,
                 onClick = onClick,
             )
@@ -746,7 +718,7 @@ private fun DownloadsFeaturedCard(
                 .squircleClip(cornerRadius = corner)
                 .hoverable(inter)
                 .tvFocusableClick(
-                    shape = DownloadsSquircleShape(corner),
+                    shape = MizukiSquircleShape(corner),
                     interactionSource = inter,
                     onClick = ::play,
                 ),
@@ -769,7 +741,7 @@ private fun DownloadsFeaturedCard(
                         Brush.verticalGradient(
                             0f to Color.Black.copy(alpha = 0.25f),
                             0.45f to Color.Transparent,
-                            1f to Color(0xE8050508),
+                            1f to AppColors.background.copy(alpha = 0.91f),
                         ),
                     ),
             )
@@ -921,7 +893,7 @@ private fun DownloadsFeaturedCard(
                             .clip(CircleShape)
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color.White, Color(0xFFE2E8F0)),
+                                    listOf(AppColors.accent, AppColors.accent.copy(alpha = 0.88f)),
                                 ),
                             )
                             .hoverable(playInter)
@@ -935,7 +907,7 @@ private fun DownloadsFeaturedCard(
                         Icon(
                             Lucide.Play,
                             contentDescription = "Play",
-                            tint = Color.Black,
+                            tint = AppColors.onAccent,
                             modifier = Modifier.size(26.dp).offset(x = 1.dp),
                         )
                     }
@@ -963,6 +935,7 @@ private fun DownloadsFeaturedCard(
 private fun DownloadsReadyShelf(
     tasks: List<DownloadTask>,
     compact: Boolean,
+    alwaysShowActions: Boolean,
     contentPad: androidx.compose.ui.unit.Dp,
     onWatchOffline: (String, Int, String, String) -> Unit,
 ) {
@@ -985,6 +958,7 @@ private fun DownloadsReadyShelf(
                 task = task,
                 index = index,
                 compact = compact,
+                alwaysShowActions = alwaysShowActions,
                 onPlay = {
                     task.localPath?.let {
                         onWatchOffline(task.animeId, task.episodeNumber, it, task.title)
@@ -1004,6 +978,7 @@ private fun DownloadsReadyCard(
     task: DownloadTask,
     index: Int,
     compact: Boolean,
+    alwaysShowActions: Boolean,
     onPlay: () -> Unit,
     onDelete: () -> Unit,
     onFolder: () -> Unit,
@@ -1034,7 +1009,7 @@ private fun DownloadsReadyCard(
             )
             .hoverable(inter)
             .tvFocusableClick(
-                shape = DownloadsSquircleShape(16.dp),
+                shape = MizukiSquircleShape(16.dp),
                 interactionSource = inter,
                 onClick = onPlay,
             ),
@@ -1064,7 +1039,7 @@ private fun DownloadsReadyCard(
                     .height(52.dp)
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color.Transparent, Color(0xE8050508)),
+                            listOf(Color.Transparent, AppColors.background.copy(alpha = 0.91f)),
                         ),
                     ),
             )
@@ -1094,7 +1069,7 @@ private fun DownloadsReadyCard(
                     .background(Color.Black.copy(alpha = 0.58f))
                     .padding(horizontal = 7.dp, vertical = 3.dp),
             )
-            if (hovered || mobile) {
+            if (hovered || alwaysShowActions) {
                 Box(
                     Modifier
                         .align(Alignment.Center)
@@ -1111,7 +1086,7 @@ private fun DownloadsReadyCard(
                     )
                 }
             }
-            if (hovered || mobile) {
+            if (hovered || alwaysShowActions) {
                 Row(
                     Modifier
                         .align(Alignment.TopEnd)
@@ -1536,7 +1511,7 @@ private fun DownloadSeriesEpisodeRow(
             .hoverable(rowInter, enabled = clickableRow)
             .tvFocusableClick(
                 enabled = clickableRow,
-                shape = DownloadsSquircleShape(12.dp),
+                shape = MizukiSquircleShape(12.dp),
                 interactionSource = rowInter,
                 onClick = {
                     task.localPath?.let {

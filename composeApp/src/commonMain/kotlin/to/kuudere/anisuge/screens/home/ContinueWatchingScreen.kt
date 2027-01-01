@@ -3,7 +3,6 @@ package com.r3ap3redit.anisurgex.screens.home
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -58,12 +57,7 @@ import com.composables.icons.lucide.RefreshCw
 import com.composables.icons.lucide.X
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
-import com.r3ap3redit.anisurgex.data.services.WatchTimeStore
-import com.r3ap3redit.anisurgex.data.services.mergeLocalWatchTime
-import com.r3ap3redit.anisurgex.data.services.utcToday
-import com.r3ap3redit.anisurgex.screens.profiles.computeInsightsFromContinueWatching
 import com.r3ap3redit.anisurgex.theme.AppColors
-import com.r3ap3redit.anisurgex.ui.WatchTimeSummary
 import com.r3ap3redit.anisurgex.ui.MizukiEmptyState
 import com.r3ap3redit.anisurgex.ui.MizukiWindowClass
 import com.r3ap3redit.anisurgex.ui.mizukiWindowClass
@@ -73,11 +67,10 @@ import com.r3ap3redit.anisurgex.ui.MizukiShape
 import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import com.r3ap3redit.anisurgex.utils.formatDuration
 import com.r3ap3redit.anisurgex.utils.latestPerAnime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.minus
-import kotlinx.datetime.toLocalDateTime
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
@@ -104,26 +97,6 @@ fun ContinueWatchingScreen(
 
     val rawItems = remember(state.continueWatchingAll) {
         state.continueWatchingAll.latestPerAnime()
-    }
-    val watchTimeRevision by WatchTimeStore.revision.collectAsState()
-    val watchYear = remember { utcToday().year }
-    val watchStats = remember(watchTimeRevision, state.continueWatchingAll, watchYear) {
-        mergeLocalWatchTime(
-            computeInsightsFromContinueWatching(watchYear, state.continueWatchingAll, completedCount = 0),
-            WatchTimeStore.daysForYear(watchYear),
-            WatchTimeStore.secondsForYear(watchYear),
-        )
-    }
-    val today = utcToday()
-    val lastWatchDays = remember(watchStats, today) {
-        (6 downTo 0).map { offset ->
-            val date = today.minus(offset, kotlinx.datetime.DateTimeUnit.DAY).toString()
-            com.r3ap3redit.anisurgex.data.models.ViewingInsightDay(
-                date,
-                watchStats.days.firstOrNull { it.date == date }?.watchSeconds
-                    ?: WatchTimeStore.secondsOn(date),
-            )
-        }
     }
 
     val heroItem = rawItems.firstOrNull()
@@ -166,9 +139,9 @@ fun ContinueWatchingScreen(
                             .squircleBackground(color = refreshBg, cornerRadius = 14.dp)
                             .squircleClip(cornerRadius = 14.dp)
                             .hoverable(refreshInter)
-                            .clickable(
+                            .tvFocusableClick(
+                                shape = MizukiSquircleShape(14.dp),
                                 interactionSource = refreshInter,
-                                indication = null,
                                 onClick = { viewModel.refreshAllContinueWatching() },
                             ),
                         contentAlignment = Alignment.Center,
@@ -183,26 +156,12 @@ fun ContinueWatchingScreen(
                 }
             }
         ) { paddingValues ->
-            Column(
+            Box(
                 Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
                     .navigationBarsPadding()
             ) {
-                WatchTimeSummary(
-                    totalSeconds = watchStats.watchSeconds,
-                    todaySeconds = watchStats.days.firstOrNull { it.date == today.toString() }?.watchSeconds
-                        ?: WatchTimeStore.secondsOn(today.toString()),
-                    lastDays = lastWatchDays,
-                    compact = isSmall,
-                    modifier = Modifier.padding(
-                        start = if (isWideDesktop) 32.dp else if (isSmall) 14.dp else 20.dp,
-                        end = if (isWideDesktop) 32.dp else if (isSmall) 14.dp else 20.dp,
-                        top = 8.dp,
-                        bottom = 8.dp,
-                    ),
-                )
-                Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     state.isLoading && rawItems.isEmpty() -> {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -367,7 +326,6 @@ fun ContinueWatchingScreen(
                         }
                     }
                 }
-                }
             }
         }
     }
@@ -418,7 +376,11 @@ private fun LiquidFeaturedHeroCard(
             .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
             .squircleClip(cornerRadius = MizukiShape.CardRadius)
             .hoverable(inter)
-            .clickable(interactionSource = inter, indication = null, onClick = onClick)
+            .tvFocusableClick(
+                shape = MizukiSquircleShape(MizukiShape.CardRadius),
+                interactionSource = inter,
+                onClick = onClick,
+            )
     ) {
         // High-res Background Image
         AsyncImage(
@@ -471,7 +433,11 @@ private fun LiquidFeaturedHeroCard(
                 .clip(CircleShape)
                 .background(deleteBg)
                 .hoverable(deleteInter)
-                .clickable(interactionSource = deleteInter, indication = null, onClick = onDelete),
+                .tvFocusableClick(
+                    shape = CircleShape,
+                    interactionSource = deleteInter,
+                    onClick = onDelete,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -537,7 +503,11 @@ private fun LiquidFeaturedHeroCard(
                     .squircleClip(cornerRadius = 999.dp)
                     .background(LiquidAmberPrimary)
                     .hoverable(ctaInter)
-                    .clickable(interactionSource = ctaInter, indication = null, onClick = onClick)
+                    .tvFocusableClick(
+                        shape = MizukiSquircleShape(999.dp),
+                        interactionSource = ctaInter,
+                        onClick = onClick,
+                    )
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -621,7 +591,11 @@ private fun LiquidMobileListCard(
             .squircleBackground(color = cardBg, cornerRadius = 16.dp)
             .squircleClip(cornerRadius = 16.dp)
             .hoverable(inter)
-            .clickable(interactionSource = inter, indication = null, onClick = onClick)
+            .tvFocusableClick(
+                shape = MizukiSquircleShape(16.dp),
+                interactionSource = inter,
+                onClick = onClick,
+            )
             .padding(10.dp)
     ) {
         Row(
@@ -726,7 +700,11 @@ private fun LiquidMobileListCard(
                             )
                             .clip(CircleShape)
                             .hoverable(deleteInter)
-                            .clickable(interactionSource = deleteInter, indication = null, onClick = onDelete),
+                            .tvFocusableClick(
+                                shape = CircleShape,
+                                interactionSource = deleteInter,
+                                onClick = onDelete,
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -806,9 +784,9 @@ private fun LiquidDesktopCinematicCard(
             .squircleBackground(color = cardBg, cornerRadius = 18.dp)
             .squircleClip(cornerRadius = 18.dp)
             .hoverable(inter)
-            .clickable(
+            .tvFocusableClick(
+                shape = MizukiSquircleShape(18.dp),
                 interactionSource = inter,
-                indication = null,
                 onClick = onClick,
             )
     ) {
@@ -932,7 +910,11 @@ private fun LiquidDesktopCinematicCard(
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.72f))
                             .hoverable(deleteInter)
-                            .clickable(interactionSource = deleteInter, indication = null, onClick = onDelete),
+                            .tvFocusableClick(
+                                shape = CircleShape,
+                                interactionSource = deleteInter,
+                                onClick = onDelete,
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(

@@ -2,7 +2,6 @@ package com.r3ap3redit.anisurgex.screens.latest
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -54,6 +53,9 @@ import com.r3ap3redit.anisurgex.ui.OfflineState
 import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
+import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -131,12 +133,12 @@ fun LatestEpisodesScreen(
                                 hoveredScale = 1.02f,
                                 reduceMotion = reduceMotion,
                             )
+                            .squircleBackground(color = pillBg, cornerRadius = 999.dp)
                             .squircleClip(cornerRadius = 999.dp)
-                            .background(pillBg)
                             .hoverable(interaction)
-                            .clickable(
+                            .tvFocusableClick(
+                                shape = MizukiSquircleShape(999.dp),
                                 interactionSource = interaction,
-                                indication = null,
                                 onClick = { viewModel.setFilter(filter) },
                             )
                             .heightIn(min = 44.dp)

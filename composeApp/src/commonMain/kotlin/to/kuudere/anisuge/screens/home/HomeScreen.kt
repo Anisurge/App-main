@@ -54,7 +54,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.hoverable
@@ -101,17 +100,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -982,17 +975,24 @@ private fun TabContent(
                 onAnnouncementsClick = onAnnouncementsClick,
                 onExit = onExit,
             )
-            AnisugTab.Search -> SearchScreen(searchViewModel, onAnimeClick, onExit = onExit)
+            AnisugTab.Search -> SearchScreen(
+                searchViewModel,
+                onAnimeClick,
+                onExit = onExit,
+                embeddedInHome = true,
+            )
             AnisugTab.Bookmarks -> WatchlistScreen(
                 watchlistViewModel,
                 onAnimeClick,
                 onExit = onExit,
+                embeddedInHome = true,
             )
             AnisugTab.Calendar -> {
                 ScheduleScreen(
                     viewModel = scheduleViewModel,
                     onAnimeClick = onAnimeClick,
                     onExit = onExit,
+                    embeddedInHome = true,
                 )
             }
 
@@ -1358,11 +1358,16 @@ private fun HomeOfflineBanner(onRetry: () -> Unit, modifier: Modifier = Modifier
                     hoveredScale = 1.03f,
                     reduceMotion = reduceMotion,
                 )
+                .heightIn(min = 44.dp)
                 .clip(MizukiShape.Pill)
                 .background(retryBg)
                 .hoverable(retryInter)
-                .clickable(interactionSource = retryInter, indication = null, onClick = onRetry)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .tvFocusableClick(
+                    shape = MizukiShape.Pill,
+                    interactionSource = retryInter,
+                    onClick = onRetry,
+                )
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -1426,11 +1431,11 @@ private fun Modifier.bouncyClick(
             }
         )
         .hoverable(interactionSource, enabled = enabled)
-        .clickable(
-            interactionSource = interactionSource,
-            indication = null,
+        .tvFocusableClick(
             enabled = enabled,
-            onClick = onClick
+            shape = MizukiShape.Pill,
+            interactionSource = interactionSource,
+            onClick = onClick,
         )
 }
 
@@ -1666,7 +1671,10 @@ private fun HeroCarousel(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clickable { onAnimeClick(item) }
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(0.dp),
+                            onClick = { onAnimeClick(item) },
+                        )
                 ) {
                     // Artwork with ambient Ken Burns breathing zoom and scroll parallax
                     AsyncImage(
@@ -1926,9 +1934,9 @@ private fun HeroCarousel(
                                     .clip(MizukiShape.Pill)
                                     .background(watchlistBg)
                                     .hoverable(watchlistInter)
-                                    .clickable(
+                                    .tvFocusableClick(
+                                        shape = MizukiShape.Pill,
                                         interactionSource = watchlistInter,
-                                        indication = null,
                                         onClick = { onWatchlistClick(item) },
                                     )
                                     .padding(horizontal = if (isDesktop) 18.dp else 16.dp),
@@ -1967,9 +1975,9 @@ private fun HeroCarousel(
                                     .clip(MizukiShape.Pill)
                                     .background(detailsBg)
                                     .hoverable(detailsInter)
-                                    .clickable(
+                                    .tvFocusableClick(
+                                        shape = MizukiShape.Pill,
                                         interactionSource = detailsInter,
-                                        indication = null,
                                         onClick = { onAnimeClick(item) },
                                     )
                                     .padding(horizontal = if (isDesktop) 18.dp else 15.dp),
@@ -2047,22 +2055,32 @@ private fun HeroCarousel(
 
                                 Box(
                                     modifier = Modifier
-                                        .height(4.dp)
-                                        .width(capsuleWidth)
-                                        .squircleClip(cornerRadius = 2.dp)
-                                        .background(Color.White.copy(alpha = 0.22f))
-                                        .clickable {
-                                            currentIndex = idx
-                                            progressFraction = 0f
-                                        }
+                                        .height(44.dp)
+                                        .width(capsuleWidth.coerceAtLeast(16.dp))
+                                        .tvFocusableClick(
+                                            shape = MizukiSquircleShape(8.dp),
+                                            onClick = {
+                                                currentIndex = idx
+                                                progressFraction = 0f
+                                            },
+                                        ),
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    if (isCurrent) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxHeight()
-                                                .fillMaxWidth(progressFraction)
-                                                .background(AppColors.accent)
-                                        )
+                                    Box(
+                                        modifier = Modifier
+                                            .height(4.dp)
+                                            .width(capsuleWidth)
+                                            .squircleClip(cornerRadius = 2.dp)
+                                            .background(Color.White.copy(alpha = 0.22f))
+                                    ) {
+                                        if (isCurrent) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxHeight()
+                                                    .fillMaxWidth(progressFraction)
+                                                    .background(AppColors.accent)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -2104,22 +2122,32 @@ private fun HeroCarousel(
 
                             Box(
                                 modifier = Modifier
-                                    .height(3.5.dp)
-                                    .width(capsuleWidth)
-                                    .squircleClip(cornerRadius = 2.dp)
-                                    .background(Color.White.copy(alpha = 0.25f))
-                                    .clickable {
-                                        currentIndex = idx
-                                        progressFraction = 0f
-                                    }
+                                    .height(44.dp)
+                                    .width(capsuleWidth.coerceAtLeast(16.dp))
+                                    .tvFocusableClick(
+                                        shape = MizukiSquircleShape(8.dp),
+                                        onClick = {
+                                            currentIndex = idx
+                                            progressFraction = 0f
+                                        },
+                                    ),
+                                contentAlignment = Alignment.Center,
                             ) {
-                                if (isCurrent) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxHeight()
-                                            .fillMaxWidth(progressFraction)
-                                            .background(AppColors.accent)
-                                    )
+                                Box(
+                                    modifier = Modifier
+                                        .height(3.5.dp)
+                                        .width(capsuleWidth)
+                                        .squircleClip(cornerRadius = 2.dp)
+                                        .background(Color.White.copy(alpha = 0.25f))
+                                ) {
+                                    if (isCurrent) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .fillMaxWidth(progressFraction)
+                                                .background(AppColors.accent)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -2222,7 +2250,11 @@ private fun HeroThumbnailCard(
             .squircleBackground(color = AppColors.surface, cornerRadius = 14.dp)
             .squircleClip(cornerRadius = 14.dp)
             .hoverable(interactionSource)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .tvFocusableClick(
+                shape = MizukiSquircleShape(14.dp),
+                interactionSource = interactionSource,
+                onClick = onClick,
+            )
     ) {
         AsyncImage(
             model = bannerUrl,
@@ -2357,7 +2389,10 @@ private fun ExpandedHero(
                         .graphicsLayer { this.alpha = alpha }
                         .squircleBackground(color = AppColors.surface, cornerRadius = 28.dp)
                         .squircleClip(cornerRadius = 28.dp)
-                        .clickable { onAnimeClick(item) }
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(28.dp),
+                            onClick = { onAnimeClick(item) },
+                        )
                 ) {
                     AsyncImage(
                         model = if (img.startsWith("http")) img else com.r3ap3redit.anisurgex.data.services.ProjectRMirrors.posterUrl(img),
@@ -2412,10 +2447,13 @@ private fun ExpandedHero(
                                     )
                                     .clip(MizukiShape.Pill)
                                     .background(AppColors.accent)
+                                    .heightIn(min = 44.dp)
                                     .hoverable(watchInter)
-                                    .clickable(interactionSource = watchInter, indication = null) {
-                                        onWatchClick(item, preferredWatchLang, 1)
-                                    }
+                                    .tvFocusableClick(
+                                        shape = MizukiShape.Pill,
+                                        interactionSource = watchInter,
+                                        onClick = { onWatchClick(item, preferredWatchLang, 1) },
+                                    )
                                     .padding(horizontal = 22.dp, vertical = 10.dp),
                             ) {
                                 Icon(Lucide.Play, null, tint = AppColors.onAccent, modifier = Modifier.size(18.dp))
@@ -2433,8 +2471,13 @@ private fun ExpandedHero(
                                     )
                                     .clip(MizukiShape.Pill)
                                     .background(infoBg)
+                                    .heightIn(min = 44.dp)
                                     .hoverable(infoInter)
-                                    .clickable(interactionSource = infoInter, indication = null) { onAnimeClick(item) }
+                                    .tvFocusableClick(
+                                        shape = MizukiShape.Pill,
+                                        interactionSource = infoInter,
+                                        onClick = { onAnimeClick(item) },
+                                    )
                                     .padding(horizontal = 18.dp, vertical = 10.dp),
                             ) {
                                 Icon(Lucide.Info, null, tint = Color.White, modifier = Modifier.size(16.dp))
@@ -2616,9 +2659,9 @@ private fun ContinueWatchingRow(
                         scaleY = cardScale
                     }
                     .hoverable(inter)
-                    .clickable(
+                    .tvFocusableClick(
+                        shape = MizukiSquircleShape(14.dp),
                         interactionSource = inter,
-                        indication = null,
                         onClick = { onWatchClick(animeId, lang, episode, server, item.progress) },
                     ),
             ) {
@@ -2737,14 +2780,17 @@ private fun ContinueWatchingRow(
                                 .size(44.dp)
                                 .clip(CircleShape)
                                 .background(Color.Black.copy(alpha = 0.70f))
-                                .clickable { onRemove(item) },
+                                .tvFocusableClick(
+                                    shape = CircleShape,
+                                    onClick = { onRemove(item) },
+                                ),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 Lucide.X,
                                 contentDescription = "Remove",
                                 tint = Color.White.copy(alpha = 0.85f),
-                                modifier = Modifier.size(11.dp),
+                                modifier = Modifier.size(14.dp),
                             )
                         }
                     }
@@ -2851,10 +2897,10 @@ private fun NetflixTop10Card(
                 scaleY = cardScale
             }
             .hoverable(inter)
-            .clickable(
+            .tvFocusableClick(
+                shape = MizukiSquircleShape(14.dp),
                 interactionSource = inter,
-                indication = null,
-                onClick = { onItemClick(item) }
+                onClick = { onItemClick(item) },
             )
     ) {
         Box(
@@ -2932,7 +2978,7 @@ private fun NetflixTop10Card(
                             .align(Alignment.TopStart)
                             .padding(6.dp)
                             .squircleClip(cornerRadius = 6.dp)
-                            .background(Color(0xCC000000))
+                            .background(Color.Black.copy(alpha = 0.80f))
                             .padding(horizontal = 6.dp, vertical = 2.5.dp)
                     ) {
                         Text(
@@ -2954,7 +3000,7 @@ private fun NetflixTop10Card(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
                                 .background(AppColors.text.copy(alpha = 0.92f)),
                             contentAlignment = Alignment.Center
@@ -3145,9 +3191,9 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
                         if (hovered) AppColors.surfaceVariant
                         else AppColors.surface
                     )
-                    .clickable(
+                    .tvFocusableClick(
+                        shape = MizukiShape.Pill,
                         interactionSource = inter,
-                        indication = null,
                         onClick = onViewMore,
                     )
                     .heightIn(min = 44.dp)
@@ -3209,10 +3255,10 @@ private fun MetaTag(text: String, icon: androidx.compose.ui.graphics.vector.Imag
 private fun MalScoreBadge(score: Double) {
     Box(
         Modifier
-            .squircleBackground(color = Color(0xFF00C853), cornerRadius = 4.dp).squircleClip(cornerRadius = 4.dp)
+            .squircleBackground(color = AppColors.accent, cornerRadius = 4.dp).squircleClip(cornerRadius = 4.dp)
             .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
-        Text("MAL $score", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text("MAL $score", color = AppColors.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -3235,7 +3281,11 @@ private fun CarouselNavBtn(icon: androidx.compose.ui.graphics.vector.ImageVector
             .hoverable(inter)
             .clip(CircleShape)
             .background(AppColors.surfaceVariant.copy(alpha = 0.75f))
-            .clickable(interactionSource = inter, indication = null, onClick = onClick),
+            .tvFocusableClick(
+                shape = CircleShape,
+                interactionSource = inter,
+                onClick = onClick,
+            ),
         Alignment.Center,
     ) {
         Icon(
@@ -3515,31 +3565,47 @@ private fun MinimalisticHero(
 
                     // CTAs
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = { onWatchClick(item) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
-                                contentColor = Color.Black
-                            ),
-                            shape = MizukiShape.Pill,
-                            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp)
+                        val watchInter = remember { MutableInteractionSource() }
+                        val detailsInter = remember { MutableInteractionSource() }
+                        val heroReduceMotion = rememberMizukiReduceMotion()
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .mizukiPressFeedback(watchInter, pressedScale = 0.95f, hoveredScale = 1.03f, reduceMotion = heroReduceMotion)
+                                .clip(MizukiShape.Pill)
+                                .background(AppColors.accent)
+                                .hoverable(watchInter)
+                                .tvFocusableClick(
+                                    shape = MizukiShape.Pill,
+                                    interactionSource = watchInter,
+                                    onClick = { onWatchClick(item) },
+                                )
+                                .padding(horizontal = 22.dp, vertical = 10.dp),
                         ) {
-                            Icon(Lucide.Play, null, modifier = Modifier.size(18.dp))
+                            Icon(Lucide.Play, null, tint = AppColors.onAccent, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Watch", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                            Text("Watch", color = AppColors.onAccent, fontWeight = FontWeight.Black, fontSize = 14.sp)
                         }
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .mizukiPressFeedback(detailsInter, pressedScale = 0.95f, hoveredScale = 1.02f, reduceMotion = heroReduceMotion)
                                 .clip(MizukiShape.Pill)
-            .background(AppColors.surface.copy(alpha = 0.88f))
-                                .clickable { onAnimeClick(item) }
+                                .background(AppColors.surface.copy(alpha = 0.88f))
+                                .hoverable(detailsInter)
+                                .tvFocusableClick(
+                                    shape = MizukiShape.Pill,
+                                    interactionSource = detailsInter,
+                                    onClick = { onAnimeClick(item) },
+                                )
                                 .padding(horizontal = 18.dp, vertical = 10.dp),
                         ) {
-                            Icon(Lucide.Info, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Icon(Lucide.Info, null, tint = AppColors.text, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Details", color = Color.White, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                            Text("Details", color = AppColors.text, fontWeight = FontWeight.Medium, fontSize = 14.sp)
                         }
                     }
                 }
@@ -3576,10 +3642,11 @@ private fun MinimalisticHero(
 private fun MizukiSeeAllPill(onClick: () -> Unit) {
     Row(
         Modifier
+            .heightIn(min = 44.dp)
             .clip(MizukiShape.Pill)
             .background(AppColors.surface.copy(alpha = 0.88f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 5.dp),
+            .tvFocusableClick(shape = MizukiShape.Pill, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -3651,7 +3718,10 @@ private fun MinimalisticMediaRow(
             Column(
                 Modifier
                     .width(cardW)
-                    .clickable { onItemClick(item) }
+                    .tvFocusableClick(
+                        shape = MizukiSquircleShape(11.dp),
+                        onClick = { onItemClick(item) },
+                    )
             ) {
                 Box(
                     Modifier
@@ -3755,7 +3825,7 @@ private fun LogoutButton(isLoggingOut: Boolean, onLogout: () -> Unit) {
     val hovered by inter.collectIsHoveredAsState()
 
     val bgColor by animateColorAsState(
-        if (hovered && !isLoggingOut) Color(0xFFE50914).copy(alpha = 0.14f) else Color.Transparent,
+        if (hovered && !isLoggingOut) AppColors.error.copy(alpha = 0.14f) else Color.Transparent,
         tween(160),
         label = "logout_bg",
     )
@@ -3768,13 +3838,18 @@ private fun LogoutButton(isLoggingOut: Boolean, onLogout: () -> Unit) {
             .squircleClip(cornerRadius = 14.dp)
             .background(bgColor)
             .hoverable(inter)
-            .clickable(enabled = !isLoggingOut, onClick = onLogout),
+            .tvFocusableClick(
+                enabled = !isLoggingOut,
+                shape = MizukiSquircleShape(14.dp),
+                interactionSource = inter,
+                onClick = onLogout,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             Lucide.LogOut,
             contentDescription = strings.logout,
-            tint = Color(0xFFE50914).copy(alpha = iconAlpha),
+            tint = AppColors.error.copy(alpha = iconAlpha),
             modifier = Modifier.size(18.dp),
         )
         if (spinnerAlpha > 0f) {
@@ -3854,7 +3929,7 @@ private fun HeaderIconButton(
                 .clip(CircleShape)
                 .background(Color.White.copy(alpha = bgAlpha))
                 .hoverable(inter)
-                .clickable(onClick = onClick),
+                .tvFocusableClick(shape = CircleShape, interactionSource = inter, onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -3974,7 +4049,7 @@ internal fun MobileTopBar(
                             if (p > 0.35f) AppColors.surfaceVariant.copy(alpha = 0.92f)
                             else Color.White.copy(alpha = 0.12f)
                         )
-                        .clickable(onClick = onSearchClick)
+                        .tvFocusableClick(shape = MizukiShape.Pill, onClick = onSearchClick)
                         .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -4111,37 +4186,37 @@ internal fun MobileTopBar(
                                 QuickMenuRow(
                                     text = "Surge AI",
                                     icon = Lucide.Sparkles,
-                                    iconColor = Color(0xFF64D2FF),
+                                    iconColor = AppColors.accent,
                                     showDivider = true,
                                     onClick = { quickMenuExpanded = false; onAiChatClick() },
                                 )
                                 QuickMenuRow(
                                     text = "Surge2Gether",
                                     icon = Lucide.Users,
-                                    iconColor = Color(0xFF0A84FF),
+                                    iconColor = AppColors.accent,
                                     showDivider = true,
                                     onClick = { quickMenuExpanded = false; onW2gClick() },
                                 )
                                 QuickMenuRow(
                                     text = "Games",
                                     icon = Lucide.Star,
-                                    iconColor = Color(0xFFFF9F0A),
+                                    iconColor = AppColors.accent,
                                     showDivider = true,
                                     onClick = { quickMenuExpanded = false; onGamesClick() },
                                 )
                                 QuickMenuRow(
                                     text = "Schedule",
                                     icon = Lucide.Calendar,
-                                    iconColor = Color(0xFFBF5AF2),
+                                    iconColor = AppColors.accent,
                                     showDivider = true,
                                     onClick = { quickMenuExpanded = false; onScheduleClick() },
                                 )
                                 QuickMenuRow(
                                     text = "Announcements",
                                     icon = Lucide.Bell,
-                                    iconColor = Color(0xFFFF453A),
+                                    iconColor = AppColors.error,
                                     badgeCount = announcementUnreadCount,
-                                    badgeColor = Color(0xFFFF3B30),
+                                    badgeColor = AppColors.error,
                                     showDivider = false,
                                     onClick = { quickMenuExpanded = false; onAnnouncementsClick() },
                                 )
@@ -4155,7 +4230,7 @@ internal fun MobileTopBar(
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clickable(onClick = onProfileClick),
+                        .tvFocusableClick(shape = CircleShape, onClick = onProfileClick),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
@@ -4424,9 +4499,9 @@ private fun AppleNavIcon(
                 else Color.White.copy(alpha = 0.12f + bgAlpha)
             )
             .hoverable(interactionSource)
-            .clickable(
+            .tvFocusableClick(
+                shape = CircleShape,
                 interactionSource = interactionSource,
-                indication = null,
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
@@ -4467,7 +4542,11 @@ private fun QuickMenuRow(
                     else Color.Transparent
                 )
                 .hoverable(inter)
-                .clickable(interactionSource = inter, indication = null, onClick = onClick)
+                .tvFocusableClick(
+                    shape = MizukiSquircleShape(12.dp),
+                    interactionSource = inter,
+                    onClick = onClick,
+                )
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -4532,7 +4611,11 @@ private fun QuickMenuItem(
             .squircleClip(cornerRadius = 14.dp)
             .background(AppColors.text.copy(alpha = bgAlpha))
             .hoverable(inter)
-            .clickable(onClick = onClick)
+            .tvFocusableClick(
+                shape = MizukiSquircleShape(14.dp),
+                interactionSource = inter,
+                onClick = onClick,
+            )
             .padding(horizontal = 8.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -4799,15 +4882,28 @@ private fun NeoHero(
             }
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(
-                    onClick = onWatch,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = AppColors.onAccent),
-                    shape = MizukiShape.Pill
+                val watchInter = remember { MutableInteractionSource() }
+                val infoInter = remember { MutableInteractionSource() }
+                val neoReduceMotion = rememberMizukiReduceMotion()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .mizukiPressFeedback(watchInter, pressedScale = 0.95f, hoveredScale = 1.03f, reduceMotion = neoReduceMotion)
+                        .clip(MizukiShape.Pill)
+                        .background(AppColors.accent)
+                        .hoverable(watchInter)
+                        .tvFocusableClick(
+                            shape = MizukiShape.Pill,
+                            interactionSource = watchInter,
+                            onClick = onWatch,
+                        ),
                 ) {
-                    Icon(Lucide.Play, null, modifier = Modifier.size(18.dp))
+                    Icon(Lucide.Play, null, tint = AppColors.onAccent, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Watch Now", fontWeight = FontWeight.Black)
+                    Text("Watch Now", color = AppColors.onAccent, fontWeight = FontWeight.Black)
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -4815,13 +4911,19 @@ private fun NeoHero(
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
+                        .mizukiPressFeedback(infoInter, pressedScale = 0.95f, hoveredScale = 1.02f, reduceMotion = neoReduceMotion)
                         .squircleClip(cornerRadius = 14.dp)
-                        .background(Color.White.copy(alpha = 0.10f))
-                        .clickable(onClick = onInfo),
+                        .background(AppColors.surfaceVariant)
+                        .hoverable(infoInter)
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(14.dp),
+                            interactionSource = infoInter,
+                            onClick = onInfo,
+                        ),
                 ) {
-                    Icon(Lucide.Info, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Icon(Lucide.Info, null, tint = AppColors.text, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("More Info", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("More Info", color = AppColors.text, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
