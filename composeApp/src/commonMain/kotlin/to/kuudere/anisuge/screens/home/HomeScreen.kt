@@ -1,13 +1,11 @@
 package com.r3ap3redit.anisurgex.screens.home
 
 import com.r3ap3redit.anisurgex.ui.OfflineState
-import com.r3ap3redit.anisurgex.theme.MizukiUi
 import com.r3ap3redit.anisurgex.ui.SnowfallOverlay
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.data.models.UserProfile
 import com.r3ap3redit.anisurgex.data.models.Announcement
 import com.r3ap3redit.anisurgex.screens.announcements.AnnouncementsUiState
-import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
 import com.r3ap3redit.anisurgex.ui.rememberBrowseTabStateHolder
 import com.r3ap3redit.anisurgex.ui.ApplyBrowseRouteRequest
 import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
@@ -56,7 +54,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -79,7 +76,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -103,7 +99,6 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -112,18 +107,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -218,7 +206,15 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Menu
 import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.X
+import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
+import com.r3ap3redit.anisurgex.ui.MizukiEmptyState
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.MizukiShape
+import com.r3ap3redit.anisurgex.ui.MizukiSkeletonBox
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
@@ -237,6 +233,7 @@ import com.composables.icons.lucide.Play
 import com.composables.icons.lucide.Sparkles
 import com.composables.icons.lucide.Star
 import com.composables.icons.lucide.Users
+import com.composables.icons.lucide.WifiOff
 
 enum class AnisugTab { Home, Reels, Search, Chat, Calendar, Bookmarks, Downloads, Settings }
 
@@ -465,8 +462,8 @@ fun HomeScreen(
     val reelComments by reelsViewModel.commentsState.collectAsState()
     val hideNavForReelComments = currentTab == AnisugTab.Reels && reelComments != null
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(MizukiUi.Black)) {
-        val isDesktop = maxWidth >= 800.dp
+    BoxWithConstraints(Modifier.fillMaxSize().background(AppColors.background)) {
+        val isDesktop = maxWidth >= 960.dp
 
         Column(Modifier.fillMaxSize()) {
             if (isDesktop) {
@@ -924,21 +921,22 @@ private fun TabContent(
                             )
 
                         homeState.error != null && !hasCachedHome ->
-                            Box(Modifier.fillMaxSize(), Alignment.Center) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                                ) {
-                                    Text(
-                                        homeState.error,
-                                        color = AppColors.textMuted,
-                                        textAlign = TextAlign.Center
-                                    )
-                                    Button(
-                                        onClick = { homeViewModel.refresh(force = true) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent)
-                                    ) { Text("Retry") }
-                                }
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(24.dp),
+                                Alignment.Center,
+                            ) {
+                                MizukiEmptyState(
+                                    icon = Lucide.WifiOff,
+                                    title = "Couldn't load Home",
+                                    subtitle = homeState.error,
+                                    actionLabel = "Retry",
+                                    onAction = { homeViewModel.refresh(force = true) },
+                                    modifier = Modifier
+                                        .widthIn(max = 460.dp)
+                                        .mizukiCardEntrance(0),
+                                )
                             }
 
                         else -> {
@@ -990,7 +988,6 @@ private fun TabContent(
                 onExit = onExit,
             )
             AnisugTab.Calendar -> {
-                val settingsState by settingsViewModel.uiState.collectAsState()
                 ScheduleScreen(
                     viewModel = scheduleViewModel,
                     onAnimeClick = onAnimeClick,
@@ -1128,13 +1125,21 @@ private fun HomeContent(
 
                 val orderedRows = state.layout.rows.filter { it.visible }.map { it.id }
                 val nonEmptyRows = orderedRows.filter { state.hasDataForRow(it) }
+                val reduceMotion = rememberMizukiReduceMotion()
                 if (orderedRows.isEmpty()) {
                     EmptyLayoutPlaceholder(onOpenEditor = onOpenLayoutEditor)
                 } else if (nonEmptyRows.isEmpty() && state.isLoading) {
                     HomeShelfSkeleton(widescreen = true)
                     HomeShelfSkeleton(widescreen = false)
                 } else {
-                    nonEmptyRows.forEach { rowId ->
+                    nonEmptyRows.forEachIndexed { rowIdx, rowId ->
+                        Column(
+                            modifier = Modifier.mizukiCardEntrance(
+                                index = rowIdx.coerceAtMost(6),
+                                key = rowId,
+                                reduceMotion = reduceMotion,
+                            ),
+                        ) {
                         when (rowId) {
                             RowId.CONTINUE_WATCHING -> {
                                 SectionHeader(title = strings.rowTitle(rowId), onViewMore = onViewContinueWatchingMore)
@@ -1208,6 +1213,7 @@ private fun HomeContent(
                                 showScore = showScoreBadges,
                             )
                         }
+                        }
                     }
                 }
 
@@ -1217,7 +1223,7 @@ private fun HomeContent(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val isDesktop = maxWidth >= 768.dp
+        val isDesktop = maxWidth >= 600.dp
         // Classic hero: ~2/3 of the viewport on desktop. A full-height hero reads
         // as a black void when scrolled (the bottom scrim dominates) on tall or
         // maximized windows; phones keep the cinematic full-height hero.
@@ -1286,70 +1292,108 @@ private fun AppStrings.rowTitle(id: RowId): String = when (id) {
 @Composable
 private fun EmptyLayoutPlaceholder(onOpenEditor: () -> Unit) {
     val strings = LocalAppStrings.current
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    val reduceMotion = rememberMizukiReduceMotion()
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 32.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(strings.homeLayoutEmptyMessage, color = AppColors.textMuted, textAlign = TextAlign.Center)
-        Box(
+        MizukiEmptyState(
+            icon = Lucide.Layers,
+            title = "Your Home is empty",
+            subtitle = strings.homeLayoutEmptyMessage,
+            actionLabel = "Edit Home layout",
+            onAction = onOpenEditor,
             modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(Color.White.copy(alpha = 0.10f))
-                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(999.dp))
-                .clickable(onClick = onOpenEditor)
-                .padding(horizontal = 18.dp, vertical = 10.dp),
-        ) {
-            Text("Edit Home layout", color = AppColors.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-        }
+                .widthIn(max = 460.dp)
+                .mizukiCardEntrance(0, reduceMotion = reduceMotion),
+        )
     }
 }
 
 @Composable
 private fun HomeOfflineBanner(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    val reduceMotion = rememberMizukiReduceMotion()
+    val retryInter = remember { MutableInteractionSource() }
+    val retryHovered by retryInter.collectIsHoveredAsState()
+    val retryBg by animateColorAsState(
+        targetValue = if (retryHovered) AppColors.accent else AppColors.surfaceVariant,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "home_offline_retry_bg",
+    )
+    val retryFg by animateColorAsState(
+        targetValue = if (retryHovered) AppColors.onAccent else AppColors.text,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "home_offline_retry_fg",
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.Black.copy(alpha = 0.55f))
-            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
+            .mizukiCardEntrance(0, reduceMotion = reduceMotion)
+            .squircleBackground(color = AppColors.surface.copy(alpha = 0.94f), cornerRadius = 18.dp)
+            .squircleClip(cornerRadius = 18.dp)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text("No internet connection", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        Text(
-            "Retry",
-            color = AppColors.accent,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.clickable(onClick = onRetry).padding(horizontal = 6.dp, vertical = 4.dp),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                imageVector = Lucide.WifiOff,
+                contentDescription = null,
+                tint = AppColors.textMuted,
+                modifier = Modifier.size(16.dp),
+            )
+            Text("No internet connection", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
+        Box(
+            modifier = Modifier
+                .mizukiPressFeedback(
+                    interactionSource = retryInter,
+                    pressedScale = 0.94f,
+                    hoveredScale = 1.03f,
+                    reduceMotion = reduceMotion,
+                )
+                .clip(MizukiShape.Pill)
+                .background(retryBg)
+                .hoverable(retryInter)
+                .clickable(interactionSource = retryInter, indication = null, onClick = onRetry)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "Retry",
+                color = retryFg,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
     }
 }
 
 @Composable
 private fun HomeShelfSkeleton(widescreen: Boolean) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp)) {
-        Box(
-            Modifier
+        MizukiSkeletonBox(
+            modifier = Modifier
                 .padding(horizontal = 20.dp, vertical = 10.dp)
                 .width(160.dp)
-                .height(18.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(Color.White.copy(alpha = 0.10f)),
+                .height(18.dp),
+            cornerRadius = 8.dp,
         )
         Row(
             Modifier.padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             repeat(3) {
-                Box(
-                    Modifier
+                MizukiSkeletonBox(
+                    modifier = Modifier
                         .width(if (widescreen) 184.dp else 120.dp)
-                        .aspectRatio(if (widescreen) 16f / 9f else 2f / 3f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(AppColors.surfaceVariant),
+                        .aspectRatio(if (widescreen) 16f / 9f else 2f / 3f),
+                    cornerRadius = MizukiShape.MediaRadius,
                 )
             }
         }
@@ -1361,32 +1405,26 @@ private fun HomeShelfSkeleton(widescreen: Boolean) {
 @Composable
 private fun Modifier.bouncyClick(
     enabled: Boolean = true,
-    pressedScale: Float = 0.94f,
-    hoverScale: Float = 1.03f,
+    pressedScale: Float = 0.95f,
+    hoverScale: Float = 1.02f,
     onClick: () -> Unit,
 ): Modifier {
+    val reduceMotion = rememberMizukiReduceMotion()
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val scale by animateFloatAsState(
-        targetValue = when {
-            !enabled -> 1.0f
-            isPressed -> pressedScale
-            isHovered -> hoverScale
-            else -> 1.0f
-        },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "hero_bouncy_scale",
-    )
     return this
-        .graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        }
-        .hoverable(interactionSource)
+        .then(
+            if (enabled) {
+                Modifier.mizukiPressFeedback(
+                    interactionSource = interactionSource,
+                    pressedScale = pressedScale,
+                    hoveredScale = hoverScale,
+                    reduceMotion = reduceMotion,
+                )
+            } else {
+                Modifier
+            }
+        )
+        .hoverable(interactionSource, enabled = enabled)
         .clickable(
             interactionSource = interactionSource,
             indication = null,
@@ -1432,7 +1470,7 @@ private fun HeroSkeleton(height: Dp? = null) {
                 Modifier
                     .width(118.dp)
                     .height(22.dp)
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(MizukiShape.Pill)
                     .background(AppColors.accent.copy(alpha = 0.35f))
             )
             Spacer(Modifier.height(14.dp))
@@ -1440,7 +1478,7 @@ private fun HeroSkeleton(height: Dp? = null) {
                 Modifier
                     .width(320.dp)
                     .height(42.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .squircleClip(cornerRadius = 10.dp)
                     .background(Color.White.copy(alpha = 0.16f))
             )
             Spacer(Modifier.height(12.dp))
@@ -1450,7 +1488,7 @@ private fun HeroSkeleton(height: Dp? = null) {
                         Modifier
                             .width(64.dp)
                             .height(22.dp)
-                            .clip(RoundedCornerShape(999.dp))
+                            .clip(MizukiShape.Pill)
                             .background(Color.White.copy(alpha = 0.10f))
                     )
                 }
@@ -1461,21 +1499,21 @@ private fun HeroSkeleton(height: Dp? = null) {
                     Modifier
                         .width(168.dp)
                         .height(48.dp)
-                        .clip(RoundedCornerShape(999.dp))
+                        .clip(MizukiShape.Pill)
                         .background(AppColors.accent.copy(alpha = 0.55f))
                 )
                 Box(
                     Modifier
                         .width(118.dp)
                         .height(48.dp)
-                        .clip(RoundedCornerShape(999.dp))
+                        .clip(MizukiShape.Pill)
                         .background(Color.White.copy(alpha = 0.12f))
                 )
                 Box(
                     Modifier
                         .width(104.dp)
                         .height(48.dp)
-                        .clip(RoundedCornerShape(999.dp))
+                        .clip(MizukiShape.Pill)
                         .background(Color.White.copy(alpha = 0.12f))
                 )
             }
@@ -1560,7 +1598,7 @@ private fun HeroCarousel(
             .fillMaxWidth()
             .hoverable(heroInteractionSource)
     ) {
-        val isDesktop = maxWidth >= 768.dp
+        val isDesktop = maxWidth >= 600.dp
         val isLargeDevice = maxWidth >= 1200.dp
         val heroHeight = height ?: (if (isDesktop) screenHeightDp.coerceAtLeast(620.dp) else screenHeightDp.coerceAtLeast(540.dp))
 
@@ -1742,7 +1780,7 @@ private fun HeroCarousel(
                                 letterSpacing = 0.8.sp,
                                 maxLines = 1,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
+                                    .clip(MizukiShape.Pill)
                                     .background(AppColors.accent)
                                     .padding(horizontal = 11.dp, vertical = 5.dp),
                             )
@@ -1816,6 +1854,21 @@ private fun HeroCarousel(
                         Spacer(Modifier.height(if (isDesktop) 18.dp else 14.dp))
 
                         // Tactile Action Buttons
+                        val heroReduceMotion = rememberMizukiReduceMotion()
+                        val watchlistInter = remember(item.activeSlug) { MutableInteractionSource() }
+                        val watchlistHovered by watchlistInter.collectIsHoveredAsState()
+                        val watchlistBg by animateColorAsState(
+                            targetValue = if (watchlistHovered) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.14f),
+                            animationSpec = MizukiOpenUiMotion.colorSpec(heroReduceMotion),
+                            label = "hero_watchlist_bg",
+                        )
+                        val detailsInter = remember(item.activeSlug) { MutableInteractionSource() }
+                        val detailsHovered by detailsInter.collectIsHoveredAsState()
+                        val detailsBg by animateColorAsState(
+                            targetValue = if (detailsHovered) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.14f),
+                            animationSpec = MizukiOpenUiMotion.colorSpec(heroReduceMotion),
+                            label = "hero_details_bg",
+                        )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1826,11 +1879,11 @@ private fun HeroCarousel(
                                     .height(if (isDesktop) 46.dp else 44.dp)
                                     .shadow(
                                         elevation = 14.dp,
-                                        shape = RoundedCornerShape(999.dp),
+                                        shape = MizukiShape.Pill,
                                         ambientColor = Color.Black.copy(alpha = 0.55f),
                                         spotColor = Color.Black.copy(alpha = 0.55f),
                                     )
-                                    .clip(RoundedCornerShape(999.dp))
+                                    .clip(MizukiShape.Pill)
                                     .background(AppColors.accent)
                                     .bouncyClick {
                                         onWatchClick(item, preferredWatchLang, watchEpisode ?: 1)
@@ -1863,11 +1916,20 @@ private fun HeroCarousel(
                                 modifier = Modifier
                                     .wrapContentWidth()
                                     .height(if (isDesktop) 46.dp else 44.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(Color.White.copy(alpha = 0.14f))
-                                    .bouncyClick {
-                                        onWatchlistClick(item)
-                                    }
+                                    .mizukiPressFeedback(
+                                        interactionSource = watchlistInter,
+                                        pressedScale = 0.95f,
+                                        hoveredScale = 1.02f,
+                                        reduceMotion = heroReduceMotion,
+                                    )
+                                    .clip(MizukiShape.Pill)
+                                    .background(watchlistBg)
+                                    .hoverable(watchlistInter)
+                                    .clickable(
+                                        interactionSource = watchlistInter,
+                                        indication = null,
+                                        onClick = { onWatchlistClick(item) },
+                                    )
                                     .padding(horizontal = if (isDesktop) 18.dp else 16.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -1895,11 +1957,20 @@ private fun HeroCarousel(
                                 modifier = Modifier
                                     .wrapContentWidth()
                                     .height(if (isDesktop) 46.dp else 44.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(Color.White.copy(alpha = 0.14f))
-                                    .bouncyClick {
-                                        onAnimeClick(item)
-                                    }
+                                    .mizukiPressFeedback(
+                                        interactionSource = detailsInter,
+                                        pressedScale = 0.95f,
+                                        hoveredScale = 1.02f,
+                                        reduceMotion = heroReduceMotion,
+                                    )
+                                    .clip(MizukiShape.Pill)
+                                    .background(detailsBg)
+                                    .hoverable(detailsInter)
+                                    .clickable(
+                                        interactionSource = detailsInter,
+                                        indication = null,
+                                        onClick = { onAnimeClick(item) },
+                                    )
                                     .padding(horizontal = if (isDesktop) 18.dp else 15.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -1977,7 +2048,7 @@ private fun HeroCarousel(
                                     modifier = Modifier
                                         .height(4.dp)
                                         .width(capsuleWidth)
-                                        .clip(RoundedCornerShape(2.dp))
+                                        .squircleClip(cornerRadius = 2.dp)
                                         .background(Color.White.copy(alpha = 0.22f))
                                         .clickable {
                                             currentIndex = idx
@@ -2034,7 +2105,7 @@ private fun HeroCarousel(
                                 modifier = Modifier
                                     .height(3.5.dp)
                                     .width(capsuleWidth)
-                                    .clip(RoundedCornerShape(2.dp))
+                                    .squircleClip(cornerRadius = 2.dp)
                                     .background(Color.White.copy(alpha = 0.25f))
                                     .clickable {
                                         currentIndex = idx
@@ -2070,7 +2141,7 @@ private fun HeroMetaChip(
         fontWeight = if (accent) FontWeight.Bold else FontWeight.Medium,
         maxLines = 1,
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(MizukiShape.Pill)
             .background(if (accent) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.34f))
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
@@ -2124,55 +2195,31 @@ private fun HeroThumbnailCard(
     val bannerUrl = item.bannerUrl?.takeIf { it.isNotBlank() }
         ?: (if (item.imageUrl.startsWith("http")) item.imageUrl else com.r3ap3redit.anisurgex.data.services.ProjectRMirrors.posterUrl(item.imageUrl))
 
+    val reduceMotion = rememberMizukiReduceMotion()
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val isPressed by interactionSource.collectIsPressedAsState()
 
-    val scale by animateFloatAsState(
+    val dimAlpha by animateFloatAsState(
         targetValue = when {
-            isPressed -> 0.95f
-            isHovered -> 1.06f
-            isActive -> 1.02f
-            else -> 1.0f
+            isActive -> 0f
+            isHovered -> 0.14f
+            else -> 0.45f
         },
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "hero_thumb_scale",
-    )
-
-    val borderColor by animateColorAsState(
-        targetValue = when {
-            isActive -> AppColors.accent
-            isHovered -> Color.White.copy(alpha = 0.60f)
-            else -> Color.White.copy(alpha = 0.18f)
-        },
-        animationSpec = tween(200),
-        label = "hero_thumb_border",
+        animationSpec = MizukiOpenUiMotion.floatSpec(180, reduceMotion),
+        label = "hero_thumb_dim",
     )
 
     Box(
         modifier = Modifier
             .size(width = cardWidth, height = cardHeight)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .shadow(
-                elevation = if (isActive) 18.dp else 6.dp,
-                shape = RoundedCornerShape(14.dp),
-                ambientColor = Color.Black.copy(alpha = 0.55f),
-                spotColor = Color.Black.copy(alpha = 0.55f),
+            .mizukiPressFeedback(
+                interactionSource = interactionSource,
+                pressedScale = 0.95f,
+                hoveredScale = 1.05f,
+                reduceMotion = reduceMotion,
             )
+            .squircleBackground(color = AppColors.surface, cornerRadius = 14.dp)
             .squircleClip(cornerRadius = 14.dp)
-            .background(AppColors.surface)
-            .then(
-                if (isActive) {
-                    Modifier.border(1.75.dp, AppColors.accent, RoundedCornerShape(14.dp))
-                } else if (isHovered) {
-                    Modifier.border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-                } else {
-                    Modifier
-                }
-            )
             .hoverable(interactionSource)
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
     ) {
@@ -2184,11 +2231,11 @@ private fun HeroThumbnailCard(
         )
 
         // Dim overlay for inactive items
-        if (!isActive) {
+        if (dimAlpha > 0.01f) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = if (isHovered) 0.15f else 0.45f))
+                    .background(Color.Black.copy(alpha = dimAlpha))
             )
         }
 
@@ -2209,7 +2256,7 @@ private fun HeroThumbnailCard(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(5.dp)
-                .clip(RoundedCornerShape(4.dp))
+                .squircleClip(cornerRadius = 4.dp)
                 .background(if (isActive) AppColors.accent else Color.Black.copy(alpha = 0.70f))
                 .padding(horizontal = 4.5.dp, vertical = 1.5.dp)
         ) {
@@ -2272,7 +2319,7 @@ private fun ExpandedHero(
     }
 
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = if (isDesktopPlatform) 76.dp else 84.dp)) {
-        val wide = maxWidth >= 768.dp
+        val wide = maxWidth >= 600.dp
         val heroHeight = when {
             compact && wide -> 320.dp
             compact -> 280.dp
@@ -2289,13 +2336,26 @@ private fun ExpandedHero(
                 val item = items[page]
                 val img = item.bannerUrl?.takeIf { it.isNotBlank() } ?: item.imageUrl
                 val focused = page == pagerState.currentPage
-                val alpha by animateFloatAsState(if (focused) 1f else 0.55f, label = "expanded_hero_alpha")
+                val reduceMotion = rememberMizukiReduceMotion()
+                val alpha by animateFloatAsState(
+                    if (focused) 1f else 0.55f,
+                    animationSpec = MizukiOpenUiMotion.floatSpec(220, reduceMotion),
+                    label = "expanded_hero_alpha",
+                )
+                val watchInter = remember(item.activeSlug) { MutableInteractionSource() }
+                val infoInter = remember(item.activeSlug) { MutableInteractionSource() }
+                val infoHovered by infoInter.collectIsHoveredAsState()
+                val infoBg by animateColorAsState(
+                    targetValue = if (infoHovered) AppColors.surfaceVariant else AppColors.surface.copy(alpha = 0.88f),
+                    animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                    label = "expanded_info_bg",
+                )
                 Box(
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer { this.alpha = alpha }
-                        .clip(RoundedCornerShape(28.dp))
-                        .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(28.dp))
+                        .squircleBackground(color = AppColors.surface, cornerRadius = 28.dp)
+                        .squircleClip(cornerRadius = 28.dp)
                         .clickable { onAnimeClick(item) }
                 ) {
                     AsyncImage(
@@ -2317,7 +2377,7 @@ private fun ExpandedHero(
                     ) {
                         Text(
                             "#${page + 1} SPOTLIGHT",
-                            color = MizukiPlayerTokens.AmberSoft,
+                            color = AppColors.accent,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 1.4.sp,
@@ -2340,22 +2400,40 @@ private fun ExpandedHero(
                         }
                         Spacer(Modifier.height(14.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(
-                                onClick = { onWatchClick(item, preferredWatchLang, 1) },
-                                colors = ButtonDefaults.buttonColors(containerColor = MizukiPlayerTokens.Amber, contentColor = Color.Black),
-                                shape = RoundedCornerShape(999.dp),
-                                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .mizukiPressFeedback(
+                                        interactionSource = watchInter,
+                                        pressedScale = 0.95f,
+                                        hoveredScale = 1.03f,
+                                        reduceMotion = reduceMotion,
+                                    )
+                                    .clip(MizukiShape.Pill)
+                                    .background(AppColors.accent)
+                                    .hoverable(watchInter)
+                                    .clickable(interactionSource = watchInter, indication = null) {
+                                        onWatchClick(item, preferredWatchLang, 1)
+                                    }
+                                    .padding(horizontal = 22.dp, vertical = 10.dp),
                             ) {
-                                Icon(Lucide.Play, null, modifier = Modifier.size(18.dp))
+                                Icon(Lucide.Play, null, tint = AppColors.onAccent, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Watch", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                                Text("Watch", color = AppColors.onAccent, fontWeight = FontWeight.Black, fontSize = 14.sp)
                             }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-            .background(AppColors.surface.copy(alpha = 0.88f))
-                                    .clickable { onAnimeClick(item) }
+                                    .mizukiPressFeedback(
+                                        interactionSource = infoInter,
+                                        pressedScale = 0.95f,
+                                        hoveredScale = 1.02f,
+                                        reduceMotion = reduceMotion,
+                                    )
+                                    .clip(MizukiShape.Pill)
+                                    .background(infoBg)
+                                    .hoverable(infoInter)
+                                    .clickable(interactionSource = infoInter, indication = null) { onAnimeClick(item) }
                                     .padding(horizontal = 18.dp, vertical = 10.dp),
                             ) {
                                 Icon(Lucide.Info, null, tint = Color.White, modifier = Modifier.size(16.dp))
@@ -2377,7 +2455,7 @@ private fun ExpandedHero(
                             Modifier
                                 .size(width = if (active) 22.dp else 6.dp, height = 6.dp)
                                 .clip(CircleShape)
-                                .background(if (active) MizukiPlayerTokens.Amber else Color.White.copy(alpha = 0.25f))
+                                .background(if (active) AppColors.accent else Color.White.copy(alpha = 0.25f))
                         )
                     }
                 }
@@ -2548,18 +2626,7 @@ private fun ContinueWatchingRow(
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
                         .squircleClip(cornerRadius = corner)
-                        .background(AppColors.surfaceVariant)
-                        .then(
-                            if (hovered) {
-                                Modifier.border(
-                                    width = 1.5.dp,
-                                    color = Color.White.copy(alpha = 0.55f),
-                                    shape = RoundedCornerShape(corner),
-                                )
-                            } else {
-                                Modifier
-                            }
-                        ),
+                        .background(AppColors.surfaceVariant),
                 ) {
                     if (artUrl.isBlank()) {
                         Box(
@@ -2620,9 +2687,8 @@ private fun ContinueWatchingRow(
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(8.dp)
-                            .clip(RoundedCornerShape(999.dp))
+                            .clip(MizukiShape.Pill)
                             .background(Color.Black.copy(alpha = 0.62f))
-                            .border(0.5.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(999.dp))
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                     )
 
@@ -2636,7 +2702,7 @@ private fun ContinueWatchingRow(
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
                                 .padding(start = 8.dp, bottom = 12.dp)
-                                .clip(RoundedCornerShape(999.dp))
+                                .clip(MizukiShape.Pill)
                                 .background(Color.Black.copy(alpha = 0.55f))
                                 .padding(horizontal = 7.dp, vertical = 3.dp),
                         )
@@ -2644,8 +2710,8 @@ private fun ContinueWatchingRow(
                     Box(
                         Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(end = 8.dp, bottom = 10.dp)
-                            .size(34.dp)
+                            .padding(end = 6.dp, bottom = 8.dp)
+                            .size(44.dp)
                             .graphicsLayer {
                                 scaleX = playBubbleScale
                                 scaleY = playBubbleScale
@@ -2666,11 +2732,10 @@ private fun ContinueWatchingRow(
                         Box(
                             Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(4.dp)
-                                .size(22.dp)
+                                .padding(2.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
                                 .background(Color.Black.copy(alpha = 0.70f))
-                                .border(0.5.dp, Color.White.copy(alpha = 0.15f), CircleShape)
                                 .clickable { onRemove(item) },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -2840,13 +2905,6 @@ private fun NetflixTop10Card(
                     .fillMaxHeight()
                     .squircleClip(cornerRadius = 14.dp)
                     .background(AppColors.surfaceVariant)
-                    .then(
-                        if (hovered) {
-                            Modifier.border(1.5.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
-                        } else {
-                            Modifier
-                        }
-                    )
             ) {
                 val url = when {
                     item.imageUrl.startsWith("http") -> item.imageUrl
@@ -2872,9 +2930,8 @@ private fun NetflixTop10Card(
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(6.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .squircleClip(cornerRadius = 6.dp)
                             .background(Color(0xCC000000))
-                            .border(0.5.dp, AppColors.accent.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
                             .padding(horizontal = 6.dp, vertical = 2.5.dp)
                     ) {
                         Text(
@@ -2955,8 +3012,13 @@ private fun TopRankedAnimeSection(
 ) {
     if (items.isEmpty()) return
     BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val windowClass = com.r3ap3redit.anisurgex.ui.mizukiWindowClass(maxWidth)
         val isXlScreen = maxWidth >= 1280.dp
-        val cardWidth = if (isXlScreen) 168.dp else 148.dp
+        val cardWidth = when (windowClass) {
+            com.r3ap3redit.anisurgex.ui.MizukiWindowClass.Expanded -> if (isXlScreen) 168.dp else 156.dp
+            com.r3ap3redit.anisurgex.ui.MizukiWindowClass.Medium -> 152.dp
+            com.r3ap3redit.anisurgex.ui.MizukiWindowClass.Compact -> 148.dp
+        }
         Column {
             SectionHeader(title = title, onViewMore = null)
             val listState = rememberLazyListState()
@@ -2998,8 +3060,16 @@ private fun AnimeSection(
     showScore: Boolean = true,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val windowClass = com.r3ap3redit.anisurgex.ui.mizukiWindowClass(maxWidth)
         val isXlScreen = maxWidth >= 1280.dp
-        val cardWidth = if (compact) (if (isXlScreen) 112.dp else 104.dp) else (if (isXlScreen) 168.dp else 148.dp)
+        val cardWidth = when {
+            compact && windowClass == com.r3ap3redit.anisurgex.ui.MizukiWindowClass.Expanded -> if (isXlScreen) 112.dp else 108.dp
+            compact && windowClass == com.r3ap3redit.anisurgex.ui.MizukiWindowClass.Medium -> 106.dp
+            compact -> 104.dp
+            windowClass == com.r3ap3redit.anisurgex.ui.MizukiWindowClass.Expanded -> if (isXlScreen) 168.dp else 156.dp
+            windowClass == com.r3ap3redit.anisurgex.ui.MizukiWindowClass.Medium -> 152.dp
+            else -> 148.dp
+        }
         Column {
             SectionHeader(title = title, onViewMore = if (showViewMore) onViewMoreClick else null)
             val listState = rememberLazyListState()
@@ -3069,7 +3139,7 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
                         scaleY = scale
                     }
                     .hoverable(inter)
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(MizukiShape.Pill)
                     .background(
                         if (hovered) AppColors.surfaceVariant
                         else AppColors.surface
@@ -3079,6 +3149,7 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
                         indication = null,
                         onClick = onViewMore,
                     )
+                    .heightIn(min = 44.dp)
                     .padding(horizontal = 13.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -3105,15 +3176,14 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
 private fun SpotlightTag(index: Int) {
     Row(
         Modifier
-            .background(Color.White.copy(alpha = 0.1f), RoundedCornerShape(30.dp))
-            .border(0.5.dp, MizukiPlayerTokens.BorderBright, RoundedCornerShape(30.dp))
+            .squircleBackground(color = Color.White.copy(alpha = 0.1f), cornerRadius = 30.dp).squircleClip(cornerRadius = 30.dp)
             .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
                 .size(8.dp)
-                .background(MizukiPlayerTokens.Amber, CircleShape)
+                .background(AppColors.accent, CircleShape)
         )
         Spacer(Modifier.width(8.dp))
         Text("#${index + 1} Featured", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -3124,8 +3194,7 @@ private fun SpotlightTag(index: Int) {
 private fun MetaTag(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
     Row(
         Modifier
-            .background(Color.White.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
-            .border(0.5.dp, MizukiPlayerTokens.Border, RoundedCornerShape(8.dp))
+            .squircleBackground(color = Color.White.copy(alpha = 0.1f), cornerRadius = 8.dp).squircleClip(cornerRadius = 8.dp)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -3139,61 +3208,10 @@ private fun MetaTag(text: String, icon: androidx.compose.ui.graphics.vector.Imag
 private fun MalScoreBadge(score: Double) {
     Box(
         Modifier
-            .background(Color(0xFF00C853), RoundedCornerShape(4.dp))
+            .squircleBackground(color = Color(0xFF00C853), cornerRadius = 4.dp).squircleClip(cornerRadius = 4.dp)
             .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         Text("MAL $score", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun QuickActionChip(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    accentColor: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val inter = remember { MutableInteractionSource() }
-    val hovered by inter.collectIsHoveredAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (hovered) 1.035f else 1f,
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
-        label = "chip_scale",
-    )
-
-    Row(
-        modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .hoverable(inter)
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                if (hovered) AppColors.text.copy(alpha = 0.14f)
-                else Color.Transparent
-            )
-            .clickable(interactionSource = inter, indication = null, onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = if (hovered) MizukiPlayerTokens.AmberSoft else accentColor,
-            modifier = Modifier.size(15.dp),
-        )
-        Spacer(Modifier.width(5.dp))
-        Text(
-            label,
-            color = if (hovered) AppColors.text else AppColors.text,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
@@ -3208,19 +3226,14 @@ private fun CarouselNavBtn(icon: androidx.compose.ui.graphics.vector.ImageVector
     )
     Box(
         Modifier
-            .size(36.dp)
+            .size(44.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
             .hoverable(inter)
             .clip(CircleShape)
-            .background(MizukiPlayerTokens.Glass)
-            .border(
-                1.dp,
-                if (hovered) AppColors.accent.copy(alpha = 0.75f) else MizukiPlayerTokens.BorderBright,
-                CircleShape
-            )
+            .background(AppColors.surfaceVariant.copy(alpha = 0.75f))
             .clickable(interactionSource = inter, indication = null, onClick = onClick),
         Alignment.Center,
     ) {
@@ -3314,7 +3327,7 @@ private fun MinimalisticHomeContent(
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(MizukiShape.Pill)
             .background(AppColors.surface.copy(alpha = 0.88f))
                     .padding(horizontal = 14.dp, vertical = 7.dp),
             )
@@ -3469,15 +3482,14 @@ private fun MinimalisticHero(
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
-                                    .background(MizukiPlayerTokens.Amber.copy(alpha = 0.20f), RoundedCornerShape(6.dp))
-                                    .border(0.5.dp, MizukiPlayerTokens.Amber.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                                    .squircleBackground(color = AppColors.accent.copy(alpha = 0.20f), cornerRadius = 6.dp).squircleClip(cornerRadius = 6.dp)
                                     .padding(horizontal = 8.dp, vertical = 3.dp)
                             ) {
-                                Icon(Lucide.Star, null, tint = MizukiPlayerTokens.AmberSoft, modifier = Modifier.size(13.dp))
+                                Icon(Lucide.Star, null, tint = AppColors.accent, modifier = Modifier.size(13.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text(
                                     String.format("%.1f", item.malScore),
-                                    color = MizukiPlayerTokens.AmberSoft,
+                                    color = AppColors.accent,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -3508,7 +3520,7 @@ private fun MinimalisticHero(
                                 containerColor = Color.White,
                                 contentColor = Color.Black
                             ),
-                            shape = RoundedCornerShape(999.dp),
+                            shape = MizukiShape.Pill,
                             contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp)
                         ) {
                             Icon(Lucide.Play, null, modifier = Modifier.size(18.dp))
@@ -3519,7 +3531,7 @@ private fun MinimalisticHero(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
+                                .clip(MizukiShape.Pill)
             .background(AppColors.surface.copy(alpha = 0.88f))
                                 .clickable { onAnimeClick(item) }
                                 .padding(horizontal = 18.dp, vertical = 10.dp),
@@ -3539,7 +3551,7 @@ private fun MinimalisticHero(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 20.dp, bottom = 92.dp)
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(MizukiShape.Pill)
             .background(AppColors.surface.copy(alpha = 0.88f))
                     .padding(horizontal = 9.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -3551,7 +3563,7 @@ private fun MinimalisticHero(
                         Modifier
                             .size(width = if (active) 16.dp else 5.dp, height = 5.dp)
                             .clip(CircleShape)
-                            .background(if (active) MizukiPlayerTokens.Amber else Color.White.copy(alpha = 0.4f))
+                            .background(if (active) AppColors.accent else Color.White.copy(alpha = 0.4f))
                     )
                 }
             }
@@ -3563,7 +3575,7 @@ private fun MinimalisticHero(
 private fun MizukiSeeAllPill(onClick: () -> Unit) {
     Row(
         Modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(MizukiShape.Pill)
             .background(AppColors.surface.copy(alpha = 0.88f))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 5.dp),
@@ -3574,7 +3586,7 @@ private fun MizukiSeeAllPill(onClick: () -> Unit) {
         Icon(
             Lucide.ArrowRight,
             contentDescription = null,
-            tint = MizukiPlayerTokens.Amber,
+            tint = AppColors.accent,
             modifier = Modifier.size(12.dp),
         )
     }
@@ -3598,8 +3610,8 @@ private fun MinimalisticSectionHeader(title: String, onMore: (() -> Unit)? = nul
                 Modifier
                     .width(3.dp)
                     .height(16.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Brush.verticalGradient(listOf(MizukiPlayerTokens.AmberSoft, MizukiPlayerTokens.Amber)))
+                    .squircleClip(cornerRadius = 2.dp)
+                    .background(Brush.verticalGradient(listOf(AppColors.accent, AppColors.accent)))
             )
             Text(
                 title,
@@ -3644,7 +3656,7 @@ private fun MinimalisticMediaRow(
                     Modifier
                         .fillMaxWidth()
                         .aspectRatio(0.72f)
-                        .clip(RoundedCornerShape(11.dp))
+                        .squircleClip(cornerRadius = 11.dp)
                 ) {
                     val poster = if (item.imageUrl.startsWith("http")) item.imageUrl else com.r3ap3redit.anisurgex.data.services.ProjectRMirrors.posterUrl(item.imageUrl)
                     AsyncImage(
@@ -3672,7 +3684,7 @@ private fun MinimalisticMediaRow(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(6.dp)
-                                .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(999.dp))
+                                .squircleBackground(color = Color.Black.copy(alpha = 0.7f), cornerRadius = 999.dp).squircleClip(cornerRadius = 999.dp)
                                 .padding(horizontal = 7.dp, vertical = 2.dp)
                         ) {
                             Text(
@@ -3692,7 +3704,7 @@ private fun MinimalisticMediaRow(
                                 Modifier
                                     .align(Alignment.BottomStart)
                                     .padding(6.dp)
-                                    .background(AppColors.accent, RoundedCornerShape(3.dp))
+                                    .squircleBackground(color = AppColors.accent, cornerRadius = 3.dp).squircleClip(cornerRadius = 3.dp)
                                     .padding(horizontal = 5.dp, vertical = 1.dp)
                             ) {
                                 Text("ONGOING", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -3721,7 +3733,7 @@ private fun MinimalisticMediaRow(
 private fun SmallBadge(text: String, color: Color = Color.White) {
     Box(
         Modifier
-            .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+            .squircleBackground(color = Color.Black.copy(alpha = 0.5f), cornerRadius = 16.dp).squircleClip(cornerRadius = 16.dp)
             .padding(horizontal = 6.dp, vertical = 2.dp)
     ) {
         Text(
@@ -3752,7 +3764,7 @@ private fun LogoutButton(isLoggingOut: Boolean, onLogout: () -> Unit) {
     Box(
         Modifier
             .size(42.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .squircleClip(cornerRadius = 14.dp)
             .background(bgColor)
             .hoverable(inter)
             .clickable(enabled = !isLoggingOut, onClick = onLogout),
@@ -3778,7 +3790,7 @@ private fun LogoutButton(isLoggingOut: Boolean, onLogout: () -> Unit) {
 internal fun DownloadCountBadge(
     count: Int,
     modifier: Modifier = Modifier,
-    badgeColor: Color = MizukiPlayerTokens.Amber,
+    badgeColor: Color = AppColors.accent,
 ) {
     if (count <= 0) return
     val label = if (count > 9) "9+" else count.toString()
@@ -3789,7 +3801,6 @@ internal fun DownloadCountBadge(
             .defaultMinSize(minWidth = if (wide) 16.dp else 14.dp)
             .clip(CircleShape)
             .background(badgeColor)
-            .border(1.5.dp, AppColors.background, CircleShape)
             .padding(horizontal = if (wide) 4.dp else 2.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -3811,7 +3822,7 @@ private fun HeaderIconButton(
     onClick: () -> Unit,
     isActive: Boolean = false,
     badgeCount: Int = 0,
-    badgeColor: Color = MizukiPlayerTokens.Amber,
+    badgeColor: Color = AppColors.accent,
     modifier: Modifier = Modifier,
 ) {
     val inter = remember { MutableInteractionSource() }
@@ -3826,16 +3837,6 @@ private fun HeaderIconButton(
         animationSpec = tween(180),
         label = "header_btn_bg"
     )
-    val borderTopAlpha by animateFloatAsState(
-        targetValue = if (isActive || hovered) 0.45f else 0.22f,
-        animationSpec = tween(180),
-        label = "header_btn_border_top"
-    )
-    val borderBottomAlpha by animateFloatAsState(
-        targetValue = if (isActive || hovered) 0.15f else 0.06f,
-        animationSpec = tween(180),
-        label = "header_btn_border_bottom"
-    )
     val iconTint by animateColorAsState(
         targetValue = if (isActive) AppColors.accent else Color.White,
         animationSpec = tween(180),
@@ -3843,7 +3844,7 @@ private fun HeaderIconButton(
     )
 
     Box(
-        modifier = modifier.size(36.dp),
+        modifier = modifier.size(44.dp),
         contentAlignment = Alignment.Center
     ) {
         Box(
@@ -3851,18 +3852,6 @@ private fun HeaderIconButton(
                 .fillMaxSize()
                 .clip(CircleShape)
                 .background(Color.White.copy(alpha = bgAlpha))
-                .border(
-                    BorderStroke(
-                        width = 1.dp,
-                        brush = Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = borderTopAlpha),
-                                Color.White.copy(alpha = borderBottomAlpha)
-                            )
-                        )
-                    ),
-                    shape = CircleShape
-                )
                 .hoverable(inter)
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center
@@ -3942,7 +3931,7 @@ internal fun MobileTopBar(
             .windowInsetsPadding(WindowInsets.statusBars)
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val wide = maxWidth >= 800.dp
+        val wide = maxWidth >= 960.dp
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -3978,8 +3967,8 @@ internal fun MobileTopBar(
                 Row(
                     modifier = Modifier
                         .widthIn(min = 180.dp, max = 280.dp)
-                        .height(38.dp)
-                        .clip(RoundedCornerShape(999.dp))
+                        .height(44.dp)
+                        .clip(MizukiShape.Pill)
                         .background(
                             if (p > 0.35f) AppColors.surfaceVariant.copy(alpha = 0.92f)
                             else Color.White.copy(alpha = 0.12f)
@@ -4046,9 +4035,8 @@ internal fun MobileTopBar(
                     offset = DpOffset(x = (-300).dp, y = 4.dp),
                     modifier = Modifier
                         .width(340.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .squircleClip(cornerRadius = 16.dp)
                         .background(AppColors.surface.copy(alpha = 0.96f))
-                        .border(0.5.dp, AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
                         .hazeEffect(
                             state = hazeState,
                             style = HazeStyle(
@@ -4087,7 +4075,7 @@ internal fun MobileTopBar(
                                 .padding(top = 8.dp, end = 8.dp)
                                 .size(6.dp)
                                 .clip(CircleShape)
-                                .background(MizukiPlayerTokens.Amber),
+                                .background(AppColors.accent),
                         )
                     }
                 }
@@ -4107,9 +4095,8 @@ internal fun MobileTopBar(
                             offset = DpOffset(x = (-160).dp, y = 4.dp),
                             modifier = Modifier
                                 .width(220.dp)
-                                .clip(RoundedCornerShape(16.dp))
+                                .squircleClip(cornerRadius = 16.dp)
                                 .background(AppColors.surface.copy(alpha = 0.96f))
-                                .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
                                 .hazeEffect(
                                     state = hazeState,
                                     style = HazeStyle(
@@ -4166,40 +4153,29 @@ internal fun MobileTopBar(
                 // Profile Avatar
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .border(1.2.dp, AppColors.accent.copy(alpha = 0.55f + 0.20f * p), CircleShape)
+                        .size(44.dp)
                         .clickable(onClick = onProfileClick),
                     contentAlignment = Alignment.Center,
                 ) {
-                    ProfileAvatar(
-                        url = avatarUrl,
-                        frameUrl = avatarFrameUrl,
-                        outerFrameUrl = avatarOuterFrameUrl,
-                        avatarSize = 32.dp,
-                        contentDescription = "Profile",
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ProfileAvatar(
+                            url = avatarUrl,
+                            frameUrl = avatarFrameUrl,
+                            outerFrameUrl = avatarOuterFrameUrl,
+                            avatarSize = 32.dp,
+                            contentDescription = "Profile",
+                        )
+                    }
                 }
             }
         }
         }
 
-        // Apple-style hairline bottom divider — only visible when opaque (scrolled)
-        if (p > 0.15f) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(0.5.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            0f to Color.Transparent,
-                            0.08f to Color.White.copy(alpha = 0.08f * p),
-                            0.92f to Color.White.copy(alpha = 0.08f * p),
-                            1f to Color.Transparent,
-                        )
-                    )
-            )
-        }
     }
 }
 
@@ -4231,22 +4207,22 @@ private fun NotificationsPopupContent(
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(MizukiPlayerTokens.Amber)
+                        .clip(MizukiShape.Pill)
+                        .background(AppColors.accent)
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 )
             }
             Spacer(Modifier.weight(1f))
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(MizukiShape.Pill)
                     .clickable(onClick = onViewAll)
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Text("View all", color = MizukiPlayerTokens.Amber, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                Icon(Lucide.ArrowRight, null, tint = MizukiPlayerTokens.Amber, modifier = Modifier.size(12.dp))
+                Text("View all", color = AppColors.accent, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                Icon(Lucide.ArrowRight, null, tint = AppColors.accent, modifier = Modifier.size(12.dp))
             }
         }
 
@@ -4254,7 +4230,7 @@ private fun NotificationsPopupContent(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(999.dp))
+                .clip(MizukiShape.Pill)
                 .background(AppColors.text.copy(alpha = 0.06f))
                 .padding(3.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -4265,8 +4241,8 @@ private fun NotificationsPopupContent(
                 Row(
                     Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(if (selected) MizukiPlayerTokens.Amber else Color.Transparent)
+                        .clip(MizukiShape.Pill)
+                        .background(if (selected) AppColors.accent else Color.Transparent)
                         .clickable { onSelectCategory(category) }
                         .padding(vertical = 7.dp),
                     horizontalArrangement = Arrangement.Center,
@@ -4318,15 +4294,10 @@ private fun NotificationsPopupContent(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .squircleClip(cornerRadius = 14.dp)
                         .background(
                             if (item.isRead) AppColors.text.copy(alpha = 0.03f)
-                            else MizukiPlayerTokens.Amber.copy(alpha = 0.10f)
-                        )
-                        .border(
-                            0.5.dp,
-                            if (item.isRead) AppColors.text.copy(alpha = 0.06f) else MizukiPlayerTokens.Amber.copy(alpha = 0.30f),
-                            RoundedCornerShape(14.dp),
+                            else AppColors.accent.copy(alpha = 0.10f)
                         )
                         .clickable { onItemClick(item) }
                         .padding(10.dp),
@@ -4337,7 +4308,7 @@ private fun NotificationsPopupContent(
                     Box(
                         Modifier
                             .size(width = 40.dp, height = 54.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .squircleClip(cornerRadius = 8.dp)
                             .background(AppColors.surfaceVariant),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -4364,7 +4335,7 @@ private fun NotificationsPopupContent(
                                 modifier = Modifier.weight(1f, fill = false),
                             )
                             if (!item.isRead) {
-                                Box(Modifier.size(7.dp).clip(CircleShape).background(MizukiPlayerTokens.Amber))
+                                Box(Modifier.size(7.dp).clip(CircleShape).background(AppColors.accent))
                             }
                         }
                         Text(
@@ -4414,7 +4385,7 @@ private fun AppleNavIcon(
 
     Box(
         modifier = Modifier
-            .size(38.dp)
+            .size(44.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(CircleShape)
             .background(
@@ -4441,7 +4412,7 @@ private fun AppleNavIcon(
 
 
 
-/** iOS UIMenu-style row: label left, icon right, hairline separator, 44dp height */
+/** Quick menu row: label left, icon right, 44dp height */
 @Composable
 private fun QuickMenuRow(
     text: String,
@@ -4449,7 +4420,7 @@ private fun QuickMenuRow(
     iconColor: Color,
     showDivider: Boolean,
     badgeCount: Int = 0,
-    badgeColor: Color = MizukiPlayerTokens.Amber,
+    badgeColor: Color = AppColors.accent,
     onClick: () -> Unit,
 ) {
     val inter = remember { MutableInteractionSource() }
@@ -4504,13 +4475,7 @@ private fun QuickMenuRow(
             }
         }
         if (showDivider) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp)
-                    .height(0.5.dp)
-                    .background(AppColors.text.copy(alpha = 0.10f))
-            )
+            Spacer(Modifier.height(4.dp))
         }
     }
 }
@@ -4522,7 +4487,7 @@ private fun QuickMenuItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     iconBg: Brush = Brush.linearGradient(listOf(AppColors.text.copy(alpha = 0.14f), AppColors.text.copy(alpha = 0.08f))),
     badgeCount: Int = 0,
-    badgeColor: Color = MizukiPlayerTokens.Amber,
+    badgeColor: Color = AppColors.accent,
     isGradientIcon: Boolean = false,
     onClick: () -> Unit,
 ) {
@@ -4533,7 +4498,7 @@ private fun QuickMenuItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .squircleClip(cornerRadius = 14.dp)
             .background(AppColors.text.copy(alpha = bgAlpha))
             .hoverable(inter)
             .clickable(onClick = onClick)
@@ -4549,9 +4514,8 @@ private fun QuickMenuItem(
             Box(
                 modifier = Modifier
                     .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(iconBg)
-                    .border(0.5.dp, AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(10.dp)),
+                    .squircleClip(cornerRadius = 10.dp)
+                    .background(iconBg),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -4741,8 +4705,7 @@ private fun NeoHero(
             .fillMaxWidth()
             .padding(top = 84.dp, start = 16.dp, end = 16.dp)
             .height(if (compact) 300.dp else 400.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(28.dp))
+            .squircleClip(cornerRadius = 28.dp)
     ) {
         if (model != null) {
             AsyncImage(
@@ -4770,7 +4733,7 @@ private fun NeoHero(
                 .align(Alignment.BottomCenter)
                 .padding(12.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .squircleClip(cornerRadius = 20.dp)
                 .background(AppColors.surface)
                 .padding(16.dp)
         ) {
@@ -4789,13 +4752,12 @@ private fun NeoHero(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .background(MizukiPlayerTokens.Amber.copy(alpha = 0.20f), RoundedCornerShape(8.dp))
-                            .border(0.5.dp, MizukiPlayerTokens.Amber.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                            .squircleBackground(color = AppColors.accent.copy(alpha = 0.20f), cornerRadius = 8.dp).squircleClip(cornerRadius = 8.dp)
                             .padding(horizontal = 9.dp, vertical = 3.dp)
                     ) {
-                        Icon(Lucide.Star, null, tint = MizukiPlayerTokens.AmberSoft, modifier = Modifier.size(13.dp))
+                        Icon(Lucide.Star, null, tint = AppColors.accent, modifier = Modifier.size(13.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(formatFloat(it.toDouble(), 1), color = MizukiPlayerTokens.AmberSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(formatFloat(it.toDouble(), 1), color = AppColors.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Text(
@@ -4809,8 +4771,8 @@ private fun NeoHero(
                 Button(
                     onClick = onWatch,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = MizukiPlayerTokens.Amber, contentColor = Color.Black),
-                    shape = RoundedCornerShape(14.dp)
+                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = AppColors.onAccent),
+                    shape = MizukiShape.Pill
                 ) {
                     Icon(Lucide.Play, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -4821,10 +4783,9 @@ private fun NeoHero(
                     horizontalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .height(40.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .height(44.dp)
+                        .squircleClip(cornerRadius = 14.dp)
                         .background(Color.White.copy(alpha = 0.10f))
-                        .border(BorderStroke(1.dp, MizukiPlayerTokens.BorderBright), RoundedCornerShape(14.dp))
                         .clickable(onClick = onInfo),
                 ) {
                     Icon(Lucide.Info, null, tint = Color.White, modifier = Modifier.size(16.dp))
@@ -4850,8 +4811,8 @@ private fun NeoSectionHeader(title: String, onMore: (() -> Unit)? = null) {
                 Modifier
                     .width(28.dp)
                     .height(3.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Brush.horizontalGradient(listOf(MizukiPlayerTokens.Amber, MizukiPlayerTokens.AmberSoft)))
+                    .squircleClip(cornerRadius = 2.dp)
+                    .background(Brush.horizontalGradient(listOf(AppColors.accent, AppColors.accent)))
             )
             Spacer(Modifier.height(6.dp))
             Text(title, color = AppColors.text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)

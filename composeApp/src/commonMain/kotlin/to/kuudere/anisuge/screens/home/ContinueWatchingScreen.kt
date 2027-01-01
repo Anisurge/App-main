@@ -1,12 +1,8 @@
 package com.r3ap3redit.anisurgex.screens.home
 
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -22,31 +18,20 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PlayCircleFilled
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,25 +51,32 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.composables.icons.lucide.CirclePlay
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Play
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.X
 import com.r3ap3redit.anisurgex.AppComponent
-import com.r3ap3redit.anisurgex.theme.MizukiUi
-import com.r3ap3redit.anisurgex.theme.AppColors
-import top.yukonga.miuix.kmp.squircle.squircleBackground
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiEmptyState
+import com.r3ap3redit.anisurgex.ui.MizukiWindowClass
+import com.r3ap3redit.anisurgex.ui.mizukiWindowClass
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.MizukiPageHeader
+import com.r3ap3redit.anisurgex.ui.MizukiShape
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.utils.formatDuration
 import com.r3ap3redit.anisurgex.utils.latestPerAnime
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
-// ─── Apple iOS 18 Design Tokens ───────────────────────────────────────────────
-private val LiquidGlassCardBg get() = MizukiUi.SurfaceGrouped
-private val LiquidGlassPillBg get() = MizukiUi.SurfaceElevated
-private val LiquidAmberPrimary get() = MizukiUi.Blue
-private val LiquidAmberLight get() = MizukiUi.Blue
-private val LiquidTextMuted get() = MizukiUi.LabelSecondary
-private val LiquidTextDim get() = MizukiUi.LabelTertiary
-
-private fun liquidGlassBorder(alphaTop: Float = 0.14f, alphaBottom: Float = 0.04f) =
-    BorderStroke(0.5.dp, MizukiUi.Separator)
+private val LiquidAmberPrimary get() = AppColors.accent
+private val LiquidAmberLight get() = AppColors.accent
+private val LiquidTextMuted get() = AppColors.textMuted
+private val LiquidTextDim get() = AppColors.textDim
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -96,6 +88,7 @@ fun ContinueWatchingScreen(
     val state by viewModel.uiState.collectAsState()
     val preferDub by AppComponent.settingsStore.defaultLangFlow.collectAsState(initial = false)
     val preferredWatchLang = if (preferDub) "dub" else "sub"
+    val reduceMotion = rememberMizukiReduceMotion()
 
     LaunchedEffect(Unit) {
         viewModel.refreshAllContinueWatching()
@@ -111,32 +104,51 @@ fun ContinueWatchingScreen(
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(MizukiUi.Black)
+            .background(AppColors.background)
     ) {
-        val isSmall = maxWidth < 720.dp
-        val isWideDesktop = maxWidth >= 960.dp
+        val windowClass = mizukiWindowClass(maxWidth)
+        val isSmall = windowClass == MizukiWindowClass.Compact
+        val isWideDesktop = windowClass == MizukiWindowClass.Expanded
 
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
-                com.r3ap3redit.anisurgex.ui.MizukiPageHeader(
+                MizukiPageHeader(
                     title = "Continue Watching",
                     subtitle = if (rawItems.isNotEmpty()) "${rawItems.size} series in progress" else null,
                     onBack = onBack,
                     endPadding = if (isWideDesktop) 96.dp else 16.dp,
                 ) {
+                    val refreshInter = remember { MutableInteractionSource() }
+                    val refreshHovered by refreshInter.collectIsHoveredAsState()
+                    val refreshBg by animateColorAsState(
+                        targetValue = if (refreshHovered) AppColors.surfaceVariant else AppColors.surface,
+                        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                        label = "cw_refresh_bg",
+                    )
                     Box(
                         Modifier
-                            .size(40.dp)
+                            .size(44.dp)
+                            .mizukiPressFeedback(
+                                interactionSource = refreshInter,
+                                pressedScale = 0.92f,
+                                hoveredScale = 1.05f,
+                                reduceMotion = reduceMotion,
+                            )
                             .clip(CircleShape)
-                            .background(AppColors.surface)
-                            .clickable { viewModel.refreshAllContinueWatching() },
+                            .background(refreshBg)
+                            .hoverable(refreshInter)
+                            .clickable(
+                                interactionSource = refreshInter,
+                                indication = null,
+                                onClick = { viewModel.refreshAllContinueWatching() },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.Refresh,
+                            Lucide.RefreshCw,
                             contentDescription = "Refresh",
-                            tint = MizukiUi.LabelPrimary,
+                            tint = AppColors.text,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -147,11 +159,12 @@ fun ContinueWatchingScreen(
                 Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
+                    .navigationBarsPadding()
             ) {
                 when {
                     state.isLoading && rawItems.isEmpty() -> {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = LiquidAmberPrimary, strokeWidth = 2.5.dp)
+                            CircularProgressIndicator(color = AppColors.accent, strokeWidth = 2.5.dp)
                         }
                     }
 
@@ -162,48 +175,22 @@ fun ContinueWatchingScreen(
                                 .padding(24.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                            MizukiEmptyState(
+                                icon = Lucide.CirclePlay,
+                                title = "No anime in progress",
+                                subtitle = "Episodes you start watching will appear here\nso you can easily jump right back into the action.",
                                 modifier = Modifier
-                                    .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
-                                    .padding(horizontal = 36.dp, vertical = 44.dp)
-                            ) {
-                                Box(
-                                    Modifier
-                                        .size(64.dp)
-                                        .clip(CircleShape)
-                                        .background(AppColors.surfaceVariant),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Default.PlayCircleFilled,
-                                        contentDescription = null,
-                                        tint = LiquidAmberPrimary,
-                                        modifier = Modifier.size(34.dp)
-                                    )
-                                }
-                                Text(
-                                    "No anime in progress",
-                                    color = AppColors.text,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    "Episodes you start watching will appear here\nso you can easily jump right back into the action.",
-                                    color = LiquidTextMuted,
-                                    fontSize = 13.sp,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                )
-                            }
+                                    .widthIn(max = 460.dp)
+                                    .mizukiCardEntrance(0, reduceMotion = reduceMotion),
+                            )
                         }
                     }
 
-                    // Mobile Layout: Liquid Hero + Sleek Glass List Tiles
+                    // Mobile Layout: Borderless Squircle Hero + Sleek Tonal List Tiles
                     isSmall -> {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 90.dp),
+                            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             if (heroItem != null) {
@@ -211,6 +198,7 @@ fun ContinueWatchingScreen(
                                     LiquidFeaturedHeroCard(
                                         item = heroItem,
                                         isSmall = true,
+                                        reduceMotion = reduceMotion,
                                         onDelete = { viewModel.removeContinueItem(heroItem) },
                                         onClick = {
                                             onWatchClick(
@@ -237,9 +225,14 @@ fun ContinueWatchingScreen(
                                         modifier = Modifier.padding(top = 8.dp, bottom = 2.dp, start = 2.dp)
                                     )
                                 }
-                                items(remainingItems, key = { "${it.effectiveAnimeId}:${it.displayEpisode}:${it.server.orEmpty()}" }) { item ->
+                                itemsIndexed(
+                                    items = remainingItems,
+                                    key = { _, it -> "${it.effectiveAnimeId}:${it.displayEpisode}:${it.server.orEmpty()}" },
+                                ) { index, item ->
                                     LiquidMobileListCard(
                                         item = item,
+                                        index = index + 1,
+                                        reduceMotion = reduceMotion,
                                         onDelete = { viewModel.removeContinueItem(item) },
                                         onClick = {
                                             onWatchClick(
@@ -261,11 +254,16 @@ fun ContinueWatchingScreen(
                     else -> {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                             LazyVerticalGrid(
-                                columns = GridCells.Adaptive(minSize = 340.dp),
+                                columns = if (isWideDesktop) GridCells.Adaptive(minSize = 340.dp) else GridCells.Fixed(2),
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .widthIn(max = 1440.dp),
-                                contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 8.dp, bottom = 90.dp),
+                                contentPadding = PaddingValues(
+                                    start = if (isWideDesktop) 32.dp else 20.dp,
+                                    end = if (isWideDesktop) 32.dp else 20.dp,
+                                    top = 8.dp,
+                                    bottom = 24.dp,
+                                ),
                                 horizontalArrangement = Arrangement.spacedBy(20.dp),
                                 verticalArrangement = Arrangement.spacedBy(20.dp)
                             ) {
@@ -274,6 +272,7 @@ fun ContinueWatchingScreen(
                                         LiquidFeaturedHeroCard(
                                             item = heroItem,
                                             isSmall = false,
+                                            reduceMotion = reduceMotion,
                                             onDelete = { viewModel.removeContinueItem(heroItem) },
                                             onClick = {
                                                 onWatchClick(
@@ -300,9 +299,14 @@ fun ContinueWatchingScreen(
                                             modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
                                         )
                                     }
-                                    items(remainingItems, key = { "${it.effectiveAnimeId}:${it.displayEpisode}:${it.server.orEmpty()}" }) { item ->
+                                    itemsIndexed(
+                                        items = remainingItems,
+                                        key = { _, it -> "${it.effectiveAnimeId}:${it.displayEpisode}:${it.server.orEmpty()}" },
+                                    ) { index, item ->
                                         LiquidDesktopCinematicCard(
                                             item = item,
+                                            index = index + 1,
+                                            reduceMotion = reduceMotion,
                                             onDelete = { viewModel.removeContinueItem(item) },
                                             onClick = {
                                                 onWatchClick(
@@ -327,18 +331,31 @@ fun ContinueWatchingScreen(
 }
 
 /**
- * Featured Hero Continue Card (Top most recently watched series in Liquid Glass).
+ * Featured Hero Continue Card (Borderless Dark Cinema squircle).
  */
 @Composable
 private fun LiquidFeaturedHeroCard(
     item: ContinueWatchingItem,
     isSmall: Boolean,
+    reduceMotion: Boolean,
     onDelete: () -> Unit,
     onClick: () -> Unit,
 ) {
     val inter = remember { MutableInteractionSource() }
-    val hovered by inter.collectIsHoveredAsState()
+    val deleteInter = remember { MutableInteractionSource() }
+    val deleteHovered by deleteInter.collectIsHoveredAsState()
+    val ctaInter = remember { MutableInteractionSource() }
     val progressFraction = parseProgressFraction(item.progress, item.duration)
+    val animatedProgress by animateFloatAsState(
+        targetValue = progressFraction,
+        animationSpec = MizukiOpenUiMotion.floatSpec(480, reduceMotion),
+        label = "hero_cw_progress",
+    )
+    val deleteBg by animateColorAsState(
+        targetValue = if (deleteHovered) Color.Black.copy(alpha = 0.76f) else Color.Black.copy(alpha = 0.50f),
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "hero_cw_delete_bg",
+    )
     val ep = item.displayEpisode.coerceAtLeast(1)
     val pct = (progressFraction * 100).toInt()
     val remainingSec = (item.duration - item.progress).coerceAtLeast(0.0)
@@ -347,16 +364,16 @@ private fun LiquidFeaturedHeroCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (isSmall) 175.dp else 230.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(LiquidGlassCardBg)
-            .border(
-                liquidGlassBorder(
-                    if (hovered) 0.35f else 0.16f,
-                    0.04f,
-                ),
-                RoundedCornerShape(18.dp)
+            .height(if (isSmall) 180.dp else 236.dp)
+            .mizukiCardEntrance(0, key = "${item.effectiveAnimeId}:$ep", reduceMotion = reduceMotion)
+            .mizukiPressFeedback(
+                interactionSource = inter,
+                pressedScale = 0.985f,
+                hoveredScale = 1.01f,
+                reduceMotion = reduceMotion,
             )
+            .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+            .squircleClip(cornerRadius = MizukiShape.CardRadius)
             .hoverable(inter)
             .clickable(interactionSource = inter, indication = null, onClick = onClick)
     ) {
@@ -368,7 +385,7 @@ private fun LiquidFeaturedHeroCard(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Smooth Liquid OS cinematic gradient scrims
+        // Cinematic gradient scrims
         Box(
             Modifier
                 .fillMaxSize()
@@ -388,7 +405,7 @@ private fun LiquidFeaturedHeroCard(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color.Black.copy(alpha = 0.30f),
+                            Color.Black.copy(alpha = 0.28f),
                             Color.Transparent,
                             Color.Black.copy(alpha = 0.88f),
                         )
@@ -396,21 +413,28 @@ private fun LiquidFeaturedHeroCard(
                 )
         )
 
-        // Frosted Delete button top right
-        IconButton(
-            onClick = onDelete,
+        // Borderless delete button top right
+        Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(8.dp)
-                .size(28.dp)
+                .size(44.dp)
+                .mizukiPressFeedback(
+                    interactionSource = deleteInter,
+                    pressedScale = 0.90f,
+                    hoveredScale = 1.08f,
+                    reduceMotion = reduceMotion,
+                )
                 .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.50f))
-                .border(0.5.dp, Color.White.copy(alpha = 0.15f), CircleShape)
+                .background(deleteBg)
+                .hoverable(deleteInter)
+                .clickable(interactionSource = deleteInter, indication = null, onClick = onDelete),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Default.Close,
+                Lucide.X,
                 contentDescription = "Remove",
-                tint = Color.White.copy(alpha = 0.80f),
+                tint = Color.White.copy(alpha = 0.88f),
                 modifier = Modifier.size(14.dp)
             )
         }
@@ -419,7 +443,7 @@ private fun LiquidFeaturedHeroCard(
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(if (isSmall) 14.dp else 24.dp),
+                .padding(if (isSmall) 16.dp else 24.dp),
             verticalArrangement = Arrangement.Bottom
         ) {
             Row(
@@ -457,38 +481,40 @@ private fun LiquidFeaturedHeroCard(
             )
             Spacer(Modifier.height(10.dp))
 
-            // Action Row: Glowing Amber Pill
-            Button(
-                onClick = onClick,
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = LiquidAmberPrimary,
-                    contentColor = Color.Black,
-                ),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                modifier = Modifier.height(34.dp)
+            // Borderless pill Resume CTA
+            Row(
+                modifier = Modifier
+                    .height(36.dp)
+                    .mizukiPressFeedback(
+                        interactionSource = ctaInter,
+                        pressedScale = 0.95f,
+                        hoveredScale = 1.03f,
+                        reduceMotion = reduceMotion,
+                    )
+                    .clip(MizukiShape.Pill)
+                    .background(LiquidAmberPrimary)
+                    .hoverable(ctaInter)
+                    .clickable(interactionSource = ctaInter, indication = null, onClick = onClick)
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        Icons.Default.PlayArrow,
-                        contentDescription = null,
-                        tint = Color.Black,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Text(
-                        "Resume Episode $ep",
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.Black
-                    )
-                }
+                Icon(
+                    Lucide.Play,
+                    contentDescription = null,
+                    tint = Color.Black,
+                    modifier = Modifier.size(15.dp)
+                )
+                Text(
+                    "Resume Episode $ep",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Black
+                )
             }
         }
 
-        // Bottom Amber Progress Line
+        // Bottom Progress Line
         Box(
             Modifier
                 .align(Alignment.BottomStart)
@@ -498,7 +524,7 @@ private fun LiquidFeaturedHeroCard(
         ) {
             Box(
                 Modifier
-                    .fillMaxWidth(progressFraction)
+                    .fillMaxWidth(animatedProgress)
                     .fillMaxSize()
                     .background(
                         Brush.horizontalGradient(
@@ -511,14 +537,24 @@ private fun LiquidFeaturedHeroCard(
 }
 
 /**
- * Mobile Horizontal List Card in Liquid Glass style.
+ * Mobile Horizontal List Card in Borderless Dark Cinema squircle style.
  */
 @Composable
 private fun LiquidMobileListCard(
     item: ContinueWatchingItem,
+    index: Int,
+    reduceMotion: Boolean,
     onDelete: () -> Unit,
     onClick: () -> Unit,
 ) {
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val deleteInter = remember { MutableInteractionSource() }
+    val cardBg by animateColorAsState(
+        targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surface,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "mobile_cw_bg",
+    )
     val progressFraction = parseProgressFraction(item.progress, item.duration)
     val ep = item.displayEpisode.coerceAtLeast(1)
     val pct = (progressFraction * 100).toInt()
@@ -528,24 +564,35 @@ private fun LiquidMobileListCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(LiquidGlassCardBg)
-            .border(liquidGlassBorder(0.10f, 0.03f), RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(8.dp)
+            .mizukiCardEntrance(
+                index = index.coerceAtMost(8),
+                key = "${item.effectiveAnimeId}:$ep",
+                reduceMotion = reduceMotion || index >= 12,
+            )
+            .mizukiPressFeedback(
+                interactionSource = inter,
+                pressedScale = 0.98f,
+                hoveredScale = 1.01f,
+                reduceMotion = reduceMotion,
+            )
+            .squircleBackground(color = cardBg, cornerRadius = 16.dp)
+            .squircleClip(cornerRadius = 16.dp)
+            .hoverable(inter)
+            .clickable(interactionSource = inter, indication = null, onClick = onClick)
+            .padding(10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Left 16:9 Thumbnail
             Box(
                 Modifier
                     .width(108.dp)
                     .height(61.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFF1A1D27))
+                    .squircleClip(cornerRadius = 10.dp)
+                    .background(AppColors.surfaceVariant)
             ) {
                 AsyncImage(
                     model = item.imageUrl.ifBlank { item.cover },
@@ -569,20 +616,19 @@ private fun LiquidMobileListCard(
                         )
                 )
 
-                // Top-left EP pill
+                // Top-left borderless EP pill
                 Box(
                     Modifier
                         .align(Alignment.TopStart)
                         .padding(4.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(LiquidGlassPillBg)
-                        .border(0.5.dp, AppColors.text.copy(alpha = 0.18f), RoundedCornerShape(4.dp))
-                        .padding(horizontal = 4.5.dp, vertical = 1.dp)
+                        .squircleClip(cornerRadius = 6.dp)
+                        .background(Color.Black.copy(alpha = 0.62f))
+                        .padding(horizontal = 5.dp, vertical = 1.5.dp)
                 ) {
-                    Text("EP $ep", color = AppColors.text, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("EP $ep", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
 
-                // Bottom amber progress track
+                // Bottom progress track
                 Box(
                     Modifier
                         .align(Alignment.BottomStart)
@@ -629,14 +675,22 @@ private fun LiquidMobileListCard(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .clickable(onClick = onDelete),
+                            .mizukiPressFeedback(
+                                interactionSource = deleteInter,
+                                pressedScale = 0.90f,
+                                hoveredScale = 1.06f,
+                                reduceMotion = reduceMotion,
+                            )
+                            .clip(CircleShape)
+                            .hoverable(deleteInter)
+                            .clickable(interactionSource = deleteInter, indication = null, onClick = onDelete),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.Close,
+                            Lucide.X,
                             contentDescription = "Remove",
                             tint = LiquidTextDim,
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                     }
                 }
@@ -661,26 +715,28 @@ private fun LiquidMobileListCard(
 }
 
 /**
- * Desktop Cinematic Card with Rich Hover, Reveal Buttons, and Structured Metadata.
+ * Desktop Cinematic Card with Borderless Squircle, Hover Reveal, and OpenUI Motion.
  */
 @Composable
 private fun LiquidDesktopCinematicCard(
     item: ContinueWatchingItem,
+    index: Int,
+    reduceMotion: Boolean,
     onDelete: () -> Unit,
     onClick: () -> Unit,
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
+    val deleteInter = remember { MutableInteractionSource() }
 
-    val cardScale by animateFloatAsState(
-        targetValue = if (hovered) 1.025f else 1f,
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
-        label = "desktop_cw_scale"
+    val cardBg by animateColorAsState(
+        targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surface,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "desktop_cw_bg",
     )
-
     val hoverOverlayAlpha by animateFloatAsState(
         targetValue = if (hovered) 1f else 0f,
-        animationSpec = tween(140),
+        animationSpec = MizukiOpenUiMotion.floatSpec(160, reduceMotion),
         label = "hover_overlay"
     )
 
@@ -693,19 +749,19 @@ private fun LiquidDesktopCinematicCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = cardScale
-                scaleY = cardScale
-            }
-            .clip(RoundedCornerShape(16.dp))
-            .background(LiquidGlassCardBg)
-            .border(
-                liquidGlassBorder(
-                    if (hovered) 0.40f else 0.14f,
-                    if (hovered) 0.18f else 0.04f,
-                ),
-                RoundedCornerShape(16.dp)
+            .mizukiCardEntrance(
+                index = index.coerceAtMost(8),
+                key = "${item.effectiveAnimeId}:$ep",
+                reduceMotion = reduceMotion || index >= 12,
             )
+            .mizukiPressFeedback(
+                interactionSource = inter,
+                pressedScale = 0.98f,
+                hoveredScale = 1.02f,
+                reduceMotion = reduceMotion,
+            )
+            .squircleBackground(color = cardBg, cornerRadius = 18.dp)
+            .squircleClip(cornerRadius = 18.dp)
             .hoverable(inter)
             .clickable(
                 interactionSource = inter,
@@ -718,7 +774,7 @@ private fun LiquidDesktopCinematicCard(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .background(Color(0xFF181A24))
+                .background(AppColors.surfaceVariant)
         ) {
             AsyncImage(
                 model = item.imageUrl.ifBlank { item.cover },
@@ -742,7 +798,7 @@ private fun LiquidDesktopCinematicCard(
                     )
             )
 
-            // Top Badges Row
+            // Top Badges Row (borderless translucent pills)
             Row(
                 Modifier
                     .align(Alignment.TopStart)
@@ -754,9 +810,8 @@ private fun LiquidDesktopCinematicCard(
                 // EP badge
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(LiquidGlassPillBg)
-                        .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
+                        .squircleClip(cornerRadius = 8.dp)
+                        .background(Color.Black.copy(alpha = 0.58f))
                         .padding(horizontal = 8.dp, vertical = 3.dp)
                 ) {
                     Text(
@@ -771,9 +826,8 @@ private fun LiquidDesktopCinematicCard(
                 if (item.duration > 0) {
                     Box(
                         Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(LiquidGlassPillBg)
-                            .border(0.5.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(6.dp))
+                            .squircleClip(cornerRadius = 8.dp)
+                            .background(Color.Black.copy(alpha = 0.58f))
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
@@ -791,15 +845,14 @@ private fun LiquidDesktopCinematicCard(
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer { alpha = hoverOverlayAlpha }
-                        .background(Color.Black.copy(alpha = 0.40f)),
+                        .background(Color.Black.copy(alpha = 0.42f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    // Center Resume Pill
+                    // Center Resume Pill (borderless high-contrast)
                     Box(
                         Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(LiquidGlassPillBg)
-                            .border(1.dp, LiquidAmberPrimary.copy(alpha = 0.70f), RoundedCornerShape(20.dp))
+                            .clip(MizukiShape.Pill)
+                            .background(AppColors.accent)
                             .padding(horizontal = 14.dp, vertical = 7.dp)
                     ) {
                         Row(
@@ -807,34 +860,40 @@ private fun LiquidDesktopCinematicCard(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
-                                Icons.Default.PlayArrow,
+                                Lucide.Play,
                                 contentDescription = null,
-                                tint = LiquidAmberPrimary,
-                                modifier = Modifier.size(16.dp)
+                                tint = AppColors.onAccent,
+                                modifier = Modifier.size(15.dp)
                             )
                             Text(
                                 "Resume EP $ep",
-                                color = Color.White,
+                                color = AppColors.onAccent,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
 
-                    // Top-right Delete Button
+                    // Top-right Delete Button (borderless)
                     Box(
                         Modifier
                             .align(Alignment.TopEnd)
                             .padding(8.dp)
-                            .size(28.dp)
+                            .size(44.dp)
+                            .mizukiPressFeedback(
+                                interactionSource = deleteInter,
+                                pressedScale = 0.90f,
+                                hoveredScale = 1.08f,
+                                reduceMotion = reduceMotion,
+                            )
                             .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.75f))
-                            .border(0.5.dp, Color.White.copy(alpha = 0.20f), CircleShape)
-                            .clickable(onClick = onDelete),
+                            .background(Color.Black.copy(alpha = 0.72f))
+                            .hoverable(deleteInter)
+                            .clickable(interactionSource = deleteInter, indication = null, onClick = onDelete),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            Icons.Default.Close,
+                            Lucide.X,
                             contentDescription = "Remove",
                             tint = Color.White,
                             modifier = Modifier.size(14.dp)
@@ -843,7 +902,7 @@ private fun LiquidDesktopCinematicCard(
                 }
             }
 
-            // Bottom amber progress track
+            // Bottom progress track
             Box(
                 Modifier
                     .align(Alignment.BottomStart)
@@ -873,7 +932,7 @@ private fun LiquidDesktopCinematicCard(
         ) {
             Text(
                 item.displayTitle,
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,

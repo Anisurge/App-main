@@ -29,20 +29,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.SmartDisplay
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.ChatBubble
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material3.Icon
+import com.composables.icons.lucide.Bookmark
+import com.composables.icons.lucide.House
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.MessageCircle
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.Settings
+import com.composables.icons.lucide.TvMinimalPlay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -102,12 +96,12 @@ internal data class NavDestination(
  * hamburger menu and the top-bar downloads button, which keeps the bar at six.
  */
 internal val NAV_DESTINATIONS = listOf(
-    NavDestination(AnisugTab.Home, "Home", Icons.Outlined.Home, Icons.Rounded.Home),
-    NavDestination(AnisugTab.Reels, "Tsuki", Icons.Outlined.SmartDisplay, Icons.Rounded.SmartDisplay),
-    NavDestination(AnisugTab.Search, "Search", Icons.Outlined.Search, Icons.Rounded.Search),
-    NavDestination(AnisugTab.Chat, "Chat", Icons.Outlined.ChatBubbleOutline, Icons.Rounded.ChatBubble),
-    NavDestination(AnisugTab.Bookmarks, "Watchlist", Icons.Outlined.BookmarkBorder, Icons.Rounded.Bookmark),
-    NavDestination(AnisugTab.Settings, "Settings", Icons.Outlined.Settings, Icons.Rounded.Settings),
+    NavDestination(AnisugTab.Home, "Home", Lucide.House, Lucide.House),
+    NavDestination(AnisugTab.Reels, "Tsuki", Lucide.TvMinimalPlay, Lucide.TvMinimalPlay),
+    NavDestination(AnisugTab.Search, "Search", Lucide.Search, Lucide.Search),
+    NavDestination(AnisugTab.Chat, "Chat", Lucide.MessageCircle, Lucide.MessageCircle),
+    NavDestination(AnisugTab.Bookmarks, "Watchlist", Lucide.Bookmark, Lucide.Bookmark),
+    NavDestination(AnisugTab.Settings, "Settings", Lucide.Settings, Lucide.Settings),
 )
 
 /** Crisp ink used for the active icon on the light frosted glass capsule. */

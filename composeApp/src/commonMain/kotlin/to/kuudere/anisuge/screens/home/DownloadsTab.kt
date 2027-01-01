@@ -1,13 +1,9 @@
 package com.r3ap3redit.anisurgex.screens.home
 
 import com.r3ap3redit.anisurgex.theme.AppColors
-import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -21,8 +17,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,12 +29,11 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -52,11 +48,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -68,6 +62,13 @@ import com.r3ap3redit.anisurgex.utils.DownloadManager
 import com.r3ap3redit.anisurgex.utils.DownloadTask
 import com.r3ap3redit.anisurgex.utils.padTwo
 import com.r3ap3redit.anisurgex.ui.ConfirmDialog
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.MizukiShape
+import com.r3ap3redit.anisurgex.ui.MizukiWindowClass
+import com.r3ap3redit.anisurgex.ui.mizukiWindowClass
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.composables.icons.lucide.Download
 import com.composables.icons.lucide.Folder
@@ -137,8 +138,6 @@ fun DownloadsTab(
     val tasks by DownloadManager.tasks.collectAsState()
     var filter by remember { mutableStateOf(DownloadsFilter.All) }
     val listState = rememberLazyListState()
-    val mobile = !isDesktopPlatform
-    val hPad = if (mobile) 16.dp else 20.dp
     val bottomPad = LocalNavDockLayout.current.contentClearance
 
     val finishedCount = remember(tasks) { tasks.count { isTaskFinishedStatus(it.status) } }
@@ -187,11 +186,18 @@ fun DownloadsTab(
             )
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(AppColors.background),
     ) {
+        val windowClass = mizukiWindowClass(maxWidth)
+        val mobile = windowClass == MizukiWindowClass.Compact
+        val hPad = when (windowClass) {
+            MizukiWindowClass.Compact -> 16.dp
+            MizukiWindowClass.Medium -> 20.dp
+            MizukiWindowClass.Expanded -> 28.dp
+        }
         androidx.compose.foundation.lazy.LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -221,12 +227,8 @@ fun DownloadsTab(
                         if (finishedCount > 0) {
                             Row(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(MizukiPlayerTokens.Glass)
-                                    .border(
-                                        BorderStroke(1.dp, DownloadsReadyGreen.copy(alpha = 0.40f)),
-                                        RoundedCornerShape(999.dp),
-                                    )
+                                    .clip(MizukiShape.Pill)
+                                    .background(DownloadsReadyGreen.copy(alpha = 0.14f))
                                     .padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -329,7 +331,7 @@ fun DownloadsTab(
                                         .padding(horizontal = hPad),
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    activeTasks.forEach { task -> DownloadActiveCard(task = task) }
+                                    activeTasks.forEachIndexed { idx, task -> DownloadActiveCard(task = task, index = idx) }
                                 }
                             }
                             item(key = "dl-active-gap") { Spacer(Modifier.height(24.dp)) }
@@ -350,7 +352,7 @@ fun DownloadsTab(
                                         .padding(horizontal = hPad),
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    failedTasks.forEach { task -> DownloadFailedCard(task = task) }
+                                    failedTasks.forEachIndexed { idx, task -> DownloadFailedCard(task = task, index = idx) }
                                 }
                             }
                             item(key = "dl-failed-gap") { Spacer(Modifier.height(24.dp)) }
@@ -377,9 +379,10 @@ fun DownloadsTab(
                                         .padding(horizontal = hPad),
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    groupedDownloads.forEach { group ->
+                                    groupedDownloads.forEachIndexed { idx, group ->
                                         DownloadSeriesCard(
                                             group = group,
+                                            index = idx,
                                             onWatchOffline = onWatchOffline,
                                         )
                                     }
@@ -417,7 +420,7 @@ fun DownloadsTab(
                                         .padding(horizontal = hPad),
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    activeTasks.forEach { task -> DownloadActiveCard(task = task) }
+                                    activeTasks.forEachIndexed { idx, task -> DownloadActiveCard(task = task, index = idx) }
                                 }
                             }
                         }
@@ -441,7 +444,7 @@ fun DownloadsTab(
                                         .padding(horizontal = hPad),
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    failedTasks.forEach { task -> DownloadFailedCard(task = task) }
+                                    failedTasks.forEachIndexed { idx, task -> DownloadFailedCard(task = task, index = idx) }
                                 }
                             }
                         }
@@ -475,9 +478,8 @@ private fun DownloadsShelfHeader(
         if (!subtitle.isNullOrBlank()) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MizukiPlayerTokens.Glass)
-                    .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(12.dp))
+                    .clip(MizukiShape.Pill)
+                    .background(AppColors.surface)
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
                 Row(
@@ -550,29 +552,54 @@ private fun DownloadsPill(
     onClick: () -> Unit,
     accent: Color = AppColors.accent,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
 
-    val chipBg = when {
-        selected -> AppColors.accent
-        hovered -> AppColors.surfaceVariant
-        else -> AppColors.surface
-    }
-    val textColor = when {
-        selected -> AppColors.onAccent
-        hovered -> AppColors.text
-        else -> AppColors.textMuted
-    }
+    val chipBg by animateColorAsState(
+        targetValue = when {
+            selected -> AppColors.accent
+            hovered -> AppColors.surfaceVariant
+            else -> AppColors.surface
+        },
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "dl_pill_bg",
+    )
+    val textColor by animateColorAsState(
+        targetValue = when {
+            selected -> AppColors.onAccent
+            hovered -> AppColors.text
+            else -> AppColors.textMuted
+        },
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "dl_pill_fg",
+    )
 
-    Box(
+    Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
+            .mizukiPressFeedback(
+                interactionSource = inter,
+                pressedScale = 0.95f,
+                hoveredScale = 1.02f,
+                reduceMotion = reduceMotion,
+            )
+            .clip(MizukiShape.Pill)
             .background(chipBg)
+            .heightIn(min = 44.dp)
             .hoverable(inter)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 15.dp, vertical = 8.5.dp),
-        contentAlignment = Alignment.Center,
+            .clickable(interactionSource = inter, indication = null, onClick = onClick)
+            .padding(horizontal = 15.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        if (!selected && accent != AppColors.accent) {
+            Box(
+                Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(accent),
+            )
+        }
         Text(
             text = label,
             color = textColor,
@@ -585,40 +612,51 @@ private fun DownloadsPill(
 
 @Composable
 private fun DownloadsEmptyState(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.padding(horizontal = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val reduceMotion = rememberMizukiReduceMotion()
+    Box(
+        modifier = modifier.padding(horizontal = 20.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .size(84.dp)
-                .clip(CircleShape)
-                .background(AppColors.surface),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .mizukiCardEntrance(0, reduceMotion = reduceMotion)
+                .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.SheetRadius)
+                .squircleClip(cornerRadius = MizukiShape.SheetRadius)
+                .padding(horizontal = 28.dp, vertical = 36.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(
-                imageVector = Lucide.Download,
-                contentDescription = null,
-                tint = AppColors.textMuted,
-                modifier = Modifier.size(34.dp),
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .background(AppColors.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Lucide.Download,
+                    contentDescription = null,
+                    tint = AppColors.textMuted,
+                    modifier = Modifier.size(30.dp),
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+            Text(
+                "Your offline library is empty",
+                color = AppColors.text,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.2).sp,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Grab episodes from any anime page.\nThey appear here and play without a connection.",
+                color = AppColors.textMuted,
+                fontSize = 13.5.sp,
+                textAlign = TextAlign.Center,
+                lineHeight = 20.sp,
             )
         }
-        Spacer(Modifier.height(20.dp))
-        Text(
-            "Your offline library is empty",
-            color = AppColors.text,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.2).sp,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Grab episodes from any anime page.\nThey appear here and play without a connection.",
-            color = AppColors.textMuted,
-            fontSize = 13.5.sp,
-            textAlign = TextAlign.Center,
-            lineHeight = 20.sp,
-        )
     }
 }
 
@@ -629,9 +667,24 @@ private fun DownloadsFeaturedCard(
     modifier: Modifier = Modifier,
 ) {
     val mobile = !isDesktopPlatform
+    val reduceMotion = rememberMizukiReduceMotion()
     var showConfirm by remember(task.id) { mutableStateOf(false) }
     val inter = remember { MutableInteractionSource() }
-    val hovered by inter.collectIsHoveredAsState()
+    val folderInter = remember { MutableInteractionSource() }
+    val deleteInter = remember { MutableInteractionSource() }
+    val playInter = remember { MutableInteractionSource() }
+    val folderHovered by folderInter.collectIsHoveredAsState()
+    val deleteHovered by deleteInter.collectIsHoveredAsState()
+    val folderBg by animateColorAsState(
+        targetValue = if (folderHovered) Color.Black.copy(alpha = 0.75f) else Color.Black.copy(alpha = 0.52f),
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "dl_feat_folder_bg",
+    )
+    val deleteBg by animateColorAsState(
+        targetValue = if (deleteHovered) Color.Black.copy(alpha = 0.75f) else Color.Black.copy(alpha = 0.52f),
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "dl_feat_delete_bg",
+    )
     val corner = if (mobile) 20.dp else 22.dp
 
     fun play() {
@@ -645,14 +698,17 @@ private fun DownloadsFeaturedCard(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(if (mobile) 16f / 10f else 21f / 9f)
-                .squircleClip(cornerRadius = corner)
-                .background(AppColors.surface)
-                .then(
-                    if (hovered) Modifier.border(BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)), RoundedCornerShape(corner))
-                    else Modifier
+                .mizukiCardEntrance(0, key = task.id, reduceMotion = reduceMotion)
+                .mizukiPressFeedback(
+                    interactionSource = inter,
+                    pressedScale = 0.985f,
+                    hoveredScale = 1.01f,
+                    reduceMotion = reduceMotion,
                 )
+                .squircleBackground(color = AppColors.surface, cornerRadius = corner)
+                .squircleClip(cornerRadius = corner)
                 .hoverable(inter)
-                .clickable(onClick = ::play),
+                .clickable(interactionSource = inter, indication = null, onClick = ::play),
         ) {
             if (task.coverImage != null) {
                 AsyncImage(
@@ -662,7 +718,7 @@ private fun DownloadsFeaturedCard(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                Box(Modifier.fillMaxSize().background(MizukiPlayerTokens.Glass))
+                Box(Modifier.fillMaxSize().background(AppColors.surfaceVariant))
             }
             // Cinematic scrims
             Box(
@@ -687,7 +743,7 @@ private fun DownloadsFeaturedCard(
                     ),
             )
 
-            // Top chips
+            // Top borderless chips
             Row(
                 Modifier
                     .align(Alignment.TopStart)
@@ -701,9 +757,8 @@ private fun DownloadsFeaturedCard(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.7.sp,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(DownloadsReadyGreen.copy(alpha = 0.16f))
-                        .border(0.5.dp, DownloadsReadyGreen.copy(alpha = 0.40f), RoundedCornerShape(8.dp))
+                        .squircleClip(cornerRadius = 8.dp)
+                        .background(DownloadsReadyGreen.copy(alpha = 0.18f))
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
                 Text(
@@ -712,9 +767,8 @@ private fun DownloadsFeaturedCard(
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color.Black.copy(alpha = 0.50f))
-                        .border(0.5.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(8.dp))
+                        .squircleClip(cornerRadius = 8.dp)
+                        .background(Color.Black.copy(alpha = 0.54f))
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
@@ -728,10 +782,17 @@ private fun DownloadsFeaturedCard(
             ) {
                 Box(
                     Modifier
-                        .size(34.dp)
+                        .size(44.dp)
+                        .mizukiPressFeedback(
+                            interactionSource = folderInter,
+                            pressedScale = 0.90f,
+                            hoveredScale = 1.06f,
+                            reduceMotion = reduceMotion,
+                        )
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.52f))
-                        .clickable {
+                        .background(folderBg)
+                        .hoverable(folderInter)
+                        .clickable(interactionSource = folderInter, indication = null) {
                             task.localPath?.let {
                                 com.r3ap3redit.anisurgex.utils.openDirectory(it)
                             }
@@ -742,23 +803,31 @@ private fun DownloadsFeaturedCard(
                 }
                 Box(
                     Modifier
-                        .size(34.dp)
+                        .size(44.dp)
+                        .mizukiPressFeedback(
+                            interactionSource = deleteInter,
+                            pressedScale = 0.90f,
+                            hoveredScale = 1.06f,
+                            reduceMotion = reduceMotion,
+                        )
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.52f))
-                        .clickable { showConfirm = true },
+                        .background(deleteBg)
+                        .hoverable(deleteInter)
+                        .clickable(interactionSource = deleteInter, indication = null) { showConfirm = true },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Lucide.X, "Delete", tint = Color.White, modifier = Modifier.size(16.dp))
                 }
             }
 
-            // Bottom floating cinema panel (borderless tonal dark)
+            // Bottom floating cinema panel (borderless tonal dark squircle)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
                     .padding(12.dp)
                     .squircleBackground(color = AppColors.surface.copy(alpha = 0.88f), cornerRadius = 18.dp)
+                    .squircleClip(cornerRadius = 18.dp)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
                 Row(
@@ -794,13 +863,20 @@ private fun DownloadsFeaturedCard(
                     Box(
                         Modifier
                             .size(if (mobile) 46.dp else 50.dp)
+                            .mizukiPressFeedback(
+                                interactionSource = playInter,
+                                pressedScale = 0.92f,
+                                hoveredScale = 1.06f,
+                                reduceMotion = reduceMotion,
+                            )
                             .clip(CircleShape)
                             .background(
                                 Brush.verticalGradient(
                                     listOf(Color.White, Color(0xFFE2E8F0)),
                                 ),
                             )
-                            .clickable(onClick = ::play),
+                            .hoverable(playInter)
+                            .clickable(interactionSource = playInter, indication = null, onClick = ::play),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -849,9 +925,10 @@ private fun DownloadsReadyShelf(
             },
         ),
     ) {
-        items(tasks, key = { it.id }) { task ->
+        itemsIndexed(tasks, key = { _, it -> it.id }) { index, task ->
             DownloadsReadyCard(
                 task = task,
+                index = index,
                 onPlay = {
                     task.localPath?.let {
                         onWatchOffline(task.animeId, task.episodeNumber, it, task.title)
@@ -869,45 +946,44 @@ private fun DownloadsReadyShelf(
 @Composable
 private fun DownloadsReadyCard(
     task: DownloadTask,
+    index: Int,
     onPlay: () -> Unit,
     onDelete: () -> Unit,
     onFolder: () -> Unit,
 ) {
     val mobile = !isDesktopPlatform
+    val reduceMotion = rememberMizukiReduceMotion()
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
+    val folderInter = remember { MutableInteractionSource() }
+    val deleteInter = remember { MutableInteractionSource() }
     var showConfirm by remember(task.id) { mutableStateOf(false) }
     val cardW = if (mobile) 180.dp else 220.dp
-    val corner = if (mobile) 16.dp else 16.dp
-    val scale by animateFloatAsState(
-        if (hovered) 1.02f else 1f,
-        tween(160),
-        label = "dl-ready-scale",
-    )
+    val corner = 16.dp
 
     Column(
         Modifier
             .width(cardW)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
+            .mizukiCardEntrance(
+                index = index.coerceAtMost(6),
+                key = task.id,
+                reduceMotion = reduceMotion || index >= 10,
+            )
+            .mizukiPressFeedback(
+                interactionSource = inter,
+                pressedScale = 0.97f,
+                hoveredScale = 1.02f,
+                reduceMotion = reduceMotion,
+            )
             .hoverable(inter)
-            .clickable(onClick = onPlay),
+            .clickable(interactionSource = inter, indication = null, onClick = onPlay),
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(corner))
-                .background(MizukiPlayerTokens.Glass)
-                .border(
-                    BorderStroke(
-                        1.dp,
-                        if (hovered) MizukiPlayerTokens.BorderBright else MizukiPlayerTokens.Border,
-                    ),
-                    RoundedCornerShape(corner),
-                ),
+                .squircleBackground(color = AppColors.surface, cornerRadius = corner)
+                .squircleClip(cornerRadius = corner),
         ) {
             if (task.coverImage != null) {
                 AsyncImage(
@@ -917,7 +993,7 @@ private fun DownloadsReadyCard(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                Box(Modifier.fillMaxSize().background(MizukiPlayerTokens.Glass))
+                Box(Modifier.fillMaxSize().background(AppColors.surfaceVariant))
             }
             // Gradient foot
             Box(
@@ -931,7 +1007,7 @@ private fun DownloadsReadyCard(
                         ),
                     ),
             )
-            // Ready badge
+            // Ready badge (borderless)
             Text(
                 "OFFLINE",
                 color = DownloadsReadyGreen,
@@ -941,9 +1017,8 @@ private fun DownloadsReadyCard(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(8.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(DownloadsReadyGreen.copy(alpha = 0.16f))
-                    .border(0.5.dp, DownloadsReadyGreen.copy(alpha = 0.40f), RoundedCornerShape(6.dp))
+                    .squircleClip(cornerRadius = 6.dp)
+                    .background(DownloadsReadyGreen.copy(alpha = 0.18f))
                     .padding(horizontal = 6.dp, vertical = 3.dp),
             )
             Text(
@@ -954,9 +1029,8 @@ private fun DownloadsReadyCard(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(8.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
+                    .squircleClip(cornerRadius = 6.dp)
+                    .background(Color.Black.copy(alpha = 0.58f))
                     .padding(horizontal = 7.dp, vertical = 3.dp),
             )
             if (hovered || mobile) {
@@ -985,22 +1059,34 @@ private fun DownloadsReadyCard(
                 ) {
                     Box(
                         Modifier
-                            .size(28.dp)
+                            .size(44.dp)
+                            .mizukiPressFeedback(
+                                interactionSource = folderInter,
+                                pressedScale = 0.90f,
+                                hoveredScale = 1.08f,
+                                reduceMotion = reduceMotion,
+                            )
                             .clip(CircleShape)
-                            .background(MizukiPlayerTokens.Glass)
-                            .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
-                            .clickable(onClick = onFolder),
+                            .background(Color.Black.copy(alpha = 0.68f))
+                            .hoverable(folderInter)
+                            .clickable(interactionSource = folderInter, indication = null, onClick = onFolder),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Lucide.Folder, "Folder", tint = Color.White, modifier = Modifier.size(14.dp))
                     }
                     Box(
                         Modifier
-                            .size(28.dp)
+                            .size(44.dp)
+                            .mizukiPressFeedback(
+                                interactionSource = deleteInter,
+                                pressedScale = 0.90f,
+                                hoveredScale = 1.08f,
+                                reduceMotion = reduceMotion,
+                            )
                             .clip(CircleShape)
-                            .background(MizukiPlayerTokens.Glass)
-                            .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
-                            .clickable { showConfirm = true },
+                            .background(Color.Black.copy(alpha = 0.68f))
+                            .hoverable(deleteInter)
+                            .clickable(interactionSource = deleteInter, indication = null) { showConfirm = true },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Lucide.X, "Delete", tint = Color.White, modifier = Modifier.size(14.dp))
@@ -1049,29 +1135,29 @@ private fun DownloadsReadyCard(
 }
 
 @Composable
-private fun DownloadActiveCard(task: DownloadTask) {
+private fun DownloadActiveCard(task: DownloadTask, index: Int = 0) {
     val manager = DownloadManager
+    val reduceMotion = rememberMizukiReduceMotion()
     var showConfirm by remember(task.id) { mutableStateOf(false) }
     val progress by animateFloatAsState(
         task.progress.coerceIn(0f, 1f),
-        tween(220, easing = FastOutSlowInEasing),
+        MizukiOpenUiMotion.floatSpec(220, reduceMotion),
         label = "active-p",
     )
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
+    val cardBg by animateColorAsState(
+        targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surface,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "dl_active_bg",
+    )
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (hovered) MizukiPlayerTokens.GlassLight else MizukiPlayerTokens.Glass)
-            .border(
-                BorderStroke(
-                    1.dp,
-                    if (hovered) MizukiPlayerTokens.BorderBright else MizukiPlayerTokens.Border,
-                ),
-                RoundedCornerShape(18.dp),
-            )
+            .mizukiCardEntrance(index.coerceAtMost(6), key = task.id, reduceMotion = reduceMotion)
+            .squircleBackground(color = cardBg, cornerRadius = 18.dp)
+            .squircleClip(cornerRadius = 18.dp)
             .hoverable(inter)
             .padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -1080,9 +1166,8 @@ private fun DownloadActiveCard(task: DownloadTask) {
         Box(
             Modifier
                 .size(width = 68.dp, height = 92.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MizukiPlayerTokens.Glass)
-                .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(12.dp)),
+                .squircleClip(cornerRadius = 12.dp)
+                .background(AppColors.surfaceVariant),
         ) {
             task.coverImage?.let {
                 AsyncImage(
@@ -1179,19 +1264,17 @@ private fun DownloadActiveCard(task: DownloadTask) {
 }
 
 @Composable
-private fun DownloadFailedCard(task: DownloadTask) {
+private fun DownloadFailedCard(task: DownloadTask, index: Int = 0) {
     val manager = DownloadManager
+    val reduceMotion = rememberMizukiReduceMotion()
     var showConfirm by remember(task.id) { mutableStateOf(false) }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(MizukiPlayerTokens.Glass)
-            .border(
-                BorderStroke(1.dp, AppColors.error.copy(alpha = 0.35f)),
-                RoundedCornerShape(18.dp),
-            )
+            .mizukiCardEntrance(index.coerceAtMost(6), key = task.id, reduceMotion = reduceMotion)
+            .squircleBackground(color = AppColors.error.copy(alpha = 0.10f), cornerRadius = 18.dp)
+            .squircleClip(cornerRadius = 18.dp)
             .padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1199,9 +1282,8 @@ private fun DownloadFailedCard(task: DownloadTask) {
         Box(
             Modifier
                 .size(width = 56.dp, height = 74.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MizukiPlayerTokens.Glass)
-                .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(10.dp)),
+                .squircleClip(cornerRadius = 10.dp)
+                .background(AppColors.surfaceVariant),
         ) {
             task.coverImage?.let {
                 AsyncImage(
@@ -1261,14 +1343,17 @@ private fun DownloadFailedCard(task: DownloadTask) {
 @Composable
 private fun DownloadSeriesCard(
     group: DownloadAnimeGroup,
+    index: Int = 0,
     onWatchOffline: (String, Int, String, String) -> Unit,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     val ready = group.tasks.count { isTaskFinishedStatus(it.status) }
     val active = group.tasks.count { isTaskActiveStatus(it) }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .mizukiCardEntrance(index.coerceAtMost(6), key = group.animeId, reduceMotion = reduceMotion)
             .squircleBackground(color = AppColors.surface, cornerRadius = 20.dp)
             .squircleClip(cornerRadius = 20.dp),
     ) {
@@ -1332,12 +1417,12 @@ private fun DownloadSeriesCard(
                 ),
         )
 
-        group.tasks.forEachIndexed { index, task ->
+        group.tasks.forEachIndexed { idx, task ->
             DownloadSeriesEpisodeRow(
                 task = task,
                 onWatchOffline = onWatchOffline,
             )
-            if (index < group.tasks.lastIndex) {
+            if (idx < group.tasks.lastIndex) {
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -1356,20 +1441,31 @@ private fun DownloadSeriesEpisodeRow(
     onWatchOffline: (String, Int, String, String) -> Unit,
 ) {
     val manager = DownloadManager
+    val reduceMotion = rememberMizukiReduceMotion()
     var showConfirm by remember(task.id) { mutableStateOf(false) }
     val finished = isTaskFinishedStatus(task.status)
     val failed = task.status.startsWith("Failed")
     val active = isTaskActiveStatus(task)
+    val clickableRow = finished && !task.localPath.isNullOrBlank()
+    val rowInter = remember { MutableInteractionSource() }
+    val rowHovered by rowInter.collectIsHoveredAsState()
+    val rowBg by animateColorAsState(
+        targetValue = if (clickableRow && rowHovered) AppColors.surfaceVariant.copy(alpha = 0.65f) else Color.Transparent,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "series_ep_row_bg",
+    )
     val progress by animateFloatAsState(
         task.progress.coerceIn(0f, 1f),
-        tween(200),
+        MizukiOpenUiMotion.floatSpec(200, reduceMotion),
         label = "series-ep-p",
     )
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = finished && !task.localPath.isNullOrBlank()) {
+            .background(rowBg)
+            .hoverable(rowInter, enabled = clickableRow)
+            .clickable(enabled = clickableRow, interactionSource = rowInter, indication = null) {
                 task.localPath?.let {
                     onWatchOffline(task.animeId, task.episodeNumber, it, task.title)
                 }
@@ -1381,9 +1477,8 @@ private fun DownloadSeriesEpisodeRow(
         Box(
             Modifier
                 .size(width = 48.dp, height = 64.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MizukiPlayerTokens.Glass)
-                .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(10.dp)),
+                .squircleClip(cornerRadius = 10.dp)
+                .background(AppColors.surfaceVariant),
         ) {
             task.coverImage?.let {
                 AsyncImage(
@@ -1516,28 +1611,31 @@ private fun DownloadIconBtn(
     tint: Color = AppColors.textMuted,
     filled: Boolean = false,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
+    val bgColor by animateColorAsState(
+        targetValue = when {
+            filled -> tint.copy(alpha = if (hovered) 0.28f else 0.16f)
+            hovered -> AppColors.surfaceVariant
+            else -> AppColors.text.copy(alpha = 0.06f)
+        },
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "dl_icon_btn_bg",
+    )
     Box(
         modifier = Modifier
-            .size(38.dp)
+            .size(44.dp)
+            .mizukiPressFeedback(
+                interactionSource = inter,
+                pressedScale = 0.90f,
+                hoveredScale = 1.06f,
+                reduceMotion = reduceMotion,
+            )
             .clip(CircleShape)
-            .background(
-                when {
-                    filled -> tint.copy(alpha = if (hovered) 0.28f else 0.16f)
-                    hovered -> AppColors.text.copy(alpha = 0.12f)
-                    else -> AppColors.text.copy(alpha = 0.05f)
-                },
-            )
-            .border(
-                BorderStroke(
-                    0.5.dp,
-                    if (filled) tint.copy(alpha = 0.40f) else AppColors.text.copy(alpha = 0.10f),
-                ),
-                CircleShape,
-            )
+            .background(bgColor)
             .hoverable(inter)
-            .clickable(onClick = onClick),
+            .clickable(interactionSource = inter, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
