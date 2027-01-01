@@ -203,7 +203,7 @@ fun AnimeInfoScreen(
                 ) {
                     Text(
                         "${pending.sourceName} returned multiple matches for ${pending.animeTitle}.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = AppColors.textMuted,
                     )
                     pending.candidates.forEach { (media, confidence) ->
                         Card(
@@ -229,8 +229,8 @@ fun AnimeInfoScreen(
                                     Text(media.title, fontWeight = FontWeight.SemiBold)
                                     Text(
                                         "${(confidence * 100).toInt()}% match",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 12.sp,
+                                        color = AppColors.textMuted,
                                     )
                                 }
                             }
@@ -1644,7 +1644,7 @@ private fun TvLayout(
                         .weight(0.48f)
                         .fillMaxHeight()
                         .squircleClip(cornerRadius = 22.dp)
-                        .background(Color(0xFF14141E))
+                        .background(AppColors.surface)
                         .padding(16.dp),
                 ) {
                     // Header: title + Sub/Dub segments (remote ↑ from EP list lands here)
@@ -1661,7 +1661,7 @@ private fun TvLayout(
                         )
                         Row(
                             modifier = Modifier
-                                .height(40.dp)
+                                .height(44.dp)
                                 .squircleClip(cornerRadius = 12.dp)
                                 .background(Color.White.copy(alpha = 0.10f))
                                 .padding(3.dp),
@@ -1934,7 +1934,7 @@ private fun TvGlassChip(
     )
     Row(
         modifier = Modifier
-            .height(42.dp)
+            .height(44.dp)
             .onFocusChanged { isFocused = it.isFocused }
             .tvFocusableClick(
                 shape = shape,
@@ -2303,7 +2303,10 @@ private fun MizukiAnimeInfoLayout(
                         Text("Jump to episodes", color = AppColors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text("$totalEpisodes episodes total", color = AppColors.textMuted, fontSize = 13.sp)
                     }
-                    IconButton(onClick = { showRangeSheet = false }) {
+                    IconButton(
+                        onClick = { showRangeSheet = false },
+                        modifier = Modifier.size(44.dp),
+                    ) {
                         Icon(Lucide.X, "Close", tint = AppColors.text)
                     }
                 }
@@ -3291,9 +3294,10 @@ private fun OverviewTabContent(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
-                        .squircleClip(cornerRadius = 6.dp)
+                        .heightIn(min = 44.dp)
+                        .squircleClip(cornerRadius = 8.dp)
                         .clickable(onClick = onToggleStory)
-                        .padding(vertical = 2.dp),
+                        .padding(horizontal = 4.dp, vertical = 10.dp),
                 )
             }
         }
@@ -3353,9 +3357,10 @@ private fun OverviewTabContent(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
+                            .heightIn(min = 44.dp)
                             .squircleClip(cornerRadius = 8.dp)
                             .clickable(onClick = onOpenEpisodesTab)
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
                     )
                 }
                 val cols = if (isDesktop) 2 else 1
@@ -3401,9 +3406,10 @@ private fun OverviewTabContent(
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
-                            .squircleClip(cornerRadius = 6.dp)
+                            .heightIn(min = 44.dp)
+                            .squircleClip(cornerRadius = 8.dp)
                             .clickable(onClick = onOpenMusicTab)
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
                     )
                 }
                 val preview = state.themes.take(4)
@@ -3419,8 +3425,10 @@ private fun OverviewTabContent(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Box(
-                                Modifier.size(34.dp).clip(CircleShape)
-                                    .background(AppColors.accent.copy(alpha = 0.14f)),
+                                Modifier
+                                    .size(34.dp)
+                                    .squircleBackground(color = AppColors.accent.copy(alpha = 0.14f), cornerRadius = 10.dp)
+                                    .squircleClip(cornerRadius = 10.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(Lucide.Music, null, tint = AppColors.accent, modifier = Modifier.size(16.dp))
@@ -3580,7 +3588,10 @@ private fun EpisodesTabContent(
                     leadingIcon = { Icon(Lucide.Search, null, modifier = Modifier.size(17.dp)) },
                     trailingIcon = {
                         if (episodeSearch.isNotEmpty()) {
-                            IconButton(onClick = { onSearchChange("") }) {
+                            IconButton(
+                                onClick = { onSearchChange("") },
+                                modifier = Modifier.size(44.dp),
+                            ) {
                                 Icon(Lucide.X, "Clear", tint = AppColors.textMuted, modifier = Modifier.size(16.dp))
                             }
                         }
@@ -3628,7 +3639,10 @@ private fun EpisodesTabContent(
                 leadingIcon = { Icon(Lucide.Search, null, modifier = Modifier.size(17.dp)) },
                 trailingIcon = {
                     if (episodeSearch.isNotEmpty()) {
-                        IconButton(onClick = { onSearchChange("") }) {
+                        IconButton(
+                            onClick = { onSearchChange("") },
+                            modifier = Modifier.size(44.dp),
+                        ) {
                             Icon(Lucide.X, "Clear", tint = AppColors.textMuted, modifier = Modifier.size(16.dp))
                         }
                     }
@@ -3707,7 +3721,10 @@ private fun EpisodesTabContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
-                        Modifier.size(44.dp).clip(CircleShape).background(AppColors.surfaceVariant),
+                        Modifier
+                            .size(44.dp)
+                            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+                            .squircleClip(cornerRadius = 14.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Lucide.Library, null, tint = AppColors.textDim, modifier = Modifier.size(20.dp))
@@ -4612,7 +4629,10 @@ private fun SeasonBatchPickerDialog(
                         fontSize = 12.sp,
                     )
                 }
-                IconButton(onClick = onDismiss) { Icon(Lucide.X, "Close", tint = AppColors.text) }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(44.dp),
+                ) { Icon(Lucide.X, "Close", tint = AppColors.text) }
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -4824,7 +4844,7 @@ private fun SeasonBatchPickerDialog(
                         label = "batchDubBg",
                     )
                     Box(
-                        Modifier.weight(1f).height(42.dp)
+                        Modifier.weight(1f).height(44.dp)
                             .mizukiPressFeedback(dubInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = dubReduceMotion)
                             .squircleBackground(color = dubBg, cornerRadius = 14.dp)
                             .squircleClip(cornerRadius = 14.dp)

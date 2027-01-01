@@ -620,7 +620,7 @@ fun SettingsOverlay(
                                                 fontSize = 15.sp,
                                                 fontWeight = FontWeight.Medium
                                             )
-                                            Text("${uiState.subtitleSize}%", color = Color.Gray, fontSize = 14.sp)
+                                            Text("${uiState.subtitleSize}%", color = SettingsSecondary, fontSize = 14.sp)
                                         }
                                         val subtitleSizeInteractionSource = remember { MutableInteractionSource() }
                                         val isDraggingSubtitleSize by subtitleSizeInteractionSource.collectIsDraggedAsState()
@@ -640,7 +640,7 @@ fun SettingsOverlay(
                                                     activeTrackColor = MizukiPlayerTokens.Amber,
                                                     inactiveTrackColor = Color.White.copy(alpha = 0.18f)
                                                 ),
-                                                modifier = Modifier.fillMaxWidth()
+                                                modifier = Modifier.fillMaxWidth().height(44.dp)
                                             )
                                         } else {
                                             // TV: size row is focusable; ← → steps 10%.
@@ -1109,7 +1109,7 @@ fun SettingsOverlay(
                                 if (value.interpolationMode == "auto") {
                                     Text(
                                         "Uses extra GPU — recommended for powerful devices",
-                                        color = Color.Gray,
+                                        color = SettingsSecondary,
                                         fontSize = 11.sp,
                                         modifier = Modifier.padding(start = 8.dp, top = 2.dp),
                                     )
@@ -1117,7 +1117,7 @@ fun SettingsOverlay(
                                 if (value.interpolationMode != "off" && value.interpolationMode != "auto") {
                                     Text(
                                         "Explicit FPS targets are heavy — use Auto on mobile",
-                                        color = Color.Gray,
+                                        color = SettingsSecondary,
                                         fontSize = 11.sp,
                                         modifier = Modifier.padding(start = 8.dp, top = 2.dp),
                                     )
@@ -1274,7 +1274,7 @@ fun SettingsOverlay(
                                 }
                                 Text(
                                     "Positive values delay the track; negative values play it earlier.",
-                                    color = Color.Gray,
+                                    color = SettingsSecondary,
                                     fontSize = 12.sp,
                                     modifier = Modifier.padding(vertical = 8.dp),
                                 )
@@ -1547,7 +1547,7 @@ private fun DesktopVisualSlider(label: String, value: Int, onValueChange: (Int) 
             value = value.toFloat(),
             onValueChange = { onValueChange(it.toInt()) },
             valueRange = -100f..100f,
-            modifier = Modifier.fillMaxWidth().height(34.dp),
+            modifier = Modifier.fillMaxWidth().height(44.dp),
             colors = SliderDefaults.colors(
                 thumbColor = Color.White,
                 activeTrackColor = MizukiPlayerTokens.Amber,
@@ -2067,6 +2067,7 @@ private fun UtilityDelaySlider(
             onValueChange = { onValueChange((it * 10).toInt() / 10.0) },
             valueRange = -10f..10f,
             steps = 199,
+            modifier = Modifier.fillMaxWidth().height(44.dp),
             colors = SliderDefaults.colors(
                 thumbColor = Color.White,
                 activeTrackColor = Color.White,
@@ -2119,6 +2120,7 @@ private fun UtilityIntSlider(
                 },
                 valueRange = range.first.toFloat()..range.last.toFloat(),
                 steps = (((range.last - range.first) / step) - 1).coerceAtLeast(0),
+                modifier = Modifier.fillMaxWidth().height(44.dp),
                 colors = SliderDefaults.colors(
                     thumbColor = Color.White,
                     activeTrackColor = Color.White,
@@ -2169,6 +2171,7 @@ private fun UtilityFloatSlider(
                 onValueChange = { onValueChange(((it / step).roundToInt() * step).coerceIn(range)) },
                 valueRange = range,
                 steps = (((range.endInclusive - range.start) / step).roundToInt() - 1).coerceAtLeast(0),
+                modifier = Modifier.fillMaxWidth().height(44.dp),
                 colors = SliderDefaults.colors(
                     thumbColor = Color.White,
                     activeTrackColor = Color.White,
@@ -2234,6 +2237,7 @@ private fun EnhancementSlider(
                 value = value.toFloat(),
                 onValueChange = { onValueChange(it.toInt()) },
                 valueRange = -100f..100f,
+                modifier = Modifier.fillMaxWidth().height(44.dp),
                 colors = SliderDefaults.colors(
                     thumbColor = Color.White,
                     activeTrackColor = Color.White,
@@ -2389,7 +2393,7 @@ private fun SettingsMenuItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = if (isDesktop) 40.dp else 0.dp)
+                .heightIn(min = 44.dp)
                 .padding(horizontal = if (isDesktop) 10.dp else 12.dp, vertical = if (isDesktop) 6.dp else 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -2579,7 +2583,7 @@ private fun ColumnScope.PlaybackSpeedSettingsPage(
                                     activeTrackColor = AppColors.accent,
                                     inactiveTrackColor = Color.White.copy(alpha = 0.18f)
                                 ),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth().height(44.dp)
                             )
                         } else {
                             Box(
@@ -2784,7 +2788,10 @@ private fun SubMenuHeader(
         } else {
             IconButton(
                 onClick = onBack,
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier
+                    .size(44.dp)
+                    .squircleBackground(color = Color.White.copy(alpha = 0.08f), cornerRadius = 12.dp)
+                    .squircleClip(cornerRadius = 12.dp),
             ) {
                 Icon(
                     Lucide.ArrowLeft,
@@ -2826,7 +2833,10 @@ private fun SubMenuHeader(
         } else {
             IconButton(
                 onClick = onClose,
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier
+                    .size(44.dp)
+                    .squircleBackground(color = Color.White.copy(alpha = 0.08f), cornerRadius = 12.dp)
+                    .squircleClip(cornerRadius = 12.dp),
             ) {
                 Icon(
                     Lucide.X,

@@ -1166,6 +1166,7 @@ private fun CommentItem(
                             .squircleClip(cornerRadius = 999.dp)
                             .hoverable(likeInteraction)
                             .clickable(interactionSource = likeInteraction, indication = null) { onVote(model, "like") }
+                            .heightIn(min = 44.dp)
                             .padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1198,6 +1199,7 @@ private fun CommentItem(
                             .squircleClip(cornerRadius = 999.dp)
                             .hoverable(dislikeInteraction)
                             .clickable(interactionSource = dislikeInteraction, indication = null) { onVote(model, "dislike") }
+                            .heightIn(min = 44.dp)
                             .padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1223,6 +1225,7 @@ private fun CommentItem(
                             .squircleClip(cornerRadius = 999.dp)
                             .hoverable(replyInteraction)
                             .clickable(interactionSource = replyInteraction, indication = null) { onReplyToggle(model.data.id) }
+                            .heightIn(min = 44.dp)
                             .padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -1320,7 +1323,7 @@ private fun CommentItem(
                         contentPadding = PaddingValues(start = 24.dp, top = 4.dp, bottom = 4.dp)
                     ) {
                         Row(
-                            Modifier.height(20.dp).clickable { onToggleReplies(model) },
+                            Modifier.heightIn(min = 44.dp).clickable { onToggleReplies(model) },
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -1727,10 +1730,10 @@ private fun FormatIconButton(
             .squircleClip(cornerRadius = 8.dp)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(4.dp),
+            .size(44.dp),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, tint = if (active) activeColor else TextMuted, modifier = Modifier.size(13.dp))
+        Icon(icon, null, tint = if (active) activeColor else TextMuted, modifier = Modifier.size(16.dp))
     }
 }
 

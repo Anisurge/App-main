@@ -23,7 +23,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -140,18 +139,18 @@ fun DirectMp4QualityPicker(
                         )
                         if (stillLoading && sizeText == null) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("…", color = Color.Gray, fontSize = 13.sp)
+                                Text("…", color = AppColors.textMuted, fontSize = 13.sp)
                                 Spacer(Modifier.size(8.dp))
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(14.dp),
-                                    color = Color.Gray,
+                                    color = AppColors.textMuted,
                                     strokeWidth = 2.dp,
                                 )
                             }
                         } else {
                             Text(
                                 sizeText ?: "…",
-                                color = Color.Gray,
+                                color = AppColors.textMuted,
                                 fontSize = 13.sp,
                             )
                         }

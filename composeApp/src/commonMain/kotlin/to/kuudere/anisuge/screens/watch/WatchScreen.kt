@@ -175,7 +175,7 @@ fun WatchScreen(
             },
             containerColor = MizukiPlayerTokens.Glass,
             shape = MizukiPlayerTokens.PanelShape,
-            title = { Text("Choose the correct anime", color = Color.White, fontWeight = FontWeight.Bold) },
+            title = { Text("Choose the correct anime", color = AppColors.text, fontWeight = FontWeight.Bold) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -207,7 +207,7 @@ fun WatchScreen(
                                     )
                                 }
                                 Column(Modifier.weight(1f)) {
-                                    Text(media.title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text(media.title, color = AppColors.text, fontWeight = FontWeight.SemiBold)
                                     Text(
                                         "${(confidence * 100).toInt()}% match",
                                         fontSize = 12.sp,
@@ -1011,7 +1011,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                         } else {
                                             Text(
                                                 text = "No synopsis available.",
-                                                color = Color.Gray,
+                                                color = AppColors.textMuted,
                                                 fontSize = 13.sp,
                                                 modifier = Modifier.padding(horizontal = 16.dp),
                                             )
@@ -1130,7 +1130,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                         ) {
                                             Text(
                                                 if (uiState.isLoading || uiState.episodeData == null) "Loading episodes..." else "No episodes found",
-                                                color = Color.Gray,
+                                                color = AppColors.textMuted,
                                             )
                                         }
                                     }
@@ -1256,7 +1256,10 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         },
                                                         trailingIcon = {
                                                             if (searchQuery.isNotEmpty()) {
-                                                                IconButton(onClick = { searchQuery = "" }) {
+                                                                IconButton(
+                                                                    onClick = { searchQuery = "" },
+                                                                    modifier = Modifier.size(44.dp),
+                                                                ) {
                                                                     Icon(
                                                                         Lucide.X,
                                                                         null,
@@ -2752,7 +2755,7 @@ private fun EpisodeListContent(
                     ) {
                         Text(
                             if (uiState.isLoading || uiState.episodeData == null) "Loading episodes..." else "No episodes found",
-                            color = Color.Gray,
+                            color = AppColors.textMuted,
                         )
                     }
                 }
@@ -2812,7 +2815,7 @@ private fun EpisodeListContent(
                                 .padding(top = 48.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("No matching episodes", color = Color.Gray)
+                            Text("No matching episodes", color = AppColors.textMuted)
                         }
                     }
                 } else {
@@ -3071,7 +3074,10 @@ private fun EpisodeListHeader(
                 },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { onSearchQueryChange("") }) {
+                        IconButton(
+                            onClick = { onSearchQueryChange("") },
+                            modifier = Modifier.size(44.dp),
+                        ) {
                             Icon(
                                 Lucide.X,
                                 null,

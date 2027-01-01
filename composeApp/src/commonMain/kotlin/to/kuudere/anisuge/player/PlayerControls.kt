@@ -1186,7 +1186,7 @@ fun PlayerControls(
                             }
                             Box(
                                 modifier = (if (mizukiLandscape) Modifier.weight(1f) else Modifier.fillMaxWidth())
-                                    .height(if (simple) 36.dp else if (mizukiLandscape) 22.dp else 26.dp)
+                                    .height(44.dp)
                                     .then(
                                         if (simple) {
                                             // TV: scrub is display-only for focus — seek via ±10 buttons
