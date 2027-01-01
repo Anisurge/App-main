@@ -7,7 +7,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
@@ -34,11 +33,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -64,10 +61,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.data.models.W2gRoomSummary
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlinx.coroutines.launch
@@ -207,7 +206,11 @@ fun W2gRoomListScreen(
                     .mizukiPressFeedback(backInteraction, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = reduceMotion)
                     .clip(CircleShape)
                     .hoverable(backInteraction)
-                    .clickable(interactionSource = backInteraction, indication = null, onClick = onBack),
+                    .tvFocusableClick(
+                        shape = CircleShape,
+                        interactionSource = backInteraction,
+                        onClick = onBack,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(W2gIcons.Back, "Back", tint = W2Text, modifier = Modifier.size(20.dp))
@@ -232,7 +235,11 @@ fun W2gRoomListScreen(
                     .squircleBackground(color = W2Amber, cornerRadius = 16.dp)
                     .squircleClip(cornerRadius = 16.dp)
                     .hoverable(createInteraction)
-                    .clickable(interactionSource = createInteraction, indication = null) { showCreateSheet = true }
+                    .tvFocusableClick(
+                        shape = MizukiSquircleShape(16.dp),
+                        interactionSource = createInteraction,
+                        onClick = { showCreateSheet = true },
+                    )
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -297,7 +304,12 @@ fun W2gRoomListScreen(
                                 .squircleBackground(color = if (ready) W2Amber else W2GlassCard, cornerRadius = 16.dp)
                                 .squircleClip(cornerRadius = 16.dp)
                                 .hoverable(joinInteraction)
-                                .clickable(enabled = ready, interactionSource = joinInteraction, indication = null) { joinByCode() }
+                                .tvFocusableClick(
+                                    enabled = ready,
+                                    shape = MizukiSquircleShape(16.dp),
+                                    interactionSource = joinInteraction,
+                                    onClick = { joinByCode() },
+                                )
                                 .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -328,7 +340,11 @@ fun W2gRoomListScreen(
                                     .squircleBackground(color = if (active) W2GlassActive else W2GlassBase, cornerRadius = 14.dp)
                                     .squircleClip(cornerRadius = 14.dp)
                                     .hoverable(filterInteraction)
-                                    .clickable(interactionSource = filterInteraction, indication = null) { selectedFilter = filter }
+                                    .tvFocusableClick(
+                                        shape = MizukiSquircleShape(14.dp),
+                                        interactionSource = filterInteraction,
+                                        onClick = { selectedFilter = filter },
+                                    )
                                     .heightIn(min = 44.dp)
                                     .padding(horizontal = 14.dp, vertical = 8.dp),
                             ) {
@@ -506,7 +522,11 @@ private fun W2gLobbyEmptyState(
                 .squircleBackground(color = W2Amber, cornerRadius = 18.dp)
                 .squircleClip(cornerRadius = 18.dp)
                 .hoverable(createInteraction)
-                .clickable(interactionSource = createInteraction, indication = null, onClick = onCreate)
+                .tvFocusableClick(
+                    shape = MizukiSquircleShape(18.dp),
+                    interactionSource = createInteraction,
+                    onClick = onCreate,
+                )
                 .padding(horizontal = 26.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),

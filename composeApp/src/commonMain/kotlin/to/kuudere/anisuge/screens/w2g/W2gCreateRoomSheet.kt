@@ -1,6 +1,5 @@
 package com.r3ap3redit.anisurgex.screens.w2g
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -45,13 +45,15 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.data.models.W2gRoomCreateRequest
-import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
 import com.r3ap3redit.anisurgex.screens.watch.MizukiSheetHeader
+import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.MizukiExpandableContent
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import kotlinx.coroutines.launch
 
 /*
@@ -103,9 +105,9 @@ fun W2gCreateRoomSheet(
             onDismiss()
         },
         sheetState = sheetState,
-        containerColor = MizukiPlayerTokens.Glass,
+        containerColor = AppColors.surface,
         scrimColor = Color.Black.copy(alpha = 0.62f),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = MizukiPlayerTokens.TextTertiary) },
+        dragHandle = { BottomSheetDefaults.DragHandle(color = AppColors.textDim) },
     ) {
         val sheetScroll = rememberScrollState()
         Column(
@@ -188,7 +190,10 @@ fun W2gCreateRoomSheet(
                                         tint = W2Muted,
                                         modifier = Modifier
                                             .sizeIn(minWidth = 44.dp, minHeight = 44.dp)
-                                            .clickable { showPassword = !showPassword },
+                                            .tvFocusableClick(
+                                                shape = CircleShape,
+                                                onClick = { showPassword = !showPassword },
+                                            ),
                                     )
                                 }
                             },
@@ -266,7 +271,11 @@ private fun W2gToggleRow(
             .fillMaxWidth()
             .mizukiPressFeedback(interaction, pressedScale = 0.99f, hoveredScale = 1.0f, reduceMotion = reduceMotion)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null) { onCheckedChange(!checked) },
+            .tvFocusableClick(
+                shape = MizukiSquircleShape(12.dp),
+                interactionSource = interaction,
+                onClick = { onCheckedChange(!checked) },
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         W2gIconBadge(icon, iconColor)

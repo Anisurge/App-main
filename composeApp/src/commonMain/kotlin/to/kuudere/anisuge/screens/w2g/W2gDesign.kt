@@ -10,7 +10,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -45,7 +44,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
@@ -83,10 +81,10 @@ import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.screens.settings.DockFrostBorderBrush
 import com.r3ap3redit.anisurgex.screens.settings.DockFrostCardBrush
 import com.r3ap3redit.anisurgex.screens.settings.SettingsRowDivider
-import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
@@ -330,7 +328,11 @@ internal fun W2gRow(
                     it.mizukiPressFeedback(interaction, pressedScale = 0.99f, hoveredScale = 1.0f, reduceMotion = reduceMotion)
                         .squircleClip(cornerRadius = 12.dp)
                         .hoverable(interaction)
-                        .clickable(interaction, null, onClick = onClick)
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(12.dp),
+                            interactionSource = interaction,
+                            onClick = onClick,
+                        )
                 } else it
             }
             .heightIn(min = 44.dp)
@@ -412,7 +414,12 @@ internal fun W2gPrimaryButton(
             )
             .squircleClip(cornerRadius = 14.dp)
             .hoverable(interaction)
-            .clickable(enabled = active, interactionSource = interaction, indication = null, onClick = onClick),
+            .tvFocusableClick(
+                enabled = active,
+                shape = MizukiSquircleShape(14.dp),
+                interactionSource = interaction,
+                onClick = onClick,
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -459,7 +466,12 @@ internal fun W2gSecondaryButton(
             .squircleBackground(color = W2Glass, cornerRadius = 14.dp)
             .squircleClip(cornerRadius = 14.dp)
             .hoverable(interaction)
-            .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
+            .tvFocusableClick(
+                enabled = enabled,
+                shape = MizukiSquircleShape(14.dp),
+                interactionSource = interaction,
+                onClick = onClick,
+            )
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
@@ -491,7 +503,12 @@ internal fun W2gDangerButton(
             .squircleBackground(color = W2Error.copy(alpha = if (active) 0.16f else 0.08f), cornerRadius = 14.dp)
             .squircleClip(cornerRadius = 14.dp)
             .hoverable(interaction)
-            .clickable(enabled = active, interactionSource = interaction, indication = null, onClick = onClick),
+            .tvFocusableClick(
+                enabled = active,
+                shape = MizukiSquircleShape(14.dp),
+                interactionSource = interaction,
+                onClick = onClick,
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -526,16 +543,20 @@ internal fun W2gGlassIconButton(
         else -> W2Glass
     }
 
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
+    Box(
         modifier = modifier
             .size(size)
             .mizukiPressFeedback(interaction, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = reduceMotion)
             .clip(CircleShape)
             .background(bg)
-            .hoverable(interaction),
-        interactionSource = interaction,
+            .hoverable(interaction)
+            .tvFocusableClick(
+                enabled = enabled,
+                shape = CircleShape,
+                interactionSource = interaction,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             icon,
@@ -582,7 +603,7 @@ internal fun W2gGlassTopBar(
                 icon = W2gIcons.Back,
                 contentDescription = "Back",
                 onClick = onBack,
-                size = 38.dp,
+                size = 44.dp,
             )
             Spacer(Modifier.width(14.dp))
         }
@@ -685,7 +706,7 @@ internal fun W2gSearchField(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .squircleBackground(color = MizukiPlayerTokens.GlassLight, cornerRadius = 16.dp)
+            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 16.dp)
             .squircleClip(cornerRadius = 16.dp)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -712,7 +733,7 @@ internal fun W2gSearchField(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clickable { onValueChange("") },
+                    .tvFocusableClick(shape = CircleShape, onClick = { onValueChange("") }),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(W2gIcons.Clear, "Clear", tint = W2Muted, modifier = Modifier.size(18.dp))
@@ -802,7 +823,11 @@ internal fun W2gStepper(
             Modifier
                 .fillMaxHeight()
                 .width(44.dp)
-                .clickable(enabled = canDecrement, onClick = onDecrement),
+                .tvFocusableClick(
+                    enabled = canDecrement,
+                    shape = MizukiSquircleShape(12.dp),
+                    onClick = onDecrement,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Text("−", color = if (canDecrement) W2Text else W2Dim, fontSize = 18.sp)
@@ -821,7 +846,11 @@ internal fun W2gStepper(
             Modifier
                 .fillMaxHeight()
                 .width(44.dp)
-                .clickable(enabled = canIncrement, onClick = onIncrement),
+                .tvFocusableClick(
+                    enabled = canIncrement,
+                    shape = MizukiSquircleShape(12.dp),
+                    onClick = onIncrement,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Text("+", color = if (canIncrement) W2Text else W2Dim, fontSize = 17.sp)
@@ -926,7 +955,14 @@ internal fun W2gChip(
             .squircleBackground(color = bg, cornerRadius = 12.dp)
             .squircleClip(cornerRadius = 12.dp)
             .let {
-                if (onClick != null) it.hoverable(interaction).clickable(interaction, null, enabled = enabled, onClick = onClick) else it
+                if (onClick != null) {
+                    it.hoverable(interaction).tvFocusableClick(
+                        enabled = enabled,
+                        shape = MizukiSquircleShape(12.dp),
+                        interactionSource = interaction,
+                        onClick = onClick,
+                    )
+                } else it
             }
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1221,7 +1257,10 @@ internal fun W2gEpisodeGrid(
                                 cornerRadius = 12.dp,
                             )
                             .squircleClip(cornerRadius = 12.dp)
-                            .clickable { rangeStart = start }
+                            .tvFocusableClick(
+                                shape = MizukiSquircleShape(12.dp),
+                                onClick = { rangeStart = start },
+                            )
                             .heightIn(min = 44.dp)
                             .padding(horizontal = 11.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center,
@@ -1251,7 +1290,10 @@ internal fun W2gEpisodeGrid(
                         .height(44.dp)
                         .squircleBackground(color = if (isSelected) W2Accent else W2Glass, cornerRadius = 12.dp)
                         .squircleClip(cornerRadius = 12.dp)
-                        .clickable { onSelect(episode) }
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(12.dp),
+                            onClick = { onSelect(episode) },
+                        )
                         .padding(horizontal = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1430,7 +1472,11 @@ internal fun W2gLobbyRoomCard(
             }
             .w2gGlass(W2RadiusXl, tint = if (lifted) W2Amber else null)
             .then(if (isDesktopPlatform) Modifier.hoverable(interaction) else Modifier)
-            .clickable(interaction, null, onClick = onClick),
+            .tvFocusableClick(
+                shape = W2RadiusXl,
+                interactionSource = interaction,
+                onClick = onClick,
+            ),
     ) {
         // ── 16:9 banner with bottom vignette ─────────────────────────────────────
         Box(
@@ -1750,7 +1796,11 @@ internal fun W2gPasscodeDialog(
                         .height(46.dp)
                         .squircleBackground(color = W2GlassCard, cornerRadius = 16.dp)
                         .squircleClip(cornerRadius = 16.dp)
-                        .clickable(enabled = !isJoining, onClick = onDismiss),
+                        .tvFocusableClick(
+                            enabled = !isJoining,
+                            shape = MizukiSquircleShape(16.dp),
+                            onClick = onDismiss,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("Cancel", color = W2Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -1761,7 +1811,11 @@ internal fun W2gPasscodeDialog(
                         .height(46.dp)
                         .squircleClip(cornerRadius = 999.dp)
                         .background(Brush.horizontalGradient(listOf(W2AmberLight, W2Amber)))
-                        .clickable(enabled = !isJoining, onClick = onConfirm),
+                        .tvFocusableClick(
+                            enabled = !isJoining,
+                            shape = MizukiSquircleShape(999.dp),
+                            onClick = onConfirm,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

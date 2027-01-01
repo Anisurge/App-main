@@ -10,7 +10,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +41,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -59,7 +57,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -115,7 +112,6 @@ import com.r3ap3redit.anisurgex.player.StreamProxy
 import com.r3ap3redit.anisurgex.player.VideoPlayerSurface
 import com.r3ap3redit.anisurgex.player.rememberVideoPlayerState
 import com.r3ap3redit.anisurgex.player.seekBy
-import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
 import com.r3ap3redit.anisurgex.screens.watch.MizukiSegmentedSelector
 import com.r3ap3redit.anisurgex.screens.watch.MizukiSheetHeader
 import com.r3ap3redit.anisurgex.screens.watch.shouldUseLocalStreamProxy
@@ -127,6 +123,7 @@ import com.r3ap3redit.anisurgex.ui.StickerPickerDialog
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.r3ap3redit.anisurgex.utils.HlsPngTsStrip
@@ -739,7 +736,11 @@ private fun W2gRoomBar(
                 .mizukiPressFeedback(backInteraction, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = reduceMotion)
                 .clip(CircleShape)
                 .hoverable(backInteraction)
-                .clickable(interactionSource = backInteraction, indication = null, onClick = onBack),
+                .tvFocusableClick(
+                    shape = CircleShape,
+                    interactionSource = backInteraction,
+                    onClick = onBack,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -991,9 +992,13 @@ private fun W2gControlRail(
             val hostIndex = state.members.indexOfFirst { it.userId == detail?.hostUserId }
             Row(
                 modifier = Modifier
+                    .heightIn(min = 44.dp)
                     .squircleBackground(color = W2Glass, cornerRadius = 12.dp)
                     .squircleClip(cornerRadius = 12.dp)
-                    .clickable(onClick = onOpenRoom)
+                    .tvFocusableClick(
+                        shape = MizukiSquircleShape(12.dp),
+                        onClick = onOpenRoom,
+                    )
                     .padding(start = 9.dp, end = 11.dp, top = 5.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -1199,9 +1204,9 @@ private fun W2gRoomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MizukiPlayerTokens.Glass,
+        containerColor = AppColors.surface,
         scrimColor = Color.Black.copy(alpha = 0.62f),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = MizukiPlayerTokens.TextTertiary) },
+        dragHandle = { BottomSheetDefaults.DragHandle(color = AppColors.textDim) },
     ) {
         Column(
             modifier = Modifier
@@ -1227,9 +1232,13 @@ private fun W2gRoomSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 44.dp)
                         .squircleBackground(color = W2Glass, cornerRadius = 12.dp)
                         .squircleClip(cornerRadius = 12.dp)
-                        .clickable(onClick = onCopyInvite)
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(12.dp),
+                            onClick = onCopyInvite,
+                        )
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1370,11 +1379,13 @@ private fun W2gHostLeaveDialog(
                     enabled = !isLeaving,
                     loading = isLeaving,
                 )
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    TextButton(onClick = onDismiss, enabled = !isLeaving) {
-                        Text("Cancel", color = W2Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    }
-                }
+                Spacer(Modifier.height(8.dp))
+                W2gSecondaryButton(
+                    label = "Cancel",
+                    onClick = onDismiss,
+                    enabled = !isLeaving,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         },
     )
@@ -1392,9 +1403,9 @@ private fun W2gMemberSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MizukiPlayerTokens.Glass,
+        containerColor = AppColors.surface,
         scrimColor = Color.Black.copy(alpha = 0.62f),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = MizukiPlayerTokens.TextTertiary) },
+        dragHandle = { BottomSheetDefaults.DragHandle(color = AppColors.textDim) },
     ) {
         Column(
             modifier = Modifier
@@ -1591,7 +1602,10 @@ private fun W2gChatPanel(
                         .height(44.dp)
                         .squircleBackground(color = W2Glass, cornerRadius = 12.dp)
                         .squircleClip(cornerRadius = 12.dp)
-                        .clickable { onQuickReaction(emoji) },
+                        .tvFocusableClick(
+                            shape = MizukiSquircleShape(12.dp),
+                            onClick = { onQuickReaction(emoji) },
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(emoji, fontSize = 16.sp)
@@ -1618,7 +1632,11 @@ private fun W2gChatPanel(
                     .mizukiPressFeedback(stickerInteraction, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = reduceMotion)
                     .clip(CircleShape)
                     .hoverable(stickerInteraction)
-                    .clickable(interactionSource = stickerInteraction, indication = null, onClick = onOpenStickers),
+                    .tvFocusableClick(
+                        shape = CircleShape,
+                        interactionSource = stickerInteraction,
+                        onClick = onOpenStickers,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(W2gIcons.Sticker, "Stickers", tint = W2Muted, modifier = Modifier.size(18.dp))
@@ -1646,10 +1664,10 @@ private fun W2gChatPanel(
                     .clip(CircleShape)
                     .background(if (chatInput.isNotBlank()) W2Accent else W2Glass)
                     .hoverable(sendInteraction)
-                    .clickable(
+                    .tvFocusableClick(
                         enabled = chatInput.isNotBlank(),
+                        shape = CircleShape,
                         interactionSource = sendInteraction,
-                        indication = null,
                         onClick = onSend,
                     ),
                 contentAlignment = Alignment.Center,
@@ -1708,17 +1726,14 @@ private fun W2gChatBubble(
             }
         }
 
-        val bubbleShape = if (isOwn) {
-            RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp)
-        } else {
-            RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 4.dp, bottomEnd = 18.dp)
-        }
-
         Column(
             modifier = Modifier
                 .widthIn(max = 280.dp)
-                .clip(bubbleShape)
-                .background(if (isOwn) W2Accent else AppColors.surfaceVariant)
+                .squircleBackground(
+                    color = if (isOwn) W2Accent else AppColors.surfaceVariant,
+                    cornerRadius = 18.dp,
+                )
+                .squircleClip(cornerRadius = 18.dp)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             if (msg.body.isNotBlank()) {
@@ -1849,9 +1864,9 @@ private fun W2gHostPickerSheet(
             onDismiss()
         },
         sheetState = sheetState,
-        containerColor = MizukiPlayerTokens.Glass,
+        containerColor = AppColors.surface,
         scrimColor = Color.Black.copy(alpha = 0.62f),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = MizukiPlayerTokens.TextTertiary) },
+        dragHandle = { BottomSheetDefaults.DragHandle(color = AppColors.textDim) },
     ) {
         Column(
             modifier = Modifier
