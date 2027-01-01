@@ -148,9 +148,8 @@ fun ServersSettingsTab(
     val density = LocalDensity.current.density
     val rowHeights = remember { mutableMapOf<String, Int>() }
 
-    BoxWithConstraints(modifier.fillMaxWidth()) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(
@@ -177,8 +176,8 @@ fun ServersSettingsTab(
             Row(
                 modifier = Modifier
                     .settingsPressFeedback(resetInter, 0.94f, 1.02f)
-                    .clip(CircleShape)
-                    .background(resetBg)
+                    .squircleBackground(color = resetBg, cornerRadius = 999.dp)
+                    .squircleClip(cornerRadius = 999.dp)
                     .hoverable(resetInter)
                     .clickable(
                         interactionSource = resetInter,
@@ -205,7 +204,8 @@ fun ServersSettingsTab(
             }
         }
 
-        // Start-playback mode: Auto (probe + failover) vs the user's saved priority order.
+        SettingsAdaptiveColumns(
+            left = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -235,8 +235,8 @@ fun ServersSettingsTab(
             }
             Row(
                 modifier = Modifier
-                    .clip(CircleShape)
-                    .background(AppColors.surfaceVariant)
+                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 999.dp)
+                    .squircleClip(cornerRadius = 999.dp)
                     .padding(3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -244,7 +244,8 @@ fun ServersSettingsTab(
                 DefaultModeOption("My order", uiState.defaultServerMode == "priority") { onDefaultServerMode("priority") }
             }
         }
-
+            },
+            right = {
         when {
             uiState.isLoadingServers -> {
                 Box(
@@ -354,7 +355,8 @@ fun ServersSettingsTab(
                 }
             }
         }
-    }
+            },
+        )
     }
 }
 
@@ -669,10 +671,11 @@ private fun DefaultModeOption(label: String, selected: Boolean, onClick: () -> U
     Box(
         modifier = Modifier
             .settingsPressFeedback(inter, 0.95f, 1.02f)
-            .clip(CircleShape)
-            .background(bg)
+            .squircleBackground(color = bg, cornerRadius = 999.dp)
+            .squircleClip(cornerRadius = 999.dp)
             .hoverable(inter)
             .clickable(interactionSource = inter, indication = null, onClick = onClick)
+            .heightIn(min = 44.dp)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -743,6 +746,7 @@ private fun ServerRenameDialog(
                 if (hasCustomLabel) {
                     TextButton(
                         onClick = onReset,
+                        shape = SettingsButtonShape,
                         modifier = Modifier.align(Alignment.Start),
                     ) {
                         Text("Reset to default (\"$originalLabel\")", color = AppColors.textMuted, fontSize = 12.sp)
@@ -761,6 +765,7 @@ private fun ServerRenameDialog(
                         onConfirm(trimmed)
                     }
                 },
+                shape = SettingsButtonShape,
             ) {
                 Text("Save", color = AppColors.accent, fontWeight = FontWeight.Bold)
             }
@@ -771,6 +776,7 @@ private fun ServerRenameDialog(
                     focusManager.safeClearFocus(force = true)
                     onDismiss()
                 },
+                shape = SettingsButtonShape,
             ) {
                 Text("Cancel", color = AppColors.textMuted)
             }

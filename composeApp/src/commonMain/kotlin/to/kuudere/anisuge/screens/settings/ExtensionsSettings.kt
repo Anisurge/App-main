@@ -613,8 +613,12 @@ fun ExtensionsSettings(
                     onValueChange = { q = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Search") },
+                    shape = SettingsFieldShape,
                 )
-                Button(onClick = { s.launch { res = extManager.searchExtension(browseSourceId!!, q) } }) { Text("Search") }
+                Button(
+                    onClick = { s.launch { res = extManager.searchExtension(browseSourceId!!, q) } },
+                    shape = SettingsButtonShape,
+                ) { Text("Search") }
                 LazyColumn(Modifier.weight(1f)) {
                     items(res) { m ->
                         Text(
@@ -804,8 +808,8 @@ private fun ExtensionSectionHeader(title: String, count: Int) {
         Spacer(Modifier.width(8.dp))
         Box(
             modifier = Modifier
-                .clip(CircleShape)
-                .background(AppColors.surfaceVariant)
+                .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 999.dp)
+                .squircleClip(cornerRadius = 999.dp)
                 .padding(horizontal = 8.dp, vertical = 2.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -842,7 +846,7 @@ private fun UpdatesAvailableBanner(
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onUpdateAll, enabled = !isBusy) {
+        TextButton(onClick = onUpdateAll, enabled = !isBusy, shape = SettingsButtonShape) {
             Text("Update all", color = AppColors.accent, fontWeight = FontWeight.ExtraBold)
         }
     }
@@ -853,12 +857,13 @@ internal fun HeaderActionButton(icon: ImageVector, contentDesc: String, onClick:
     val inter = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
+            .size(44.dp)
             .settingsPressFeedback(inter, 0.92f, 1.04f)
-            .clip(CircleShape)
-            .background(AppColors.accent.copy(alpha = 0.18f))
+            .squircleBackground(color = AppColors.accent.copy(alpha = 0.18f), cornerRadius = 11.dp)
+            .squircleClip(cornerRadius = 11.dp)
             .hoverable(inter)
-            .clickable(interactionSource = inter, indication = null, onClick = onClick)
-            .padding(10.dp),
+            .clickable(interactionSource = inter, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDesc, tint = AppColors.accent, modifier = Modifier.size(20.dp))
     }
@@ -957,7 +962,7 @@ private fun ExtensionSourceCard(
                             tonalElevation = 0.dp,
                             title = { Text("${source.name} — Test", fontWeight = FontWeight.Bold) },
                             text = { Text(testDialog ?: "") },
-                            confirmButton = { TextButton(onClick = { testDialog = null }) { Text("OK") } },
+                            confirmButton = { TextButton(onClick = { testDialog = null }, shape = SettingsButtonShape) { Text("OK") } },
                         )
                     }
 
@@ -1130,8 +1135,8 @@ private fun InfoChip(text: String, color: Color) {
 
     Box(
         modifier = Modifier
-            .clip(CircleShape)
-            .background(bg)
+            .squircleBackground(color = bg, cornerRadius = 999.dp)
+            .squircleClip(cornerRadius = 999.dp)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -1205,7 +1210,8 @@ private fun RepoManagementDialog(
                 )
             },
             confirmButton = {
-                Button(onClick = {
+                Button(
+                    onClick = {
                     showWarning = false
                     scope.launch {
                         adding = true
@@ -1223,9 +1229,11 @@ private fun RepoManagementDialog(
                             adding = false
                         }
                     }
-                }) { Text("I understand") }
+                    },
+                    shape = SettingsButtonShape,
+                ) { Text("I understand") }
             },
-            dismissButton = { TextButton(onClick = { showWarning = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showWarning = false }, shape = SettingsButtonShape) { Text("Cancel") } },
         )
     }
 
@@ -1656,6 +1664,7 @@ private fun ExtensionInstallConfirmDialog(
             } else {
                 Button(
                     onClick = onConfirm,
+                    shape = SettingsButtonShape,
                     colors = ButtonDefaults.buttonColors(containerColor = accent),
                 ) {
                     Text(actionLabel)
@@ -1664,7 +1673,7 @@ private fun ExtensionInstallConfirmDialog(
         },
         dismissButton = {
             if (!isInstalling) {
-                TextButton(onClick = onDismiss) {
+                TextButton(onClick = onDismiss, shape = SettingsButtonShape) {
                     Text("Cancel")
                 }
             }
@@ -1775,12 +1784,14 @@ private fun SortFilterDialog(
                     selected = selectedEngine == null,
                     onClick = { selectedEngine = null },
                     label = { Text("All", fontSize = 12.sp) },
+                    shape = SettingsPillShape,
                 )
                 listOf(ExtensionEngine.ANISURGE, ExtensionEngine.BUILTIN).forEach { value ->
                     FilterChip(
                         selected = selectedEngine == value,
                         onClick = { selectedEngine = value },
                         label = { Text(value.displayName, fontSize = 12.sp) },
+                        shape = SettingsPillShape,
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = (EngineAccent[value] ?: AppColors.accent).copy(alpha = 0.3f),
                         ),
@@ -1800,16 +1811,19 @@ private fun SortFilterDialog(
                     selected = selectedInstalled == null,
                     onClick = { selectedInstalled = null },
                     label = { Text("All", fontSize = 12.sp) },
+                    shape = SettingsPillShape,
                 )
                 FilterChip(
                     selected = selectedInstalled == true,
                     onClick = { selectedInstalled = true },
                     label = { Text("Installed", fontSize = 12.sp) },
+                    shape = SettingsPillShape,
                 )
                 FilterChip(
                     selected = selectedInstalled == false,
                     onClick = { selectedInstalled = false },
                     label = { Text("Available", fontSize = 12.sp) },
+                    shape = SettingsPillShape,
                 )
             }
 

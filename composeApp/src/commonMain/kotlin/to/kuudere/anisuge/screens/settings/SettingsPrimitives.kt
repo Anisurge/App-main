@@ -26,8 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -37,15 +35,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.ArrowLeft
@@ -55,6 +58,8 @@ import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.MizukiShape
 import com.r3ap3redit.anisurgex.ui.MizukiSpace
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
+import top.yukonga.miuix.kmp.squircle.SquircleDefaults
+import top.yukonga.miuix.kmp.squircle.addSquircleRect
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
@@ -71,11 +76,33 @@ internal val SETTINGS_GROUP: Color
 internal val SETTINGS_GROUP_BORDER: Color
     get() = if (AppColors.background == Color.Black) AppColors.text.copy(alpha = 0.20f) else AppColors.border
 
+/** Material3 `shape` stand-in that draws the same Miuix squircle path as [squircleClip]. */
+internal data class SettingsSquircleShape(val cornerRadius: Dp) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val radius = with(density) { cornerRadius.toPx() }
+            .coerceAtMost(minOf(size.width, size.height) / 2f)
+        val path = Path().apply {
+            addSquircleRect(
+                width = size.width,
+                height = size.height,
+                cornerRadius = radius,
+                extension = SquircleDefaults.Extension,
+                squircleEnabled = true,
+            )
+        }
+        return Outline.Generic(path)
+    }
+}
+
 /** Material3 shape tokens aligned to Mizuki radii (fields, dialogs, pills). */
-internal val SettingsFieldShape = RoundedCornerShape(MizukiShape.MediaRadius)
-internal val SettingsButtonShape = RoundedCornerShape(MizukiShape.ControlRadius)
-internal val SettingsDialogShape = RoundedCornerShape(MizukiShape.SheetRadius)
-internal val SettingsPillShape = MizukiShape.Pill
+internal val SettingsFieldShape = SettingsSquircleShape(MizukiShape.MediaRadius)
+internal val SettingsButtonShape = SettingsSquircleShape(MizukiShape.ControlRadius)
+internal val SettingsDialogShape = SettingsSquircleShape(MizukiShape.SheetRadius)
+internal val SettingsPillShape = SettingsSquircleShape(999.dp)
 internal val SettingsBackSize = 44.dp
 
 /**
@@ -112,8 +139,8 @@ internal fun SettingsBackButton(
                 hoveredScale = 1.04f,
                 reduceMotion = reduceMotion,
             )
-            .clip(CircleShape)
-            .background(backBg)
+            .squircleBackground(color = backBg, cornerRadius = 14.dp)
+            .squircleClip(cornerRadius = 14.dp)
             .hoverable(backInteraction)
             .clickable(
                 interactionSource = backInteraction,
@@ -456,7 +483,7 @@ internal fun SkeuoPresetChip(
     label: String,
     active: Boolean,
     onClick: () -> Unit,
-    activeColor: Color = Color(0xFF3B82F6),
+    activeColor: Color = AppColors.accent,
     modifier: Modifier = Modifier,
 ) {
     val reduceMotion = rememberSettingsReduceMotion()
@@ -493,6 +520,7 @@ internal fun SkeuoPresetChip(
             .squircleClip(cornerRadius = MizukiShape.ControlRadius)
             .hoverable(inter)
             .clickable(interactionSource = inter, indication = null, onClick = onClick)
+            .heightIn(min = 44.dp)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {

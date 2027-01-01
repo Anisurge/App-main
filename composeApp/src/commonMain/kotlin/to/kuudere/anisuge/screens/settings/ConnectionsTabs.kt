@@ -194,7 +194,7 @@ private fun DiscordChannelConnectionCard(
                 modifier = Modifier
                     .settingsPressFeedback(interaction, pressedScale = 0.95f, hoveredScale = 1.02f)
                     .squircleBackground(
-                        color = (if (connected) Color(0xFFE50914) else Color(0xFF5865F2))
+                        color = (if (connected) AppColors.error else AppColors.accent)
                             .copy(alpha = if (enabled) 1f else 0.55f),
                         cornerRadius = 11.dp,
                     )
@@ -334,6 +334,7 @@ internal fun ConnectTab(
                         TextButton(
                             onClick = { showConnectReanimeDialog = false },
                             enabled = !uiState.isConnectingReanime,
+                            shape = SettingsButtonShape,
                             interactionSource = cancelInteraction,
                             modifier = Modifier
                                 .weight(1f)
@@ -867,7 +868,7 @@ private fun ConnectionDisconnectButton(
     val reduceMotion = rememberSettingsReduceMotion()
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val danger = Color(0xFFE50914)
+    val danger = AppColors.error
     val bg by animateColorAsState(
         targetValue = when {
             !enabled -> danger.copy(alpha = 0.08f)
@@ -879,6 +880,7 @@ private fun ConnectionDisconnectButton(
     )
     Box(
         modifier = Modifier
+            .heightIn(min = 44.dp)
             .settingsPressFeedback(interaction, pressedScale = 0.95f, hoveredScale = 1.02f)
             .squircleBackground(color = bg, cornerRadius = 11.dp)
             .squircleClip(cornerRadius = 11.dp)

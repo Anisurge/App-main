@@ -350,8 +350,8 @@ private fun SessionDeviceCard(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
-                        .clip(MizukiShape.Pill)
-                        .background(green.copy(alpha = 0.16f))
+                        .squircleBackground(color = green.copy(alpha = 0.16f), cornerRadius = 999.dp)
+                        .squircleClip(cornerRadius = 999.dp)
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             } else if (isTv) {
@@ -361,8 +361,8 @@ private fun SessionDeviceCard(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .clip(MizukiShape.Pill)
-                        .background(AppColors.accent.copy(alpha = 0.16f))
+                        .squircleBackground(color = AppColors.accent.copy(alpha = 0.16f), cornerRadius = 999.dp)
+                        .squircleClip(cornerRadius = 999.dp)
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
@@ -383,8 +383,8 @@ private fun SessionDeviceCard(
                     color = AppColors.textMuted,
                     fontSize = 11.5.sp,
                     modifier = Modifier
-                        .clip(MizukiShape.Pill)
-                        .background(AppColors.surfaceVariant)
+                        .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 999.dp)
+                        .squircleClip(cornerRadius = 999.dp)
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                 )
             }

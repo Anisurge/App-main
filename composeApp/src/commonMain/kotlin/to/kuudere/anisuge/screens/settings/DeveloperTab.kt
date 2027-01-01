@@ -271,6 +271,7 @@ private fun DebugFeedbackDialog(
             TextButton(
                 onClick = onDismiss,
                 enabled = !isSubmitting,
+                shape = SettingsButtonShape,
             ) {
                 Text("Discard", color = AppColors.textMuted)
             }

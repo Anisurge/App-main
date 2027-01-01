@@ -90,7 +90,7 @@ internal fun SettingsSearchHighlight(
         }
         Box(
             modifier = Modifier
-                .size(28.dp)
+                .size(44.dp)
                 .settingsPressFeedback(dismissInteraction, pressedScale = 0.92f, hoveredScale = 1.06f)
                 .clip(CircleShape)
                 .background(AppColors.surfaceVariant.copy(alpha = 0.7f))
@@ -159,8 +159,8 @@ internal fun SettingsSearchDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp)
-                        .clip(MizukiShape.Pill)
-                        .background(AppColors.surfaceVariant)
+                        .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 999.dp)
+                        .squircleClip(cornerRadius = 999.dp)
                         .padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -199,7 +199,7 @@ internal fun SettingsSearchDialog(
                         val clearInteraction = remember { MutableInteractionSource() }
                         Box(
                             modifier = Modifier
-                                .size(26.dp)
+                                .size(44.dp)
                                 .settingsPressFeedback(clearInteraction, pressedScale = 0.92f, hoveredScale = 1.05f)
                                 .clip(CircleShape)
                                 .background(AppColors.text.copy(alpha = 0.12f))

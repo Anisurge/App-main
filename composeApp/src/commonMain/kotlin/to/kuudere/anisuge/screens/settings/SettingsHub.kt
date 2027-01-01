@@ -701,8 +701,8 @@ private fun SettingsHubHeader(
                             hoveredScale = 1.02f,
                             reduceMotion = reduceMotion,
                         )
-                        .clip(CircleShape)
-                        .background(berriesBg)
+                        .squircleBackground(color = berriesBg, cornerRadius = 999.dp)
+                        .squircleClip(cornerRadius = 999.dp)
                         .hoverable(berriesInteraction)
                         .clickable(interactionSource = berriesInteraction, indication = null, onClick = onBerriesClick)
                         .heightIn(min = 44.dp)
@@ -1189,7 +1189,7 @@ private fun SettingsHubOffline(
     ) {
         Icon(Lucide.WifiOff, null, tint = AppColors.textMuted, modifier = Modifier.size(28.dp))
         Text("Internet connection lost", color = AppColors.textMuted, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
-        TextButton(onClick = onRetry) { Text("Retry", color = AppColors.text, fontWeight = FontWeight.SemiBold) }
+        TextButton(onClick = onRetry, shape = SettingsButtonShape) { Text("Retry", color = AppColors.text, fontWeight = FontWeight.SemiBold) }
     }
 }
 

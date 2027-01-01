@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -367,8 +368,8 @@ private fun TrackingServiceRow(
                             Spacer(Modifier.width(8.dp))
                             Box(
                                 modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF10B981).copy(alpha = 0.16f))
+                                    .squircleBackground(color = Color(0xFF10B981).copy(alpha = 0.16f), cornerRadius = 999.dp)
+                                    .squircleClip(cornerRadius = 999.dp)
                                     .padding(horizontal = 7.dp, vertical = 2.dp),
                             ) {
                                 Text("CONNECTED", color = Color(0xFF10B981), fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -408,6 +409,7 @@ private fun TrackingServiceRow(
                             indication = null,
                             onClick = { if (connected) onDisconnect() else onConnect() },
                         )
+                        .heightIn(min = 44.dp)
                         .padding(horizontal = 12.dp, vertical = 7.dp),
                 ) {
                     Text(

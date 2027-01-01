@@ -750,7 +750,7 @@ internal fun MobileProfileContent(
                 if (uiState.isSignedIn && uiState.errorMessage != null) {
                     Text(uiState.errorMessage, color = AppColors.textMuted, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(16.dp))
-                    Button(onClick = onRetry) { Text("Retry") }
+                    Button(onClick = onRetry, shape = SettingsButtonShape) { Text("Retry") }
                 } else {
                     Text("Please log in to view your profile", color = AppColors.textMuted)
                 }
