@@ -248,6 +248,9 @@ import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import androidx.compose.runtime.SideEffect
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
+import com.r3ap3redit.anisurgex.ui.liquidGlassChip
+import com.r3ap3redit.anisurgex.ui.liquidGlassEdgeBrush
+import com.r3ap3redit.anisurgex.ui.liquidGlassSurface
 import com.r3ap3redit.anisurgex.ui.navFocusChain
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import dev.chrisbanes.haze.HazeState
@@ -1845,16 +1848,14 @@ private fun HeroCarousel(
                                 modifier = Modifier
                                     .wrapContentWidth()
                                     .height(if (isDesktop) 48.dp else 44.dp)
-                                    .shadow(16.dp, RoundedCornerShape(999.dp), spotColor = AppColors.accent.copy(alpha = 0.45f))
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                Color(0xFFFBBF24),
-                                                AppColors.accent,
-                                            )
-                                        )
+                                    .shadow(
+                                        elevation = 18.dp,
+                                        shape = RoundedCornerShape(999.dp),
+                                        ambientColor = AppColors.accent.copy(alpha = 0.45f),
+                                        spotColor = AppColors.accent.copy(alpha = 0.55f),
                                     )
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(AppColors.accent)
                                     .bouncyClick {
                                         onWatchClick(item, preferredWatchLang, watchEpisode ?: 1)
                                     }
@@ -1880,17 +1881,15 @@ private fun HeroCarousel(
                                 }
                             }
 
-                            // Watchlist Frosted Glass Pill
+                            // Watchlist Liquid Glass Pill
                             Box(
                                 modifier = Modifier
                                     .wrapContentWidth()
                                     .height(if (isDesktop) 48.dp else 44.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(Color.White.copy(alpha = 0.10f))
-                                    .border(
-                                        1.dp,
-                                        Color.White.copy(alpha = 0.22f),
-                                        RoundedCornerShape(999.dp)
+                                    .liquidGlassSurface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        fillAlpha = 0.68f,
+                                        specularAlpha = 0.18f,
                                     )
                                     .bouncyClick {
                                         onWatchlistClick(item)
@@ -1917,17 +1916,15 @@ private fun HeroCarousel(
                                 }
                             }
 
-                            // Details Frosted Glass Pill
+                            // Details Liquid Glass Pill
                             Box(
                                 modifier = Modifier
                                     .wrapContentWidth()
                                     .height(if (isDesktop) 48.dp else 44.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(Color.White.copy(alpha = 0.10f))
-                                    .border(
-                                        1.dp,
-                                        Color.White.copy(alpha = 0.22f),
-                                        RoundedCornerShape(999.dp)
+                                    .liquidGlassSurface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        fillAlpha = 0.68f,
+                                        specularAlpha = 0.18f,
                                     )
                                     .bouncyClick {
                                         onAnimeClick(item)
@@ -2103,13 +2100,17 @@ private fun HeroMetaChip(
         maxLines = 1,
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(if (accent) AppColors.accent.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.10f))
+            .background(if (accent) AppColors.accent.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.36f))
             .border(
-                1.dp,
-                if (accent) AppColors.accent.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.14f),
-                RoundedCornerShape(999.dp),
+                width = 1.dp,
+                brush = if (accent) {
+                    Brush.verticalGradient(listOf(AppColors.accent.copy(alpha = 0.60f), AppColors.accent.copy(alpha = 0.28f)))
+                } else {
+                    liquidGlassEdgeBrush
+                },
+                shape = RoundedCornerShape(999.dp),
             )
-            .padding(horizontal = 9.dp, vertical = 4.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }
 
@@ -2193,9 +2194,23 @@ private fun HeroThumbnailCard(
                 scaleX = scale
                 scaleY = scale
             }
+            .shadow(
+                elevation = if (isActive) 16.dp else 8.dp,
+                shape = RoundedCornerShape(14.dp),
+                ambientColor = if (isActive) AppColors.accent.copy(alpha = 0.35f) else Color.Black,
+                spotColor = if (isActive) AppColors.accent.copy(alpha = 0.45f) else Color.Black,
+            )
             .clip(RoundedCornerShape(14.dp))
-            .background(Color.Black)
-            .border(if (isActive) 2.dp else 1.dp, borderColor, RoundedCornerShape(14.dp))
+            .background(AppColors.surface)
+            .border(
+                width = if (isActive) 1.75.dp else 1.dp,
+                brush = when {
+                    isActive -> Brush.verticalGradient(listOf(AppColors.accent, AppColors.accent.copy(alpha = 0.55f)))
+                    isHovered -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.16f)))
+                    else -> liquidGlassEdgeBrush
+                },
+                shape = RoundedCornerShape(14.dp),
+            )
             .hoverable(interactionSource)
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
     ) {
@@ -2238,7 +2253,7 @@ private fun HeroThumbnailCard(
         ) {
             Text(
                 text = "#$rank",
-                color = if (isActive) Color.Black else Color.White,
+                color = if (isActive) AppColors.onAccent else Color.White,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Black,
             )
@@ -2572,32 +2587,54 @@ private fun ContinueWatchingRow(
                         .clip(RoundedCornerShape(corner))
                         .background(AppColors.surfaceVariant)
                         .border(
-                            BorderStroke(
-                                if (hovered) 1.5.dp else 1.dp,
+                            width = if (hovered) 1.5.dp else 1.dp,
+                            brush = if (hovered) {
                                 Brush.verticalGradient(
                                     listOf(
-                                        if (hovered) MizukiPlayerTokens.Amber.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.18f),
-                                        if (hovered) MizukiPlayerTokens.Amber.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.05f),
-                                    )
+                                        AppColors.accent.copy(alpha = 0.80f),
+                                        AppColors.accent.copy(alpha = 0.30f),
+                                    ),
                                 )
-                            ),
-                            RoundedCornerShape(corner),
+                            } else {
+                                liquidGlassEdgeBrush
+                            },
+                            shape = RoundedCornerShape(corner),
                         ),
                 ) {
-                    AsyncImage(
-                        model = artUrl.ifBlank { null },
-                        contentDescription = item.resolveDisplayTitle(),
-                        contentScale = ContentScale.Crop,
-                        onError = {
-                            if (artIndex < artCandidates.lastIndex) artIndex += 1
-                        },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                scaleX = innerImgScale
-                                scaleY = innerImgScale
+                    if (artUrl.isBlank()) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(AppColors.surfaceVariant, AppColors.surface),
+                                    ),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                tint = AppColors.textDim.copy(alpha = 0.5f),
+                                modifier = Modifier.size(32.dp),
+                            )
+                        }
+                    } else {
+                        AsyncImage(
+                            model = artUrl,
+                            contentDescription = item.resolveDisplayTitle(),
+                            contentScale = ContentScale.Crop,
+                            onError = {
+                                if (artIndex < artCandidates.lastIndex) artIndex += 1
                             },
-                    )
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = innerImgScale
+                                    scaleY = innerImgScale
+                                },
+                        )
+                    }
 
                     // Scrim
                     Box(
@@ -2654,7 +2691,7 @@ private fun ContinueWatchingRow(
                                 scaleY = playBubbleScale
                             }
                             .clip(CircleShape)
-                            .background(MizukiPlayerTokens.Amber),
+                            .background(AppColors.accent),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -2698,20 +2735,13 @@ private fun ContinueWatchingRow(
                             Modifier
                                 .fillMaxWidth(animatedProgress)
                                 .fillMaxSize()
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            MizukiPlayerTokens.Amber,
-                                            MizukiPlayerTokens.AmberSoft,
-                                        )
-                                    )
-                                )
+                                .background(AppColors.accent)
                         )
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    item.resolveDisplayTitle(),
+                    item.resolveDisplayTitle().ifBlank { "Episode $episode" },
                     color = AppColors.text,
                     fontSize = if (mobile) 13.sp else 14.sp,
                     maxLines = 2,
@@ -2731,10 +2761,10 @@ private fun ContinueWatchingRow(
                         fontSize = 11.5.sp,
                         maxLines = 1,
                     )
-                    Text("•", color = AppColors.textDim, fontSize = 11.sp)
+                    Text("·", color = AppColors.textDim, fontSize = 11.sp)
                     Text(
                         "$pct%",
-                        color = MizukiPlayerTokens.Amber,
+                        color = AppColors.accent,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -3066,14 +3096,7 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
                     .width(3.5.dp)
                     .height(16.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                MizukiPlayerTokens.AmberSoft,
-                                MizukiPlayerTokens.Amber,
-                            )
-                        )
-                    )
+                    .background(AppColors.accent)
             )
             Text(
                 title,
@@ -3098,12 +3121,16 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
                     .hoverable(inter)
                     .clip(RoundedCornerShape(999.dp))
                     .background(
-                        if (hovered) AppColors.text.copy(alpha = 0.14f)
-                        else AppColors.text.copy(alpha = 0.07f)
+                        if (hovered) AppColors.surfaceVariant
+                        else AppColors.surface.copy(alpha = 0.72f)
                     )
                     .border(
-                        width = 0.5.dp,
-                        color = if (hovered) MizukiPlayerTokens.Amber.copy(alpha = 0.55f) else MizukiPlayerTokens.BorderBright,
+                        width = 0.8.dp,
+                        brush = if (hovered) {
+                            Brush.verticalGradient(listOf(AppColors.accent.copy(alpha = 0.65f), AppColors.accent.copy(alpha = 0.25f)))
+                        } else {
+                            liquidGlassEdgeBrush
+                        },
                         shape = RoundedCornerShape(999.dp)
                     )
                     .clickable(
@@ -3124,7 +3151,7 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = null,
-                    tint = if (hovered) MizukiPlayerTokens.Amber else AppColors.textMuted,
+                    tint = if (hovered) AppColors.accent else AppColors.textMuted,
                     modifier = Modifier.size(13.dp),
                 )
             }
@@ -4060,10 +4087,14 @@ internal fun MobileTopBar(
                 Row(
                     modifier = Modifier
                         .widthIn(min = 180.dp, max = 280.dp)
-                        .height(36.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color.White.copy(alpha = 0.08f + 0.06f * p))
-                        .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(999.dp))
+                        .height(38.dp)
+                        .liquidGlassSurface(
+                            shape = RoundedCornerShape(999.dp),
+                            hazeState = hazeState,
+                            fillAlpha = 0.76f,
+                            specularAlpha = 0.16f,
+                            blurRadius = 26.dp,
+                        )
                         .clickable(onClick = onSearchClick)
                         .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -4072,10 +4103,10 @@ internal fun MobileTopBar(
                     Icon(
                         Icons.Default.Search,
                         contentDescription = null,
-                        tint = AppColors.textMuted,
+                        tint = AppColors.text.copy(alpha = 0.72f),
                         modifier = Modifier.size(16.dp),
                     )
-                    Text("Search anime", color = AppColors.textMuted, fontSize = 13.sp)
+                    Text("Search anime", color = AppColors.text.copy(alpha = 0.68f), fontSize = 13.sp)
                 }
             }
 
@@ -4494,11 +4525,12 @@ private fun AppleNavIcon(
 
     Box(
         modifier = Modifier
-            .size(40.dp)
+            .size(38.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.10f + bgAlpha))
-            .border(0.6.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+            .liquidGlassChip(
+                hazeState = null,
+                selected = isActive,
+            )
             .hoverable(interactionSource)
             .clickable(
                 interactionSource = interactionSource,
@@ -4511,7 +4543,7 @@ private fun AppleNavIcon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = (if (isActive) AppColors.accent else Color.White).copy(alpha = iconAlpha),
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(19.dp),
         )
     }
 }

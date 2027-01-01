@@ -88,7 +88,7 @@ fun DirectMp4QualityPicker(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Quality (MP4)", color = Color.Gray, fontSize = 14.sp)
+        Text("Quality (MP4)", color = AppColors.textMuted, fontSize = 14.sp)
         // Non-lazy Column: nested LazyColumn inside ModalBottomSheet often measures to 0 height.
         Column(
             modifier = Modifier.fillMaxWidth(),

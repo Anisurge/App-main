@@ -52,6 +52,7 @@ import io.ktor.client.request.header
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.platform.PlatformName
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.liquidGlassEdgeBrush
 import com.r3ap3redit.anisurgex.utils.DownloadManager
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -804,7 +805,7 @@ fun DownloadEpisodeDialog(
                         if (selectedQualityIsDash) {
                             Text(
                                 "DASH can’t be downloaded — pick HLS or MP4.",
-                                color = Color(0xFFFFB74D),
+                                color = AppColors.accent,
                                 fontSize = 12.sp,
                             )
                         }
@@ -841,7 +842,7 @@ fun DownloadEpisodeDialog(
                         if (availableSubtitles.size > 1) {
                             Text(
                                 if (selectedSubtitleLabels.size == availableSubtitles.size) "Clear" else "All",
-                                color = Color(0xFFF59E0B),
+                                color = AppColors.accent,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.clickable {
@@ -1000,8 +1001,8 @@ fun DownloadEpisodeDialog(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
                         .background(
-                            if (isFailed) Color(0xFFFF6B6B).copy(alpha = 0.1f)
-                            else AppColors.text.copy(alpha = 0.05f),
+                            if (isFailed) AppColors.error.copy(alpha = 0.12f)
+                            else AppColors.surfaceVariant,
                         )
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1014,7 +1015,7 @@ fun DownloadEpisodeDialog(
                                     if (currentTask.eta.isNotEmpty()) " · ${currentTask.eta}" else ""
                             else -> currentTask.status
                         },
-                        color = if (isFailed) Color(0xFFFF8A80) else AppColors.text,
+                        color = if (isFailed) AppColors.error else AppColors.text,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                     )
@@ -1024,8 +1025,8 @@ fun DownloadEpisodeDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(4.dp)
-                                .clip(RoundedCornerShape(2.dp)),
-                            color = AppColors.text,
+                                .clip(RoundedCornerShape(999.dp)),
+                            color = AppColors.accent,
                             trackColor = AppColors.text.copy(alpha = 0.12f),
                         )
                     }
@@ -1050,7 +1051,7 @@ fun DownloadEpisodeDialog(
                         ),
                         shape = RoundedCornerShape(14.dp),
                     ) {
-                        Text("Delete", color = Color(0xFFFF8A80), fontWeight = FontWeight.SemiBold)
+                        Text("Delete", color = AppColors.error, fontWeight = FontWeight.SemiBold)
                     }
                     Button(
                         onClick = onDismiss,
@@ -1167,14 +1168,14 @@ private fun DlChoiceChip(
     modifier: Modifier = Modifier,
     tall: Boolean = false,
 ) {
+    val chipShape = RoundedCornerShape(if (tall) 14.dp else 12.dp)
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(if (tall) 12.dp else 10.dp))
-            .background(if (selected) Color(0xFFF59E0B).copy(alpha = 0.16f) else AppColors.text.copy(alpha = 0.06f))
-            .border(
-                1.dp,
-                if (selected) Color(0xFFF59E0B).copy(alpha = 0.55f) else AppColors.text.copy(alpha = 0.08f),
-                RoundedCornerShape(if (tall) 12.dp else 10.dp),
+            .clip(chipShape)
+            .background(if (selected) AppColors.accent.copy(alpha = 0.16f) else AppColors.surfaceVariant.copy(alpha = 0.72f))
+            .then(
+                if (selected) Modifier.border(1.dp, AppColors.accent.copy(alpha = 0.58f), chipShape)
+                else Modifier.border(1.dp, liquidGlassEdgeBrush, chipShape),
             )
             .clickable(onClick = onClick)
             .padding(
@@ -1186,7 +1187,7 @@ private fun DlChoiceChip(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 label,
-                color = if (selected) Color(0xFFFBBF24) else AppColors.text.copy(alpha = 0.88f),
+                color = if (selected) AppColors.accent else AppColors.text.copy(alpha = 0.88f),
                 fontSize = if (tall) 15.sp else 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,

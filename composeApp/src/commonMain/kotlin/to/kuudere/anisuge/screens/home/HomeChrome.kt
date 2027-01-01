@@ -20,7 +20,7 @@ internal fun reelsOverlayBarInset(barDrawnOverContent: Boolean, barHeight: Dp): 
     if (barDrawnOverContent) barHeight.coerceAtLeast(0.dp) else 0.dp
 
 /** Compact floating capsule. Icon-only, so the pill hugs the 44.dp tap targets. */
-internal val NAV_DOCK_FLOATING_PILL_HEIGHT = 52.dp
+internal val NAV_DOCK_FLOATING_PILL_HEIGHT = 58.dp
 
 /** Air above and below the floating capsule. Replaces the previous 16.dp vertical pad. */
 internal val NAV_DOCK_FLOATING_VERTICAL_PAD = 8.dp
