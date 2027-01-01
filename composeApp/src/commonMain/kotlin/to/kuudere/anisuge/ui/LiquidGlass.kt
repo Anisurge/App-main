@@ -51,6 +51,8 @@ fun Modifier.liquidGlassSurface(
     blurRadius: Dp = 36.dp,
 ): Modifier {
     val dark = AppColors.isDark
+    val surface = AppColors.surface
+    val background = AppColors.background
     var m = this.clip(shape)
 
     // 1. Real blur of whatever is behind.
@@ -60,8 +62,8 @@ fun Modifier.liquidGlassSurface(
             style = HazeStyle(
                 tints = listOf(
                     HazeTint(
-                        if (dark) Color(0xFF1C1C1E).copy(alpha = 0.55f * fillAlpha)
-                        else Color.White.copy(alpha = 0.60f * fillAlpha),
+                        if (dark) surface.copy(alpha = 0.55f * fillAlpha)
+                        else AppColors.surface.copy(alpha = 0.60f * fillAlpha),
                     ),
                 ),
                 blurRadius = blurRadius,
@@ -76,13 +78,13 @@ fun Modifier.liquidGlassSurface(
         .background(
             Brush.verticalGradient(
                 if (dark) listOf(
-                    Color.White.copy(alpha = 0.06f * fillAlpha),
-                    Color(0xFF1C1C1E).copy(alpha = 0.42f * fillAlpha),
-                    Color(0xFF0A0A0C).copy(alpha = 0.55f * fillAlpha),
+                    AppColors.text.copy(alpha = 0.06f * fillAlpha),
+                    surface.copy(alpha = 0.42f * fillAlpha),
+                    background.copy(alpha = 0.55f * fillAlpha),
                 ) else listOf(
-                    Color.White.copy(alpha = 0.72f * fillAlpha),
-                    Color(0xFFF2F2F7).copy(alpha = 0.62f * fillAlpha),
-                    Color(0xFFE5E5EA).copy(alpha = 0.55f * fillAlpha),
+                    surface.copy(alpha = 0.72f * fillAlpha),
+                    surface.copy(alpha = 0.62f * fillAlpha),
+                    AppColors.surfaceVariant.copy(alpha = 0.55f * fillAlpha),
                 ),
             ),
         )
@@ -163,7 +165,7 @@ fun Modifier.liquidGlassChip(
             style = HazeStyle(
                 tints = listOf(
                     HazeTint(
-                        (if (selected) AppColors.accent else if (dark) Color(0xFF2C2C2E) else Color.White)
+                        (if (selected) AppColors.accent else if (dark) AppColors.surfaceVariant else AppColors.surface)
                             .copy(alpha = if (selected) 0.28f else 0.42f),
                     ),
                 ),
@@ -179,11 +181,11 @@ fun Modifier.liquidGlassChip(
                     AppColors.accent.copy(alpha = 0.38f),
                     AppColors.accent.copy(alpha = 0.22f),
                 ) else if (dark) listOf(
-                    Color.White.copy(alpha = 0.14f),
-                    Color.White.copy(alpha = 0.05f),
+                    AppColors.text.copy(alpha = 0.14f),
+                    AppColors.text.copy(alpha = 0.05f),
                 ) else listOf(
-                    Color.White.copy(alpha = 0.75f),
-                    Color(0xFFE5E5EA).copy(alpha = 0.55f),
+                    AppColors.surface.copy(alpha = 0.75f),
+                    AppColors.surfaceVariant.copy(alpha = 0.55f),
                 ),
             ),
         )

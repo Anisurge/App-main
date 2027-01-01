@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -83,16 +84,10 @@ internal val NAV_DESTINATIONS = listOf(
     NavDestination(AnisugTab.Settings, "Settings", Icons.Outlined.Settings),
 )
 
-/** iOS-like blue used for the selected dock icon and its circular glow. */
-internal val NAV_DOCK_SELECTED_BLUE = Color(0xFF007AFF)
-
-/** Quiet dark line color for unselected icons on the light frost. */
-internal val NAV_DOCK_ICON_IDLE = Color(0xFF2C2C2E)
-
 /**
- * Compact bottom dock. Floating mode is a short light-frost capsule with
- * icon-only tabs. The selected tab is a blue-tinted icon with a soft circular
- * glow. Docked mode stays a bar, with the same selected treatment.
+ * Compact bottom dock. Floating mode is a short themed frost capsule with
+ * icon-only tabs. The selected tab uses the theme accent plus a soft circular
+ * glow. Docked mode stays a bar, with the same theme colours.
  */
 @Composable
 fun AnisugeNavBar(
@@ -105,6 +100,7 @@ fun AnisugeNavBar(
 ) {
     val selectedIndex = NAV_DESTINATIONS.indexOfFirst { it.tab == selectedTab }
     val focusRequesters = remember { List(NAV_DESTINATIONS.size) { FocusRequester() } }
+    val dockColors = navDockThemeColorsFromAppColors()
 
     val pillShape = if (floating) {
         RoundedCornerShape(percent = 50)
@@ -165,11 +161,12 @@ fun AnisugeNavBar(
                     .shadow(
                         elevation = if (floating) 10.dp else 0.dp,
                         shape = pillShape,
-                        ambientColor = Color.Black.copy(alpha = 0.12f),
-                        spotColor = Color.Black.copy(alpha = 0.10f),
+                        ambientColor = dockColors.shadowAmbient,
+                        spotColor = dockColors.shadowSpot,
                         clip = false,
                     )
-                    .frostedLightDock(shape = pillShape, hazeState = hazeState)
+                    .frostedThemeDock(shape = pillShape, hazeState = hazeState, colors = dockColors)
+                    .border(width = dockColors.borderWidth, color = dockColors.border, shape = pillShape)
                     .focusGroup()
                     .padding(horizontal = innerPad),
             ) {
@@ -181,6 +178,7 @@ fun AnisugeNavBar(
                         NavItem(
                             destination = destination,
                             isSelected = index == selectedIndex,
+                            colors = dockColors,
                             modifier = Modifier
                                 .weight(1f)
                                 .navFocusChain(index, focusRequesters, horizontal = true),
@@ -194,9 +192,10 @@ fun AnisugeNavBar(
 }
 
 @Composable
-private fun Modifier.frostedLightDock(
+private fun Modifier.frostedThemeDock(
     shape: Shape,
     hazeState: HazeState?,
+    colors: NavDockThemeColors,
 ): Modifier {
     var frost = this.clip(shape)
     if (hazeState != null) {
@@ -204,7 +203,7 @@ private fun Modifier.frostedLightDock(
             state = hazeState,
             style = HazeStyle(
                 tints = listOf(
-                    HazeTint(Color.White.copy(alpha = 0.58f)),
+                    HazeTint(colors.hazeTint),
                 ),
                 blurRadius = 28.dp,
                 noiseFactor = 0.02f,
@@ -214,9 +213,9 @@ private fun Modifier.frostedLightDock(
     return frost.background(
         Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = 0.78f),
-                Color(0xFFF4F5F7).copy(alpha = 0.70f),
-                Color(0xFFE8EAED).copy(alpha = 0.64f),
+                colors.fillTop,
+                colors.fillMid,
+                colors.fillBottom,
             ),
         ),
     )
@@ -226,6 +225,7 @@ private fun Modifier.frostedLightDock(
 private fun NavItem(
     destination: NavDestination,
     isSelected: Boolean,
+    colors: NavDockThemeColors,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -233,9 +233,9 @@ private fun NavItem(
     val hovered by interaction.collectIsHoveredAsState()
     val tint by animateColorAsState(
         targetValue = when {
-            isSelected -> NAV_DOCK_SELECTED_BLUE
-            hovered -> NAV_DOCK_ICON_IDLE.copy(alpha = 0.78f)
-            else -> NAV_DOCK_ICON_IDLE
+            isSelected -> colors.selectedIcon
+            hovered -> colors.hoverIcon
+            else -> colors.idleIcon
         },
         animationSpec = tween(180),
         label = "navTint",
@@ -282,8 +282,8 @@ private fun NavItem(
                     .background(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                NAV_DOCK_SELECTED_BLUE.copy(alpha = 0.38f),
-                                NAV_DOCK_SELECTED_BLUE.copy(alpha = 0.16f),
+                                colors.glow.copy(alpha = colors.glowInnerAlpha),
+                                colors.glow.copy(alpha = colors.glowMidAlpha),
                                 Color.Transparent,
                             ),
                         ),
