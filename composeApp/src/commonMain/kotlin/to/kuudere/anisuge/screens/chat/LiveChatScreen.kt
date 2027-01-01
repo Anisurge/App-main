@@ -1663,9 +1663,11 @@ private fun ChatOnlineMembersSheet(
                 ),
         ) {
             val tablet = maxWidth >= 600.dp
+            val membersReduceMotion = rememberMizukiReduceMotion()
             Column(
                 Modifier
                     .align(if (tablet) Alignment.CenterEnd else Alignment.BottomCenter)
+                    .mizukiCardEntrance(index = 0, key = "chatMembersSheet", reduceMotion = membersReduceMotion)
                     .then(
                         if (tablet) {
                             Modifier
@@ -1699,10 +1701,18 @@ private fun ChatOnlineMembersSheet(
                             fontSize = 12.sp,
                         )
                     }
+                    val membersCloseInteraction = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .tvFocusableClick(shape = CircleShape, onClick = onDismiss),
+                            .mizukiPressFeedback(membersCloseInteraction, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = membersReduceMotion)
+                            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+                            .squircleClip(cornerRadius = 14.dp)
+                            .tvFocusableClick(
+                                shape = ChatSquircleShape(14.dp),
+                                interactionSource = membersCloseInteraction,
+                                onClick = onDismiss,
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -3276,12 +3286,15 @@ private fun ChatReactionRow(
                         if (selected) AppColors.accent.copy(alpha = 0.22f)
                         else AppColors.surface.copy(alpha = 0.86f),
                     )
-                    .combinedClickable(
-                        enabled = true,
+                    .pointerInput(reaction) {
+                        detectTapGestures(onLongPress = { whoReactedFor = reaction })
+                    }
+                    .tvFocusableClick(
+                        shape = ChatSquircleShape(999.dp),
                         onClick = { if (canReact) onToggle(reaction.emoji) },
-                        onLongClick = { whoReactedFor = reaction },
                     )
-                    .padding(horizontal = 10.dp, vertical = 4.5.dp),
+                    .heightIn(min = 44.dp)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
                 Text(reaction.emoji, fontSize = 13.5.sp, lineHeight = 16.sp)
                 if (reaction.count > 0) {
