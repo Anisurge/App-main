@@ -131,6 +131,8 @@ actual fun TvQrPairingAction(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AppColors.accent,
                     contentColor = AppColors.onAccent,
+                    disabledContainerColor = AppColors.surfaceVariant,
+                    disabledContentColor = AppColors.text.copy(alpha = 0.72f),
                 ),
                 modifier = Modifier.fillMaxWidth(),
             ) {

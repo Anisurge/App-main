@@ -122,40 +122,39 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 
 /**
- * Apple Design System Tokens for Anisurge Authentication.
- * Features Apple TV & iOS 18 dark glass, Apple Blue interactive controls, and crisp 0.5dp hairlines.
+ * Mizuki authentication tokens: OLED glass, amber accent, black type on amber.
  */
 private object AppleAuthTokens {
-    val Blue = Color(0xFF0A84FF)
-    val BlueHover = Color(0xFF2693FF)
-    val BluePressed = Color(0xFF0066D6)
-    val BlueGradient = listOf(Color(0xFF0A84FF), Color(0xFF007AFF))
-    val BlueHoverGradient = listOf(Color(0xFF2693FF), Color(0xFF0A84FF))
-    val BluePressedGradient = listOf(Color(0xFF0066D6), Color(0xFF0058B8))
+    val Blue: Color get() = AppColors.accent
+    val BlueHover: Color get() = Color(0xFFFFC14D)
+    val BluePressed: Color get() = Color(0xFFD97706)
+    val BlueGradient: List<Color> get() = listOf(Color(0xFFFFC14D), AppColors.accent)
+    val BlueHoverGradient: List<Color> get() = listOf(Color(0xFFFFD27A), Color(0xFFFFC14D))
+    val BluePressedGradient: List<Color> get() = listOf(Color(0xFFD97706), AppColors.accent)
 
-    // Aliased for full backwards compatibility across the file
-    val Red = Blue
-    val RedHover = BlueHover
-    val RedPressed = BluePressed
-    val RedGradient = BlueGradient
-    val RedHoverGradient = BlueHoverGradient
-    val RedPressedGradient = BluePressedGradient
+    val Red: Color get() = Blue
+    val RedHover: Color get() = BlueHover
+    val RedPressed: Color get() = BluePressed
+    val RedGradient: List<Color> get() = BlueGradient
+    val RedHoverGradient: List<Color> get() = BlueHoverGradient
+    val RedPressedGradient: List<Color> get() = BluePressedGradient
 
-    val CardBg: Color get() = AppColors.surface.copy(alpha = 0.96f)
-    val CardBgMobile: Color get() = AppColors.surface.copy(alpha = 0.97f)
-    val GlassCardBg: Color get() = AppColors.surface.copy(alpha = 0.92f)
-    val GlassCardBgMobile: Color get() = AppColors.surface.copy(alpha = 0.96f)
-    val GlassFieldBg: Color get() = AppColors.surfaceVariant
-    val GlassPillBg: Color get() = AppColors.surfaceVariant
-    val CardBorder: Color get() = AppColors.text.copy(alpha = 0.15f)
-    val FieldBg: Color get() = AppColors.surfaceVariant
+    val CardBg: Color get() = AppColors.surface.copy(alpha = 0.78f)
+    val CardBgMobile: Color get() = AppColors.surface.copy(alpha = 0.86f)
+    val GlassCardBg: Color get() = AppColors.surface.copy(alpha = 0.72f)
+    val GlassCardBgMobile: Color get() = AppColors.surface.copy(alpha = 0.84f)
+    val GlassFieldBg: Color get() = Color.White.copy(alpha = 0.06f)
+    val GlassPillBg: Color get() = Color.White.copy(alpha = 0.08f)
+    val CardBorder: Color get() = AppColors.text.copy(alpha = 0.16f)
+    val FieldBg: Color get() = Color.White.copy(alpha = 0.06f)
     val FieldBorder: Color get() = AppColors.text.copy(alpha = 0.14f)
-    val FieldBorderFocus = Color(0xFF0A84FF)
+    val FieldBorderFocus: Color get() = AppColors.accent
     val FieldError = Color(0xFFFF453A)
     val TextPrimary: Color get() = AppColors.text
     val TextSecondary: Color get() = AppColors.textMuted
     val TextMuted: Color get() = AppColors.textDim
-    val TextLink = Color(0xFF0A84FF)
+    val TextLink: Color get() = AppColors.accent
+    val OnAccent: Color get() = AppColors.onAccent
 }
 
 private typealias NetflixAuthTokens = AppleAuthTokens
@@ -281,9 +280,9 @@ fun AuthScreen(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .blur(if (isMobile) 8.dp else 12.dp)
+                        .blur(if (isMobile) 18.dp else 28.dp)
                         .graphicsLayer {
-                            alpha = if (isMobile) 0.60f else 0.50f
+                            alpha = if (isMobile) 0.42f else 0.34f
                         }
                 )
 
@@ -298,16 +297,16 @@ fun AuthScreen(
                             Brush.verticalGradient(
                                 colors = if (isMobile) {
                                     listOf(
-                                        Color.Black.copy(alpha = 0.65f),
-                                        Color.Black.copy(alpha = 0.35f),
-                                        Color.Black.copy(alpha = 0.62f),
-                                        Color.Black.copy(alpha = 0.90f),
+                                        Color.Black.copy(alpha = 0.78f),
+                                        Color.Black.copy(alpha = 0.52f),
+                                        Color.Black.copy(alpha = 0.74f),
+                                        Color.Black.copy(alpha = 0.94f),
                                     )
                                 } else {
                                     listOf(
-                                        Color.Black.copy(alpha = 0.74f),
-                                        Color.Black.copy(alpha = 0.48f),
                                         Color.Black.copy(alpha = 0.82f),
+                                        Color.Black.copy(alpha = 0.58f),
+                                        Color.Black.copy(alpha = 0.86f),
                                         Color.Black,
                                     )
                                 }
@@ -321,8 +320,8 @@ fun AuthScreen(
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    Color.Black.copy(alpha = 0.70f),
-                                    Color.Black.copy(alpha = 0.35f),
+                                    AppColors.accent.copy(alpha = 0.10f),
+                                    Color.Black.copy(alpha = 0.42f),
                                     Color.Transparent,
                                 ),
                                 center = Offset(size.width * 0.5f, size.height * 0.5f),
@@ -861,7 +860,7 @@ private fun NetflixAuthCard(
     state: AuthUiState,
     viewModel: AuthViewModel,
 ) {
-    val cardShape = RoundedCornerShape(if (isMobile) 18.dp else 22.dp)
+    val cardShape = RoundedCornerShape(if (isMobile) 24.dp else 28.dp)
     val focusManager = LocalFocusManager.current
 
     Box(
@@ -872,7 +871,7 @@ private fun NetflixAuthCard(
     ) {
         Box(
             modifier = Modifier
-                .widthIn(max = if (isMobile) 420.dp else 450.dp)
+                .widthIn(max = if (isMobile) 420.dp else 440.dp)
                 .fillMaxWidth()
                 .shadow(
                     elevation = if (isMobile) 28.dp else 40.dp,
@@ -884,9 +883,9 @@ private fun NetflixAuthCard(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            AppColors.surface.copy(alpha = 0.96f),
-                            AppColors.surface.copy(alpha = 0.98f),
-                            AppColors.surface,
+                            Color(0xFF141414).copy(alpha = 0.82f),
+                            Color(0xFF0A0A0A).copy(alpha = 0.88f),
+                            Color.Black.copy(alpha = 0.92f),
                         )
                     )
                 )
@@ -925,9 +924,9 @@ private fun NetflixAuthCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(AppColors.surfaceVariant)
-                        .border(liquidGlassBorder(0.18f, 0.06f), RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .border(liquidGlassBorder(0.22f, 0.06f), RoundedCornerShape(999.dp))
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -949,23 +948,12 @@ private fun NetflixAuthCard(
                                     scaleX = tabScale
                                     scaleY = tabScale
                                 }
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(999.dp))
                                 .background(
                                     if (selected) {
-                                        Color(0xFF3A3A3C)
+                                        AppColors.accent
                                     } else {
                                         Color.Transparent
-                                    }
-                                )
-                                .then(
-                                    if (selected) {
-                                        Modifier.border(
-                                            0.5.dp,
-                                            AppColors.text.copy(alpha = 0.16f),
-                                            RoundedCornerShape(8.dp)
-                                        )
-                                    } else {
-                                        Modifier
                                     }
                                 )
                                 .clickable {
@@ -976,7 +964,7 @@ private fun NetflixAuthCard(
                         ) {
                             Text(
                                 text = label,
-                                color = if (selected) AppColors.text else AppColors.text.copy(alpha = 0.65f),
+                                color = if (selected) AppColors.onAccent else AppColors.text.copy(alpha = 0.65f),
                                 fontSize = if (isMobile) 13.sp else 12.5.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                             )
@@ -1058,7 +1046,14 @@ private fun NetflixAuthCard(
                             lineHeight = if (isMobile) 17.sp else 18.sp,
                         )
                     }
-                    else -> {}
+                    else -> {
+                        Text(
+                            text = "Welcome back. Sign in to keep watching.",
+                            color = NetflixAuthTokens.TextSecondary,
+                            fontSize = if (isMobile) 12.5.sp else 13.5.sp,
+                            lineHeight = if (isMobile) 17.sp else 18.sp,
+                        )
+                    }
                 }
             }
 
@@ -1603,8 +1598,8 @@ private fun NetflixTextField(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val shape = RoundedCornerShape(10.dp)
-    val fieldHeight = if (tvMode) 54.dp else if (isMobile) 48.dp else 50.dp
+    val shape = RoundedCornerShape(16.dp)
+    val fieldHeight = if (tvMode) 54.dp else if (isMobile) 50.dp else 52.dp
 
     val fieldScale by animateFloatAsState(
         targetValue = if (isFocused) 1.01f else 1f,
@@ -1616,7 +1611,7 @@ private fun NetflixTextField(
         isFocused -> BorderStroke(
             1.5.dp,
             Brush.horizontalGradient(
-                listOf(Color(0xFFE50914), Color(0xFFFF3B4B), Color(0xFFE50914))
+                listOf(AppColors.accent.copy(alpha = 0.55f), AppColors.accent, AppColors.accent.copy(alpha = 0.55f))
             )
         )
         isHovered -> liquidGlassBorder(0.35f, 0.12f, 1.dp)
@@ -1646,7 +1641,7 @@ private fun NetflixTextField(
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
             keyboardActions = KeyboardActions(onAny = { onImeAction() }),
             interactionSource = interactionSource,
-            cursorBrush = SolidColor(AppColors.text),
+            cursorBrush = SolidColor(AppColors.accent),
             decorationBox = { innerTextField ->
                 Box(
                     modifier = Modifier
@@ -1743,7 +1738,7 @@ private fun NetflixButton(
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
     val isPressed by inter.collectIsPressedAsState()
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(999.dp)
 
     val scale by animateFloatAsState(
         targetValue = when {
@@ -1784,7 +1779,7 @@ private fun NetflixButton(
             .shadow(
                 elevation = if (hovered) 16.dp else 8.dp,
                 shape = shape,
-                spotColor = Color(0x66E50914),
+                spotColor = AppColors.accent.copy(alpha = 0.45f),
                 ambientColor = Color(0x33000000)
             )
             .clip(shape)
@@ -1850,7 +1845,7 @@ private fun NetflixButton(
         if (isLoading) {
             CircularProgressIndicator(
                 modifier = Modifier.size(20.dp),
-                color = Color.White,
+                color = AppColors.onAccent,
                 strokeWidth = 2.5.dp,
             )
         } else {
@@ -1858,7 +1853,7 @@ private fun NetflixButton(
                 text = text,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = AppColors.onAccent,
                 letterSpacing = 0.3.sp,
             )
         }
@@ -1878,7 +1873,7 @@ private fun NetflixSecondaryButton(
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
     val isPressed by inter.collectIsPressedAsState()
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(999.dp)
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.965f else if (hovered) 1.015f else 1f,
@@ -2048,7 +2043,7 @@ private fun NetflixCheckbox(
                 Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = null,
-                    tint = AppColors.text,
+                    tint = AppColors.onAccent,
                     modifier = Modifier.size(if (isMobile) 12.dp else 13.dp)
                 )
             }
@@ -2058,7 +2053,7 @@ private fun NetflixCheckbox(
 
         Text(
             text = label,
-            color = NetflixAuthTokens.TextLink,
+            color = NetflixAuthTokens.TextSecondary,
             fontSize = if (isMobile) 12.5.sp else 13.sp,
             fontWeight = FontWeight.Normal,
         )
@@ -2278,9 +2273,9 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                AppColors.surface.copy(alpha = 0.96f),
-                                AppColors.surface.copy(alpha = 0.98f),
-                                AppColors.surface,
+                                Color(0xFF141414).copy(alpha = 0.82f),
+                                Color(0xFF0A0A0A).copy(alpha = 0.88f),
+                                Color.Black.copy(alpha = 0.92f),
                             )
                         )
                     )

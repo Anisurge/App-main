@@ -1,23 +1,53 @@
 package com.r3ap3redit.anisurgex.screens.update
-import com.r3ap3redit.anisurgex.screens.update.UpdateState
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
+import anisurge.composeapp.generated.resources.Res
+import anisurge.composeapp.generated.resources.logo
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.outlined.SystemUpdateAlt
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -25,16 +55,32 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.r3ap3redit.anisurgex.theme.AppColors
-import com.r3ap3redit.anisurgex.theme.KuudereRed
-import com.r3ap3redit.anisurgex.theme.Muted
-import com.r3ap3redit.anisurgex.platform.*
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
+import com.r3ap3redit.anisurgex.platform.AppUpdateProgress
+import com.r3ap3redit.anisurgex.platform.AppUpdater
+import com.r3ap3redit.anisurgex.platform.BindAppUpdater
+import com.r3ap3redit.anisurgex.platform.UpdatePhase
+import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.theme.Muted
+import com.r3ap3redit.anisurgex.ui.liquidGlassSurface
+import org.jetbrains.compose.resources.painterResource
+
+internal fun organizedReleaseNotes(raw: List<String>): List<String> =
+    raw.map { line ->
+        line.trim()
+            .removePrefix("•")
+            .removePrefix("-")
+            .removePrefix("*")
+            .trim()
+    }.filter { note ->
+        note.isNotBlank() && note.any { it.isLetterOrDigit() }
+    }
 
 @Composable
 fun UpdateScreen(
@@ -62,7 +108,8 @@ fun UpdateScreen(
 
     val alpha by animateFloatAsState(
         targetValue = if (startAnimation) 1f else 0f,
-        animationSpec = tween(1000)
+        animationSpec = tween(700, easing = FastOutSlowInEasing),
+        label = "updateFade",
     )
 
     LaunchedEffect(state.isUpdateAvailable) {
@@ -74,131 +121,105 @@ fun UpdateScreen(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppColors.backgroundGradient),
-        contentAlignment = Alignment.Center
+            .background(Color.Black),
+        contentAlignment = Alignment.Center,
     ) {
-        val isWide = maxWidth > 800.dp
+        val isWide = maxWidth > 860.dp
 
-        // Subtle monochrome decorative blurs
         Box(
             modifier = Modifier
-                .size(400.dp)
-                .align(Alignment.TopEnd)
-                .offset(x = 150.dp, y = (-150).dp)
-                .blur(120.dp)
-                .background(AppColors.text.copy(alpha = 0.03f), CircleShape)
+                .size(420.dp)
+                .align(Alignment.TopCenter)
+                .offset(y = (-180).dp)
+                .blur(140.dp)
+                .background(Color.White.copy(alpha = 0.06f), CircleShape),
         )
-
         Box(
             modifier = Modifier
-                .size(300.dp)
-                .align(Alignment.BottomStart)
-                .offset(x = (-100).dp, y = 150.dp)
-                .blur(100.dp)
-                .background(AppColors.text.copy(alpha = 0.02f), CircleShape)
+                .size(280.dp)
+                .align(Alignment.BottomEnd)
+                .offset(x = 80.dp, y = 80.dp)
+                .blur(120.dp)
+                .background(Color.White.copy(alpha = 0.04f), CircleShape),
         )
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(32.dp)
+                .padding(horizontal = if (isWide) 40.dp else 20.dp, vertical = 28.dp)
                 .alpha(alpha),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
         ) {
             if (state.isUpdateAvailable == null) {
-                // Checking for updates
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(color = AppColors.text)
-                    Spacer(modifier = Modifier.height(16.dp))
+                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp)
+                    Spacer(Modifier.height(16.dp))
                     Text(strings.checkingForUpdates, color = Muted)
                 }
-            } else if (isWide) {
-                // Wide screen: Two-column layout
-                Row(
+            } else {
+                val notes = remember(state.changelog) { organizedReleaseNotes(state.changelog) }
+                Column(
                     modifier = Modifier
-                        .widthIn(max = 1000.dp)
+                        .widthIn(max = if (isWide) 920.dp else 520.dp)
                         .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(64.dp),
-                    verticalAlignment = Alignment.Top
+                        .liquidGlassSurface(
+                            shape = RoundedCornerShape(32.dp),
+                            fillAlpha = 0.86f,
+                            specularAlpha = 0.16f,
+                            blurRadius = 36.dp,
+                        )
+                        .padding(if (isWide) 28.dp else 22.dp)
+                        .then(if (!isWide) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        UpdateHeader(state = state, isWide = true)
-                        
-                        UpdateActions(
-                            onUpdateNow = updateNow,
+                    if (isWide) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(28.dp),
+                        ) {
+                            UpdateOverview(
+                                state = state,
+                                progress = progress,
+                                isFinishing = isFinishing,
+                                isDownloading = isDownloading,
+                                canDownload = state.artifact != null,
+                                onUpdateNow = updateNow,
+                                onUpdateLater = {
+                                    isFinishing = true
+                                    onUpdateLater()
+                                },
+                                onCancel = updater::cancel,
+                                onBackToApp = onUpdateLater,
+                                modifier = Modifier.weight(0.92f),
+                            )
+                            Box(
+                                Modifier
+                                    .width(1.dp)
+                                    .heightIn(min = 280.dp)
+                                    .background(Color.White.copy(alpha = 0.08f)),
+                            )
+                            ReleaseNotesPanel(
+                                notes = notes,
+                                modifier = Modifier.weight(1.08f),
+                            )
+                        }
+                    } else {
+                        UpdateOverview(
+                            state = state,
                             progress = progress,
-                            onCancel = updater::cancel,
+                            isFinishing = isFinishing,
+                            isDownloading = isDownloading,
                             canDownload = state.artifact != null,
+                            onUpdateNow = updateNow,
                             onUpdateLater = {
                                 isFinishing = true
                                 onUpdateLater()
                             },
-                            isFinishing = isFinishing,
-                            isDownloading = isDownloading,
-                            isCritical = state.isCritical,
-                            modifier = Modifier.padding(top = 40.dp)
+                            onCancel = updater::cancel,
+                            onBackToApp = onUpdateLater,
+                            modifier = Modifier.fillMaxWidth(),
                         )
-
-                        if (isDownloading && !state.isCritical) {
-                            TextButton(
-                                onClick = onUpdateLater,
-                                modifier = Modifier.padding(top = 8.dp)
-                            ) {
-                                Text(strings.backToApp, color = Muted, style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-
-                    // Right Column: Changelog
-                    Column(modifier = Modifier.weight(1.2f)) {
-                        ChangelogCard(state = state)
-                    }
-                }
-            } else {
-                // Narrow screen: Stacked layout
-                Column(
-                    modifier = Modifier
-                        .widthIn(max = 520.dp)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    UpdateHeader(
-                        state = state, 
-                        isWide = false,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(40.dp))
-                    ChangelogCard(state = state)
-                    Spacer(modifier = Modifier.height(48.dp))
-                    UpdateActions(
-                        onUpdateNow = updateNow,
-                        progress = progress,
-                        onCancel = updater::cancel,
-                        canDownload = state.artifact != null,
-                        onUpdateLater = {
-                            isFinishing = true
-                            onUpdateLater()
-                        },
-                        isFinishing = isFinishing,
-                        isDownloading = isDownloading,
-                        isCritical = state.isCritical,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    if (isDownloading && !state.isCritical) {
-                        TextButton(
-                            onClick = onUpdateLater,
-                            modifier = Modifier.padding(top = 12.dp)
-                        ) {
-                            Text(strings.backToApp, color = Muted, style = MaterialTheme.typography.bodySmall)
-                        }
+                        Spacer(Modifier.height(24.dp))
+                        ReleaseNotesPanel(notes = notes, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -207,126 +228,214 @@ fun UpdateScreen(
 }
 
 @Composable
-private fun UpdateHeader(
-    state: UpdateState, 
-    isWide: Boolean,
-    modifier: Modifier = Modifier
+private fun UpdateOverview(
+    state: UpdateState,
+    progress: AppUpdateProgress,
+    isFinishing: Boolean,
+    isDownloading: Boolean,
+    canDownload: Boolean,
+    onUpdateNow: () -> Unit,
+    onUpdateLater: () -> Unit,
+    onCancel: () -> Unit,
+    onBackToApp: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val strings = LocalAppStrings.current
+    val float = rememberInfiniteTransition(label = "updateIconFloat")
+    val bob by float.animateFloat(
+        initialValue = -4f,
+        targetValue = 4f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "updateIconBob",
+    )
+
     Column(
         modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .size(64.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(AppColors.surface)
-                .border(1.dp, AppColors.text.copy(alpha = 0.1f), RoundedCornerShape(20.dp))
-        ) {
-            Icon(
-                imageVector = Icons.Default.SystemUpdate,
-                contentDescription = null,
-                tint = AppColors.text,
-                modifier = Modifier.size(28.dp)
-            )
+        Box(contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .size(92.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(28.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(Res.drawable.logo),
+                    contentDescription = "Mizuki",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(52.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 8.dp, y = 8.dp + bob.dp)
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .border(1.dp, Color.White.copy(alpha = 0.4f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.Icon(
+                    imageVector = Icons.Outlined.SystemUpdateAlt,
+                    contentDescription = null,
+                    tint = Color.Black,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(Modifier.height(22.dp))
 
         Text(
+            text = "LATEST RELEASE",
+            color = Color.White.copy(alpha = 0.55f),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.4.sp,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
             text = strings.newUpdateAvailable,
-            style = MaterialTheme.typography.titleLarge,
-            color = AppColors.text,
+            color = Color.White,
+            fontSize = 26.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.CenterHorizontally),
-            maxLines = 1
+            lineHeight = 32.sp,
         )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
+        Spacer(Modifier.height(14.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.CenterHorizontally)
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = state.currentVersion,
-                style = MaterialTheme.typography.bodyMedium,
-                color = Muted
-            )
-            Icon(
+            VersionChip(text = "v${state.currentVersion.removePrefix("v")}", emphasized = false)
+            androidx.compose.material3.Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = null,
-                tint = Muted.copy(alpha = 0.5f),
-                modifier = Modifier.padding(horizontal = 8.dp).size(14.dp)
+                tint = Color.White.copy(alpha = 0.45f),
+                modifier = Modifier.size(14.dp),
             )
-            Text(
-                text = state.newVersion,
-                style = MaterialTheme.typography.bodyMedium,
-                color = AppColors.text,
-                fontWeight = FontWeight.Bold
+            VersionChip(text = "v${state.newVersion.removePrefix("v")}", emphasized = true)
+        }
+
+        Spacer(Modifier.height(28.dp))
+        UpdateActions(
+            onUpdateNow = onUpdateNow,
+            progress = progress,
+            onCancel = onCancel,
+            canDownload = canDownload,
+            onUpdateLater = onUpdateLater,
+            isFinishing = isFinishing,
+            isDownloading = isDownloading,
+            isCritical = state.isCritical,
+            onBackToApp = onBackToApp,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun VersionChip(text: String, emphasized: Boolean) {
+    Text(
+        text = text,
+        color = if (emphasized) Color.Black else Color.White.copy(alpha = 0.78f),
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (emphasized) Color.White else Color.White.copy(alpha = 0.08f))
+            .border(
+                1.dp,
+                Color.White.copy(alpha = if (emphasized) 0.0f else 0.14f),
+                RoundedCornerShape(999.dp),
             )
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    )
+}
+
+@Composable
+private fun ReleaseNotesPanel(
+    notes: List<String>,
+    modifier: Modifier = Modifier,
+) {
+    val strings = LocalAppStrings.current
+    Column(modifier = modifier) {
+        Text(
+            text = strings.whatsNew,
+            color = Color.White,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = if (notes.isEmpty()) "This release includes stability and polish updates." else "${notes.size} notes in this release",
+            color = Color.White.copy(alpha = 0.48f),
+            fontSize = 12.sp,
+        )
+        Spacer(Modifier.height(16.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (notes.isEmpty()) {
+                ReleaseNoteRow(index = 1, text = "Bug fixes and performance improvements.")
+            } else {
+                notes.forEachIndexed { index, note ->
+                    ReleaseNoteRow(index = index + 1, text = note)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun ChangelogCard(state: UpdateState) {
-    val strings = LocalAppStrings.current
-    Surface(
+private fun ReleaseNoteRow(index: Int, text: String) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(max = 400.dp)
-            .clip(RoundedCornerShape(24.dp)),
-        color = AppColors.surface.copy(alpha = 0.4f),
-        border = BorderStroke(1.dp, AppColors.text.copy(alpha = 0.05f))
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.05f))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(modifier = Modifier.padding(24.dp)) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center,
+        ) {
             Text(
-                text = strings.whatsNew,
-                style = MaterialTheme.typography.titleMedium,
-                color = AppColors.text,
-                fontWeight = FontWeight.Bold
+                text = index.toString().padStart(2, '0'),
+                color = Color.White.copy(alpha = 0.80f),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
             )
-            Spacer(modifier = Modifier.height(20.dp))
-
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                state.changelog.forEach { change ->
-                    Row(verticalAlignment = Alignment.Top) {
-                        Box(
-                            modifier = Modifier
-                                .padding(top = 8.dp)
-                                .size(4.dp)
-                                .background(AppColors.text, CircleShape)
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Text(
-                            text = change,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = AppColors.text.copy(alpha = 0.7f),
-                            lineHeight = 22.sp
-                        )
-                    }
-                }
-            }
         }
+        Text(
+            text = text,
+            color = Color.White.copy(alpha = 0.82f),
+            fontSize = 13.5.sp,
+            lineHeight = 20.sp,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
 @Composable
 private fun UpdateActions(
-    onUpdateNow: () -> Unit, 
+    onUpdateNow: () -> Unit,
     onUpdateLater: () -> Unit,
     isFinishing: Boolean,
     isDownloading: Boolean = false,
@@ -334,31 +443,42 @@ private fun UpdateActions(
     onCancel: () -> Unit,
     canDownload: Boolean,
     isCritical: Boolean = false,
-    modifier: Modifier = Modifier
+    onBackToApp: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val strings = LocalAppStrings.current
     Column(modifier = modifier) {
         if (progress.phase == UpdatePhase.Downloading) {
             val fraction = progress.fraction
             if (fraction != null) {
-                LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    progress = { fraction },
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)),
+                    color = Color.White,
+                    trackColor = Color.White.copy(alpha = 0.12f),
+                )
             } else {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)),
+                    color = Color.White,
+                    trackColor = Color.White.copy(alpha = 0.12f),
+                )
             }
             Spacer(Modifier.height(8.dp))
             val bytes = "${progress.downloaded / (1024 * 1024)} MB"
             Text(
                 if (fraction != null) "$bytes / ${progress.total!! / (1024 * 1024)} MB · ${(fraction * 100).toInt()}%" else bytes,
-                color = AppColors.text, style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.78f),
+                fontSize = 13.sp,
             )
             Spacer(Modifier.height(16.dp))
         }
         if (progress.phase == UpdatePhase.PermissionRequired) {
-            Text("Allow installs from this app in Android settings to install the downloaded update.", color = AppColors.text)
+            Text("Allow installs from this app in Android settings to install the downloaded update.", color = Color.White)
             Spacer(Modifier.height(16.dp))
         }
         if (isDesktopPlatform && progress.phase == UpdatePhase.Ready) {
-            Text("Mizuki will close, install the update and open again.", color = AppColors.text)
+            Text("Mizuki will close, install the update and open again.", color = Color.White)
             Spacer(Modifier.height(16.dp))
         }
         progress.error?.let {
@@ -366,20 +486,17 @@ private fun UpdateActions(
             Spacer(Modifier.height(16.dp))
         }
         if (!canDownload) {
-            Text("No compatible update file is available. Please check again later.", color = AppColors.text)
+            Text("No compatible update file is available. Please check again later.", color = Color.White)
             Spacer(Modifier.height(16.dp))
         }
-        Button(
-            onClick = onUpdateNow,
-            enabled = !isFinishing && !isDownloading && canDownload,
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = AppColors.text,
-                contentColor = Color.Black
-            ),
-            shape = RoundedCornerShape(16.dp)
+                .height(52.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(if (!isFinishing && !isDownloading && canDownload) Color.White else Color.White.copy(alpha = 0.35f))
+                .clickable(enabled = !isFinishing && !isDownloading && canDownload, onClick = onUpdateNow),
+            contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = when (progress.phase) {
@@ -390,33 +507,45 @@ private fun UpdateActions(
                     UpdatePhase.Error -> "Download again"
                     else -> strings.updateNow
                 },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                color = Color.Black,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
             )
         }
 
         if (isDownloading) {
-            TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel download", color = Muted) }
+            TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+                Text("Cancel download", color = Muted)
+            }
+            if (!isCritical) {
+                TextButton(onClick = onBackToApp, modifier = Modifier.fillMaxWidth()) {
+                    Text(strings.backToApp, color = Muted)
+                }
+            }
         }
         if (!isDownloading && !isCritical) {
-            Spacer(modifier = Modifier.height(12.dp))
-
-            TextButton(
-                onClick = onUpdateLater,
-                enabled = !isFinishing,
-                modifier = Modifier.fillMaxWidth().height(48.dp)
+            Spacer(Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(999.dp))
+                    .clickable(enabled = !isFinishing, onClick = onUpdateLater),
+                contentAlignment = Alignment.Center,
             ) {
                 if (isFinishing) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp,
-                        color = Muted
+                        color = Color.White.copy(alpha = 0.7f),
                     )
                 } else {
                     Text(
                         text = strings.maybeLater,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Muted
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
                     )
                 }
             }

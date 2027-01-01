@@ -111,7 +111,7 @@ fun AnimeCard(
 
     val posterShape = MizukiUi.CornerCard
     val posterBorder = if (hovered) {
-        BorderStroke(1.dp, Color.White.copy(alpha = 0.45f))
+        BorderStroke(2.dp, Color.White.copy(alpha = 0.78f))
     } else {
         BorderStroke(0.5.dp, MizukiUi.Separator)
     }
