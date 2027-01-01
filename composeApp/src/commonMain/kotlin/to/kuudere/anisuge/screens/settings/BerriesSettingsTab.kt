@@ -9,7 +9,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -21,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,6 +45,8 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Star
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.MizukiShape
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
@@ -176,10 +178,10 @@ fun BerriesSettingsTab(
                         .squircleBackground(color = claimBg, cornerRadius = MizukiShape.MediaRadius)
                         .squircleClip(cornerRadius = MizukiShape.MediaRadius)
                         .hoverable(claimInter, enabled = claimEnabled)
-                        .clickable(
+                        .tvFocusableClick(
                             enabled = claimEnabled,
+                            shape = MizukiSquircleShape(MizukiShape.MediaRadius),
                             interactionSource = claimInter,
-                            indication = null,
                             onClick = onClaimDaily,
                         ),
                     contentAlignment = Alignment.Center,
@@ -297,10 +299,10 @@ fun BerriesSettingsTab(
                             .squircleBackground(color = redeemBg, cornerRadius = MizukiShape.ControlRadius)
                             .squircleClip(cornerRadius = MizukiShape.ControlRadius)
                             .hoverable(redeemInter, enabled = canRedeem)
-                            .clickable(
+                            .tvFocusableClick(
                                 enabled = canRedeem,
+                                shape = MizukiSquircleShape(MizukiShape.ControlRadius),
                                 interactionSource = redeemInter,
-                                indication = null,
                                 onClick = onRedeem,
                             )
                             .padding(horizontal = 20.dp),
@@ -412,6 +414,7 @@ private fun BerriesSpendSection(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .settingsCardEntrance(4)
                 .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
                 .squircleClip(cornerRadius = MizukiShape.CardRadius)
                 .padding(16.dp),
@@ -450,30 +453,16 @@ private fun BerriesSpendSection(
                 } else if (uiState.giftCatalog.isEmpty()) {
                     Text("No giftable items loaded.", color = AppColors.textMuted, fontSize = 12.sp)
                 } else {
-                    uiState.giftCatalog.take(8).forEach { item ->
-                        val busy = uiState.giftPurchasingId == item.id
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(item.name, color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text("฿${item.priceCoins}", color = AppColors.textMuted, fontSize = 12.sp)
-                            }
-                            val canGift = uiState.giftUsernameDraft.isNotBlank() &&
+                    uiState.giftCatalog.forEach { item ->
+                        GiftCatalogRow(
+                            name = item.name,
+                            priceCoins = item.priceCoins,
+                            busy = uiState.giftPurchasingId == item.id,
+                            canGift = uiState.giftUsernameDraft.isNotBlank() &&
                                 uiState.giftPurchasingId == null &&
-                                uiState.shopCoins >= item.priceCoins
-                            Text(
-                                if (busy) "Gifting…" else "Gift",
-                                color = if (canGift) AppColors.accent else AppColors.textDim,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                modifier = Modifier
-                                    .clickable(enabled = canGift, onClick = { onGiftItem(item.id) })
-                                    .padding(8.dp),
-                            )
-                        }
+                                uiState.shopCoins >= item.priceCoins,
+                            onGift = { onGiftItem(item.id) },
+                        )
                     }
                 }
             }
@@ -501,7 +490,12 @@ private fun BerrySpendButton(
             )
             .squircleClip(cornerRadius = MizukiShape.CardRadius)
             .hoverable(inter, enabled = enabled)
-            .clickable(enabled = enabled && !busy, interactionSource = inter, indication = null, onClick = onClick)
+            .tvFocusableClick(
+                enabled = enabled && !busy,
+                shape = MizukiSquircleShape(MizukiShape.CardRadius),
+                interactionSource = inter,
+                onClick = onClick,
+            )
             .padding(16.dp),
     ) {
         Row(
@@ -524,17 +518,81 @@ private fun BerrySpendButton(
 
 @Composable
 private fun GiftKindChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val inter = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
+            .heightIn(min = 44.dp)
+            .settingsPressFeedback(inter, 0.96f, 1.02f)
             .squircleBackground(
                 color = if (selected) AppColors.accent.copy(alpha = 0.18f) else AppColors.surfaceVariant,
                 cornerRadius = 999.dp,
             )
             .squircleClip(cornerRadius = 999.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .hoverable(inter)
+            .tvFocusableClick(
+                shape = MizukiSquircleShape(999.dp),
+                interactionSource = inter,
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(label, color = if (selected) AppColors.accent else AppColors.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun GiftCatalogRow(
+    name: String,
+    priceCoins: Int,
+    busy: Boolean,
+    canGift: Boolean,
+    onGift: () -> Unit,
+) {
+    val inter = remember { MutableInteractionSource() }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .then(if (canGift) Modifier.settingsPressFeedback(inter, 0.985f, 1.01f) else Modifier)
+            .squircleBackground(
+                color = if (canGift) AppColors.surfaceVariant else AppColors.surfaceVariant.copy(alpha = 0.55f),
+                cornerRadius = 14.dp,
+            )
+            .squircleClip(cornerRadius = 14.dp)
+            .hoverable(inter, enabled = canGift)
+            .tvFocusableClick(
+                enabled = canGift,
+                shape = MizukiSquircleShape(14.dp),
+                interactionSource = inter,
+                onClick = onGift,
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(name, color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("฿$priceCoins", color = AppColors.textMuted, fontSize = 12.sp)
+        }
+        Box(
+            modifier = Modifier
+                .heightIn(min = 36.dp)
+                .squircleBackground(
+                    color = if (canGift) AppColors.accent else AppColors.surface,
+                    cornerRadius = 12.dp,
+                )
+                .squircleClip(cornerRadius = 12.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                if (busy) "Gifting…" else "Gift",
+                color = if (canGift) AppColors.onAccent else AppColors.textDim,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+            )
+        }
     }
 }
 
@@ -583,7 +641,11 @@ private fun BerriesTopUpTile(modifier: Modifier, onBuyPremium: () -> Unit) {
             .squircleBackground(color = bg, cornerRadius = MizukiShape.CardRadius)
             .squircleClip(cornerRadius = MizukiShape.CardRadius)
             .hoverable(inter)
-            .clickable(interactionSource = inter, indication = null, onClick = onBuyPremium)
+            .tvFocusableClick(
+                shape = MizukiSquircleShape(MizukiShape.CardRadius),
+                interactionSource = inter,
+                onClick = onBuyPremium,
+            )
             .padding(18.dp),
     ) {
         Column {
