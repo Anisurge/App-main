@@ -2,8 +2,8 @@ package com.r3ap3redit.anisurgex.screens.tv
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,18 +25,11 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.Bookmarks
-import androidx.compose.material.icons.outlined.CalendarToday
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -52,7 +45,6 @@ import com.r3ap3redit.anisurgex.ui.ApplyBrowseRouteRequest
 import com.r3ap3redit.anisurgex.ui.rememberBrowseTabStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -87,10 +79,23 @@ import com.r3ap3redit.anisurgex.screens.search.SearchViewModel
 import com.r3ap3redit.anisurgex.screens.watchlist.WatchlistViewModel
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.AnimeCard
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
 import com.r3ap3redit.anisurgex.ui.TvTheme
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.tryRequestFocus
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import com.composables.icons.lucide.Bookmark
+import com.composables.icons.lucide.Calendar
+import com.composables.icons.lucide.House
+import com.composables.icons.lucide.LogOut
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Play
+import com.composables.icons.lucide.Search
 import org.jetbrains.compose.resources.painterResource
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 private enum class TvTab {
     Home,
@@ -272,9 +277,9 @@ private fun TvRail(
         modifier = Modifier
             .width(TvTheme.railWidth)
             .fillMaxHeight()
-            .clip(RoundedCornerShape(TvTheme.railRadius))
-            .background(TvTheme.glassFill())
-            .border(1.dp, TvTheme.glassBorder(), RoundedCornerShape(TvTheme.railRadius))
+            .mizukiCardEntrance(0)
+            .squircleBackground(color = TvTheme.glassFill(), cornerRadius = TvTheme.railRadius)
+            .squircleClip(cornerRadius = TvTheme.railRadius)
             .padding(vertical = 20.dp, horizontal = 12.dp)
             .focusGroup(),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -289,9 +294,8 @@ private fun TvRail(
                 modifier = Modifier
                     .padding(bottom = 14.dp)
                     .size(48.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
+                    .squircleBackground(color = Color.White.copy(alpha = 0.08f), cornerRadius = 14.dp)
+                    .squircleClip(cornerRadius = 14.dp)
                     .padding(6.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -305,7 +309,7 @@ private fun TvRail(
 
             TvRailIconButton(
                 label = "Home",
-                icon = Icons.Outlined.Home,
+                icon = Lucide.House,
                 selected = currentTab == TvTab.Home,
                 focusRequester = homeFocus,
                 focusProps = {
@@ -317,7 +321,7 @@ private fun TvRail(
             )
             TvRailIconButton(
                 label = "Search",
-                icon = Icons.Default.Search,
+                icon = Lucide.Search,
                 selected = currentTab == TvTab.Search,
                 focusRequester = searchFocus,
                 focusProps = {
@@ -330,7 +334,7 @@ private fun TvRail(
             )
             TvRailIconButton(
                 label = "Schedule",
-                icon = Icons.Outlined.CalendarToday,
+                icon = Lucide.Calendar,
                 selected = currentTab == TvTab.Schedule,
                 focusRequester = scheduleFocus,
                 focusProps = {
@@ -343,7 +347,7 @@ private fun TvRail(
             )
             TvRailIconButton(
                 label = "List",
-                icon = Icons.Outlined.Bookmarks,
+                icon = Lucide.Bookmark,
                 selected = currentTab == TvTab.Watchlist,
                 focusRequester = watchlistFocus,
                 focusProps = {
@@ -358,7 +362,7 @@ private fun TvRail(
 
         TvRailIconButton(
             label = "Logout",
-            icon = Icons.AutoMirrored.Outlined.Logout,
+            icon = Lucide.LogOut,
             selected = false,
             focusRequester = logoutFocus,
             focusProps = {
@@ -383,24 +387,41 @@ private fun TvRailIconButton(
     onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = CircleShape
-    val bg = when {
-        focused -> Color.White.copy(alpha = 0.18f)
-        selected -> TvTheme.selectedFill()
-        else -> Color.Transparent
-    }
+    val reduceMotion = rememberMizukiReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(14.dp)
+    val bg by animateColorAsState(
+        targetValue = when {
+            focused -> Color.White.copy(alpha = 0.18f)
+            selected -> TvTheme.selectedFill()
+            else -> Color.Transparent
+        },
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "tvRailBg",
+    )
+    val iconTint by animateColorAsState(
+        targetValue = when {
+            focused -> Color.White
+            selected -> AppColors.accent
+            else -> AppColors.text.copy(alpha = 0.75f)
+        },
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "tvRailTint",
+    )
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
                 .size(TvTheme.railItemSize)
-                .clip(shape)
-                .background(bg, shape)
+                .mizukiPressFeedback(interaction, pressedScale = 0.96f, hoveredScale = 1.04f, reduceMotion = reduceMotion)
+                .squircleBackground(color = bg, cornerRadius = 14.dp)
+                .squircleClip(cornerRadius = 14.dp)
                 .onFocusChanged { focused = it.isFocused }
                 .tvFocusableClick(
                     shape = shape,
                     focusRequester = focusRequester,
                     focusProps = focusProps,
+                    interactionSource = interaction,
                     scaleOnFocus = 1.12f,
                     onDpad = { key ->
                         if (key == Key.DirectionRight && contentFocus != null) {
@@ -416,11 +437,7 @@ private fun TvRailIconButton(
             Icon(
                 icon,
                 contentDescription = label,
-                tint = when {
-                    focused -> Color.White
-                    selected -> AppColors.accent
-                    else -> AppColors.text.copy(alpha = 0.75f)
-                },
+                tint = iconTint,
                 modifier = Modifier.size(TvTheme.railIcon),
             )
         }
@@ -698,8 +715,8 @@ private fun TvHomeTab(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
-                            .clip(shape)
-                            .background(Color.White.copy(alpha = 0.08f))
+                            .squircleBackground(color = Color.White.copy(alpha = 0.08f), cornerRadius = TvTheme.pillRadius)
+                            .squircleClip(cornerRadius = TvTheme.pillRadius)
                             .tvFocusableClick(
                                 shape = shape,
                                 focusProps = {
@@ -799,8 +816,8 @@ private fun TvSectionLabel(
             val shape = RoundedCornerShape(TvTheme.pillRadius)
             Row(
                 modifier = Modifier
-                    .clip(shape)
-                    .background(Color.White.copy(alpha = 0.08f))
+                    .squircleBackground(color = Color.White.copy(alpha = 0.08f), cornerRadius = TvTheme.pillRadius)
+                    .squircleClip(cornerRadius = TvTheme.pillRadius)
                     .tvFocusableClick(shape = shape, onClick = onSeeAll)
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -853,7 +870,8 @@ private fun TvHero(
                 if (wide) Modifier.fillMaxWidth().height(200.dp)
                 else Modifier.width(260.dp).height(140.dp)
             )
-            .clip(shape)
+            .mizukiCardEntrance(0)
+            .squircleClip(cornerRadius = TvTheme.panelRadius)
             .tvFocusableClick(
                 shape = shape,
                 focusRequester = focusRequester,
@@ -923,13 +941,14 @@ private fun TvHero(
             }
             Row(
                 modifier = Modifier
-                    .background(Color.White, RoundedCornerShape(TvTheme.pillRadius))
+                    .squircleBackground(color = Color.White, cornerRadius = TvTheme.pillRadius)
+                    .squircleClip(cornerRadius = TvTheme.pillRadius)
                     .padding(horizontal = 18.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
-                    Icons.Default.PlayArrow,
+                    Lucide.Play,
                     contentDescription = null,
                     tint = Color.Black,
                     modifier = Modifier.size(20.dp),
@@ -964,6 +983,7 @@ private fun TvContinueWatchingCard(
     Column(
         modifier = Modifier
             .width(TvTheme.continueWidth)
+            .mizukiCardEntrance(0)
             .tvFocusableClick(
                 shape = shape,
                 focusRequester = focusRequester,
@@ -997,8 +1017,8 @@ private fun TvContinueWatchingCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(TvTheme.continueHeight)
-                .clip(shape)
-                .background(AppColors.surface),
+                .squircleBackground(color = AppColors.surface, cornerRadius = TvTheme.cardRadius)
+                .squircleClip(cornerRadius = TvTheme.cardRadius),
         ) {
             AsyncImage(
                 model = item.banner ?: item.cover,
@@ -1029,9 +1049,8 @@ private fun TvContinueWatchingCard(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(10.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color.Black.copy(alpha = 0.65f))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
+                    .squircleBackground(color = Color.Black.copy(alpha = 0.65f), cornerRadius = 8.dp)
+                    .squircleClip(cornerRadius = 8.dp)
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             )
         }
@@ -1093,7 +1112,7 @@ private fun TvAnimeShelf(
                 AnimeCard(
                     item = anime,
                     compact = true,
-                    modifier = Modifier.width(TvTheme.posterWidth),
+                    modifier = Modifier.width(TvTheme.posterWidth).mizukiCardEntrance(index),
                     showLatestLangBadge = showLatestLangBadge,
                     focusRequester = fr,
                     focusProps = {
@@ -1139,29 +1158,23 @@ private fun TvFolderPill(
     onClick: () -> Unit,
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val reduceMotion = rememberMizukiReduceMotion()
     val shape = RoundedCornerShape(TvTheme.pillRadius)
 
-    val bgColor = when {
-        selected -> AppColors.accent
-        isFocused -> Color.White.copy(alpha = 0.22f)
-        else -> Color.White.copy(alpha = 0.08f)
-    }
-
-    val borderColor = when {
-        isFocused -> AppColors.accent
-        selected -> AppColors.accent
-        else -> Color.White.copy(alpha = 0.15f)
-    }
+    val bgColor by animateColorAsState(
+        targetValue = when {
+            selected -> AppColors.accent
+            isFocused -> Color.White.copy(alpha = 0.22f)
+            else -> Color.White.copy(alpha = 0.08f)
+        },
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "tvFolderBg",
+    )
 
     Box(
         modifier = Modifier
-            .clip(shape)
-            .background(bgColor, shape)
-            .border(
-                width = if (isFocused || selected) 1.5.dp else 1.dp,
-                color = borderColor,
-                shape = shape,
-            )
+            .squircleBackground(color = bgColor, cornerRadius = TvTheme.pillRadius)
+            .squircleClip(cornerRadius = TvTheme.pillRadius)
             .onFocusChanged { isFocused = it.isFocused }
             .tvFocusableClick(
                 shape = shape,
@@ -1191,29 +1204,23 @@ private fun TvGenrePill(
     onClick: () -> Unit,
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val reduceMotion = rememberMizukiReduceMotion()
     val shape = RoundedCornerShape(TvTheme.pillRadius)
 
-    val bgColor = when {
-        selected -> AppColors.accent
-        isFocused -> Color.White.copy(alpha = 0.22f)
-        else -> Color.White.copy(alpha = 0.08f)
-    }
-
-    val borderColor = when {
-        isFocused -> AppColors.accent
-        selected -> AppColors.accent
-        else -> Color.White.copy(alpha = 0.15f)
-    }
+    val bgColor by animateColorAsState(
+        targetValue = when {
+            selected -> AppColors.accent
+            isFocused -> Color.White.copy(alpha = 0.22f)
+            else -> Color.White.copy(alpha = 0.08f)
+        },
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "tvGenreBg",
+    )
 
     Box(
         modifier = Modifier
-            .clip(shape)
-            .background(bgColor, shape)
-            .border(
-                width = if (isFocused || selected) 1.5.dp else 1.dp,
-                color = borderColor,
-                shape = shape,
-            )
+            .squircleBackground(color = bgColor, cornerRadius = TvTheme.pillRadius)
+            .squircleClip(cornerRadius = TvTheme.pillRadius)
             .onFocusChanged { isFocused = it.isFocused }
             .tvFocusableClick(
                 shape = shape,
@@ -1265,12 +1272,12 @@ private fun TvSearchTab(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.10f)),
+                    .squircleBackground(color = Color.White.copy(alpha = 0.10f), cornerRadius = 14.dp)
+                    .squircleClip(cornerRadius = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Default.Search,
+                    Lucide.Search,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(22.dp),
@@ -1330,13 +1337,11 @@ private fun TvSearchTab(
                             else -> false
                         }
                     }
-                    .clip(fieldShape)
-                    .background(Color.White.copy(alpha = 0.10f), fieldShape)
-                    .border(
-                        width = if (fieldFocused) TvTheme.focusBorder else 1.dp,
-                        color = if (fieldFocused) TvTheme.focusRingColor() else Color.White.copy(alpha = 0.12f),
-                        shape = fieldShape,
+                    .squircleBackground(
+                        color = if (fieldFocused) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.10f),
+                        cornerRadius = 18.dp,
                     )
+                    .squircleClip(cornerRadius = 18.dp)
                     .padding(horizontal = 20.dp),
                 decorationBox = { inner ->
                     Row(
@@ -1345,7 +1350,7 @@ private fun TvSearchTab(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Icon(
-                            Icons.Default.Search,
+                            Lucide.Search,
                             contentDescription = null,
                             tint = Color.White.copy(alpha = 0.45f),
                             modifier = Modifier.size(20.dp),
@@ -1366,8 +1371,8 @@ private fun TvSearchTab(
             Box(
                 modifier = Modifier
                     .height(54.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Color.White)
+                    .squircleBackground(color = Color.White, cornerRadius = 18.dp)
+                    .squircleClip(cornerRadius = 18.dp)
                     .tvFocusableClick(
                         shape = RoundedCornerShape(18.dp),
                         focusRequester = searchBtnFocus,
@@ -1428,7 +1433,7 @@ private fun TvSearchTab(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(
-                            Icons.Default.Search,
+                            Lucide.Search,
                             contentDescription = null,
                             tint = Color.White.copy(alpha = 0.2f),
                             modifier = Modifier.size(48.dp),
@@ -1562,12 +1567,12 @@ private fun TvWatchlistTab(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.10f)),
+                    .squircleBackground(color = Color.White.copy(alpha = 0.10f), cornerRadius = 14.dp)
+                    .squircleClip(cornerRadius = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Outlined.Bookmarks,
+                    Lucide.Bookmark,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(22.dp),
@@ -1594,7 +1599,8 @@ private fun TvWatchlistTab(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
-                        .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(999.dp))
+                        .squircleBackground(color = Color.White.copy(alpha = 0.08f), cornerRadius = 14.dp)
+                        .squircleClip(cornerRadius = 14.dp)
                         .padding(horizontal = 14.dp, vertical = 6.dp),
                 )
             }
@@ -1645,7 +1651,7 @@ private fun TvWatchlistTab(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(
-                            Icons.Outlined.Bookmarks,
+                            Lucide.Bookmark,
                             contentDescription = null,
                             tint = Color.White.copy(alpha = 0.2f),
                             modifier = Modifier.size(48.dp),

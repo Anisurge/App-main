@@ -1,35 +1,27 @@
 package com.r3ap3redit.anisurgex.screens.whatsnew
 
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -40,8 +32,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.ArrowRight
 import com.composables.icons.lucide.Gauge
@@ -61,21 +58,21 @@ private val HIGHLIGHTS = listOf(
     WhatsNewHighlight(
         icon = Lucide.Library,
         tag = "TSUKI",
-        tagColor = Color.White,
+        tagColor = AppColors.text,
         title = "Watch and upload reels",
         body = "Open Tsuki to watch short videos, join the comments, or upload a reel by pasting an Instagram or TikTok link.",
     ),
     WhatsNewHighlight(
         icon = Lucide.LayoutDashboard,
         tag = "APP ICONS",
-        tagColor = Color.White,
+        tagColor = AppColors.text,
         title = "New app logos",
         body = "Pick a new Android launcher icon in Settings, including Doctor Doom, Dune: Part Three, and more.",
     ),
     WhatsNewHighlight(
         icon = Lucide.Gauge,
         tag = "PERFORMANCE",
-        tagColor = Color.White,
+        tagColor = AppColors.text,
         title = "Performance update",
         body = "This update improves how Tsuki fits videos to the screen and makes episode player gestures easier to use near the screen edges.",
     ),
@@ -89,6 +86,7 @@ private val HIGHLIGHTS = listOf(
 fun WhatsNewScreen(
     onContinue: () -> Unit,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     var startAnimation by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
 
@@ -99,7 +97,7 @@ fun WhatsNewScreen(
 
     val contentAlpha by animateFloatAsState(
         targetValue = if (startAnimation) 1f else 0f,
-        animationSpec = tween(500),
+        animationSpec = MizukiOpenUiMotion.floatSpec(360, reduceMotion),
         label = "whats_new_alpha",
     )
 
@@ -107,6 +105,7 @@ fun WhatsNewScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(AppColors.backgroundGradient)
+            .safeDrawingPadding()
             .focusRequester(focusRequester)
             .onKeyEvent { event ->
                 if (event.type == KeyEventType.KeyUp && (event.key == Key.Enter || event.key == Key.Spacebar)) {
@@ -129,8 +128,8 @@ fun WhatsNewScreen(
                 .background(
                     Brush.radialGradient(
                         listOf(
-                            MizukiPlayerTokens.Amber.copy(alpha = 0.16f),
-                            MizukiPlayerTokens.Amber.copy(alpha = 0.04f),
+                            AppColors.accent.copy(alpha = 0.16f),
+                            AppColors.accent.copy(alpha = 0.04f),
                             Color.Transparent,
                         ),
                     ),
@@ -170,12 +169,12 @@ fun WhatsNewScreen(
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Pill header badge
+            // Pill header badge (borderless)
             Row(
                 modifier = Modifier
-                    .clip(CircleShape)
-                    .background(MizukiPlayerTokens.Amber.copy(alpha = 0.14f))
-                    .border(BorderStroke(1.dp, MizukiPlayerTokens.Amber.copy(alpha = 0.38f)), CircleShape)
+                    .mizukiCardEntrance(index = 0, key = "whatsNewHeader", reduceMotion = reduceMotion)
+                    .squircleBackground(color = AppColors.accent.copy(alpha = 0.16f), cornerRadius = 999.dp)
+                    .squircleClip(cornerRadius = 999.dp)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -183,12 +182,12 @@ fun WhatsNewScreen(
                 Icon(
                     Lucide.Sparkles,
                     contentDescription = null,
-                    tint = MizukiPlayerTokens.Amber,
+                    tint = AppColors.accent,
                     modifier = Modifier.size(14.dp),
                 )
                 Text(
                     "WHAT'S NEW IN MIZUKI",
-                    color = MizukiPlayerTokens.AmberSoft,
+                    color = AppColors.accent,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.2.sp,
@@ -199,7 +198,7 @@ fun WhatsNewScreen(
 
             Text(
                 "Experience the new update",
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = if (isCompact) 28.sp else 36.sp,
                 fontWeight = FontWeight.Black,
                 letterSpacing = (-0.8).sp,
@@ -210,7 +209,7 @@ fun WhatsNewScreen(
 
             Text(
                 "See what’s new in Tsuki, choose a new app logo, and explore the playback improvements.",
-                color = MizukiPlayerTokens.TextSecondary,
+                color = AppColors.textMuted,
                 fontSize = if (isCompact) 13.5.sp else 15.sp,
                 lineHeight = if (isCompact) 20.sp else 22.sp,
                 textAlign = TextAlign.Center,
@@ -219,17 +218,23 @@ fun WhatsNewScreen(
 
             Spacer(Modifier.height(32.dp))
 
+            val columns = if (isCompact) 1 else 2
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(if (isCompact) 12.dp else 16.dp),
             ) {
-                HIGHLIGHTS.chunked(if (isCompact) 1 else 2).forEach { row ->
+                HIGHLIGHTS.chunked(columns).forEachIndexed { rowIndex, row ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        row.forEach { highlight ->
-                            HighlightCard(highlight, Modifier.weight(1f))
+                        row.forEachIndexed { colIndex, highlight ->
+                            HighlightCard(
+                                highlight = highlight,
+                                index = rowIndex * columns + colIndex + 1,
+                                reduceMotion = reduceMotion,
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
                 }
@@ -239,35 +244,18 @@ fun WhatsNewScreen(
 
             // Continue Action Button
             val btnInter = remember { MutableInteractionSource() }
-            val btnHovered by btnInter.collectIsHoveredAsState()
-            val btnPressed by btnInter.collectIsPressedAsState()
-            val btnScale by animateFloatAsState(
-                targetValue = when {
-                    btnPressed -> 0.96f
-                    btnHovered -> 1.025f
-                    else -> 1f
-                },
-                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-                label = "whats_new_btn_scale",
-            )
 
-            Button(
-                onClick = onContinue,
-                interactionSource = btnInter,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
-                    contentColor = Color(0xFF0F172A),
-                ),
-                shape = RoundedCornerShape(999.dp),
-                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 0.dp),
+            Box(
                 modifier = Modifier
                     .widthIn(max = 340.dp)
                     .fillMaxWidth()
                     .height(52.dp)
-                    .graphicsLayer {
-                        scaleX = btnScale
-                        scaleY = btnScale
-                    },
+                    .mizukiPressFeedback(btnInter, pressedScale = 0.96f, hoveredScale = 1.025f, reduceMotion = reduceMotion)
+                    .squircleBackground(color = AppColors.accent, cornerRadius = 26.dp)
+                    .squircleClip(cornerRadius = 26.dp)
+                    .hoverable(btnInter)
+                    .clickable(interactionSource = btnInter, indication = null, onClick = onContinue),
+                contentAlignment = Alignment.Center,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -275,12 +263,14 @@ fun WhatsNewScreen(
                 ) {
                     Text(
                         "Continue to Mizuki",
+                        color = AppColors.onAccent,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                     )
                     Icon(
                         Lucide.ArrowRight,
                         contentDescription = null,
+                        tint = AppColors.onAccent,
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -290,7 +280,7 @@ fun WhatsNewScreen(
 
             Text(
                 "Press Enter or click to continue",
-                color = MizukiPlayerTokens.TextTertiary,
+                color = AppColors.textDim,
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center,
             )
@@ -303,41 +293,25 @@ fun WhatsNewScreen(
 @Composable
 private fun HighlightCard(
     highlight: WhatsNewHighlight,
+    index: Int,
+    reduceMotion: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val cardScale by animateFloatAsState(
-        targetValue = if (isHovered) 1.015f else 1f,
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessLow),
-        label = "highlight_card_scale",
+    val cardBg by animateColorAsState(
+        targetValue = if (isHovered) AppColors.surfaceVariant else AppColors.surface,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "highlight_card_bg",
     )
-
-    val cardShape = RoundedCornerShape(20.dp)
 
     Box(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = cardScale
-                scaleY = cardScale
-            }
-            .clip(cardShape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF1E293B).copy(alpha = if (isHovered) 0.60f else 0.40f),
-                        Color(0xFF0F172A).copy(alpha = if (isHovered) 0.85f else 0.72f),
-                    ),
-                ),
-            )
-            .border(
-                BorderStroke(
-                    1.dp,
-                    if (isHovered) highlight.tagColor.copy(alpha = 0.50f)
-                    else Color.White.copy(alpha = 0.10f),
-                ),
-                cardShape,
-            )
+            .mizukiCardEntrance(index = index, key = highlight.title, reduceMotion = reduceMotion)
+            .mizukiPressFeedback(interactionSource, pressedScale = 0.98f, hoveredScale = 1.015f, reduceMotion = reduceMotion)
+            .squircleBackground(color = cardBg, cornerRadius = 20.dp)
+            .squircleClip(cornerRadius = 20.dp)
+            .hoverable(interactionSource)
             .padding(20.dp),
     ) {
         Column {
@@ -350,12 +324,8 @@ private fun HighlightCard(
                 Box(
                     modifier = Modifier
                         .size(46.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(highlight.tagColor.copy(alpha = 0.14f))
-                        .border(
-                            BorderStroke(1.dp, highlight.tagColor.copy(alpha = 0.35f)),
-                            RoundedCornerShape(13.dp),
-                        ),
+                        .squircleBackground(color = highlight.tagColor.copy(alpha = 0.14f), cornerRadius = 13.dp)
+                        .squircleClip(cornerRadius = 13.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -369,12 +339,8 @@ private fun HighlightCard(
                 // Category Tag Chip
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(highlight.tagColor.copy(alpha = 0.12f))
-                        .border(
-                            BorderStroke(0.5.dp, highlight.tagColor.copy(alpha = 0.28f)),
-                            RoundedCornerShape(6.dp),
-                        )
+                        .squircleBackground(color = highlight.tagColor.copy(alpha = 0.12f), cornerRadius = 8.dp)
+                        .squircleClip(cornerRadius = 8.dp)
                         .padding(horizontal = 9.dp, vertical = 4.dp),
                 ) {
                     Text(
@@ -391,7 +357,7 @@ private fun HighlightCard(
 
             Text(
                 highlight.title,
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -400,7 +366,7 @@ private fun HighlightCard(
 
             Text(
                 highlight.body,
-                color = MizukiPlayerTokens.TextSecondary,
+                color = AppColors.textMuted,
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
             )

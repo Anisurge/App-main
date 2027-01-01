@@ -1,38 +1,29 @@
 package com.r3ap3redit.anisurgex.screens.auth
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -40,14 +31,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -79,7 +71,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -107,73 +98,41 @@ import anisurge.composeapp.generated.resources.Res
 import anisurge.composeapp.generated.resources.logo
 import anisurge.composeapp.generated.resources.logo_txt
 import com.r3ap3redit.anisurgex.platform.QrCodeImage
-import com.r3ap3redit.anisurgex.platform.TvPairingQrCode
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.AppToastHost
 import com.r3ap3redit.anisurgex.ui.AppToastKind
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.MizukiShape
 import com.r3ap3redit.anisurgex.ui.SafeRequestFocusEffect
 import com.r3ap3redit.anisurgex.ui.TvTheme
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import com.r3ap3redit.anisurgex.ui.safeRequestFocus
 import com.r3ap3redit.anisurgex.ui.showAppToast
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 
 /**
- * Mizuki authentication tokens: OLED glass, amber accent, black type on amber.
+ * Mizuki authentication tokens: Borderless Dark Cinema, tonal surfaces, amber accent.
  */
 private object AppleAuthTokens {
     val Blue: Color get() = AppColors.accent
-    val BlueHover: Color get() = Color(0xFFFFC14D)
-    val BluePressed: Color get() = Color(0xFFD97706)
-    val BlueGradient: List<Color> get() = listOf(Color(0xFFFFC14D), AppColors.accent)
-    val BlueHoverGradient: List<Color> get() = listOf(Color(0xFFFFD27A), Color(0xFFFFC14D))
-    val BluePressedGradient: List<Color> get() = listOf(Color(0xFFD97706), AppColors.accent)
-
     val Red: Color get() = Blue
-    val RedHover: Color get() = BlueHover
-    val RedPressed: Color get() = BluePressed
-    val RedGradient: List<Color> get() = BlueGradient
-    val RedHoverGradient: List<Color> get() = BlueHoverGradient
-    val RedPressedGradient: List<Color> get() = BluePressedGradient
-
-    val CardBg: Color get() = AppColors.surface.copy(alpha = 0.78f)
-    val CardBgMobile: Color get() = AppColors.surface.copy(alpha = 0.86f)
-    val GlassCardBg: Color get() = AppColors.surface.copy(alpha = 0.72f)
-    val GlassCardBgMobile: Color get() = AppColors.surface.copy(alpha = 0.84f)
-    val GlassFieldBg: Color get() = Color.White.copy(alpha = 0.06f)
-    val GlassPillBg: Color get() = Color.White.copy(alpha = 0.08f)
-    val CardBorder: Color get() = AppColors.text.copy(alpha = 0.16f)
-    val FieldBg: Color get() = Color.White.copy(alpha = 0.06f)
-    val FieldBorder: Color get() = AppColors.text.copy(alpha = 0.14f)
-    val FieldBorderFocus: Color get() = AppColors.accent
-    val FieldError = Color(0xFFFF453A)
+    val CardBg: Color get() = AppColors.surface
+    val FieldBg: Color get() = AppColors.surfaceVariant
     val TextPrimary: Color get() = AppColors.text
     val TextSecondary: Color get() = AppColors.textMuted
     val TextMuted: Color get() = AppColors.textDim
     val TextLink: Color get() = AppColors.accent
-    val OnAccent: Color get() = AppColors.onAccent
 }
 
 private typealias NetflixAuthTokens = AppleAuthTokens
-
-/** Multi-layer specular hairline border reflecting light from top to bottom (Apple HIG 0.5dp) */
-private fun liquidGlassBorder(
-    alphaTop: Float = 0.10f,
-    alphaBottom: Float = 0.03f,
-    width: androidx.compose.ui.unit.Dp = 0.5.dp,
-) = BorderStroke(
-    width,
-    Brush.verticalGradient(
-        listOf(
-            AppColors.text.copy(alpha = (alphaTop * 0.45f).coerceAtMost(0.14f)),
-            AppColors.text.copy(alpha = ((alphaTop + alphaBottom) * 0.22f).coerceAtMost(0.08f)),
-            AppColors.text.copy(alpha = (alphaBottom * 0.4f).coerceAtMost(0.04f)),
-        )
-    )
-)
 
 /**
  * Curated moving anime poster cards for the sides of the login screen.
@@ -236,6 +195,7 @@ fun AuthScreen(
     val state by viewModel.uiState.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val focusManager = LocalFocusManager.current
+    val reduceMotion = rememberMizukiReduceMotion()
 
     LaunchedEffect(state.isSuccess) {
         if (state.isSuccess) {
@@ -265,7 +225,7 @@ fun AuthScreen(
             .background(if (isAndroidTvPlatform) Color.Black else AppColors.background)
     ) {
         if (isAndroidTvPlatform) {
-            TvPasswordAuthLayout(state = state, viewModel = viewModel)
+            TvPasswordAuthLayout(state = state, viewModel = viewModel, reduceMotion = reduceMotion)
         } else {
             // ── Background Layer with Cinematic Wallpaper & Infinite Looping Moving Anime Rails ──
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -287,9 +247,13 @@ fun AuthScreen(
                 )
 
                 // 2. Continuous Mathematically Infinite Looping Anime Rails
-                MovingAnimeRailsBackground(isMobile = isMobile, isMedium = isMedium)
+                MovingAnimeRailsBackground(
+                    isMobile = isMobile,
+                    isMedium = isMedium,
+                    reduceMotion = reduceMotion,
+                )
 
-                // 3. High-Contrast Cinematic Netflix Dark Vignette Overlay
+                // 3. High-Contrast Cinematic Dark Vignette Overlay
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -331,38 +295,40 @@ fun AuthScreen(
                     }
                 }
 
-                // ── Main Scroll View for Netflix Auth Content ───────────────────
+                // ── Main Scroll View for Auth Content ───────────────────
                 val scrollState = rememberScrollState()
 
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
                         .imePadding()
                         .verticalScroll(scrollState),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // Top Netflix Navigation Bar
                     NetflixTopBar(
                         isMobile = isMobile,
                         state = state,
+                        reduceMotion = reduceMotion,
                         onSwitchDomain = viewModel::switchDomain
                     )
 
                     Spacer(Modifier.height(if (isMobile) 10.dp else 24.dp))
 
-                    // Center Netflix Login Card (Desktop & Mobile optimized)
                     NetflixAuthCard(
                         isMobile = isMobile,
                         state = state,
-                        viewModel = viewModel
+                        viewModel = viewModel,
+                        reduceMotion = reduceMotion,
                     )
 
                     Spacer(Modifier.height(if (isMobile) 28.dp else 52.dp))
 
-                    // Netflix Web Page Footer
                     NetflixPageFooter(
                         isMobile = isMobile,
                         state = state,
+                        reduceMotion = reduceMotion,
                         onSwitchDomain = viewModel::switchDomain
                     )
 
@@ -373,7 +339,7 @@ fun AuthScreen(
 
         AppToastHost(
             hostState = snackbar,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp),
         )
     }
 }
@@ -386,6 +352,7 @@ fun AuthScreen(
 private fun MovingAnimeRailsBackground(
     isMobile: Boolean,
     isMedium: Boolean,
+    reduceMotion: Boolean,
 ) {
     val cardHeight = if (isMobile) 160.dp else 192.dp
     val spacing = if (isMobile) 12.dp else 16.dp
@@ -394,11 +361,8 @@ private fun MovingAnimeRailsBackground(
     val cycleCount = 8
     val cycleHeightPx = itemStridePx * cycleCount
 
-    // Infinite transitions for completely asynchronous, smooth vertical motion
     val infiniteTransition = rememberInfiniteTransition(label = "anime_rails_motion")
-
-    // Upward scroll 1
-    val scrollProgressUp1 by infiniteTransition.animateFloat(
+    val up1 by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -407,9 +371,7 @@ private fun MovingAnimeRailsBackground(
         ),
         label = "col_left_1"
     )
-
-    // Downward scroll 2
-    val scrollProgressDown1 by infiniteTransition.animateFloat(
+    val down1 by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -418,9 +380,7 @@ private fun MovingAnimeRailsBackground(
         ),
         label = "col_left_2"
     )
-
-    // Downward scroll 3
-    val scrollProgressDown2 by infiniteTransition.animateFloat(
+    val down2 by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -429,9 +389,7 @@ private fun MovingAnimeRailsBackground(
         ),
         label = "col_right_1"
     )
-
-    // Upward scroll 4
-    val scrollProgressUp2 by infiniteTransition.animateFloat(
+    val up2 by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -440,8 +398,11 @@ private fun MovingAnimeRailsBackground(
         ),
         label = "col_right_2"
     )
+    val scrollProgressUp1 = if (reduceMotion) 0f else up1
+    val scrollProgressDown1 = if (reduceMotion) 0f else down1
+    val scrollProgressDown2 = if (reduceMotion) 0f else down2
+    val scrollProgressUp2 = if (reduceMotion) 0f else up2
 
-    // On mobile, keep alpha visible so the user clearly sees anime cards moving
     val railAlpha = if (isMobile) 0.65f else 0.75f
 
     Box(
@@ -450,7 +411,6 @@ private fun MovingAnimeRailsBackground(
             .graphicsLayer { alpha = railAlpha }
     ) {
         if (isMobile) {
-            // Mobile: 3 full-height moving anime columns spanning the screen width with a dynamic diagonal tilt
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -461,7 +421,6 @@ private fun MovingAnimeRailsBackground(
                     },
                 horizontalArrangement = Arrangement.Center,
             ) {
-                // Column 1 (Left): Drifting Up
                 MovingAnimeColumn(
                     posters = MovingAnimePostersLeft1,
                     scrollProgress = scrollProgressUp1,
@@ -470,9 +429,9 @@ private fun MovingAnimeRailsBackground(
                     cardHeight = cardHeight,
                     cardWidth = cardWidth,
                     spacing = spacing,
+                    reduceMotion = reduceMotion,
                 )
                 Spacer(Modifier.width(spacing))
-                // Column 2 (Center): Drifting Down
                 MovingAnimeColumn(
                     posters = MovingAnimePostersLeft2,
                     scrollProgress = scrollProgressDown1,
@@ -481,9 +440,9 @@ private fun MovingAnimeRailsBackground(
                     cardHeight = cardHeight,
                     cardWidth = cardWidth,
                     spacing = spacing,
+                    reduceMotion = reduceMotion,
                 )
                 Spacer(Modifier.width(spacing))
-                // Column 3 (Right): Drifting Up
                 MovingAnimeColumn(
                     posters = MovingAnimePostersRight2,
                     scrollProgress = scrollProgressUp2,
@@ -492,11 +451,10 @@ private fun MovingAnimeRailsBackground(
                     cardHeight = cardHeight,
                     cardWidth = cardWidth,
                     spacing = spacing,
+                    reduceMotion = reduceMotion,
                 )
             }
         } else {
-            // Desktop / Tablet Layout: Dual rails flanking the screen edges with opposite tilt
-            // Left Side Moving Rails
             Row(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
@@ -514,6 +472,7 @@ private fun MovingAnimeRailsBackground(
                     cardHeight = cardHeight,
                     cardWidth = cardWidth,
                     spacing = spacing,
+                    reduceMotion = reduceMotion,
                 )
 
                 MovingAnimeColumn(
@@ -524,10 +483,10 @@ private fun MovingAnimeRailsBackground(
                     cardHeight = cardHeight,
                     cardWidth = cardWidth,
                     spacing = spacing,
+                    reduceMotion = reduceMotion,
                 )
             }
 
-            // Right Side Moving Rails
             Row(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -545,6 +504,7 @@ private fun MovingAnimeRailsBackground(
                     cardHeight = cardHeight,
                     cardWidth = cardWidth,
                     spacing = spacing,
+                    reduceMotion = reduceMotion,
                 )
 
                 MovingAnimeColumn(
@@ -555,6 +515,7 @@ private fun MovingAnimeRailsBackground(
                     cardHeight = cardHeight,
                     cardWidth = cardWidth,
                     spacing = spacing,
+                    reduceMotion = reduceMotion,
                 )
             }
         }
@@ -574,12 +535,10 @@ private fun MovingAnimeColumn(
     cardHeight: androidx.compose.ui.unit.Dp,
     cardWidth: androidx.compose.ui.unit.Dp,
     spacing: androidx.compose.ui.unit.Dp,
+    reduceMotion: Boolean,
 ) {
-    // Quadrupled list guarantees that items are always available above and below on any viewport
     val quadrupledList = remember(posters) { posters + posters + posters + posters }
 
-    // If upward: translate from 0 to -cycleHeightPx
-    // If downward: translate from -cycleHeightPx to 0
     val translation = if (isUpward) {
         -(scrollProgress * cycleHeightPx)
     } else {
@@ -598,7 +557,8 @@ private fun MovingAnimeColumn(
             MovingAnimeCard(
                 poster = poster,
                 height = cardHeight,
-                width = cardWidth
+                width = cardWidth,
+                reduceMotion = reduceMotion,
             )
         }
     }
@@ -606,23 +566,21 @@ private fun MovingAnimeColumn(
 
 /**
  * Individual anime card rendered in the moving side rails.
- * Features Liquid OS specular glass highlights, 14.dp rounded corners, and amber rating badges.
  */
 @Composable
 private fun MovingAnimeCard(
     poster: MovingAnimePoster,
     height: androidx.compose.ui.unit.Dp,
     width: androidx.compose.ui.unit.Dp,
+    reduceMotion: Boolean,
 ) {
     val inter = remember { MutableInteractionSource() }
     val isHovered by inter.collectIsHoveredAsState()
     val cardScale by animateFloatAsState(
-        targetValue = if (isHovered) 1.05f else 1f,
-        animationSpec = spring(dampingRatio = 0.70f, stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (!reduceMotion && isHovered) 1.05f else 1f,
+        animationSpec = MizukiOpenUiMotion.floatSpec(MizukiOpenUiMotion.FadeEnterMs, reduceMotion),
         label = "moving_card_scale"
     )
-
-    val shape = RoundedCornerShape(14.dp)
 
     Box(
         modifier = Modifier
@@ -632,22 +590,8 @@ private fun MovingAnimeCard(
                 scaleX = cardScale
                 scaleY = cardScale
             }
-            .shadow(
-                elevation = if (isHovered) 24.dp else 16.dp,
-                shape = shape,
-                ambientColor = if (isHovered) Color(0x66E50914) else Color.Black,
-                spotColor = if (isHovered) Color(0x99E50914) else Color.Black
-            )
-            .clip(shape)
-            .background(AppColors.surfaceVariant)
-            .border(
-                if (isHovered) {
-                    liquidGlassBorder(0.60f, 0.25f, 1.5.dp)
-                } else {
-                    liquidGlassBorder(0.26f, 0.06f, 1.dp)
-                },
-                shape
-            )
+            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = MizukiShape.MediaRadius)
+            .squircleClip(cornerRadius = MizukiShape.MediaRadius)
             .hoverable(inter)
     ) {
         coil3.compose.AsyncImage(
@@ -657,41 +601,6 @@ private fun MovingAnimeCard(
             modifier = Modifier.fillMaxSize(),
         )
 
-        // Diagonal liquid glass specular reflection across top of card
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.16f),
-                            Color.White.copy(alpha = 0.04f),
-                            Color.Transparent,
-                        ),
-                        start = Offset(0f, 0f),
-                        end = Offset(300f, 300f)
-                    )
-                )
-        )
-
-        // Top specular hairline highlight
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = 0.40f),
-                            Color.Transparent,
-                        )
-                    )
-                )
-        )
-
-        // Bottom gradient darkening
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -707,14 +616,12 @@ private fun MovingAnimeCard(
                 )
         )
 
-        // Liquid Frosted Glass Rating Badge (Top Right)
         Box(
             modifier = Modifier
                 .padding(6.dp)
                 .align(Alignment.TopEnd)
-                .clip(RoundedCornerShape(6.dp))
-                .background(Color(0xCC0A0D14))
-                .border(liquidGlassBorder(0.35f, 0.10f), RoundedCornerShape(6.dp))
+                .squircleBackground(color = Color(0xCC0A0D14), cornerRadius = 8.dp)
+                .squircleClip(cornerRadius = 8.dp)
                 .padding(horizontal = 5.dp, vertical = 2.dp)
         ) {
             Text(
@@ -725,7 +632,6 @@ private fun MovingAnimeCard(
             )
         }
 
-        // Title (Bottom Left)
         Text(
             text = poster.title,
             color = Color.White,
@@ -741,16 +647,17 @@ private fun MovingAnimeCard(
 }
 
 /**
- * Netflix Top Navigation Header with Logo and Liquid Glass Server Switcher.
+ * Top navigation header with logo and tonal server switcher.
  */
 @Composable
 private fun NetflixTopBar(
     isMobile: Boolean,
     state: AuthUiState,
+    reduceMotion: Boolean,
     onSwitchDomain: () -> Unit,
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "server_dot_pulse")
-    val dotAlpha by infiniteTransition.animateFloat(
+    val pulse by infiniteTransition.animateFloat(
         initialValue = 0.45f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -759,18 +666,20 @@ private fun NetflixTopBar(
         ),
         label = "dot_pulse"
     )
+    val dotAlpha = if (reduceMotion) 1f else pulse
 
     val serverInter = remember { MutableInteractionSource() }
     val serverHovered by serverInter.collectIsHoveredAsState()
-    val serverScale by animateFloatAsState(
-        targetValue = if (serverHovered) 1.03f else 1f,
-        animationSpec = spring(dampingRatio = 0.70f),
-        label = "server_scale"
+    val serverBg by animateColorAsState(
+        targetValue = if (serverHovered) AppColors.surfaceVariant else AppColors.surface,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "server_pill_bg",
     )
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .mizukiCardEntrance(index = 0, key = "authTopBar", reduceMotion = reduceMotion)
             .padding(
                 horizontal = if (isMobile) 16.dp else 48.dp,
                 vertical = if (isMobile) 14.dp else 28.dp,
@@ -778,7 +687,6 @@ private fun NetflixTopBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Netflix-Style Brand Logo with subtle glass glow
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -786,9 +694,8 @@ private fun NetflixTopBar(
             Box(
                 modifier = Modifier
                     .size(if (isMobile) 32.dp else 42.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(AppColors.text.copy(alpha = 0.08f))
-                    .border(liquidGlassBorder(0.25f, 0.08f), RoundedCornerShape(10.dp))
+                    .squircleBackground(color = AppColors.surface, cornerRadius = 12.dp)
+                    .squircleClip(cornerRadius = 12.dp)
                     .padding(5.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -808,28 +715,16 @@ private fun NetflixTopBar(
             )
         }
 
-        // Liquid Glass Server / Domain Pill
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .graphicsLayer {
-                    scaleX = serverScale
-                    scaleY = serverScale
-                }
-                .clip(RoundedCornerShape(999.dp))
-                .background(
-                    Brush.verticalGradient(
-                        if (serverHovered) {
-                            listOf(AppColors.text.copy(alpha = 0.16f), AppColors.text.copy(alpha = 0.08f))
-                        } else {
-                            listOf(AppColors.text.copy(alpha = 0.10f), AppColors.text.copy(alpha = 0.04f))
-                        }
-                    )
-                )
-                .border(liquidGlassBorder(0.28f, 0.08f), RoundedCornerShape(999.dp))
+                .mizukiPressFeedback(serverInter, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                .squircleBackground(color = serverBg, cornerRadius = 999.dp)
+                .squircleClip(cornerRadius = 999.dp)
                 .hoverable(serverInter)
-                .clickable { onSwitchDomain() }
-                .padding(horizontal = if (isMobile) 12.dp else 14.dp, vertical = if (isMobile) 6.dp else 7.dp)
+                .clickable(interactionSource = serverInter, indication = null) { onSwitchDomain() }
+                .height(44.dp)
+                .padding(horizontal = if (isMobile) 12.dp else 14.dp)
         ) {
             val statusColor = if (state.isCustomDomain) Color(0xFF38BDF8) else Color(0xFF22C55E)
             Box(
@@ -851,7 +746,7 @@ private fun NetflixTopBar(
 }
 
 /**
- * Centered Floating Netflix Login Card with dark translucent glass & high contrast.
+ * Centered floating login card with tonal surface.
  * Adapts dynamically for mobile screens with touch-friendly spacing and responsive widths.
  */
 @Composable
@@ -859,9 +754,10 @@ private fun NetflixAuthCard(
     isMobile: Boolean,
     state: AuthUiState,
     viewModel: AuthViewModel,
+    reduceMotion: Boolean,
 ) {
-    val cardShape = RoundedCornerShape(if (isMobile) 24.dp else 28.dp)
     val focusManager = LocalFocusManager.current
+    val cardRadius = if (isMobile) MizukiShape.SheetRadius else 28.dp
 
     Box(
         modifier = Modifier
@@ -873,44 +769,10 @@ private fun NetflixAuthCard(
             modifier = Modifier
                 .widthIn(max = if (isMobile) 420.dp else 440.dp)
                 .fillMaxWidth()
-                .shadow(
-                    elevation = if (isMobile) 28.dp else 40.dp,
-                    shape = cardShape,
-                    ambientColor = Color.Black,
-                    spotColor = Color.Black
-                )
-                .clip(cardShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xFF141414).copy(alpha = 0.82f),
-                            Color(0xFF0A0A0A).copy(alpha = 0.88f),
-                            Color.Black.copy(alpha = 0.92f),
-                        )
-                    )
-                )
-                .border(
-                    liquidGlassBorder(alphaTop = if (isMobile) 0.30f else 0.25f, alphaBottom = 0.06f),
-                    cardShape
-                )
+                .mizukiCardEntrance(index = 1, key = "authCard", reduceMotion = reduceMotion)
+                .squircleBackground(color = NetflixAuthTokens.CardBg.copy(alpha = 0.94f), cornerRadius = cardRadius)
+                .squircleClip(cornerRadius = cardRadius)
         ) {
-            // Liquid OS Top Specular Hairline
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .align(Alignment.TopCenter)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                Color.Transparent,
-                                AppColors.text.copy(alpha = if (isMobile) 0.50f else 0.40f),
-                                Color.Transparent,
-                            )
-                        )
-                    )
-            )
-
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -919,14 +781,12 @@ private fun NetflixAuthCard(
                         vertical = if (isMobile) 26.dp else 44.dp,
                     )
             ) {
-            // Mode Tabs (Password vs QR Code) with Apple Segmented Capsule
             if (state.mode == AuthMode.LOGIN || state.mode == AuthMode.QR_CODE) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color.White.copy(alpha = 0.06f))
-                        .border(liquidGlassBorder(0.22f, 0.06f), RoundedCornerShape(999.dp))
+                        .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 18.dp)
+                        .squircleClip(cornerRadius = 18.dp)
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -935,28 +795,26 @@ private fun NetflixAuthCard(
                         AuthMode.QR_CODE to "QR Code"
                     ).forEach { (m, label) ->
                         val selected = state.mode == m
-                        val tabScale by animateFloatAsState(
-                            targetValue = if (selected) 1f else 0.98f,
-                            animationSpec = spring(dampingRatio = 0.70f),
-                            label = "tab_scale"
+                        val tabInter = remember(m) { MutableInteractionSource() }
+                        val tabBg by animateColorAsState(
+                            targetValue = if (selected) AppColors.accent else Color.Transparent,
+                            animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                            label = "auth_tab_bg",
+                        )
+                        val tabFg by animateColorAsState(
+                            targetValue = if (selected) AppColors.onAccent else AppColors.text.copy(alpha = 0.65f),
+                            animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                            label = "auth_tab_fg",
                         )
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(if (isMobile) 36.dp else 34.dp)
-                                .graphicsLayer {
-                                    scaleX = tabScale
-                                    scaleY = tabScale
-                                }
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(
-                                    if (selected) {
-                                        AppColors.accent
-                                    } else {
-                                        Color.Transparent
-                                    }
-                                )
-                                .clickable {
+                                .height(44.dp)
+                                .mizukiPressFeedback(tabInter, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                                .squircleBackground(color = tabBg, cornerRadius = 14.dp)
+                                .squircleClip(cornerRadius = 14.dp)
+                                .hoverable(tabInter)
+                                .clickable(interactionSource = tabInter, indication = null) {
                                     focusManager.safeClearFocus()
                                     viewModel.setMode(m)
                                 },
@@ -964,7 +822,7 @@ private fun NetflixAuthCard(
                         ) {
                             Text(
                                 text = label,
-                                color = if (selected) AppColors.onAccent else AppColors.text.copy(alpha = 0.65f),
+                                color = tabFg,
                                 fontSize = if (isMobile) 13.sp else 12.5.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                             )
@@ -975,10 +833,12 @@ private fun NetflixAuthCard(
                 Spacer(Modifier.height(if (isMobile) 18.dp else 22.dp))
             }
 
-            // Title Header
             AnimatedContent(
                 targetState = state.mode,
-                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(220)) },
+                transitionSpec = {
+                    fadeIn(tween(if (reduceMotion) 0 else MizukiOpenUiMotion.FadeEnterMs, easing = MizukiOpenUiMotion.DecelEasing)) togetherWith
+                        fadeOut(tween(if (reduceMotion) 0 else MizukiOpenUiMotion.FadeExitMs, easing = MizukiOpenUiMotion.ExitEasing))
+                },
                 label = "netflix_auth_title",
             ) { mode ->
                 Text(
@@ -999,10 +859,12 @@ private fun NetflixAuthCard(
 
             Spacer(Modifier.height(6.dp))
 
-            // Subtitle Description
             AnimatedContent(
                 targetState = state.mode,
-                transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(200)) },
+                transitionSpec = {
+                    fadeIn(tween(if (reduceMotion) 0 else MizukiOpenUiMotion.FadeEnterMs, easing = MizukiOpenUiMotion.DecelEasing)) togetherWith
+                        fadeOut(tween(if (reduceMotion) 0 else MizukiOpenUiMotion.FadeExitMs, easing = MizukiOpenUiMotion.ExitEasing))
+                },
                 label = "netflix_auth_subtitle",
             ) { mode ->
                 when (mode) {
@@ -1059,11 +921,26 @@ private fun NetflixAuthCard(
 
             Spacer(Modifier.height(if (isMobile) 16.dp else 20.dp))
 
-            // Dedicated QR Sign-in Panel or Form Content
-            if (state.mode == AuthMode.QR_CODE) {
-                NetflixQrSignInPanel(isMobile = isMobile, state = state, viewModel = viewModel)
-            } else {
-                AuthForm(isMobile = isMobile, state = state, viewModel = viewModel)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .mizukiCardEntrance(index = 2, key = state.mode, reduceMotion = reduceMotion)
+            ) {
+                if (state.mode == AuthMode.QR_CODE) {
+                    NetflixQrSignInPanel(
+                        isMobile = isMobile,
+                        state = state,
+                        viewModel = viewModel,
+                        reduceMotion = reduceMotion,
+                    )
+                } else {
+                    AuthForm(
+                        isMobile = isMobile,
+                        state = state,
+                        viewModel = viewModel,
+                        reduceMotion = reduceMotion,
+                    )
+                }
             }
         }
     }
@@ -1071,18 +948,17 @@ private fun NetflixAuthCard(
 }
 
 /**
- * Dedicated Netflix QR Code Sign-In Panel with live QR code, numeric user code, and status.
- * Uses both QrCodeImage and TvPairingQrCode so QR generation is 100% guaranteed on all platforms.
+ * Dedicated QR Code Sign-In Panel with live QR code, numeric user code, and status.
  */
 @Composable
 private fun NetflixQrSignInPanel(
     isMobile: Boolean,
     state: AuthUiState,
     viewModel: AuthViewModel,
+    reduceMotion: Boolean,
 ) {
     val payload = state.tvPairingPayload
 
-    // Automatically trigger cloud pair session when entering QR panel
     LaunchedEffect(Unit) {
         if (state.tvPairingPayload.isNullOrBlank()) {
             viewModel.startTvPairing()
@@ -1093,11 +969,10 @@ private fun NetflixQrSignInPanel(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // High-Contrast White QR Box on Liquid Glass Pedestal
         val qrBoxSize = if (isMobile) 180.dp else 210.dp
 
         val qrPulseTransition = rememberInfiniteTransition(label = "qr_pulse_anim")
-        val statusPulseAlpha by qrPulseTransition.animateFloat(
+        val pulse by qrPulseTransition.animateFloat(
             initialValue = 0.40f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -1106,14 +981,13 @@ private fun NetflixQrSignInPanel(
             ),
             label = "status_dot_pulse"
         )
+        val statusPulseAlpha = if (reduceMotion) 1f else pulse
 
         Box(
             modifier = Modifier
                 .size(qrBoxSize)
-                .shadow(20.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black, spotColor = Color.Black)
-                .clip(RoundedCornerShape(16.dp))
-                .background(AppColors.text)
-                .border(liquidGlassBorder(0.35f, 0.12f, 1.5.dp), RoundedCornerShape(16.dp))
+                .squircleBackground(color = AppColors.text, cornerRadius = 16.dp)
+                .squircleClip(cornerRadius = 16.dp)
                 .padding(12.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -1135,7 +1009,10 @@ private fun NetflixQrSignInPanel(
                             color = Color.Black,
                             fontSize = 12.sp,
                             textDecoration = TextDecoration.Underline,
-                            modifier = Modifier.clickable { viewModel.startTvPairing() }
+                            modifier = Modifier
+                                .height(44.dp)
+                                .clickable { viewModel.startTvPairing() }
+                                .padding(horizontal = 8.dp)
                         )
                     }
                 } else {
@@ -1155,7 +1032,6 @@ private fun NetflixQrSignInPanel(
                     }
                 }
             } else {
-                // Render real QR Code using platform QrCodeImage
                 QrCodeImage(
                     content = payload,
                     modifier = Modifier.fillMaxSize(),
@@ -1166,7 +1042,6 @@ private fun NetflixQrSignInPanel(
 
         Spacer(Modifier.height(if (isMobile) 16.dp else 20.dp))
 
-        // Large Numeric User Code in Liquid Glass Pill
         Text(
             text = "Or enter this code on your phone",
             color = NetflixAuthTokens.TextSecondary,
@@ -1177,9 +1052,8 @@ private fun NetflixQrSignInPanel(
 
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xCC0E1424))
-                .border(liquidGlassBorder(0.28f, 0.08f), RoundedCornerShape(10.dp))
+                .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 12.dp)
+                .squircleClip(cornerRadius = 12.dp)
                 .padding(horizontal = 16.dp, vertical = 7.dp)
         ) {
             Text(
@@ -1205,19 +1079,16 @@ private fun NetflixQrSignInPanel(
 
         Spacer(Modifier.height(14.dp))
 
-        // Real-time Liquid Status Badge with Pulsing Glow
+        val statusBg by animateColorAsState(
+            targetValue = if (state.tvPairingConnected) Color(0x2222C55E) else Color(0x2238BDF8),
+            animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+            label = "qr_status_bg",
+        )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(if (state.tvPairingConnected) Color(0x2222C55E) else Color(0x2238BDF8))
-                .border(
-                    liquidGlassBorder(
-                        alphaTop = if (state.tvPairingConnected) 0.40f else 0.32f,
-                        alphaBottom = 0.10f
-                    ),
-                    RoundedCornerShape(999.dp)
-                )
+                .squircleBackground(color = statusBg, cornerRadius = 999.dp)
+                .squircleClip(cornerRadius = 999.dp)
                 .padding(horizontal = 14.dp, vertical = 6.dp)
         ) {
             Box(
@@ -1238,7 +1109,6 @@ private fun NetflixQrSignInPanel(
 
         Spacer(Modifier.height(if (isMobile) 18.dp else 22.dp))
 
-        // Action Buttons: Generate New Code & Back to Password
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1248,6 +1118,7 @@ private fun NetflixQrSignInPanel(
                 text = "New Code",
                 icon = Lucide.RefreshCw,
                 modifier = Modifier.weight(1f),
+                reduceMotion = reduceMotion,
                 onClick = { viewModel.startTvPairing() }
             )
 
@@ -1255,6 +1126,7 @@ private fun NetflixQrSignInPanel(
                 text = "Use Password",
                 icon = Lucide.Lock,
                 modifier = Modifier.weight(1f),
+                reduceMotion = reduceMotion,
                 onClick = { viewModel.setMode(AuthMode.LOGIN) }
             )
         }
@@ -1262,7 +1134,7 @@ private fun NetflixQrSignInPanel(
 }
 
 /**
- * The Interactive Form Fields & Netflix Action Button.
+ * The Interactive Form Fields & primary action button.
  */
 @Composable
 private fun AuthForm(
@@ -1271,6 +1143,7 @@ private fun AuthForm(
     viewModel: AuthViewModel,
     tvMode: Boolean = false,
     externalIdentifierFocus: FocusRequester? = null,
+    reduceMotion: Boolean = rememberMizukiReduceMotion(),
 ) {
     val localIdFocus = remember { FocusRequester() }
     val identifierFocus = externalIdentifierFocus ?: localIdFocus
@@ -1286,7 +1159,6 @@ private fun AuthForm(
     val fieldSpacing = if (isMobile) 12.dp else 16.dp
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        // Register: Username field
         if (state.mode == AuthMode.REGISTER) {
             NetflixTextField(
                 value = state.displayName,
@@ -1297,6 +1169,7 @@ private fun AuthForm(
                 keyboardType = KeyboardType.Text,
                 imeAction = ImeAction.Next,
                 isMobile = isMobile,
+                reduceMotion = reduceMotion,
             )
             Spacer(Modifier.height(fieldSpacing))
 
@@ -1310,11 +1183,11 @@ private fun AuthForm(
                 imeAction = ImeAction.Next,
                 onImeAction = { passwordFocus.safeRequestFocus() },
                 isMobile = isMobile,
+                reduceMotion = reduceMotion,
             )
             Spacer(Modifier.height(fieldSpacing))
         }
 
-        // Login & Forgot Password: Email / Username field
         if (state.mode == AuthMode.LOGIN || state.mode == AuthMode.FORGOT_PASSWORD) {
             NetflixTextField(
                 value = state.identifier,
@@ -1334,11 +1207,11 @@ private fun AuthForm(
                 } else Modifier,
                 tvMode = tvMode,
                 isMobile = isMobile,
+                reduceMotion = reduceMotion,
             )
             Spacer(Modifier.height(fieldSpacing))
         }
 
-        // OTP Field for Reset Password / TOTP Challenge
         if (state.mode == AuthMode.RESET_PASSWORD || state.mode == AuthMode.TOTP_CHALLENGE) {
             NetflixTextField(
                 value = state.otp,
@@ -1354,6 +1227,7 @@ private fun AuthForm(
                 },
                 focusRequester = otpFocus,
                 isMobile = isMobile,
+                reduceMotion = reduceMotion,
             )
             SafeRequestFocusEffect(
                 key = state.mode,
@@ -1364,7 +1238,6 @@ private fun AuthForm(
             Spacer(Modifier.height(fieldSpacing))
         }
 
-        // Password field
         if (state.mode == AuthMode.LOGIN || state.mode == AuthMode.REGISTER || state.mode == AuthMode.RESET_PASSWORD) {
             NetflixTextField(
                 value = state.password,
@@ -1390,11 +1263,11 @@ private fun AuthForm(
                 } else Modifier,
                 tvMode = tvMode,
                 isMobile = isMobile,
+                reduceMotion = reduceMotion,
             )
             Spacer(Modifier.height(fieldSpacing))
         }
 
-        // Confirm Password field
         if (state.mode == AuthMode.REGISTER || state.mode == AuthMode.RESET_PASSWORD) {
             NetflixTextField(
                 value = state.confirmPassword,
@@ -1407,11 +1280,11 @@ private fun AuthForm(
                 imeAction = ImeAction.Done,
                 onImeAction = { viewModel.submit() },
                 isMobile = isMobile,
+                reduceMotion = reduceMotion,
             )
             Spacer(Modifier.height(fieldSpacing))
         }
 
-        // Primary Netflix Red Button
         NetflixButton(
             text = when (state.mode) {
                 AuthMode.LOGIN -> "Sign In"
@@ -1426,10 +1299,10 @@ private fun AuthForm(
             focusRequester = submitFocus,
             tvMode = tvMode,
             passwordFocus = if (state.mode == AuthMode.LOGIN) passwordFocus else null,
+            reduceMotion = reduceMotion,
         )
 
         if (!tvMode) {
-            // Netflix Login Options: "OR" separator and QR Code button
             if (state.mode == AuthMode.LOGIN) {
                 Spacer(Modifier.height(if (isMobile) 14.dp else 18.dp))
 
@@ -1437,10 +1310,10 @@ private fun AuthForm(
 
                 Spacer(Modifier.height(if (isMobile) 14.dp else 18.dp))
 
-                // Secondary Netflix Grey Capsule Button: Sign in with QR Code
                 NetflixSecondaryButton(
                     text = "Sign in with QR Code",
                     icon = Lucide.Tv,
+                    reduceMotion = reduceMotion,
                     onClick = {
                         focusManager.safeClearFocus()
                         viewModel.setMode(AuthMode.QR_CODE)
@@ -1449,7 +1322,6 @@ private fun AuthForm(
 
                 Spacer(Modifier.height(if (isMobile) 16.dp else 20.dp))
 
-                // Forgot Password Row (sessions persist automatically via SessionStore)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
@@ -1461,18 +1333,18 @@ private fun AuthForm(
                         fontSize = if (isMobile) 12.5.sp else 13.sp,
                         fontWeight = FontWeight.Normal,
                         modifier = Modifier
+                            .height(44.dp)
                             .clickable {
                                 focusManager.safeClearFocus()
                                 viewModel.setMode(AuthMode.FORGOT_PASSWORD)
                             }
-                            .padding(vertical = 4.dp)
+                            .padding(horizontal = 4.dp)
                     )
                 }
             }
 
             Spacer(Modifier.height(if (isMobile) 20.dp else 24.dp))
 
-            // Mode Switcher: "New to Anisurge? Sign up now."
             when (state.mode) {
                 AuthMode.LOGIN, AuthMode.QR_CODE -> {
                     Row(
@@ -1491,12 +1363,13 @@ private fun AuthForm(
                             fontWeight = FontWeight.Bold,
                             fontSize = if (isMobile) 13.5.sp else 14.5.sp,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
+                                .height(44.dp)
+                                .squircleClip(cornerRadius = 6.dp)
                                 .clickable {
                                     focusManager.safeClearFocus()
                                     viewModel.setMode(AuthMode.REGISTER)
                                 }
-                                .padding(vertical = 2.dp)
+                                .padding(horizontal = 4.dp)
                         )
                     }
                 }
@@ -1517,12 +1390,13 @@ private fun AuthForm(
                             fontWeight = FontWeight.Bold,
                             fontSize = if (isMobile) 13.5.sp else 14.5.sp,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
+                                .height(44.dp)
+                                .squircleClip(cornerRadius = 6.dp)
                                 .clickable {
                                     focusManager.safeClearFocus()
                                     viewModel.setMode(AuthMode.LOGIN)
                                 }
-                                .padding(vertical = 2.dp)
+                                .padding(horizontal = 4.dp)
                         )
                     }
                 }
@@ -1543,12 +1417,13 @@ private fun AuthForm(
                             fontWeight = FontWeight.Bold,
                             fontSize = if (isMobile) 13.sp else 14.sp,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
+                                .height(44.dp)
+                                .squircleClip(cornerRadius = 6.dp)
                                 .clickable {
                                     focusManager.safeClearFocus()
                                     viewModel.setMode(AuthMode.LOGIN)
                                 }
-                                .padding(vertical = 2.dp)
+                                .padding(horizontal = 4.dp)
                         )
                     }
                 }
@@ -1556,7 +1431,6 @@ private fun AuthForm(
 
             Spacer(Modifier.height(if (isMobile) 14.dp else 18.dp))
 
-            // Google reCAPTCHA Disclaimer (Netflix standard)
             Text(
                 text = "This page is protected by Google reCAPTCHA to ensure you're not a bot. Learn more.",
                 color = NetflixAuthTokens.TextMuted,
@@ -1568,7 +1442,7 @@ private fun AuthForm(
 }
 
 /**
- * Liquid OS Characteristic Input Field with translucent obsidian fill, specular highlight, and animated focus glow.
+ * Tonal input field with animated focus surface.
  */
 @Composable
 private fun NetflixTextField(
@@ -1585,30 +1459,33 @@ private fun NetflixTextField(
     fieldModifier: Modifier = Modifier,
     tvMode: Boolean = false,
     isMobile: Boolean = false,
+    reduceMotion: Boolean = false,
 ) {
     var showPassword by remember { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val shape = RoundedCornerShape(16.dp)
     val fieldHeight = if (tvMode) 54.dp else if (isMobile) 50.dp else 52.dp
 
     val fieldScale by animateFloatAsState(
-        targetValue = if (isFocused) 1.01f else 1f,
-        animationSpec = spring(dampingRatio = 0.75f),
+        targetValue = if (!reduceMotion && isFocused) 1.01f else 1f,
+        animationSpec = MizukiOpenUiMotion.floatSpec(MizukiOpenUiMotion.FadeEnterMs, reduceMotion),
         label = "field_scale"
     )
-
-    val borderStroke = when {
-        isFocused -> BorderStroke(
-            1.5.dp,
-            Brush.horizontalGradient(
-                listOf(AppColors.accent.copy(alpha = 0.55f), AppColors.accent, AppColors.accent.copy(alpha = 0.55f))
-            )
-        )
-        isHovered -> liquidGlassBorder(0.35f, 0.12f, 1.dp)
-        else -> liquidGlassBorder(0.18f, 0.05f, 1.dp)
-    }
+    val fieldBg by animateColorAsState(
+        targetValue = when {
+            isFocused -> AppColors.surfaceVariant
+            isHovered -> AppColors.surfaceVariant.copy(alpha = 0.92f)
+            else -> NetflixAuthTokens.FieldBg.copy(alpha = 0.88f)
+        },
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "field_bg",
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (isFocused) AppColors.text else NetflixAuthTokens.TextSecondary,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "field_icon",
+    )
 
     Column {
         BasicTextField(
@@ -1638,27 +1515,9 @@ private fun NetflixTextField(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(shape)
-                        .background(NetflixAuthTokens.FieldBg)
-                        .border(borderStroke, shape)
+                        .squircleBackground(color = fieldBg, cornerRadius = MizukiShape.ControlRadius)
+                        .squircleClip(cornerRadius = MizukiShape.ControlRadius)
                 ) {
-                    // Top Specular Hairline
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .align(Alignment.TopCenter)
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        Color.Transparent,
-                                        AppColors.text.copy(alpha = if (isFocused) 0.35f else 0.18f),
-                                        Color.Transparent,
-                                    )
-                                )
-                            )
-                    )
-
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
@@ -1668,8 +1527,8 @@ private fun NetflixTextField(
                         if (leadingIcon != null) {
                             Icon(
                                 imageVector = leadingIcon,
-                                contentDescription = null,
-                                tint = if (isFocused) AppColors.text else NetflixAuthTokens.TextSecondary,
+                                contentDescription = label,
+                                tint = iconTint,
                                 modifier = Modifier.size(if (isMobile) 16.dp else 18.dp)
                             )
                             Spacer(Modifier.width(8.dp))
@@ -1691,7 +1550,7 @@ private fun NetflixTextField(
                             IconButton(
                                 onClick = { showPassword = !showPassword },
                                 modifier = Modifier
-                                    .size(30.dp)
+                                    .size(44.dp)
                                     .then(
                                         if (tvMode) {
                                             Modifier.focusProperties { canFocus = false }
@@ -1716,7 +1575,7 @@ private fun NetflixTextField(
 }
 
 /**
- * Liquid OS Primary Action Button with specular sheen, spring physics, and animated light shimmer.
+ * Primary action button with press feedback and TV focus chain.
  */
 @Composable
 private fun NetflixButton(
@@ -1726,68 +1585,31 @@ private fun NetflixButton(
     focusRequester: FocusRequester? = null,
     tvMode: Boolean = false,
     passwordFocus: FocusRequester? = null,
+    reduceMotion: Boolean = false,
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
-    val isPressed by inter.collectIsPressedAsState()
-    val shape = RoundedCornerShape(999.dp)
-
-    val scale by animateFloatAsState(
+    val bg by animateColorAsState(
         targetValue = when {
-            isPressed && !isLoading -> 0.96f
-            hovered && !isLoading -> 1.02f
-            else -> 1f
+            isLoading -> AppColors.accent.copy(alpha = 0.82f)
+            hovered -> AppColors.accent
+            else -> AppColors.accent
         },
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-        label = "netflix_btn_scale"
-    )
-
-    val bgBrush = when {
-        isPressed -> Brush.horizontalGradient(NetflixAuthTokens.RedPressedGradient)
-        hovered -> Brush.horizontalGradient(NetflixAuthTokens.RedHoverGradient)
-        else -> Brush.horizontalGradient(NetflixAuthTokens.RedGradient)
-    }
-
-    // Liquid Shimmer Sweep Animation
-    val shimmerTransition = rememberInfiniteTransition(label = "liquid_shimmer_trans")
-    val shimmerProgress by shimmerTransition.animateFloat(
-        initialValue = -1f,
-        targetValue = 2.5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3500, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "shimmer_pos"
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "auth_primary_bg",
     )
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(50.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .shadow(
-                elevation = if (hovered) 16.dp else 8.dp,
-                shape = shape,
-                spotColor = AppColors.accent.copy(alpha = 0.45f),
-                ambientColor = Color(0x33000000)
-            )
-            .clip(shape)
-            .background(bgBrush)
-            .border(
-                liquidGlassBorder(
-                    alphaTop = if (hovered) 0.45f else 0.30f,
-                    alphaBottom = if (hovered) 0.18f else 0.08f,
-                    width = 1.dp
-                ),
-                shape
-            )
+            .mizukiPressFeedback(inter, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+            .squircleBackground(color = bg, cornerRadius = 999.dp)
+            .squircleClip(cornerRadius = 999.dp)
             .hoverable(inter)
             .tvFocusableClick(
                 enabled = !isLoading,
-                shape = shape,
+                shape = MizukiShape.Pill,
                 interactionSource = inter,
                 focusRequester = focusRequester,
                 focusProps = {
@@ -1798,42 +1620,6 @@ private fun NetflixButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        // Liquid Shimmer Glare
-        if (!isLoading) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val width = size.width
-                val sweepCenter = width * shimmerProgress
-                drawRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = 0.18f),
-                            Color.Transparent,
-                        ),
-                        start = Offset(sweepCenter - 60f, 0f),
-                        end = Offset(sweepCenter + 60f, size.height),
-                    )
-                )
-            }
-        }
-
-        // Top Specular Hairline
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = 0.50f),
-                            Color.Transparent,
-                        )
-                    )
-                )
-        )
-
         if (isLoading) {
             CircularProgressIndicator(
                 modifier = Modifier.size(20.dp),
@@ -1853,73 +1639,35 @@ private fun NetflixButton(
 }
 
 /**
- * Liquid OS Secondary Frosted Glass Capsule Button.
+ * Secondary tonal capsule button.
  */
 @Composable
 private fun NetflixSecondaryButton(
     text: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     modifier: Modifier = Modifier,
+    reduceMotion: Boolean = false,
     onClick: () -> Unit,
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
-    val isPressed by inter.collectIsPressedAsState()
-    val shape = RoundedCornerShape(999.dp)
-
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.965f else if (hovered) 1.015f else 1f,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
-        label = "sec_btn_scale"
-    )
-
-    val bgBrush = Brush.verticalGradient(
-        if (hovered) {
-            listOf(AppColors.text.copy(alpha = 0.16f), AppColors.text.copy(alpha = 0.07f))
-        } else {
-            listOf(AppColors.text.copy(alpha = 0.10f), AppColors.text.copy(alpha = 0.03f))
-        }
+    val bg by animateColorAsState(
+        targetValue = if (hovered) AppColors.surfaceVariant else AppColors.surfaceVariant.copy(alpha = 0.72f),
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "auth_secondary_bg",
     )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(46.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(shape)
-            .background(bgBrush)
-            .border(
-                liquidGlassBorder(
-                    alphaTop = if (hovered) 0.35f else 0.22f,
-                    alphaBottom = if (hovered) 0.12f else 0.05f,
-                    width = 1.dp
-                ),
-                shape
-            )
+            .mizukiPressFeedback(inter, pressedScale = 0.965f, hoveredScale = 1.015f, reduceMotion = reduceMotion)
+            .squircleBackground(color = bg, cornerRadius = 999.dp)
+            .squircleClip(cornerRadius = 999.dp)
             .hoverable(inter)
-            .clickable(onClick = onClick),
+            .clickable(interactionSource = inter, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        // Top Specular Hairline
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            AppColors.text.copy(alpha = 0.35f),
-                            Color.Transparent,
-                        )
-                    )
-                )
-        )
-
         Row(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
@@ -1945,7 +1693,7 @@ private fun NetflixSecondaryButton(
 }
 
 /**
- * Netflix "OR" Centered Thin Line Divider.
+ * "OR" centered divider.
  */
 @Composable
 private fun NetflixOrDivider() {
@@ -1957,11 +1705,7 @@ private fun NetflixOrDivider() {
             modifier = Modifier
                 .weight(1f)
                 .height(1.dp)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(Color.Transparent, AppColors.text.copy(alpha = 0.18f))
-                    )
-                )
+                .background(AppColors.text.copy(alpha = 0.10f))
         )
         Text(
             text = "OR",
@@ -1974,97 +1718,26 @@ private fun NetflixOrDivider() {
             modifier = Modifier
                 .weight(1f)
                 .height(1.dp)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(AppColors.text.copy(alpha = 0.18f), Color.Transparent)
-                    )
-                )
+                .background(AppColors.text.copy(alpha = 0.10f))
         )
     }
 }
 
 /**
- * Liquid OS Style Animated Checkbox ("Remember me").
- */
-@Composable
-private fun NetflixCheckbox(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    label: String,
-    isMobile: Boolean = false,
-) {
-    val checkScale by animateFloatAsState(
-        targetValue = if (checked) 1f else 0.92f,
-        animationSpec = spring(dampingRatio = 0.65f),
-        label = "chk_scale"
-    )
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 4.dp, horizontal = 2.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(if (isMobile) 17.dp else 19.dp)
-                .graphicsLayer {
-                    scaleX = checkScale
-                    scaleY = checkScale
-                }
-                .clip(RoundedCornerShape(5.dp))
-                .background(
-                    if (checked) {
-                        Brush.horizontalGradient(NetflixAuthTokens.RedGradient)
-                    } else {
-                        SolidColor(Color(0x99111520))
-                    }
-                )
-                .border(
-                    if (checked) {
-                        BorderStroke(1.dp, Brush.verticalGradient(listOf(AppColors.text.copy(0.40f), Color.Transparent)))
-                    } else {
-                        liquidGlassBorder(0.25f, 0.08f)
-                    },
-                    RoundedCornerShape(5.dp)
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            if (checked) {
-                Icon(
-                    imageVector = Lucide.Check,
-                    contentDescription = null,
-                    tint = AppColors.onAccent,
-                    modifier = Modifier.size(if (isMobile) 12.dp else 13.dp)
-                )
-            }
-        }
-
-        Spacer(Modifier.width(8.dp))
-
-        Text(
-            text = label,
-            color = NetflixAuthTokens.TextSecondary,
-            fontSize = if (isMobile) 12.5.sp else 13.sp,
-            fontWeight = FontWeight.Normal,
-        )
-    }
-}
-
-/**
- * Netflix Web Page Footer with Help, Terms & Server domain status.
+ * Page footer with help, terms and server domain status.
  */
 @Composable
 private fun NetflixPageFooter(
     isMobile: Boolean,
     state: AuthUiState,
+    reduceMotion: Boolean,
     onSwitchDomain: () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .widthIn(max = 950.dp)
             .fillMaxWidth()
+            .mizukiCardEntrance(index = 3, key = "authFooter", reduceMotion = reduceMotion)
             .padding(horizontal = if (isMobile) 16.dp else 24.dp),
         horizontalAlignment = Alignment.Start
     ) {
@@ -2072,7 +1745,7 @@ private fun NetflixPageFooter(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(AppColors.text.copy(alpha = 0.12f))
+                .background(AppColors.text.copy(alpha = 0.10f))
         )
 
         Spacer(Modifier.height(if (isMobile) 16.dp else 24.dp))
@@ -2111,16 +1784,23 @@ private fun NetflixPageFooter(
                 color = NetflixAuthTokens.TextSecondary,
                 fontSize = 12.sp,
                 textDecoration = TextDecoration.Underline,
-                modifier = Modifier.clickable { onSwitchDomain() }
+                modifier = Modifier
+                    .height(44.dp)
+                    .clickable { onSwitchDomain() }
+                    .padding(horizontal = 4.dp)
             )
         }
     }
 }
 
-// ── TV Cloud QR & Password Auth Layout (Netflix TV Style) ─────────────────────
+// ── TV Cloud QR & Password Auth Layout ─────────────────────
 
 @Composable
-private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
+private fun TvPasswordAuthLayout(
+    state: AuthUiState,
+    viewModel: AuthViewModel,
+    reduceMotion: Boolean,
+) {
     val focusManager = LocalFocusManager.current
     val identifierFocus = remember { FocusRequester() }
     val qrRefreshFocus = remember { FocusRequester() }
@@ -2193,11 +1873,11 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
             horizontalArrangement = Arrangement.spacedBy(44.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Left — Netflix TV Branding & Headline
             Column(
                 modifier = Modifier
                     .weight(1.05f)
-                    .fillMaxHeight(),
+                    .fillMaxHeight()
+                    .mizukiCardEntrance(index = 0, key = "tvAuthBrand", reduceMotion = reduceMotion),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
@@ -2208,9 +1888,8 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
                         Box(
                             modifier = Modifier
                                 .size(54.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color.White.copy(alpha = 0.10f))
-                                .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(12.dp))
+                                .squircleBackground(color = AppColors.surface, cornerRadius = 14.dp)
+                                .squircleClip(cornerRadius = 14.dp)
                                 .padding(8.dp),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -2254,42 +1933,15 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
                 )
             }
 
-            // Right — Netflix TV Sign-In Card (Liquid OS Glass)
             Box(
                 modifier = Modifier
                     .weight(0.95f)
                     .widthIn(max = 480.dp)
                     .fillMaxHeight()
-                    .shadow(32.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black, spotColor = Color.Black)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFF141414).copy(alpha = 0.82f),
-                                Color(0xFF0A0A0A).copy(alpha = 0.88f),
-                                Color.Black.copy(alpha = 0.92f),
-                            )
-                        )
-                    )
-                    .border(liquidGlassBorder(0.28f, 0.08f), RoundedCornerShape(16.dp))
+                    .mizukiCardEntrance(index = 1, key = "tvAuthCard", reduceMotion = reduceMotion)
+                    .squircleBackground(color = AppColors.surface.copy(alpha = 0.94f), cornerRadius = MizukiShape.CardRadius)
+                    .squircleClip(cornerRadius = MizukiShape.CardRadius)
             ) {
-                // Liquid OS Top Specular Hairline
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .align(Alignment.TopCenter)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color.Transparent,
-                                    Color.White.copy(alpha = 0.50f),
-                                    Color.Transparent,
-                                )
-                            )
-                        )
-                )
-
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -2322,6 +1974,7 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
                         viewModel = viewModel,
                         tvMode = true,
                         externalIdentifierFocus = identifierFocus,
+                        reduceMotion = reduceMotion,
                     )
                     Spacer(Modifier.height(16.dp))
                     Text(
@@ -2375,8 +2028,8 @@ private fun TvCloudQrPanel(
             Box(
                 modifier = Modifier
                     .size(220.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White)
+                    .squircleBackground(color = Color.White, cornerRadius = 16.dp)
+                    .squircleClip(cornerRadius = 16.dp)
                     .padding(12.dp),
                 contentAlignment = Alignment.Center,
             ) {

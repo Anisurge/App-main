@@ -1,9 +1,11 @@
 package com.r3ap3redit.anisurgex.screens.crash
 
-import androidx.compose.animation.*
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -28,9 +30,16 @@ import kotlinx.serialization.json.Json
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.platform.copyToClipboard
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Bug
+import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Copy
 import com.composables.icons.lucide.RefreshCw
 import com.composables.icons.lucide.Send
@@ -68,6 +77,7 @@ fun CrashScreen(
     crashData: CrashReportData,
     onRestart: () -> Unit,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     var copied by remember { mutableStateOf(false) }
     var sentState by remember { mutableStateOf<Boolean?>(null) }
     val scope = rememberCoroutineScope()
@@ -80,7 +90,8 @@ fun CrashScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(AppColors.backgroundGradient)
-            .padding(horizontal = 32.dp, vertical = 24.dp),
+            .safeDrawingPadding()
+            .padding(horizontal = 24.dp, vertical = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -91,56 +102,61 @@ fun CrashScreen(
         ) {
             Spacer(Modifier.height(16.dp))
 
-            // Minimalist Error Icon Badge
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .background(AppColors.error.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
+            Column(
+                modifier = Modifier.mizukiCardEntrance(index = 0, key = "crashHeader", reduceMotion = reduceMotion),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(
-                    Lucide.Bug,
-                    contentDescription = null,
-                    tint = AppColors.error,
-                    modifier = Modifier.size(30.dp),
+                // Minimalist Error Icon Badge
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(CircleShape)
+                        .background(AppColors.error.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Lucide.Bug,
+                        contentDescription = null,
+                        tint = AppColors.error,
+                        modifier = Modifier.size(30.dp),
+                    )
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                Text(
+                    text = "Anisurge ran into a problem",
+                    color = AppColors.text,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+
+                Spacer(Modifier.height(6.dp))
+
+                Text(
+                    text = "The app encountered an unexpected error. Details have been captured to help resolve the issue.",
+                    color = AppColors.text.copy(alpha = 0.65f),
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
-
-            Text(
-                text = "Anisurge ran into a problem",
-                color = AppColors.text,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-            )
-
-            Spacer(Modifier.height(6.dp))
-
-            Text(
-                text = "The app encountered an unexpected error. Details have been captured to help resolve the issue.",
-                color = AppColors.text.copy(alpha = 0.65f),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-            )
-
             Spacer(Modifier.height(18.dp))
 
-            // Stack trace glass card
+            // Borderless stack trace squircle card
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(AppColors.text.copy(alpha = 0.05f))
-                    .border(1.dp, AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
+                    .mizukiCardEntrance(index = 1, key = "crashStack", reduceMotion = reduceMotion)
+                    .squircleBackground(color = AppColors.surface, cornerRadius = 20.dp)
+                    .squircleClip(cornerRadius = 20.dp)
                     .padding(16.dp)
                     .verticalScroll(rememberScrollState()),
             ) {
                 Text(
                     text = crashData.formattedDetails,
-                    color = AppColors.text.copy(alpha = 0.75f),
+                    color = AppColors.text.copy(alpha = 0.78f),
                     fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
                     lineHeight = 18.sp,
@@ -149,29 +165,43 @@ fun CrashScreen(
 
             Spacer(Modifier.height(18.dp))
 
-            // Action Buttons with TV remote support
+            // Action Buttons with TV remote support (borderless Miuix squircles when unfocused)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .mizukiCardEntrance(index = 2, key = "crashActions", reduceMotion = reduceMotion),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Copy button
-                val copyShape = RoundedCornerShape(12.dp)
+                val copyShape = RoundedCornerShape(14.dp)
+                val copyInteraction = remember { MutableInteractionSource() }
+                val isCopyHovered by copyInteraction.collectIsHoveredAsState()
                 var isCopyFocused by remember { mutableStateOf(false) }
+                val copyBg by animateColorAsState(
+                    targetValue = when {
+                        isCopyFocused -> AppColors.surfaceVariant
+                        isCopyHovered -> AppColors.surfaceVariant
+                        else -> AppColors.surface
+                    },
+                    animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                    label = "crashCopyBg",
+                )
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .height(50.dp)
-                        .clip(copyShape)
-                        .background(if (isCopyFocused) AppColors.text.copy(alpha = 0.22f) else AppColors.text.copy(alpha = 0.08f), copyShape)
-                        .border(
-                            width = if (isCopyFocused) 1.5.dp else 1.dp,
-                            color = if (isCopyFocused) AppColors.accent else AppColors.text.copy(alpha = 0.12f),
-                            shape = copyShape,
+                        .mizukiPressFeedback(copyInteraction, reduceMotion = reduceMotion)
+                        .squircleBackground(color = copyBg, cornerRadius = 14.dp)
+                        .squircleClip(cornerRadius = 14.dp)
+                        .then(
+                            if (isCopyFocused) Modifier.border(1.5.dp, AppColors.accent, copyShape) else Modifier,
                         )
+                        .hoverable(copyInteraction)
                         .onFocusChanged { isCopyFocused = it.isFocused }
                         .tvFocusableClick(
                             shape = copyShape,
+                            interactionSource = copyInteraction,
                             focusRequester = copyFocus,
                             focusProps = {
                                 right = sendFocus
@@ -189,28 +219,40 @@ fun CrashScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(Lucide.Copy, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
-                        Text(if (copied) "Copied ✓" else "Copy Log", color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Icon(if (copied) Lucide.Check else Lucide.Copy, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
+                        Text(if (copied) "Copied" else "Copy Log", color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                 }
 
                 // Send button
-                val sendShape = RoundedCornerShape(12.dp)
+                val sendShape = RoundedCornerShape(14.dp)
+                val sendInteraction = remember { MutableInteractionSource() }
+                val isSendHovered by sendInteraction.collectIsHoveredAsState()
                 var isSendFocused by remember { mutableStateOf(false) }
+                val sendBg by animateColorAsState(
+                    targetValue = when {
+                        isSendFocused -> AppColors.surfaceVariant
+                        isSendHovered -> AppColors.surfaceVariant
+                        else -> AppColors.surface
+                    },
+                    animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                    label = "crashSendBg",
+                )
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .height(50.dp)
-                        .clip(sendShape)
-                        .background(if (isSendFocused) AppColors.text.copy(alpha = 0.22f) else AppColors.text.copy(alpha = 0.08f), sendShape)
-                        .border(
-                            width = if (isSendFocused) 1.5.dp else 1.dp,
-                            color = if (isSendFocused) AppColors.accent else AppColors.text.copy(alpha = 0.12f),
-                            shape = sendShape,
+                        .mizukiPressFeedback(sendInteraction, reduceMotion = reduceMotion)
+                        .squircleBackground(color = sendBg, cornerRadius = 14.dp)
+                        .squircleClip(cornerRadius = 14.dp)
+                        .then(
+                            if (isSendFocused) Modifier.border(1.5.dp, AppColors.accent, sendShape) else Modifier,
                         )
+                        .hoverable(sendInteraction)
                         .onFocusChanged { isSendFocused = it.isFocused }
                         .tvFocusableClick(
                             shape = sendShape,
+                            interactionSource = sendInteraction,
                             focusRequester = sendFocus,
                             focusProps = {
                                 left = copyFocus
@@ -237,11 +279,11 @@ fun CrashScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(Lucide.Send, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
+                        Icon(if (sentState == true) Lucide.Check else Lucide.Send, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
                         Text(
                             text = when (sentState) {
                                 null -> "Send Report"
-                                true -> "Sent ✓"
+                                true -> "Sent"
                                 false -> "Retry Send"
                             },
                             color = AppColors.text,
@@ -252,22 +294,34 @@ fun CrashScreen(
                 }
 
                 // Restart button (Primary CTA)
-                val restartShape = RoundedCornerShape(12.dp)
+                val restartShape = RoundedCornerShape(14.dp)
+                val restartInteraction = remember { MutableInteractionSource() }
                 var isRestartFocused by remember { mutableStateOf(false) }
+                val restartBg by animateColorAsState(
+                    targetValue = if (isRestartFocused) AppColors.accent else AppColors.text,
+                    animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                    label = "crashRestartBg",
+                )
+                val restartFg by animateColorAsState(
+                    targetValue = if (isRestartFocused) AppColors.onAccent else AppColors.background,
+                    animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                    label = "crashRestartFg",
+                )
                 Box(
                     modifier = Modifier
                         .weight(1.2f)
                         .height(50.dp)
-                        .clip(restartShape)
-                        .background(if (isRestartFocused) AppColors.accent else AppColors.text, restartShape)
-                        .border(
-                            width = if (isRestartFocused) 2.dp else 0.dp,
-                            color = if (isRestartFocused) AppColors.accent else Color.Transparent,
-                            shape = restartShape,
+                        .mizukiPressFeedback(restartInteraction, reduceMotion = reduceMotion)
+                        .squircleBackground(color = restartBg, cornerRadius = 14.dp)
+                        .squircleClip(cornerRadius = 14.dp)
+                        .then(
+                            if (isRestartFocused) Modifier.border(2.dp, AppColors.accent, restartShape) else Modifier,
                         )
+                        .hoverable(restartInteraction)
                         .onFocusChanged { isRestartFocused = it.isFocused }
                         .tvFocusableClick(
                             shape = restartShape,
+                            interactionSource = restartInteraction,
                             focusRequester = restartFocus,
                             focusProps = {
                                 left = sendFocus
@@ -282,8 +336,8 @@ fun CrashScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(Lucide.RefreshCw, null, tint = if (isRestartFocused) AppColors.text else Color.Black, modifier = Modifier.size(20.dp))
-                        Text("Restart App", color = if (isRestartFocused) AppColors.text else Color.Black, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Icon(Lucide.RefreshCw, null, tint = restartFg, modifier = Modifier.size(20.dp))
+                        Text("Restart App", color = restartFg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     }
                 }
             }

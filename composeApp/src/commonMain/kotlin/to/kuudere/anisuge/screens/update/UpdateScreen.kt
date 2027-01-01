@@ -2,7 +2,7 @@ package com.r3ap3redit.anisurgex.screens.update
 
 import anisurge.composeapp.generated.resources.Res
 import anisurge.composeapp.generated.resources.logo
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -12,8 +12,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,16 +26,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,7 +54,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +68,10 @@ import com.r3ap3redit.anisurgex.platform.UpdatePhase
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.theme.Muted
+import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import org.jetbrains.compose.resources.painterResource
@@ -90,6 +97,7 @@ fun UpdateScreen(
     updater: AppUpdater,
 ) {
     val strings = LocalAppStrings.current
+    val reduceMotion = rememberMizukiReduceMotion()
     var startAnimation by remember { mutableStateOf(false) }
     var isFinishing by remember { mutableStateOf(false) }
     BindAppUpdater(updater)
@@ -109,7 +117,7 @@ fun UpdateScreen(
 
     val alpha by animateFloatAsState(
         targetValue = if (startAnimation) 1f else 0f,
-        animationSpec = tween(700, easing = FastOutSlowInEasing),
+        animationSpec = MizukiOpenUiMotion.floatSpec(360, reduceMotion),
         label = "updateFade",
     )
 
@@ -147,6 +155,8 @@ fun UpdateScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .padding(horizontal = if (isWide) 40.dp else 20.dp, vertical = 28.dp)
                 .alpha(alpha),
             contentAlignment = Alignment.Center,
@@ -163,6 +173,7 @@ fun UpdateScreen(
                     modifier = Modifier
                         .widthIn(max = if (isWide) 920.dp else 520.dp)
                         .fillMaxWidth()
+                        .mizukiCardEntrance(index = 0, key = "updateCard", reduceMotion = reduceMotion)
                         .squircleBackground(color = AppColors.surface, cornerRadius = 28.dp)
                         .squircleClip(cornerRadius = 28.dp)
                         .padding(if (isWide) 28.dp else 22.dp)
@@ -179,6 +190,7 @@ fun UpdateScreen(
                                 isFinishing = isFinishing,
                                 isDownloading = isDownloading,
                                 canDownload = state.artifact != null,
+                                reduceMotion = reduceMotion,
                                 onUpdateNow = updateNow,
                                 onUpdateLater = {
                                     isFinishing = true
@@ -196,6 +208,7 @@ fun UpdateScreen(
                             )
                             ReleaseNotesPanel(
                                 notes = notes,
+                                reduceMotion = reduceMotion,
                                 modifier = Modifier.weight(1.08f),
                             )
                         }
@@ -206,6 +219,7 @@ fun UpdateScreen(
                             isFinishing = isFinishing,
                             isDownloading = isDownloading,
                             canDownload = state.artifact != null,
+                            reduceMotion = reduceMotion,
                             onUpdateNow = updateNow,
                             onUpdateLater = {
                                 isFinishing = true
@@ -216,7 +230,7 @@ fun UpdateScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(24.dp))
-                        ReleaseNotesPanel(notes = notes, modifier = Modifier.fillMaxWidth())
+                        ReleaseNotesPanel(notes = notes, reduceMotion = reduceMotion, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -231,6 +245,7 @@ private fun UpdateOverview(
     isFinishing: Boolean,
     isDownloading: Boolean,
     canDownload: Boolean,
+    reduceMotion: Boolean,
     onUpdateNow: () -> Unit,
     onUpdateLater: () -> Unit,
     onCancel: () -> Unit,
@@ -238,16 +253,21 @@ private fun UpdateOverview(
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalAppStrings.current
-    val float = rememberInfiniteTransition(label = "updateIconFloat")
-    val bob by float.animateFloat(
-        initialValue = -4f,
-        targetValue = 4f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2200, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "updateIconBob",
-    )
+    val bob = if (reduceMotion) {
+        0f
+    } else {
+        val float = rememberInfiniteTransition(label = "updateIconFloat")
+        val animatedBob by float.animateFloat(
+            initialValue = -4f,
+            targetValue = 4f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2200, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "updateIconBob",
+        )
+        animatedBob
+    }
 
     Column(
         modifier = modifier,
@@ -257,9 +277,8 @@ private fun UpdateOverview(
             Box(
                 modifier = Modifier
                     .size(92.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(28.dp)),
+                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 26.dp)
+                    .squircleClip(cornerRadius = 26.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
@@ -275,14 +294,13 @@ private fun UpdateOverview(
                     .offset(x = 8.dp, y = 8.dp + bob.dp)
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(Color.White)
-                    .border(1.dp, Color.White.copy(alpha = 0.4f), CircleShape),
+                    .background(AppColors.accent),
                 contentAlignment = Alignment.Center,
             ) {
-                androidx.compose.material3.Icon(
+                Icon(
                     imageVector = Lucide.Download,
                     contentDescription = null,
-                    tint = Color.Black,
+                    tint = AppColors.onAccent,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -312,7 +330,7 @@ private fun UpdateOverview(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             VersionChip(text = "v${state.currentVersion.removePrefix("v")}", emphasized = false)
-            androidx.compose.material3.Icon(
+            Icon(
                 imageVector = Lucide.ArrowRight,
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.45f),
@@ -331,6 +349,7 @@ private fun UpdateOverview(
             isFinishing = isFinishing,
             isDownloading = isDownloading,
             isCritical = state.isCritical,
+            reduceMotion = reduceMotion,
             onBackToApp = onBackToApp,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -341,17 +360,12 @@ private fun UpdateOverview(
 private fun VersionChip(text: String, emphasized: Boolean) {
     Text(
         text = text,
-        color = if (emphasized) Color.Black else Color.White.copy(alpha = 0.78f),
+        color = if (emphasized) AppColors.onAccent else Color.White.copy(alpha = 0.78f),
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (emphasized) Color.White else Color.White.copy(alpha = 0.08f))
-            .border(
-                1.dp,
-                Color.White.copy(alpha = if (emphasized) 0.0f else 0.14f),
-                RoundedCornerShape(999.dp),
-            )
+            .squircleBackground(color = if (emphasized) AppColors.accent else AppColors.surfaceVariant, cornerRadius = 999.dp)
+            .squircleClip(cornerRadius = 999.dp)
             .padding(horizontal = 12.dp, vertical = 6.dp),
     )
 }
@@ -359,6 +373,7 @@ private fun VersionChip(text: String, emphasized: Boolean) {
 @Composable
 private fun ReleaseNotesPanel(
     notes: List<String>,
+    reduceMotion: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalAppStrings.current
@@ -384,10 +399,10 @@ private fun ReleaseNotesPanel(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (notes.isEmpty()) {
-                ReleaseNoteRow(index = 1, text = "Bug fixes and performance improvements.")
+                ReleaseNoteRow(index = 1, text = "Bug fixes and performance improvements.", reduceMotion = reduceMotion)
             } else {
                 notes.forEachIndexed { index, note ->
-                    ReleaseNoteRow(index = index + 1, text = note)
+                    ReleaseNoteRow(index = index + 1, text = note, reduceMotion = reduceMotion)
                 }
             }
         }
@@ -395,13 +410,13 @@ private fun ReleaseNotesPanel(
 }
 
 @Composable
-private fun ReleaseNoteRow(index: Int, text: String) {
+private fun ReleaseNoteRow(index: Int, text: String, reduceMotion: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.05f))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+            .mizukiCardEntrance(index = (index - 1).coerceAtMost(8), key = "releaseNote-$index", riseDistance = 8.dp, reduceMotion = reduceMotion)
+            .squircleBackground(color = AppColors.surfaceVariant.copy(alpha = 0.72f), cornerRadius = 16.dp)
+            .squircleClip(cornerRadius = 16.dp)
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -440,34 +455,56 @@ private fun UpdateActions(
     onCancel: () -> Unit,
     canDownload: Boolean,
     isCritical: Boolean = false,
+    reduceMotion: Boolean = false,
     onBackToApp: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalAppStrings.current
+    val primaryEnabled = !isFinishing && !isDownloading && canDownload
+    val primaryInteraction = remember { MutableInteractionSource() }
+    val primaryBg by animateColorAsState(
+        targetValue = if (primaryEnabled) AppColors.accent else AppColors.surfaceVariant,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "updatePrimaryBg",
+    )
+    val primaryFg by animateColorAsState(
+        targetValue = if (primaryEnabled) AppColors.onAccent else AppColors.textMuted,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "updatePrimaryFg",
+    )
+
     Column(modifier = modifier) {
         if (progress.phase == UpdatePhase.Downloading) {
             val fraction = progress.fraction
-            if (fraction != null) {
-                LinearProgressIndicator(
-                    progress = { fraction },
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)),
-                    color = Color.White,
-                    trackColor = Color.White.copy(alpha = 0.12f),
-                )
-            } else {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)),
-                    color = Color.White,
-                    trackColor = Color.White.copy(alpha = 0.12f),
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 16.dp)
+                    .squircleClip(cornerRadius = 16.dp)
+                    .padding(14.dp),
+            ) {
+                if (fraction != null) {
+                    LinearProgressIndicator(
+                        progress = { fraction },
+                        modifier = Modifier.fillMaxWidth().squircleClip(cornerRadius = 999.dp),
+                        color = AppColors.accent,
+                        trackColor = Color.White.copy(alpha = 0.12f),
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().squircleClip(cornerRadius = 999.dp),
+                        color = AppColors.accent,
+                        trackColor = Color.White.copy(alpha = 0.12f),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                val bytes = "${progress.downloaded / (1024 * 1024)} MB"
+                Text(
+                    if (fraction != null) "$bytes / ${progress.total!! / (1024 * 1024)} MB · ${(fraction * 100).toInt()}%" else bytes,
+                    color = Color.White.copy(alpha = 0.78f),
+                    fontSize = 13.sp,
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            val bytes = "${progress.downloaded / (1024 * 1024)} MB"
-            Text(
-                if (fraction != null) "$bytes / ${progress.total!! / (1024 * 1024)} MB · ${(fraction * 100).toInt()}%" else bytes,
-                color = Color.White.copy(alpha = 0.78f),
-                fontSize = 13.sp,
-            )
             Spacer(Modifier.height(16.dp))
         }
         if (progress.phase == UpdatePhase.PermissionRequired) {
@@ -490,9 +527,16 @@ private fun UpdateActions(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(if (!isFinishing && !isDownloading && canDownload) Color.White else Color.White.copy(alpha = 0.35f))
-                .clickable(enabled = !isFinishing && !isDownloading && canDownload, onClick = onUpdateNow),
+                .mizukiPressFeedback(primaryInteraction, reduceMotion = reduceMotion)
+                .squircleBackground(color = primaryBg, cornerRadius = 26.dp)
+                .squircleClip(cornerRadius = 26.dp)
+                .hoverable(primaryInteraction)
+                .clickable(
+                    enabled = primaryEnabled,
+                    interactionSource = primaryInteraction,
+                    indication = null,
+                    onClick = onUpdateNow,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -504,31 +548,45 @@ private fun UpdateActions(
                     UpdatePhase.Error -> "Download again"
                     else -> strings.updateNow
                 },
-                color = Color.Black,
+                color = primaryFg,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
             )
         }
 
         if (isDownloading) {
-            TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+            TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
                 Text("Cancel download", color = Muted)
             }
             if (!isCritical) {
-                TextButton(onClick = onBackToApp, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = onBackToApp, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
                     Text(strings.backToApp, color = Muted)
                 }
             }
         }
         if (!isDownloading && !isCritical) {
             Spacer(Modifier.height(8.dp))
+            val laterInteraction = remember { MutableInteractionSource() }
+            val laterHovered by laterInteraction.collectIsHoveredAsState()
+            val laterBg by animateColorAsState(
+                targetValue = if (laterHovered) AppColors.surfaceVariant else AppColors.surfaceVariant.copy(alpha = 0.65f),
+                animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                label = "updateLaterBg",
+            )
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(46.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(999.dp))
-                    .clickable(enabled = !isFinishing, onClick = onUpdateLater),
+                    .mizukiPressFeedback(laterInteraction, reduceMotion = reduceMotion)
+                    .squircleBackground(color = laterBg, cornerRadius = 23.dp)
+                    .squircleClip(cornerRadius = 23.dp)
+                    .hoverable(laterInteraction)
+                    .clickable(
+                        enabled = !isFinishing,
+                        interactionSource = laterInteraction,
+                        indication = null,
+                        onClick = onUpdateLater,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 if (isFinishing) {
@@ -540,7 +598,7 @@ private fun UpdateActions(
                 } else {
                     Text(
                         text = strings.maybeLater,
-                        color = Color.White.copy(alpha = 0.78f),
+                        color = Color.White.copy(alpha = 0.82f),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
                     )

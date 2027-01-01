@@ -9,7 +9,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -23,9 +22,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,11 +46,15 @@ import androidx.compose.ui.unit.sp
 import anisurge.composeapp.generated.resources.Res
 import anisurge.composeapp.generated.resources.logo
 import com.r3ap3redit.anisurgex.platform.DraggableWindowArea
-import com.r3ap3redit.anisurgex.theme.AppleTheme
+import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.SantaHat
 import com.r3ap3redit.anisurgex.ui.SnowfallOverlay
+import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 @Composable
 fun SplashScreen(
@@ -61,6 +64,7 @@ fun SplashScreen(
 ) {
     val destination by viewModel.destination.collectAsState()
     val statusText by viewModel.status.collectAsState()
+    val reduceMotion = rememberMizukiReduceMotion()
 
     var videoFinished by remember { mutableStateOf(false) }
     var minTimeElapsed by remember { mutableStateOf(false) }
@@ -110,12 +114,14 @@ fun SplashScreen(
         ),
         label = "dot_alpha",
     )
+    val brandScale = if (reduceMotion) 1f else logoScale
+    val statusDotAlpha = if (reduceMotion) 1f else dotAlpha
 
     DraggableWindowArea(Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(AppleTheme.Black)
+                .background(AppColors.background)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -125,34 +131,34 @@ fun SplashScreen(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            // Ambient Apple Vignette
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.radialGradient(
                             colors = listOf(
-                                Color(0xFF1E1E26),
-                                AppleTheme.Black,
+                                AppColors.surfaceVariant,
+                                AppColors.background,
                             ),
                             radius = 1100f,
                         )
                     )
             )
 
-            // Centered Brand Content (visible under video or on Android/desktop without video)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
-                modifier = Modifier.padding(horizontal = 24.dp),
+                modifier = Modifier
+                    .padding(horizontal = 24.dp)
+                    .statusBarsPadding()
+                    .mizukiCardEntrance(index = 0, key = "splashBrand", reduceMotion = reduceMotion),
             ) {
-                Box(modifier = Modifier.scale(logoScale).size(108.dp)) {
+                Box(modifier = Modifier.scale(brandScale).size(108.dp)) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(RoundedCornerShape(28.dp))
-                            .background(Color.White.copy(alpha = 0.06f))
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
+                            .squircleBackground(color = AppColors.surface, cornerRadius = 28.dp)
+                            .squircleClip(cornerRadius = 28.dp)
                             .padding(18.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -163,8 +169,6 @@ fun SplashScreen(
                             contentScale = ContentScale.Fit,
                         )
                     }
-                    // Seasonal dressing: Santa hat perched on the logo (no-op after Dec 31).
-                    // Drawn outside the clipped logo tile so the brim is not cut off.
                     SantaHat(
                         Modifier
                             .align(Alignment.TopEnd)
@@ -177,7 +181,7 @@ fun SplashScreen(
 
                 Text(
                     text = "ANISURGE",
-                    color = AppleTheme.LabelPrimary,
+                    color = AppColors.text,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 4.sp,
@@ -187,14 +191,13 @@ fun SplashScreen(
 
                 Text(
                     text = "NEXT-GEN STREAMING",
-                    color = AppleTheme.LabelTertiary,
+                    color = AppColors.textDim,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 2.sp,
                 )
             }
 
-            // Bottom Status Capsule
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -205,36 +208,32 @@ fun SplashScreen(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color.White.copy(alpha = 0.05f))
-                        .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(999.dp))
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                        .mizukiCardEntrance(index = 1, key = "splashStatus", reduceMotion = reduceMotion)
+                        .squircleBackground(color = AppColors.surface.copy(alpha = 0.72f), cornerRadius = 999.dp)
+                        .squircleClip(cornerRadius = 999.dp)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
                     Box(
                         modifier = Modifier
                             .size(7.dp)
                             .clip(CircleShape)
-                            .background(AppleTheme.Green.copy(alpha = dotAlpha))
+                            .background(Color(0xFF30D158).copy(alpha = statusDotAlpha))
                     )
 
                     Spacer(Modifier.width(8.dp))
 
                     Text(
                         text = statusText.ifBlank { "Starting…" },
-                        color = AppleTheme.LabelSecondary,
+                        color = AppColors.textMuted,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                     )
                 }
             }
 
-            // Video layer plays fullscreen over the brand visual if available
             SplashVideoBackground(onVideoFinished = { videoFinished = true })
 
-            // Seasonal dressing: snow over the launch screen (no-op after Dec 31).
-            // Sits above the video layer so it stays visible while the intro plays.
             SnowfallOverlay(Modifier.fillMaxSize(), flakeCount = 45)
         }
     }
 }
-
