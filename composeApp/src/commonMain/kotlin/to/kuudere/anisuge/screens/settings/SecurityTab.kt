@@ -59,7 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.platform.QrCodeImage
 import com.r3ap3redit.anisurgex.theme.AppColors
 
-private val CardShape = RoundedCornerShape(20.dp)
+private val CardShape = RoundedCornerShape(18.dp)
 private val ButtonShape = RoundedCornerShape(14.dp)
 private val FieldShape = RoundedCornerShape(14.dp)
 private val IconBadgeShape = RoundedCornerShape(8.dp)
@@ -86,7 +86,7 @@ fun SecurityTab(
     onRegenerateBackupCodes: () -> Unit,
     onDismissBackupCodes: () -> Unit,
     errorMessage: String?,
-    showPageHeader: Boolean = true,
+    showPageHeader: Boolean = false,
 ) {
 
     var copiedHint by remember { mutableStateOf<String?>(null) }
@@ -493,22 +493,11 @@ private fun SectionHeader(icon: ImageVector, title: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(
-            Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(AppColors.accent.copy(alpha = 0.16f))
-                .border(0.5.dp, AppColors.accent.copy(alpha = 0.4f), RoundedCornerShape(9.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(15.dp))
-        }
         Text(
             title,
             color = AppColors.text,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.2).sp,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
         )
     }
 }
@@ -519,8 +508,12 @@ private fun SurfaceCard(content: @Composable () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(CardShape)
-            .background(DockFrostCardBrush)
-            .border(1.dp, DockFrostBorderBrush, CardShape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFFEF4444).copy(alpha = 0.10f), AppColors.surface),
+                ),
+            )
+            .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.22f), CardShape)
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         content()
@@ -563,7 +556,6 @@ private fun ToggleRow(
         SkeuoSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            activeColor = AppColors.accent,
         )
     }
 }

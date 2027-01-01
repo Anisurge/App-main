@@ -112,33 +112,14 @@ fun ServersSettingsTab(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            if (!isMobile) {
-                Column(modifier = Modifier.weight(1f, fill = false)) {
-                    Text(
-                        text = "Stream Sources",
-                        color = AppColors.text,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.3).sp,
-                    )
-                    Text(
-                        text = "Drag to arrange playback priority. Sources at the top are queried first.",
-                        color = AppColors.textMuted,
-                        fontSize = 12.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-            } else {
-                Text(
-                    text = "Playback Priority",
-                    color = AppColors.textMuted,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.1).sp,
-                )
-            }
+            Text(
+                text = "Drag to arrange playback priority. Sources at the top are queried first.",
+                color = AppColors.textMuted,
+                fontSize = 12.5.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 12.dp),
+            )
 
             val resetInter = remember { MutableInteractionSource() }
             val resetHovered by resetInter.collectIsHoveredAsState()
@@ -176,8 +157,8 @@ fun ServersSettingsTab(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
-                .background(DockFrostCardBrush)
-                .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(18.dp))
+                .background(AppColors.surface)
+                .border(1.dp, AppColors.border, RoundedCornerShape(18.dp))
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -220,8 +201,8 @@ fun ServersSettingsTab(
                         .fillMaxWidth()
                         .height(160.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(DockFrostCardBrush)
-                        .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(18.dp)),
+                        .background(AppColors.surface)
+                        .border(1.dp, AppColors.border, RoundedCornerShape(18.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator(
@@ -238,8 +219,8 @@ fun ServersSettingsTab(
                         .fillMaxWidth()
                         .height(120.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(DockFrostCardBrush)
-                        .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(18.dp)),
+                        .background(AppColors.surface)
+                        .border(1.dp, AppColors.border, RoundedCornerShape(18.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -255,8 +236,8 @@ fun ServersSettingsTab(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(DockFrostCardBrush)
-                        .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(18.dp)),
+                        .background(AppColors.surface)
+                        .border(1.dp, AppColors.border, RoundedCornerShape(18.dp)),
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         localServerList.forEachIndexed { index, server ->
@@ -440,18 +421,9 @@ private fun ServerListRow(
 
                     Spacer(Modifier.width(4.dp))
 
-                    // Minimal iOS-style toggle switch
-                    Switch(
+                    SkeuoSwitch(
                         checked = visible,
                         onCheckedChange = onVisibilityChange,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = AppColors.text,
-                            checkedTrackColor = Color(0xFF10B981),
-                            uncheckedThumbColor = AppColors.text.copy(alpha = 0.50f),
-                            uncheckedTrackColor = AppColors.text.copy(alpha = 0.12f),
-                            uncheckedBorderColor = AppColors.text.copy(alpha = 0.20f),
-                        ),
-                        modifier = Modifier.scale(0.80f),
                     )
                 }
     }
@@ -690,8 +662,7 @@ private fun ServerRenameDialog(
         containerColor = AppColors.surface,
         modifier = Modifier
             .widthIn(max = 400.dp)
-            .shadow(20.dp, RoundedCornerShape(18.dp))
-            .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(18.dp)),
+            .border(1.dp, AppColors.border, RoundedCornerShape(18.dp)),
         title = {
             Text("Rename Source", color = AppColors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         },

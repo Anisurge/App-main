@@ -99,7 +99,7 @@ fun LevelSettingsTab(
     onRefresh: () -> Unit,
     onSaveNameColor: (String?) -> Unit = {},
     onOpenNameColorPicker: () -> Unit = {},
-    showPageHeader: Boolean = true,
+    showPageHeader: Boolean = false,
 ) {
     val user = uiState.userProfile
 
@@ -192,8 +192,12 @@ private fun LevelProgressCard(user: com.r3ap3redit.anisurgex.data.models.UserPro
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(cardShape)
-                .background(DockFrostCardBrush)
-                .border(BorderStroke(1.dp, DockFrostBorderBrush), cardShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFFEAB308).copy(alpha = 0.16f), AppColors.surface),
+                    ),
+                )
+                .border(BorderStroke(1.dp, Color(0xFFEAB308).copy(alpha = 0.28f)), cardShape)
                 .padding(18.dp),
         ) {
             Column {
@@ -282,9 +286,13 @@ private fun LevelSkeuoCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(DockFrostCardBrush)
+            .background(
+                Brush.verticalGradient(
+                    listOf(AppColors.surfaceVariant.copy(alpha = 0.72f), AppColors.surface),
+                ),
+            )
             .border(
-                BorderStroke(1.dp, DockFrostBorderBrush),
+                BorderStroke(1.dp, AppColors.border),
                 shape,
             )
             .padding(18.dp)

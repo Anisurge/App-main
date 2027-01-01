@@ -99,7 +99,7 @@ fun SessionsTab(
     onRefresh: () -> Unit,
     onRevoke: (String) -> Unit,
     onRevokeOthers: () -> Unit,
-    showPageHeader: Boolean = true,
+    showPageHeader: Boolean = false,
 ) {
     val refreshInfinite = rememberInfiniteTransition(label = "refreshAnim")
     val refreshAngle by refreshInfinite.animateFloat(
@@ -185,8 +185,12 @@ fun SessionsTab(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(tvCardShape)
-                    .background(DockFrostCardBrush)
-                    .border(1.dp, DockFrostBorderBrush, tvCardShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF0EA5E9).copy(alpha = 0.14f), AppColors.surface),
+                        ),
+                    )
+                    .border(1.dp, Color(0xFF0EA5E9).copy(alpha = 0.24f), tvCardShape)
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -213,7 +217,7 @@ fun SessionsTab(
                         Text(
                             "Link a TV",
                             color = AppColors.text,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = 15.sp,
                         )
                         Text(
@@ -242,8 +246,8 @@ fun SessionsTab(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(emptyCardShape)
-                    .background(DockFrostCardBrush)
-                    .border(1.dp, DockFrostBorderBrush, emptyCardShape)
+                    .background(AppColors.surface)
+                    .border(1.dp, AppColors.border, emptyCardShape)
                     .padding(26.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -340,20 +344,14 @@ private fun SessionDeviceCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(DockFrostCardBrush)
+            .background(
+                Brush.verticalGradient(
+                    listOf(AppColors.surfaceVariant.copy(alpha = 0.72f), AppColors.surface),
+                ),
+            )
             .border(
                 1.dp,
-                if (session.current) {
-                    Brush.verticalGradient(
-                        listOf(
-                            green.copy(alpha = 0.65f),
-                            AppColors.text.copy(alpha = 0.10f),
-                            green.copy(alpha = 0.30f),
-                        ),
-                    )
-                } else {
-                    DockFrostBorderBrush
-                },
+                if (session.current) green.copy(alpha = 0.45f) else AppColors.border,
                 shape,
             )
             .padding(16.dp),

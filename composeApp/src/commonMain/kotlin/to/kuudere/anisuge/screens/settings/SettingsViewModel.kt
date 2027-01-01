@@ -2767,10 +2767,12 @@ class SettingsViewModel(
 
     fun setNotificationsEnabled(enabled: Boolean) {
         _uiState.update { it.copy(notificationsEnabled = enabled, hasNotificationPrefsChanges = true) }
+        saveNotificationPreferences()
     }
 
     fun setNotificationsNewEpisode(enabled: Boolean) {
         _uiState.update { it.copy(notificationsNewEpisode = enabled, hasNotificationPrefsChanges = true) }
+        saveNotificationPreferences()
     }
 
     fun setNotificationReminderMinutes(minutes: Int) {
@@ -2780,6 +2782,7 @@ class SettingsViewModel(
                 hasNotificationPrefsChanges = true,
             )
         }
+        saveNotificationPreferences()
     }
 
     fun saveNotificationPreferences() {
@@ -2797,10 +2800,7 @@ class SettingsViewModel(
             }
             notificationService.sync(enabled, newEpisodes, reminderMinutes)
             _uiState.update {
-                it.copy(
-                    hasNotificationPrefsChanges = false,
-                    successMessage = "Notification preferences saved"
-                )
+                it.copy(hasNotificationPrefsChanges = false)
             }
         }
     }

@@ -45,8 +45,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
-import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
-import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.utils.RequestNotificationPermission
 import com.r3ap3redit.anisurgex.utils.hasNotificationPermission
 
@@ -63,7 +61,7 @@ fun NotificationsTab(
     onNewEpisodesChange: (Boolean) -> Unit,
     onReminderMinutesChange: (Int) -> Unit,
     onSave: () -> Unit,
-    showPageHeader: Boolean = true,
+    showPageHeader: Boolean = false,
 ) {
     val strings = LocalAppStrings.current
     var requestingPermission by remember { mutableStateOf(false) }
@@ -98,7 +96,7 @@ fun NotificationsTab(
         }
 
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val useColumns = isDesktopPlatform && maxWidth >= 880.dp
+            val useColumns = isDesktopPlatform && maxWidth >= 980.dp
             if (useColumns) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -111,7 +109,7 @@ fun NotificationsTab(
                         enabledSummary = strings.notificationsEnabledSummary,
                         disabledSummary = strings.disabled,
                         onEnabledChange = changeEnabled,
-                        modifier = Modifier.weight(1.08f).heightIn(min = 376.dp),
+                        modifier = Modifier.weight(1.08f),
                     )
                     Column(
                         modifier = Modifier.weight(0.92f),
@@ -150,19 +148,11 @@ fun NotificationsTab(
             }
         }
 
-        if (hasChanges) {
-            Button(
-                onClick = onSave,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AppColors.text,
-                    contentColor = Color.Black,
-                ),
-            ) {
-                Text(strings.saveChanges, fontWeight = FontWeight.Bold)
-            }
-        }
+        Text(
+            "Notification changes apply immediately.",
+            color = AppColors.textMuted,
+            fontSize = 12.sp,
+        )
     }
 }
 
@@ -179,15 +169,15 @@ private fun NotificationOverviewPanel(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Notification center",
+                    "Alerts",
                     color = AppColors.text,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    "Personal alerts without the noise",
-                    color = MizukiPlayerTokens.TextSecondary,
-                    style = MaterialTheme.typography.bodySmall,
+                    "Choose what reaches you",
+                    color = AppColors.textMuted,
+                    fontSize = 12.sp,
                 )
             }
             NotificationStatusPill(enabled)
@@ -196,7 +186,9 @@ private fun NotificationOverviewPanel(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .mizukiGlass(NotificationRowShape, selected = enabled)
+                .clip(NotificationRowShape)
+                .background(if (enabled) AppColors.accent.copy(alpha = 0.10f) else AppColors.surfaceVariant)
+                .border(1.dp, if (enabled) AppColors.accent.copy(alpha = 0.22f) else AppColors.border, NotificationRowShape)
                 .padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -206,7 +198,7 @@ private fun NotificationOverviewPanel(
                 Text(masterTitle, color = AppColors.text, fontWeight = FontWeight.SemiBold)
                 Text(
                     if (enabled) enabledSummary else disabledSummary,
-                    color = MizukiPlayerTokens.TextSecondary,
+                    color = AppColors.textMuted,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -252,7 +244,7 @@ private fun EpisodeAlertsPanel(
                 )
                 Text(
                     "For saved anime, except titles in Dropped",
-                    color = MizukiPlayerTokens.TextSecondary,
+                    color = AppColors.textMuted,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -342,7 +334,7 @@ private fun NotificationDestinationPanel() {
                 )
                 Text(
                     "Notification taps preserve the target message on cold start and while the app is open.",
-                    color = MizukiPlayerTokens.TextSecondary,
+                    color = AppColors.textMuted,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -359,8 +351,8 @@ private fun NotificationGlassPanel(
         modifier = modifier
             .fillMaxWidth()
             .clip(NotificationPanelShape)
-            .background(DockFrostCardBrush)
-            .border(1.dp, DockFrostBorderBrush, NotificationPanelShape)
+            .background(AppColors.surface)
+            .border(1.dp, AppColors.border, NotificationPanelShape)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -397,10 +389,10 @@ private fun NotificationIconTile(icon: ImageVector, selected: Boolean) {
         modifier = Modifier
             .size(36.dp)
             .clip(RoundedCornerShape(9.dp))
-            .background(if (selected) Color(0xFF34C759).copy(alpha = 0.15f) else AppColors.text.copy(alpha = 0.08f))
+            .background(if (selected) AppColors.accent.copy(alpha = 0.16f) else AppColors.surfaceVariant)
             .border(
                 0.8.dp,
-                if (selected) Color(0xFF34C759).copy(alpha = 0.30f) else AppColors.text.copy(alpha = 0.12f),
+                if (selected) AppColors.accent.copy(alpha = 0.28f) else AppColors.border,
                 RoundedCornerShape(9.dp)
             ),
         contentAlignment = Alignment.Center,
@@ -408,7 +400,7 @@ private fun NotificationIconTile(icon: ImageVector, selected: Boolean) {
         Icon(
             icon,
             contentDescription = null,
-            tint = if (selected) Color(0xFF34C759) else AppColors.text.copy(alpha = 0.85f),
+            tint = if (selected) AppColors.accent else AppColors.text.copy(alpha = 0.85f),
             modifier = Modifier.size(18.dp),
         )
     }

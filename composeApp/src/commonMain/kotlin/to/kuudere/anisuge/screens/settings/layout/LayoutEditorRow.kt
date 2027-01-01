@@ -63,31 +63,13 @@ fun LayoutEditorRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 4.dp,
-                shape = RoundedCornerShape(14.dp),
-                ambientColor = Color.Black.copy(alpha = 0.5f),
-                spotColor = Color.Black.copy(alpha = 0.65f),
-            )
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(
-                        AppColors.surfaceVariant,
-                        AppColors.surfaceVariant,
-                    ),
+                    listOf(Color(0xFF6366F1).copy(alpha = 0.16f), AppColors.surface),
                 ),
             )
-            .border(
-                1.dp,
-                Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.14f),
-                        Color.White.copy(alpha = 0.03f),
-                    ),
-                ),
-                RoundedCornerShape(14.dp),
-            )
+            .border(1.dp, Color(0xFF6366F1).copy(alpha = 0.24f), RoundedCornerShape(16.dp))
             .semantics {
                 stateDescription = "$title, ${index + 1} of $total, ${if (row.visible) strings.shownLabel else strings.hiddenLabel}"
             }
@@ -118,7 +100,7 @@ fun LayoutEditorRow(
                 color = AppColors.text,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(visibility, color = AppColors.textMuted, fontSize = 12.sp)
@@ -126,7 +108,6 @@ fun LayoutEditorRow(
         SkeuoSwitch(
             checked = row.visible,
             onCheckedChange = onToggle,
-            activeColor = AppColors.accent,
         )
         IconButton(
             onClick = onMoveUp,

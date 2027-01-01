@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -57,7 +58,7 @@ fun DeveloperTab(
     onWhatActuallyHappenedChange: (String) -> Unit,
     onDismissFeedback: () -> Unit,
     onSubmitFeedback: () -> Unit,
-    showPageHeader: Boolean = true,
+    showPageHeader: Boolean = false,
 ) {
     if (showFeedbackDialog) {
         DebugFeedbackDialog(
@@ -300,8 +301,12 @@ private fun SettingsCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(DockFrostCardBrush)
-            .border(1.dp, DockFrostBorderBrush, cardShape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(AppColors.surfaceVariant.copy(alpha = 0.72f), AppColors.surface),
+                ),
+            )
+            .border(1.dp, AppColors.border, cardShape)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

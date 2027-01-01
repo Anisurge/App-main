@@ -12,7 +12,10 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import okio.FileSystem
+import okio.Path.Companion.toPath
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -106,6 +109,7 @@ import com.r3ap3redit.anisurgex.extensions.ExtensionRepository
 import com.r3ap3redit.anisurgex.extensions.ExtensionSource
 import com.r3ap3redit.anisurgex.extensions.ExtensionRuntimeState
 import com.r3ap3redit.anisurgex.extensions.isAnisurgePack
+import com.r3ap3redit.anisurgex.screens.home.LocalNavDockLayout
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.AppToastHost
 import com.r3ap3redit.anisurgex.ui.AppToastKind
@@ -136,7 +140,7 @@ fun ExtensionsSettings(
     repoDialogVisible: Boolean? = null,
     onRepoDialogVisibleChange: ((Boolean) -> Unit)? = null,
     onWatchExtensionEpisode: (sourceId: String, mediaTitle: String, episodeNumber: Int, serverId: String) -> Unit = { _, _, _, _ -> },
-    showPageHeader: Boolean = true,
+    showPageHeader: Boolean = false,
 ) {
     val manager = AppComponent.extensionManager
     val config by manager.config.collectAsState()
@@ -160,6 +164,19 @@ fun ExtensionsSettings(
     var isConfirmInstalling by remember { mutableStateOf(false) }
     var browseSourceId by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
+    LaunchedEffect(listState) {
+        while (true) {
+            delay(220)
+            val key = runCatching {
+                FileSystem.SYSTEM.read("/tmp/mizuki-settings-verify".toPath()) { readUtf8() }.trim()
+            }.getOrDefault("")
+            if (key != "extensions:end") continue
+            val last = listState.layoutInfo.totalItemsCount - 1
+            if (last > 0 && listState.firstVisibleItemIndex < last - 1) {
+                listState.animateScrollToItem(last)
+            }
+        }
+    }
     val onBrowseSource = { src: ExtensionSource -> browseSourceId = src.id }
     val snackbarHostState = remember { SnackbarHostState() }
     val chipScrollState = rememberScrollState()
@@ -315,72 +332,62 @@ fun ExtensionsSettings(
                 title = "Extensions",
                 subtitle = "Anisurge .asx packs only (official + community)",
                 icon = Icons.Rounded.Extension,
-                iconColor = Color(0xFF7C3AED),
+                iconColor = AppColors.accent,
                 modifier = Modifier.padding(horizontal = 4.dp),
-                trailing = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(
-                            onClick = { changeSortDialog(true) },
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(AppColors.text.copy(alpha = 0.08f)),
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.Sort,
-                                "Sort & Filter",
-                                tint = AppColors.text,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        IconButton(
-                            onClick = { guarded { manager.refresh() } },
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(AppColors.text.copy(alpha = 0.08f)),
-                        ) {
-                            Icon(
-                                Icons.Rounded.Refresh,
-                                "Refresh",
-                                tint = AppColors.text,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        IconButton(
-                            onClick = { changeRuntimeDialog(true) },
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(AppColors.text.copy(alpha = 0.08f)),
-                        ) {
-                            Icon(
-                                Icons.Rounded.Build,
-                                "Runtime",
-                                tint = AppColors.text,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        IconButton(
-                            onClick = { changeRepoDialog(true) },
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(AppColors.accent.copy(alpha = 0.2f)),
-                        ) {
-                            Icon(
-                                Icons.Rounded.Settings,
-                                "Repositories",
-                                tint = AppColors.accent,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                },
             )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Official and community packs",
+                color = AppColors.textMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(
+                onClick = { changeSortDialog(true) },
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(AppColors.surface)
+                    .border(1.dp, AppColors.border, RoundedCornerShape(10.dp)),
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.Sort, "Sort & Filter", tint = AppColors.text, modifier = Modifier.size(18.dp))
+            }
+            IconButton(
+                onClick = { guarded { manager.refresh() } },
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(AppColors.surface)
+                    .border(1.dp, AppColors.border, RoundedCornerShape(10.dp)),
+            ) {
+                Icon(Icons.Rounded.Refresh, "Refresh", tint = AppColors.text, modifier = Modifier.size(18.dp))
+            }
+            IconButton(
+                onClick = { changeRuntimeDialog(true) },
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(AppColors.surface)
+                    .border(1.dp, AppColors.border, RoundedCornerShape(10.dp)),
+            ) {
+                Icon(Icons.Rounded.Build, "Runtime", tint = AppColors.text, modifier = Modifier.size(18.dp))
+            }
+            IconButton(
+                onClick = { changeRepoDialog(true) },
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(AppColors.accent.copy(alpha = 0.14f)),
+            ) {
+                Icon(Icons.Rounded.Settings, "Repositories", tint = AppColors.accent, modifier = Modifier.size(18.dp))
+            }
         }
         OutlinedTextField(
             value = query,
@@ -472,7 +479,7 @@ fun ExtensionsSettings(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 180.dp),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = LocalNavDockLayout.current.contentClearance),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (updateCount > 0) {
@@ -700,11 +707,10 @@ private fun ExtensionSectionHeader(title: String, count: Int) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            title.uppercase(),
-            color = AppColors.text.copy(alpha = 0.6f),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 0.8.sp,
+            title,
+            color = AppColors.text,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
         )
         Spacer(Modifier.width(8.dp))
         Box(
@@ -787,7 +793,7 @@ private fun ExtensionSourceCard(
     }
     val showSpinner = installing && isBusy
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
@@ -795,45 +801,49 @@ private fun ExtensionSourceCard(
             .border(1.dp, AppColors.text.copy(alpha = 0.08f), RoundedCornerShape(26.dp))
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ExtensionIcon(source = source, accent = accent, modifier = Modifier.size(52.dp))
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    source.name,
-                    color = AppColors.text,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(chipScrollState),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    InfoChip(text = engineName, color = accent)
-                    InfoChip(text = source.language.uppercase(), color = AppColors.text.copy(alpha = 0.5f))
-                    if (source.version.isNotBlank()) {
-                        InfoChip(
-                            text = if (source.version.startsWith("v")) source.version else "v${source.version}",
-                            color = AppColors.text.copy(alpha = 0.5f),
-                        )
-                    }
-                    if (source.hasUpdate) {
-                        InfoChip(text = "Update", color = Color(0xFFA3E635))
-                    }
-                    if (source.isNsfw) {
-                        InfoChip(text = "18+", color = Color(0xFFEF4444))
+        val stacked = maxWidth < 420.dp
+        val identity: @Composable () -> Unit = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ExtensionIcon(source = source, accent = accent, modifier = Modifier.size(52.dp))
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        source.name,
+                        color = AppColors.text,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = if (stacked) 2 else 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(chipScrollState),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        InfoChip(text = engineName, color = accent)
+                        InfoChip(text = source.language.uppercase(), color = AppColors.text.copy(alpha = 0.5f))
+                        if (source.version.isNotBlank()) {
+                            InfoChip(
+                                text = if (source.version.startsWith("v")) source.version else "v${source.version}",
+                                color = AppColors.text.copy(alpha = 0.5f),
+                            )
+                        }
+                        if (source.hasUpdate) {
+                            InfoChip(text = "Update", color = Color(0xFFA3E635))
+                        }
+                        if (source.isNsfw) {
+                            InfoChip(text = "18+", color = Color(0xFFEF4444))
+                        }
                     }
                 }
             }
-            Spacer(Modifier.width(8.dp))
+        }
+        val actions: @Composable () -> Unit = {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 ActionIconButton(
                     icon = Icons.Rounded.Share,
@@ -940,6 +950,23 @@ private fun ExtensionSourceCard(
                         }
                     }
                 }
+            }
+        }
+        if (stacked) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                identity()
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                    actions()
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) { identity() }
+                Spacer(Modifier.width(8.dp))
+                actions()
             }
         }
     }

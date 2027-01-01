@@ -21,6 +21,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -100,9 +101,9 @@ fun BerriesSettingsTab(
     onRedeem: () -> Unit,
     onClaimDaily: () -> Unit,
     onBuyPremium: () -> Unit,
-    showPageHeader: Boolean = true,
+    showPageHeader: Boolean = false,
 ) {
-    val cardShape = RoundedCornerShape(20.dp)
+    val cardShape = RoundedCornerShape(18.dp)
 
     // Animated rolling counter for Berries balance
     val animatedCoins by animateIntAsState(
@@ -134,7 +135,7 @@ fun BerriesSettingsTab(
                 title = "Berries",
                 subtitle = "Cosmetic currency — earn, top up, or redeem",
                 icon = Icons.Rounded.Star,
-                iconColor = AppColors.accent,
+                iconColor = Color(0xFFF59E0B),
             )
         }
 
@@ -143,19 +144,12 @@ fun BerriesSettingsTab(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(cardShape)
-                .background(DockFrostCardBrush)
-                .border(
-                    1.dp,
+                .background(
                     Brush.verticalGradient(
-                        listOf(
-                            AppColors.accent.copy(alpha = 0.55f),
-                            AppColors.text.copy(alpha = 0.16f),
-                            AppColors.text.copy(alpha = 0.04f),
-                            AppColors.accent.copy(alpha = 0.20f),
-                        ),
+                        listOf(Color(0xFFF59E0B).copy(alpha = 0.18f), AppColors.surface),
                     ),
-                    cardShape,
                 )
+                .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.28f), cardShape)
                 .padding(22.dp),
         ) {
             Column {
@@ -196,7 +190,7 @@ fun BerriesSettingsTab(
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                         ) {
                             Text(
-                                "🔥  ${uiState.rewardsLoginStreak} Day Streak",
+                                "${uiState.rewardsLoginStreak} day streak",
                                 color = AppColors.accent,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
@@ -232,7 +226,7 @@ fun BerriesSettingsTab(
                         )
                     } else if (uiState.rewardsCanClaimDaily) {
                         Text(
-                            "🎁  Claim Daily Berries (+${uiState.rewardsNextDaily})",
+                            "Claim Daily Berries (+${uiState.rewardsNextDaily})",
                             fontWeight = FontWeight.Black,
                             fontSize = 14.sp,
                         )
@@ -250,153 +244,34 @@ fun BerriesSettingsTab(
             }
         }
 
-        // ── ASYMMETRIC BENTO GRID: Earn Berries & Buy Berries ─────────────────
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            // Bento Tile 1: Earn Berries
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(cardShape)
-                    .background(DockFrostCardBrush)
-                    .border(
-                        1.dp,
-                        Brush.verticalGradient(
-                            listOf(
-                                AppColors.accent.copy(alpha = 0.40f),
-                                AppColors.text.copy(alpha = 0.16f),
-                                AppColors.text.copy(alpha = 0.04f),
-                                AppColors.accent.copy(alpha = 0.15f),
-                            ),
-                        ),
-                        cardShape,
-                    )
-                    .padding(18.dp),
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(AppColors.accent.copy(alpha = 0.15f))
-                                .border(0.8.dp, AppColors.accent.copy(alpha = 0.30f), RoundedCornerShape(10.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Rounded.Star,
-                                contentDescription = null,
-                                tint = AppColors.accent,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        "Earn Bonus",
-                        color = AppColors.text,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        "Watch episodes & chat daily to earn up to +150 ฿",
-                        color = AppColors.textMuted,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Normal,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth < 520.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    BerriesEarnTile(cardShape, Modifier.fillMaxWidth())
+                    BerriesTopUpTile(cardShape, Modifier.fillMaxWidth(), onBuyPremium)
                 }
-            }
-
-            // Bento Tile 2: Buy Berries / Top Up
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(cardShape)
-                    .background(DockFrostCardBrush)
-                    .border(
-                        1.dp,
-                        Brush.verticalGradient(
-                            listOf(
-                                AppColors.accent.copy(alpha = 0.55f),
-                                AppColors.text.copy(alpha = 0.18f),
-                                AppColors.text.copy(alpha = 0.05f),
-                                AppColors.accent.copy(alpha = 0.20f),
-                            ),
-                        ),
-                        cardShape,
-                    )
-                    .bouncyClick(onClick = onBuyPremium)
-                    .padding(18.dp),
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(AppColors.accent.copy(alpha = 0.15f))
-                                .border(0.8.dp, AppColors.accent.copy(alpha = 0.30f), RoundedCornerShape(10.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                BELI_SYMBOL,
-                                color = AppColors.accent,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(AppColors.surfaceVariant)
-                                .border(0.8.dp, AppColors.border, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Rounded.NorthEast,
-                                contentDescription = null,
-                                tint = AppColors.accent,
-                                modifier = Modifier.size(13.dp),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        "Top Up",
-                        color = AppColors.text,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        "Top up for APNG frames & exclusive cosmetics",
-                        color = AppColors.textMuted,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Normal,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    BerriesEarnTile(cardShape, Modifier.weight(1f))
+                    BerriesTopUpTile(cardShape, Modifier.weight(1f), onBuyPremium)
                 }
             }
         }
 
-        // ── BENTO TILE 3: Redeem Promo Code ──────────────────────────────────
+        // ── Redeem Promo Code ────────────────────────────────────────────────
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(cardShape)
-                .background(DockFrostCardBrush)
-                .border(1.dp, DockFrostBorderBrush, cardShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(AppColors.surfaceVariant.copy(alpha = 0.72f), AppColors.surface),
+                    ),
+                )
+                .border(1.dp, AppColors.border, cardShape)
                 .padding(20.dp),
         ) {
             Column {
@@ -462,6 +337,86 @@ fun BerriesSettingsTab(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun BerriesEarnTile(cardShape: RoundedCornerShape, modifier: Modifier) {
+    Box(
+        modifier = modifier
+            .clip(cardShape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFFF59E0B).copy(alpha = 0.12f), AppColors.surface),
+                ),
+            )
+            .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.22f), cardShape)
+            .padding(18.dp),
+    ) {
+        Column {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(AppColors.accent.copy(alpha = 0.15f))
+                    .border(0.8.dp, AppColors.accent.copy(alpha = 0.30f), RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.Star, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.height(14.dp))
+            Text("Earn Bonus", color = AppColors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Watch episodes & chat daily to earn up to +150 ฿",
+                color = AppColors.textMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BerriesTopUpTile(cardShape: RoundedCornerShape, modifier: Modifier, onBuyPremium: () -> Unit) {
+    Box(
+        modifier = modifier
+            .clip(cardShape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFFF59E0B).copy(alpha = 0.12f), AppColors.surface),
+                ),
+            )
+            .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.22f), cardShape)
+            .bouncyClick(onClick = onBuyPremium)
+            .padding(18.dp),
+    ) {
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(AppColors.accent.copy(alpha = 0.15f))
+                        .border(0.8.dp, AppColors.accent.copy(alpha = 0.30f), RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(BELI_SYMBOL, color = AppColors.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+                Icon(Icons.Rounded.NorthEast, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(16.dp))
+            }
+            Spacer(Modifier.height(14.dp))
+            Text("Top Up", color = AppColors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Top up for APNG frames & exclusive cosmetics",
+                color = AppColors.textMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
 }
