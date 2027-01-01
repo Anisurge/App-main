@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.reels
 
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -167,7 +167,7 @@ fun AddReelPage(
                 placeholder = { Text("Instagram or TikTok link", color = AppColors.textDim, fontSize = 14.sp) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                shape = RoundedCornerShape(999.dp),
+                shape = MizukiSquircleShape(999.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = AppColors.text,
                     unfocusedTextColor = AppColors.text,
@@ -216,7 +216,7 @@ fun AddReelPage(
                     .fillMaxWidth()
                     .height(48.dp)
                     .mizukiPressFeedback(importInteraction, reduceMotion = reduceMotion)
-                    .clip(RoundedCornerShape(999.dp))
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(importBg)
                     .hoverable(importInteraction)
                     .clickable(enabled = enabled, interactionSource = importInteraction, indication = null) {

@@ -48,7 +48,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -62,13 +68,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.horizontalScroll
@@ -127,8 +128,11 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Play
 import com.composables.icons.lucide.Shield
 import com.composables.icons.lucide.Users
+import top.yukonga.miuix.kmp.squircle.SquircleDefaults
+import top.yukonga.miuix.kmp.squircle.addSquircleRect
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -231,8 +235,29 @@ private val ChatListSidePad = 8.dp
 private val ChatRowSidePad = 8.dp
 /** Bubble corner radius — clean tailored anime card radius. */
 private val ChatBubbleRadius = 14.dp
-/** Bubble corner radius on the grouped side. */
-private val ChatBubbleGroupRadius = 5.dp
+
+/** Material3 `shape` stand-in that draws the same Miuix squircle path as [squircleClip]. */
+internal data class ChatSquircleShape(val cornerRadius: Dp) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val radius = with(density) { cornerRadius.toPx() }
+            .coerceAtMost(minOf(size.width, size.height) / 2f)
+        val path = Path().apply {
+            addSquircleRect(
+                width = size.width,
+                height = size.height,
+                cornerRadius = radius,
+                extension = SquircleDefaults.Extension,
+                squircleEnabled = true,
+            )
+        }
+        return Outline.Generic(path)
+    }
+}
+
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -663,8 +688,8 @@ fun LiveChatScreen(
     val windowWidth = with(LocalDensity.current) {
         LocalWindowInfo.current.containerSize.width.toDp()
     }
-    val isWideChat = windowWidth >= 840.dp
-    val isDesktopChat = isDesktopPlatform && isWideChat
+    val isWideChat = windowWidth >= 600.dp
+    val isDesktopChat = isDesktopPlatform && windowWidth >= 840.dp
 
     // Free users always see default art; premium may use presets / custom image.
     val effectiveWallpaperPreset =
@@ -784,7 +809,7 @@ fun LiveChatScreen(
                                     containerColor = ChatBrand,
                                     contentColor = AppColors.text,
                                 ),
-                                shape = RoundedCornerShape(14.dp),
+                                shape = ChatSquircleShape(14.dp),
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                             ) {
                                 Text("Sign in", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(vertical = 2.dp))
@@ -848,7 +873,7 @@ fun LiveChatScreen(
                                         .align(Alignment.CenterHorizontally)
                                         .padding(horizontal = 16.dp, vertical = 6.dp)
                                         .widthIn(max = 520.dp)
-                                        .clip(RoundedCornerShape(999.dp))
+                                        .squircleClip(cornerRadius = 999.dp)
                                         .background(AppColors.surface.copy(alpha = 0.92f))
                                         .padding(horizontal = 14.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -877,7 +902,7 @@ fun LiveChatScreen(
                                         .align(Alignment.CenterHorizontally)
                                         .padding(horizontal = 16.dp, vertical = 6.dp)
                                         .widthIn(max = 520.dp)
-                                        .clip(RoundedCornerShape(999.dp))
+                                        .squircleClip(cornerRadius = 999.dp)
                                         .background(AppColors.surface.copy(alpha = 0.92f))
                                         .padding(horizontal = 14.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1258,10 +1283,10 @@ fun LiveChatScreen(
                                                 .clip(CircleShape)
                                                 .graphicsLayer { alpha = if (attachEnabled) 1f else 0.4f }
                                                 .hoverable(attachInteraction)
-                                                .clickable(
+                                                .tvFocusableClick(
                                                     enabled = attachEnabled,
+                                                    shape = CircleShape,
                                                     interactionSource = attachInteraction,
-                                                    indication = null,
                                                     onClick = pickChatImage,
                                                 ),
                                             contentAlignment = Alignment.Center,
@@ -1280,10 +1305,10 @@ fun LiveChatScreen(
                                             .mizukiPressFeedback(emojiInteraction, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = composerReduceMotion)
                                             .clip(CircleShape)
                                             .hoverable(emojiInteraction)
-                                            .clickable(
+                                            .tvFocusableClick(
                                                 enabled = !state.isSending && state.cooldownSecondsLeft == 0,
+                                                shape = CircleShape,
                                                 interactionSource = emojiInteraction,
-                                                indication = null,
                                                 onClick = {
                                                     mediaPickerInitialTab = ChatMediaPickerTab.EMOJIS
                                                     mediaPickerIsReaction = false
@@ -1351,11 +1376,12 @@ fun LiveChatScreen(
                                                 else AppColors.surfaceVariant,
                                             )
                                             .hoverable(sendInteraction)
-                                            .clickable(
+                                            .tvFocusableClick(
                                                 enabled = canSend,
+                                                shape = CircleShape,
                                                 interactionSource = sendInteraction,
-                                                indication = null,
-                                            ) { viewModel.sendMessage() },
+                                                onClick = { viewModel.sendMessage() },
+                                            ),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         if (state.isSending) {
@@ -1549,7 +1575,7 @@ private fun ChatConnectionBanner(
     }
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
+            .squircleClip(cornerRadius = 999.dp)
             .background(AppColors.surface.copy(alpha = 0.92f))
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1589,7 +1615,11 @@ private fun ChatCircleIconButton(
             )
             .squircleClip(cornerRadius = 14.dp)
             .hoverable(interactionSource)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
+            .tvFocusableClick(
+                shape = ChatSquircleShape(14.dp),
+                interactionSource = interactionSource,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         content()
@@ -1672,7 +1702,7 @@ private fun ChatOnlineMembersSheet(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .clickable(onClick = onDismiss),
+                            .tvFocusableClick(shape = CircleShape, onClick = onDismiss),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -1693,7 +1723,7 @@ private fun ChatOnlineMembersSheet(
                         .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Lucide.Search, null, tint = Color(0xFF94A3B8), modifier = Modifier.size(17.dp))
+                    Icon(Lucide.Search, null, tint = AppColors.textMuted, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(8.dp))
                     BasicTextField(
                         value = query,
@@ -1703,7 +1733,7 @@ private fun ChatOnlineMembersSheet(
                         textStyle = TextStyle(color = AppColors.text, fontSize = 13.5.sp),
                         cursorBrush = SolidColor(ChatBrand),
                         decorationBox = { inner ->
-                            if (query.isBlank()) Text("Search members…", color = Color(0xFF94A3B8), fontSize = 13.5.sp)
+                            if (query.isBlank()) Text("Search members…", color = AppColors.textMuted, fontSize = 13.5.sp)
                             inner()
                         },
                     )
@@ -1718,7 +1748,7 @@ private fun ChatOnlineMembersSheet(
                         )
                         sorted.isEmpty() -> Text(
                             if (query.isBlank()) "Nobody else is online right now" else "No members match \"$query\"",
-                            color = Color(0xFF94A3B8),
+                            color = AppColors.textMuted,
                             fontSize = 13.sp,
                             modifier = Modifier.align(Alignment.Center),
                         )
@@ -1749,7 +1779,7 @@ private fun ChatOnlineMemberRow(
             .fillMaxWidth()
             .heightIn(min = 44.dp)
             .squircleClip(cornerRadius = 12.dp)
-            .clickable(onClick = onClick)
+            .tvFocusableClick(shape = ChatSquircleShape(12.dp), onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -2002,7 +2032,7 @@ private fun ChatWallpaperSheet(
                         .size(44.dp)
                         .mizukiPressFeedback(closeInteraction, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = reduceMotion)
                         .hoverable(closeInteraction)
-                        .clickable(interactionSource = closeInteraction, indication = null, onClick = onDismiss),
+                        .tvFocusableClick(shape = CircleShape, interactionSource = closeInteraction, onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -2018,7 +2048,7 @@ private fun ChatWallpaperSheet(
                 if (isPremium) {
                     "Pick a gradient or upload your own image. Saved to your account."
                 } else {
-                    "Upgrade to Premium to unlock custom chat backgrounds."
+                    "Upgrade to Premium or buy a 1-day background trial with Berries."
                 },
                 color = AppColors.text.copy(alpha = 0.55f),
                 fontSize = 12.sp,
@@ -2052,18 +2082,14 @@ private fun ChatWallpaperSheet(
                                 .mizukiCardEntrance(index = presetIndex, key = preset.id, reduceMotion = reduceMotion)
                                 .mizukiPressFeedback(presetInteraction, pressedScale = 0.97f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
                                 .hoverable(presetInteraction)
-                                .clickable(
-                                    enabled = !isSaving,
-                                    interactionSource = presetInteraction,
-                                    indication = null,
-                                ) {
+                                .tvFocusableClick(enabled = !isSaving, shape = ChatSquircleShape(14.dp), interactionSource = presetInteraction, onClick = {
                                     if (locked) {
                                         // notice via viewModel only when selecting non-default without premium
                                         onSelectPreset(preset.id)
                                     } else {
                                         onSelectPreset(preset.id)
                                     }
-                                },
+                                }),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Box(
@@ -2137,13 +2163,9 @@ private fun ChatWallpaperSheet(
                     )
                     .squircleClip(cornerRadius = 16.dp)
                     .hoverable(uploadInteraction)
-                    .clickable(
-                        enabled = !isSaving,
-                        interactionSource = uploadInteraction,
-                        indication = null,
-                    ) {
+                    .tvFocusableClick(enabled = !isSaving, shape = ChatSquircleShape(16.dp), interactionSource = uploadInteraction, onClick = {
                         if (isPremium) pickWallpaper() else onSelectPreset("custom")
-                    }
+                    })
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
@@ -2173,12 +2195,24 @@ private fun ChatWallpaperSheet(
 
             if (selectedPreset != "default") {
                 Spacer(Modifier.height(8.dp))
-                TextButton(
-                    onClick = onResetDefault,
-                    enabled = !isSaving,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                val resetInteraction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .heightIn(min = 44.dp)
+                        .mizukiPressFeedback(resetInteraction, pressedScale = 0.97f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                        .squircleClip(cornerRadius = 14.dp)
+                        .hoverable(resetInteraction)
+                        .tvFocusableClick(
+                            enabled = !isSaving,
+                            shape = ChatSquircleShape(14.dp),
+                            interactionSource = resetInteraction,
+                            onClick = onResetDefault,
+                        )
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text("Reset to default", color = AppColors.text.copy(alpha = 0.65f))
+                    Text("Reset to default", color = AppColors.text.copy(alpha = 0.65f), fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -2250,7 +2284,7 @@ private fun TypingIndicatorOverlay(
 
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
+                .squircleClip(cornerRadius = 16.dp)
                 .background(ChatBubbleOther.copy(alpha = 0.95f))
                 .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -2321,18 +2355,18 @@ private fun ChatAnnouncementBanner(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .squircleClip(cornerRadius = 14.dp)
             .background(AppColors.text.copy(alpha = 0.035f))
-            .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+            .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.35f), ChatSquircleShape(14.dp))
             .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
+                .squircleClip(cornerRadius = 999.dp)
                 .background(Color(0xFF0284C7).copy(alpha = 0.20f))
-                .border(0.8.dp, Color(0xFF38BDF8).copy(alpha = 0.50f), RoundedCornerShape(999.dp))
+                .border(0.8.dp, Color(0xFF38BDF8).copy(alpha = 0.50f), ChatSquircleShape(999.dp))
                 .padding(horizontal = 8.dp, vertical = 3.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -2383,7 +2417,7 @@ private fun PinnedMessageBanner(
             .squircleClip(cornerRadius = 14.dp)
             .mizukiPressFeedback(bannerInteraction, pressedScale = 0.99f, hoveredScale = 1.0f, reduceMotion = reduceMotion)
             .hoverable(bannerInteraction)
-            .clickable(interactionSource = bannerInteraction, indication = null, onClick = onClick)
+            .tvFocusableClick(shape = ChatSquircleShape(14.dp), interactionSource = bannerInteraction, onClick = onClick)
             .padding(end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2418,11 +2452,15 @@ private fun PinnedMessageBanner(
         if (isStaff) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(44.dp)
                     .mizukiPressFeedback(unpinInteraction, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = reduceMotion)
                     .clip(CircleShape)
                     .hoverable(unpinInteraction)
-                    .clickable(interactionSource = unpinInteraction, indication = null, onClick = onDismiss),
+                    .tvFocusableClick(
+                        shape = CircleShape,
+                        interactionSource = unpinInteraction,
+                        onClick = onDismiss,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -2435,11 +2473,15 @@ private fun PinnedMessageBanner(
         }
         Box(
             modifier = Modifier
-                .size(28.dp)
+                .size(44.dp)
                 .mizukiPressFeedback(dismissForMeInteraction, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = reduceMotion)
                 .clip(CircleShape)
                 .hoverable(dismissForMeInteraction)
-                .clickable(interactionSource = dismissForMeInteraction, indication = null, onClick = onDismissForMe),
+                .tvFocusableClick(
+                    shape = CircleShape,
+                    interactionSource = dismissForMeInteraction,
+                    onClick = onDismissForMe,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -2564,22 +2606,12 @@ private fun ChatMessageRow(
     val isPendingSend = message.id.startsWith("local-")
 
     // ── Redesigned message bubble: own = right-aligned accent, others = left ghost ──
-    val bubbleShape = if (isMine) {
-        RoundedCornerShape(
-            topStart = ChatBubbleRadius, topEnd = if (showHeader) ChatBubbleRadius else ChatBubbleGroupRadius,
-            bottomEnd = ChatBubbleRadius, bottomStart = ChatBubbleRadius,
-        )
-    } else {
-        RoundedCornerShape(
-            topStart = if (showHeader) ChatBubbleRadius else ChatBubbleGroupRadius, topEnd = ChatBubbleRadius,
-            bottomEnd = ChatBubbleRadius, bottomStart = ChatBubbleRadius,
-        )
-    }
+    val bubbleShape = ChatSquircleShape(ChatBubbleRadius)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .squircleClip(cornerRadius = 14.dp)
             .background(
                 when {
                     isHighlighted -> Color(0xFFF59E0B).copy(alpha = 0.10f)
@@ -2606,7 +2638,7 @@ private fun ChatMessageRow(
                     modifier = Modifier
                         .width(40.dp)
                         .padding(top = 2.dp)
-                        .then(if (showAvatar) Modifier.clickable(onClick = onProfileClick) else Modifier)
+                        .then(if (showAvatar) Modifier.tvFocusableClick(shape = CircleShape, onClick = onProfileClick) else Modifier)
                         .align(Alignment.Top),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -2677,10 +2709,11 @@ private fun ChatMessageRow(
                 if (isBlocked && !revealBlocked) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(ChatBubbleRadius))
+                            .squircleClip(cornerRadius = ChatBubbleRadius)
                             .background(AppColors.text.copy(alpha = 0.06f))
-                            .border(0.5.dp, ChatHairline, RoundedCornerShape(ChatBubbleRadius))
-                            .clickable { revealBlocked = true }
+                            .border(0.5.dp, ChatHairline, ChatSquircleShape(ChatBubbleRadius))
+                            .tvFocusableClick(shape = ChatSquircleShape(ChatBubbleRadius), onClick = { revealBlocked = true })
+                            .heightIn(min = 44.dp)
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                     ) {
                         Text(
@@ -2723,11 +2756,11 @@ private fun ChatMessageRow(
                         message.replyTo?.let { parent ->
                             Row(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .squircleClip(cornerRadius = 8.dp)
                                     .background(AppColors.text.copy(alpha = 0.06f))
-                                    .clickable {
+                                    .tvFocusableClick(shape = ChatSquircleShape(8.dp), onClick = {
                                         if (parent.id.isNotBlank()) onReplyQuoteClick?.invoke(parent.id)
-                                    },
+                                    }),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Box(
@@ -2953,10 +2986,10 @@ private fun ModernMessageActionSheet(
                                         else Color.Transparent
                                     )
                                     .hoverable(inter)
-                                    .clickable {
+                                    .tvFocusableClick(shape = CircleShape, onClick = {
                                         react(emoji)
                                         onDismiss()
-                                    },
+                                    }),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(emoji, fontSize = if (emoji.length > 2) 14.sp else 24.sp)
@@ -2974,10 +3007,10 @@ private fun ModernMessageActionSheet(
                                         else AppColors.text.copy(alpha = 0.08f)
                                     )
                                     .hoverable(moreInter)
-                                    .clickable {
+                                    .tvFocusableClick(shape = CircleShape, onClick = {
                                         onDismiss()
                                         onOpenReactionPicker()
-                                    },
+                                    }),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
@@ -3065,7 +3098,7 @@ private fun ModernMessageActionSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .squircleBackground(color = AppColors.surface, cornerRadius = 16.dp)
-                        .clickable(onClick = onDismiss)
+                        .tvFocusableClick(shape = ChatSquircleShape(16.dp), onClick = onDismiss)
                         .padding(vertical = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -3092,9 +3125,9 @@ private fun ChatReportReasonDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .squircleClip(cornerRadius = 20.dp)
                 .background(AppColors.surfaceVariant)
-                .border(1.dp, ChatHairline, RoundedCornerShape(20.dp))
+                .border(1.dp, ChatHairline, ChatSquircleShape(20.dp))
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -3112,9 +3145,9 @@ private fun ChatReportReasonDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 64.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .squircleClip(cornerRadius = 12.dp)
                     .background(Color.Black.copy(alpha = 0.35f))
-                    .border(1.dp, ChatHairline, RoundedCornerShape(12.dp))
+                    .border(1.dp, ChatHairline, ChatSquircleShape(12.dp))
                     .padding(12.dp),
                 decorationBox = { inner ->
                     if (reason.isEmpty()) {
@@ -3127,9 +3160,9 @@ private fun ChatReportReasonDialog(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .squircleClip(cornerRadius = 12.dp)
                         .background(AppColors.text.copy(alpha = 0.06f))
-                        .clickable(onClick = onDismiss)
+                        .tvFocusableClick(shape = ChatSquircleShape(12.dp), onClick = onDismiss)
                         .padding(vertical = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -3138,9 +3171,9 @@ private fun ChatReportReasonDialog(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .squircleClip(cornerRadius = 12.dp)
                         .background(Color(0xFFFF9F0A).copy(alpha = 0.85f))
-                        .clickable { onSubmit(reason) }
+                        .tvFocusableClick(shape = ChatSquircleShape(12.dp), onClick = { onSubmit(reason) })
                         .padding(vertical = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -3177,7 +3210,7 @@ private fun ModernSheetAction(
                 .height(52.dp)
                 .background(if (hov) AppColors.text.copy(alpha = 0.06f) else Color.Transparent)
                 .hoverable(inter)
-                .clickable(onClick = onClick)
+                .tvFocusableClick(shape = ChatSquircleShape(14.dp), onClick = onClick)
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -3238,7 +3271,7 @@ private fun ChatReactionRow(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(
                         if (selected) AppColors.accent.copy(alpha = 0.22f)
                         else AppColors.surface.copy(alpha = 0.86f),
@@ -3269,14 +3302,14 @@ private fun ChatReactionRow(
             val isHovered by interactionSource.collectIsHoveredAsState()
             Box(
                 modifier = Modifier
-                    .size(26.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(
                         if (isHovered) AppColors.surfaceVariant
                         else AppColors.surface.copy(alpha = 0.86f),
                     )
                     .hoverable(interactionSource)
-                    .clickable { onAdd() },
+                    .tvFocusableClick(shape = CircleShape, interactionSource = interactionSource, onClick = onAdd),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -3358,7 +3391,7 @@ private fun WhoReactedSheet(
                         .align(Alignment.CenterHorizontally)
                         .width(36.dp)
                         .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
+                        .squircleClip(cornerRadius = 2.dp)
                         .background(AppColors.text.copy(alpha = 0.20f)),
                 )
 
@@ -3381,7 +3414,7 @@ private fun WhoReactedSheet(
                             val isSelected = r.emoji == reaction.emoji
                             Row(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(20.dp))
+                                    .squircleClip(cornerRadius = 20.dp)
                                     .background(
                                         if (isSelected) AppColors.text
                                         else AppColors.text.copy(alpha = 0.06f)
@@ -3389,7 +3422,7 @@ private fun WhoReactedSheet(
                                     .border(
                                         if (isSelected) 1.dp else 0.5.dp,
                                         if (isSelected) AppColors.text else AppColors.text.copy(alpha = 0.10f),
-                                        RoundedCornerShape(20.dp),
+                                        ChatSquircleShape(20.dp),
                                     )
                                     .padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -3581,10 +3614,10 @@ private fun WhoReactedSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .squircleClip(cornerRadius = 14.dp)
                         .background(AppColors.surfaceVariant.copy(alpha = 0.95f))
-                        .border(0.5.dp, AppColors.text.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
-                        .clickable(onClick = onDismiss)
+                        .border(0.5.dp, AppColors.text.copy(alpha = 0.08f), ChatSquircleShape(14.dp))
+                        .tvFocusableClick(shape = ChatSquircleShape(14.dp), onClick = onDismiss)
                         .padding(vertical = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -3653,7 +3686,16 @@ private fun ReplyComposerBanner(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(onClick = onCancel, modifier = Modifier.size(44.dp)) {
+        val cancelInteraction = remember { MutableInteractionSource() }
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .mizukiPressFeedback(cancelInteraction, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = rememberMizukiReduceMotion())
+                .clip(CircleShape)
+                .hoverable(cancelInteraction)
+                .tvFocusableClick(shape = CircleShape, interactionSource = cancelInteraction, onClick = onCancel),
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(
                 Lucide.X,
                 contentDescription = "Cancel reply",
@@ -3683,9 +3725,9 @@ private fun NewMessagesDivider(modifier: Modifier = Modifier) {
         )
         Box(
             Modifier
-                .clip(RoundedCornerShape(999.dp))
+                .squircleClip(cornerRadius = 999.dp)
                 .background(Color(0xFFEF4444).copy(alpha = 0.18f))
-                .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.45f), ChatSquircleShape(999.dp))
                 .padding(horizontal = 10.dp, vertical = 2.dp),
         ) {
             Text(
@@ -3750,7 +3792,7 @@ private fun ChatShimmerRow(isRight: Boolean = false) {
                     Modifier
                         .width(80.dp)
                         .height(10.dp)
-                        .clip(RoundedCornerShape(5.dp))
+                        .squircleClip(cornerRadius = 5.dp)
                         .background(AppColors.text.copy(alpha = shimmerAlpha))
                 )
             }
@@ -3759,7 +3801,7 @@ private fun ChatShimmerRow(isRight: Boolean = false) {
                 Modifier
                     .fillMaxWidth()
                     .height(40.dp)
-                    .clip(RoundedCornerShape(ChatBubbleRadius))
+                    .squircleClip(cornerRadius = ChatBubbleRadius)
                     .background(AppColors.text.copy(alpha = shimmerAlpha))
             )
         }
@@ -3773,7 +3815,7 @@ private fun ScrollToLatestButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val containerShape = if (unreadCount > 0) RoundedCornerShape(20.dp) else CircleShape
+    val containerShape = if (unreadCount > 0) ChatSquircleShape(20.dp) else CircleShape
     Box(
         modifier = modifier
             .clip(containerShape)
@@ -3786,7 +3828,8 @@ private fun ScrollToLatestButton(
                 if (unreadCount > 0) AppColors.accent.copy(alpha = 0.65f) else AppColors.text.copy(alpha = 0.16f),
                 containerShape
             )
-            .clickable(onClick = onClick)
+            .tvFocusableClick(shape = containerShape, onClick = onClick)
+            .heightIn(min = 44.dp)
             .padding(
                 horizontal = if (unreadCount > 0) 14.dp else 0.dp,
                 vertical = if (unreadCount > 0) 8.dp else 0.dp,
@@ -3824,7 +3867,7 @@ private fun QuickActionBar(
     onOptions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val pillShape = RoundedCornerShape(20.dp)
+    val pillShape = ChatSquircleShape(20.dp)
     Row(
         modifier = modifier
             .clip(pillShape)
@@ -3871,7 +3914,7 @@ private fun QuickAction(
                 else Color.Transparent
             )
             .hoverable(interaction)
-            .clickable(onClick = onClick)
+            .tvFocusableClick(shape = CircleShape, onClick = onClick)
             .size(44.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -3895,10 +3938,11 @@ private fun MentionJumpPill(
     val accentColor = if (isStaff) Color(0xFFFFD60A) else Color(0xFF818CF8)
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .squircleClip(cornerRadius = 20.dp)
             .background(AppColors.surfaceVariant.copy(alpha = 0.93f))
-            .border(1.dp, accentColor.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
+            .border(1.dp, accentColor.copy(alpha = 0.6f), ChatSquircleShape(20.dp))
+            .tvFocusableClick(shape = ChatSquircleShape(20.dp), onClick = onClick)
+            .heightIn(min = 44.dp)
             .padding(horizontal = 14.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -3963,9 +4007,15 @@ private fun PendingChatImageChip(
                 fontSize = 11.sp,
             )
         }
-        IconButton(
-            onClick = onRemove,
-            modifier = Modifier.size(44.dp),
+        val removeInteraction = remember { MutableInteractionSource() }
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .mizukiPressFeedback(removeInteraction, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = rememberMizukiReduceMotion())
+                .clip(CircleShape)
+                .hoverable(removeInteraction)
+                .tvFocusableClick(shape = CircleShape, interactionSource = removeInteraction, onClick = onRemove),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 Lucide.X,
@@ -3988,8 +4038,8 @@ private fun ChatImageAttachmentView(
             Modifier
                 .widthIn(max = 352.dp)
                 .height(220.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .clickable(onClick = onClick),
+                .squircleClip(cornerRadius = 16.dp)
+                .tvFocusableClick(shape = ChatSquircleShape(16.dp), onClick = onClick),
         ) {
             ProfileVideoPoster(
                 url = image.url,
@@ -4015,9 +4065,9 @@ private fun ChatImageAttachmentView(
         modifier = Modifier
             .widthIn(max = 340.dp)
             .heightIn(min = 120.dp, max = 270.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .border(0.5.dp, AppColors.border, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
+            .squircleClip(cornerRadius = 12.dp)
+            .border(0.5.dp, AppColors.border, ChatSquircleShape(12.dp))
+            .tvFocusableClick(shape = ChatSquircleShape(12.dp), onClick = onClick),
         contentScale = ContentScale.Crop,
     )
 }
@@ -4039,6 +4089,8 @@ private fun FullScreenChatImagePreview(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .statusBarsPadding()
+            .navigationBarsPadding()
     ) {
         Row(
             modifier = Modifier
@@ -4052,13 +4104,22 @@ private fun FullScreenChatImagePreview(
                 Text(if (isVideo) "Video" else "Image", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text(
                     mediaName,
-                    color = Color(0xFF94A3B8),
+                    color = AppColors.textMuted,
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
+            val closePreviewInteraction = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .mizukiPressFeedback(closePreviewInteraction, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = rememberMizukiReduceMotion())
+                    .clip(CircleShape)
+                    .hoverable(closePreviewInteraction)
+                    .tvFocusableClick(shape = CircleShape, interactionSource = closePreviewInteraction, onClick = onDismiss),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(Lucide.X, contentDescription = "Close", tint = Color.White)
             }
         }
@@ -4091,9 +4152,9 @@ private fun FullScreenChatImagePreview(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .padding(bottom = 28.dp, top = 12.dp)
-                .clip(RoundedCornerShape(999.dp))
+                .squircleClip(cornerRadius = 999.dp)
                 .background(Color.White)
-                .clickable(enabled = !isSaving) {
+                .tvFocusableClick(enabled = !isSaving, shape = ChatSquircleShape(999.dp), onClick = {
                     scope.launch {
                         isSaving = true
                         saveMessage = null
@@ -4128,7 +4189,7 @@ private fun FullScreenChatImagePreview(
                             isSaving = false
                         }
                     }
-                }
+                })
                 .padding(horizontal = 24.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -4226,7 +4287,8 @@ private fun StaffMentionSuggestion(onClick: () -> Unit) {
         modifier = Modifier
             .squircleBackground(color = Color(0xFF3B2E10), cornerRadius = 12.dp)
             .squircleClip(cornerRadius = 12.dp)
-            .clickable(onClick = onClick)
+            .tvFocusableClick(shape = ChatSquircleShape(12.dp), onClick = onClick)
+            .heightIn(min = 44.dp)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -4260,7 +4322,8 @@ private fun SurgeMentionSuggestion(onClick: () -> Unit) {
         modifier = Modifier
             .squircleBackground(color = ChatSurfaceElevated, cornerRadius = 12.dp)
             .squircleClip(cornerRadius = 12.dp)
-            .clickable(onClick = onClick)
+            .tvFocusableClick(shape = ChatSquircleShape(12.dp), onClick = onClick)
+            .heightIn(min = 44.dp)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -4317,9 +4380,10 @@ private fun CommandSuggestionRow(onCommand: (String) -> Unit) {
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
+                    .squircleClip(cornerRadius = 10.dp)
                     .background(AppColors.text.copy(alpha = 0.04f))
-                    .clickable { onCommand(cmd.trigger.removePrefix("/")) }
+                    .tvFocusableClick(shape = ChatSquircleShape(10.dp), onClick = { onCommand(cmd.trigger.removePrefix("/")) })
+                    .heightIn(min = 44.dp)
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -4354,7 +4418,8 @@ private fun ChatActionButtons(
                     .widthIn(max = 352.dp)
                     .fillMaxWidth()
                     .squircleBackground(color = AppColors.surface, cornerRadius = 14.dp)
-                    .clickable { onActionClick(action.deeplink) }
+                    .tvFocusableClick(shape = ChatSquircleShape(14.dp), onClick = { onActionClick(action.deeplink) })
+                    .heightIn(min = 44.dp)
                     .padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -4425,7 +4490,7 @@ private fun ChatReelShareCard(
             .height(256.dp)
             .squircleBackground(color = AppColors.surface, cornerRadius = 22.dp)
             .squircleClip(cornerRadius = 22.dp)
-            .clickable(onClick = onClick),
+            .tvFocusableClick(shape = ChatSquircleShape(22.dp), onClick = onClick),
     ) {
         if (!thumb.isNullOrBlank()) {
             AsyncImage(
@@ -4464,7 +4529,7 @@ private fun ChatReelShareCard(
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(Color.Black.copy(alpha = 0.52f))
                     .padding(horizontal = 8.dp, vertical = 3.5.dp),
             )
@@ -4477,7 +4542,7 @@ private fun ChatReelShareCard(
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
+                        .squircleClip(cornerRadius = 999.dp)
                         .background(Color.Black.copy(alpha = 0.52f))
                         .padding(horizontal = 7.dp, vertical = 3.dp),
                 )
@@ -4714,9 +4779,9 @@ private fun ChatAnimeCardView(
         modifier = Modifier
             .widthIn(max = 352.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .squircleClip(cornerRadius = 14.dp)
             .squircleBackground(color = AppColors.surface, cornerRadius = 14.dp)
-            .clickable(onClick = onClick)
+            .tvFocusableClick(shape = ChatSquircleShape(14.dp), onClick = onClick)
             .padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -4727,8 +4792,8 @@ private fun ChatAnimeCardView(
             modifier = Modifier
                 .width(52.dp)
                 .height(74.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .border(1.dp, AppColors.text.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
+                .squircleClip(cornerRadius = 8.dp)
+                .border(1.dp, AppColors.text.copy(alpha = 0.18f), ChatSquircleShape(8.dp))
                 .background(AppColors.text.copy(alpha = 0.08f)),
             contentScale = ContentScale.Crop,
         )
@@ -4747,7 +4812,7 @@ private fun ChatAnimeCardView(
             chatAnimeMetaLine(anime)?.let {
                 Text(
                     it,
-                    color = Color(0xFF94A3B8),
+                    color = AppColors.textMuted,
                     fontSize = 11.sp,
                     maxLines = 1,
                 )
@@ -4755,7 +4820,7 @@ private fun ChatAnimeCardView(
             Spacer(Modifier.height(2.dp))
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(AppColors.text)
                     .padding(horizontal = 9.dp, vertical = 3.dp),
                 contentAlignment = Alignment.Center,
@@ -4798,7 +4863,7 @@ private fun ChatExtensionCardView(
         modifier = Modifier
             .widthIn(max = 352.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .squircleClip(cornerRadius = 14.dp)
             .squircleBackground(color = AppColors.surface, cornerRadius = 14.dp)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -4808,16 +4873,16 @@ private fun ChatExtensionCardView(
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .squircleClip(cornerRadius = 10.dp)
                 .background(Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFD97706))))
-                .border(1.dp, AppColors.text.copy(alpha = 0.25f), RoundedCornerShape(10.dp)),
+                .border(1.dp, AppColors.text.copy(alpha = 0.25f), ChatSquircleShape(10.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (!ext.iconUrl.isNullOrBlank()) {
                 AsyncImage(
                     model = ext.iconUrl,
                     contentDescription = ext.name,
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)),
+                    modifier = Modifier.fillMaxSize().squircleClip(cornerRadius = 10.dp),
                     contentScale = ContentScale.Crop,
                 )
             } else {
@@ -4836,7 +4901,7 @@ private fun ChatExtensionCardView(
             )
             Text(
                 (if (isRepo) "Repository" else "Extension") + (ext.version?.let { " · v$it" } ?: ""),
-                color = Color(0xFF94A3B8),
+                color = AppColors.textMuted,
                 fontSize = 11.sp,
                 maxLines = 1,
             )
@@ -4844,10 +4909,11 @@ private fun ChatExtensionCardView(
 
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
+                .squircleClip(cornerRadius = 999.dp)
                 .background(Color(0xFF8B9CF8).copy(alpha = 0.20f))
-                .border(1.dp, Color(0xFF8B9CF8).copy(alpha = 0.50f), RoundedCornerShape(999.dp))
-                .clickable(onClick = onInstallClick)
+                .border(1.dp, Color(0xFF8B9CF8).copy(alpha = 0.50f), ChatSquircleShape(999.dp))
+                .tvFocusableClick(shape = ChatSquircleShape(999.dp), onClick = onInstallClick)
+                .heightIn(min = 44.dp)
                 .padding(horizontal = 12.dp, vertical = 5.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -4916,14 +4982,14 @@ private fun AnimePickerDialog(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text("Anime cards", color = AppColors.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        Text("Search and share a card in #global-lounge", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                        Text("Search and share a card in #global-lounge", color = AppColors.textMuted, fontSize = 12.sp)
                     }
                     Box(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
                             .background(AppColors.surface.copy(alpha = 0.92f))
-                            .clickable { focusManager.safeClearFocus(force = true); onDismiss() },
+                            .tvFocusableClick(shape = CircleShape, onClick = { focusManager.safeClearFocus(force = true); onDismiss() }),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -4943,7 +5009,7 @@ private fun AnimePickerDialog(
                         .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Lucide.Search, null, tint = Color(0xFF94A3B8), modifier = Modifier.size(19.dp))
+                    Icon(Lucide.Search, null, tint = AppColors.textMuted, modifier = Modifier.size(19.dp))
                     Spacer(Modifier.width(10.dp))
                     BasicTextField(
                         value = query,
@@ -4953,7 +5019,7 @@ private fun AnimePickerDialog(
                         textStyle = TextStyle(color = AppColors.text, fontSize = 14.sp),
                         cursorBrush = SolidColor(ChatBrand),
                         decorationBox = { inner ->
-                            if (query.isBlank()) Text("Search anime title…", color = Color(0xFF94A3B8), fontSize = 14.sp)
+                            if (query.isBlank()) Text("Search anime title…", color = AppColors.textMuted, fontSize = 14.sp)
                             inner()
                         },
                     )
@@ -4969,8 +5035,8 @@ private fun AnimePickerDialog(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Icon(Lucide.Film, null, tint = Color(0xFF94A3B8), modifier = Modifier.size(28.dp))
-                            Text(if (query.isBlank()) "Start typing to find an anime" else "No anime found", color = Color(0xFF94A3B8))
+                            Icon(Lucide.Film, null, tint = AppColors.textMuted, modifier = Modifier.size(28.dp))
+                            Text(if (query.isBlank()) "Start typing to find an anime" else "No anime found", color = AppColors.textMuted)
                         }
                         else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(results, key = { it.animeId }) { anime ->
@@ -4992,10 +5058,10 @@ private fun AnimePickerResultRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .squircleClip(cornerRadius = 16.dp)
             .background(AppColors.surface.copy(alpha = 0.79f))
-            .border(1.dp, ChatHairline, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
+            .border(1.dp, ChatHairline, ChatSquircleShape(16.dp))
+            .tvFocusableClick(shape = ChatSquircleShape(16.dp), onClick = onClick)
             .padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -5006,7 +5072,7 @@ private fun AnimePickerResultRow(
             modifier = Modifier
                 .width(64.dp)
                 .height(82.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .squircleClip(cornerRadius = 10.dp)
                 .background(AppColors.text.copy(alpha = 0.08f)),
             contentScale = ContentScale.Crop,
         )
@@ -5047,7 +5113,7 @@ private fun AnimePickerResultRow(
         }
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
+                .squircleClip(cornerRadius = 999.dp)
                 .background(AppColors.text)
                 .padding(horizontal = 12.dp, vertical = 7.dp),
             contentAlignment = Alignment.Center,
@@ -5168,7 +5234,7 @@ private fun StaffChatAdminSheet(
                             .padding(top = 10.dp)
                             .width(36.dp)
                             .height(5.dp)
-                            .clip(RoundedCornerShape(3.dp))
+                            .squircleClip(cornerRadius = 3.dp)
                             .background(AppColors.text.copy(alpha = 0.18f)),
                     )
 
@@ -5220,7 +5286,7 @@ private fun StaffChatAdminSheet(
                                     .clip(CircleShape)
                                     .background(AppColors.text.copy(alpha = 0.08f))
                                     .hoverable(closeInteraction)
-                                    .clickable(interactionSource = closeInteraction, indication = null, onClick = onDismiss),
+                                    .tvFocusableClick(shape = CircleShape, interactionSource = closeInteraction, onClick = onDismiss),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
@@ -5280,7 +5346,8 @@ private fun StaffChatAdminSheet(
                                         )
                                         .squircleClip(cornerRadius = 12.dp)
                                         .hoverable(tabInteraction)
-                                        .clickable(interactionSource = tabInteraction, indication = null) { selectedTab = idx }
+                                        .tvFocusableClick(shape = ChatSquircleShape(12.dp), interactionSource = tabInteraction, onClick = { selectedTab = idx })
+                                        .heightIn(min = 44.dp)
                                         .padding(vertical = 8.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -5329,10 +5396,11 @@ private fun StaffChatAdminSheet(
                                                     )
                                                     .squircleClip(cornerRadius = 12.dp)
                                                     .hoverable(chipInteraction)
-                                                    .clickable(interactionSource = chipInteraction, indication = null) {
+                                                    .tvFocusableClick(shape = ChatSquircleShape(12.dp), interactionSource = chipInteraction, onClick = {
                                                         slowmodeSeconds = sec
                                                         onSetSlowmode(sec)
-                                                    }
+                                                    })
+                                                    .heightIn(min = 44.dp)
                                                     .padding(vertical = 10.dp),
                                                 contentAlignment = Alignment.Center,
                                             ) {
@@ -5414,9 +5482,9 @@ private fun StaffChatAdminSheet(
                                             .squircleBackground(color = danger.copy(alpha = 0.15f), cornerRadius = 16.dp)
                                             .squircleClip(cornerRadius = 16.dp)
                                             .hoverable(purgeInteraction)
-                                            .clickable(interactionSource = purgeInteraction, indication = null) {
+                                            .tvFocusableClick(shape = ChatSquircleShape(16.dp), interactionSource = purgeInteraction, onClick = {
                                                 onPurgeMessages(purgeCountText.toIntOrNull() ?: 10)
-                                            }
+                                            })
                                             .padding(vertical = 15.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -5477,9 +5545,9 @@ private fun StaffChatAdminSheet(
                                             .squircleBackground(color = accent.copy(alpha = 0.18f), cornerRadius = 16.dp)
                                             .squircleClip(cornerRadius = 16.dp)
                                             .hoverable(announceInteraction)
-                                            .clickable(interactionSource = announceInteraction, indication = null) {
+                                            .tvFocusableClick(shape = ChatSquircleShape(16.dp), interactionSource = announceInteraction, onClick = {
                                                 onSetPinnedAnnouncement(announcementText)
-                                            }
+                                            })
                                             .padding(vertical = 15.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -5655,10 +5723,10 @@ private fun StaffChatAdminSheet(
                                             .squircleBackground(color = warn.copy(alpha = 0.14f), cornerRadius = 16.dp)
                                             .squircleClip(cornerRadius = 16.dp)
                                             .hoverable(timeoutInteraction)
-                                            .clickable(interactionSource = timeoutInteraction, indication = null) {
+                                            .tvFocusableClick(shape = ChatSquircleShape(16.dp), interactionSource = timeoutInteraction, onClick = {
                                                 val mins = timeoutDurationText.toIntOrNull() ?: 15
                                                 onTimeoutUser(targetUsername.removePrefix("@"), mins, modReason)
-                                            }
+                                            })
                                             .padding(vertical = 15.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -5680,9 +5748,9 @@ private fun StaffChatAdminSheet(
                                             .squircleBackground(color = danger.copy(alpha = 0.15f), cornerRadius = 16.dp)
                                             .squircleClip(cornerRadius = 16.dp)
                                             .hoverable(banInteraction)
-                                            .clickable(interactionSource = banInteraction, indication = null) {
+                                            .tvFocusableClick(shape = ChatSquircleShape(16.dp), interactionSource = banInteraction, onClick = {
                                                 onBanUser(targetUsername.removePrefix("@"), modReason)
-                                            }
+                                            })
                                             .padding(vertical = 15.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -5726,10 +5794,10 @@ private fun StaffChatAdminSheet(
                                         } else {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(26.dp)
+                                                    .size(44.dp)
                                                     .clip(CircleShape)
                                                     .background(AppColors.text.copy(alpha = 0.06f))
-                                                    .clickable(onClick = onLoadModeration),
+                                                    .tvFocusableClick(shape = CircleShape, onClick = onLoadModeration),
                                                 contentAlignment = Alignment.Center,
                                             ) {
                                                 Icon(
@@ -5816,10 +5884,10 @@ private fun StaffChatAdminSheet(
                                         } else {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(26.dp)
+                                                    .size(44.dp)
                                                     .clip(CircleShape)
                                                     .background(AppColors.text.copy(alpha = 0.06f))
-                                                    .clickable(onClick = onLoadReports),
+                                                    .tvFocusableClick(shape = CircleShape, onClick = onLoadReports),
                                                 contentAlignment = Alignment.Center,
                                             ) {
                                                 Icon(
@@ -5930,18 +5998,20 @@ private fun ChatReportRow(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
+                    .squircleClip(cornerRadius = 10.dp)
                     .background(accent.copy(alpha = 0.16f))
-                    .clickable(onClick = onResolve)
+                    .heightIn(min = 44.dp)
+                    .tvFocusableClick(shape = ChatSquircleShape(10.dp), onClick = onResolve)
                     .padding(horizontal = 12.dp, vertical = 7.dp),
             ) {
                 Text("Resolve", color = accent, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
             }
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
+                    .squircleClip(cornerRadius = 10.dp)
                     .background(AppColors.text.copy(alpha = 0.06f))
-                    .clickable(onClick = onDismiss)
+                    .heightIn(min = 44.dp)
+                    .tvFocusableClick(shape = ChatSquircleShape(10.dp), onClick = onDismiss)
                     .padding(horizontal = 12.dp, vertical = 7.dp),
             ) {
                 Text("Dismiss", color = AppColors.text.copy(alpha = 0.65f), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
@@ -6006,7 +6076,10 @@ private fun ModerationListRow(
             color = accent,
             fontSize = 15.sp,
             fontWeight = FontWeight.Medium,
-            modifier = Modifier.clickable(onClick = onReverse),
+            modifier = Modifier
+                .heightIn(min = 44.dp)
+                .tvFocusableClick(shape = ChatSquircleShape(14.dp), onClick = onReverse)
+                .padding(horizontal = 8.dp),
         )
     }
 }

@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.reels
 
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -30,7 +31,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import com.composables.icons.lucide.ArrowLeft
@@ -183,7 +183,7 @@ fun ReelsScreen(
                 Row(
                     modifier = Modifier
                         .mizukiPressFeedback(retryInteraction, reduceMotion = reduceMotion)
-                        .clip(RoundedCornerShape(999.dp))
+                        .squircleClip(cornerRadius = 999.dp)
                         .background(AppColors.accent)
                         .hoverable(retryInteraction)
                         .clickable(interactionSource = retryInteraction, indication = null) { viewModel.reload() }
@@ -364,7 +364,7 @@ fun ReelsScreen(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(bottom = barInset + 64.dp)
-                            .clip(RoundedCornerShape(999.dp))
+                            .squircleClip(cornerRadius = 999.dp)
                             .background(AppColors.surface.copy(alpha = 0.94f))
                             .padding(horizontal = 16.dp, vertical = 9.dp),
                     )
@@ -594,7 +594,7 @@ private fun ReelPage(
                 Box(
                     Modifier
                         .size(stageW, stageH)
-                        .shadow(28.dp, RoundedCornerShape(TsukiTokens.StageRadius), clip = false)
+                        .shadow(28.dp, MizukiSquircleShape(TsukiTokens.StageRadius), clip = false)
                         .squircleClip(cornerRadius = TsukiTokens.StageRadius)
                         .hoverable(stageHover),
                 ) {

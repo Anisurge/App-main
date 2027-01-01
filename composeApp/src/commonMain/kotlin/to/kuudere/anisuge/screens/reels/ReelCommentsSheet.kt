@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.reels
 
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -28,7 +29,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import com.composables.icons.lucide.Heart
@@ -248,7 +248,7 @@ fun ReelCommentsSheet(
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
+                                .squircleClip(cornerRadius = 999.dp)
                                 .background(AppColors.surfaceVariant)
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                         )
@@ -406,7 +406,7 @@ fun ReelCommentsSheet(
                         placeholder = { Text("Add a comment…", color = AppColors.textDim, fontSize = 13.5.sp) },
                         textStyle = TextStyle(color = AppColors.text, fontSize = 13.5.sp),
                         singleLine = true,
-                        shape = RoundedCornerShape(999.dp),
+                        shape = MizukiSquircleShape(999.dp),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = { send() }),
                         colors = OutlinedTextFieldDefaults.colors(

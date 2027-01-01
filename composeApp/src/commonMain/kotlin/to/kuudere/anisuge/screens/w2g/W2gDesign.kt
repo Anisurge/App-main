@@ -39,7 +39,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -86,6 +86,7 @@ import com.r3ap3redit.anisurgex.screens.settings.SettingsRowDivider
 import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
@@ -190,15 +191,15 @@ internal val W2Cinema = W2Oled
 internal val W2Tile = W2SurfaceCard
 
 // ── Shapes & metrics ──────────────────────────────────────────────────────────────
-internal val W2RadiusSm = RoundedCornerShape(8.dp)
-internal val W2RadiusMd = RoundedCornerShape(12.dp)
-internal val W2RadiusLg = RoundedCornerShape(16.dp)
-internal val W2RadiusXl = RoundedCornerShape(20.dp)
-internal val W2Radius2Xl = RoundedCornerShape(26.dp)
+internal val W2RadiusSm = MizukiSquircleShape(8.dp)
+internal val W2RadiusMd = MizukiSquircleShape(12.dp)
+internal val W2RadiusLg = MizukiSquircleShape(16.dp)
+internal val W2RadiusXl = MizukiSquircleShape(20.dp)
+internal val W2Radius2Xl = MizukiSquircleShape(26.dp)
 
 internal val W2CardShape = W2RadiusLg
 internal val W2FieldShape = W2RadiusMd
-internal val W2PillShape = RoundedCornerShape(999.dp)
+internal val W2PillShape = MizukiSquircleShape(999.dp)
 internal val W2BadgeShape = W2RadiusSm
 internal val W2TouchTarget = 44.dp
 internal val W2ContentMax = 740.dp
@@ -213,22 +214,20 @@ internal val W2ContentMax = 740.dp
  */
 @Composable
 internal fun Modifier.w2gGlass(
-    shape: RoundedCornerShape = W2CardShape,
+    shape: Shape = W2CardShape,
     fill: Color = W2SurfaceCard,
     tint: Color? = null,
-): Modifier = if (shape == W2PillShape) {
-    this
-        .clip(shape)
-        .background(if (tint != null) tint.copy(alpha = 0.16f) else fill)
-} else {
+): Modifier {
     val radius = when (shape) {
         W2RadiusSm -> 8.dp
         W2RadiusMd -> 12.dp
         W2RadiusXl -> 20.dp
         W2Radius2Xl -> 26.dp
+        W2PillShape -> 999.dp
+        is MizukiSquircleShape -> shape.cornerRadius
         else -> 16.dp
     }
-    this
+    return this
         .squircleBackground(color = if (tint != null) tint.copy(alpha = 0.14f) else fill, cornerRadius = radius)
         .squircleClip(cornerRadius = radius)
 }
@@ -238,7 +237,7 @@ internal fun Modifier.w2gGlass(
 internal fun W2gCard(
     modifier: Modifier = Modifier,
     padding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-    shape: RoundedCornerShape = W2CardShape,
+    shape: Shape = W2CardShape,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -843,7 +842,7 @@ internal fun W2gEmptyCard(
     W2gCard(
         modifier = modifier,
         padding = PaddingValues(horizontal = 24.dp, vertical = 28.dp),
-        shape = RoundedCornerShape(24.dp),
+        shape = MizukiSquircleShape(24.dp),
     ) {
         Column(
             Modifier.fillMaxWidth(),
@@ -885,8 +884,10 @@ internal fun W2gEmptyCard(
 
 /** Glass panel surface for the chat sidebar / room rail. */
 @Composable
-internal fun Modifier.w2gGlassPanel(shape: RoundedCornerShape = RoundedCornerShape(20.dp)): Modifier =
-    this.squircleBackground(color = AppColors.surface, cornerRadius = 18.dp).squircleClip(cornerRadius = 18.dp)
+internal fun Modifier.w2gGlassPanel(shape: Shape = W2RadiusXl): Modifier {
+    val radius = (shape as? MizukiSquircleShape)?.cornerRadius ?: 18.dp
+    return this.squircleBackground(color = AppColors.surface, cornerRadius = radius).squircleClip(cornerRadius = radius)
+}
 
 /**
  * Compact control chip — the workhorse of the player control bar.
@@ -1077,7 +1078,7 @@ internal fun W2gComingSoon(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.4.sp,
                     modifier = Modifier
-                        .clip(W2PillShape)
+                        .squircleClip(cornerRadius = 999.dp)
                         .background(AppColors.surface.copy(alpha = 0.92f))
                         .border(1.dp, W2Accent.copy(alpha = 0.45f), W2PillShape)
                         .padding(horizontal = 12.dp, vertical = 5.dp),
@@ -1221,6 +1222,7 @@ internal fun W2gEpisodeGrid(
                             )
                             .squircleClip(cornerRadius = 12.dp)
                             .clickable { rangeStart = start }
+                            .heightIn(min = 44.dp)
                             .padding(horizontal = 11.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -1659,7 +1661,7 @@ internal fun W2gPasscodeDialog(
                 .offset(x = shake.value.dp)
                 .widthIn(max = 380.dp)
                 .fillMaxWidth()
-                .w2gGlass(RoundedCornerShape(24.dp), fill = W2SurfaceDim)
+                .w2gGlass(MizukiSquircleShape(24.dp), fill = W2SurfaceDim)
                 .padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -1757,7 +1759,7 @@ internal fun W2gPasscodeDialog(
                     Modifier
                         .weight(1f)
                         .height(46.dp)
-                        .clip(W2PillShape)
+                        .squircleClip(cornerRadius = 999.dp)
                         .background(Brush.horizontalGradient(listOf(W2AmberLight, W2Amber)))
                         .clickable(enabled = !isJoining, onClick = onConfirm),
                     contentAlignment = Alignment.Center,

@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,17 +11,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.Text
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.screens.chat.ChatSquircleShape
+import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -36,12 +40,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 
-private val TextPrimary = Color(0xFFF0F0F0)
-private val TextSecondary = Color(0xFF8A8A9A)
-private val LinkColor = Color(0xFFBF80FF)
-private val CodeBg = Color.White.copy(alpha = 0.08f)
-private val BlockquoteBar = Color(0xFF9B59B6).copy(alpha = 0.5f)
-private val BlockquoteBg = Color.White.copy(alpha = 0.03f)
+private val TextPrimary get() = AppColors.text
+private val TextSecondary get() = AppColors.textMuted
+private val LinkColor get() = AppColors.accent
+private val CodeBg get() = AppColors.surfaceVariant
+private val BlockquoteBar get() = AppColors.accent.copy(alpha = 0.55f)
+private val BlockquoteBg get() = AppColors.surfaceVariant.copy(alpha = 0.55f)
 
 // ── Public Composables ────────────────────────────────────────────────────────
 
@@ -344,13 +348,24 @@ private fun InlineMarkdownContent(
             )
         }
         actions.forEach { action ->
-            OutlinedButton(
-                onClick = { action.linkUrl?.let(onAction) },
-                modifier = Modifier.heightIn(min = 44.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = LinkColor),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            val interaction = remember { MutableInteractionSource() }
+            val reduceMotion = rememberMizukiReduceMotion()
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .mizukiPressFeedback(interaction, reduceMotion = reduceMotion)
+                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+                    .squircleClip(cornerRadius = 14.dp)
+                    .hoverable(interaction)
+                    .tvFocusableClick(
+                        shape = ChatSquircleShape(14.dp),
+                        interactionSource = interaction,
+                        onClick = { action.linkUrl?.let(onAction) },
+                    )
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(action.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(action.text, color = LinkColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -433,8 +448,8 @@ private fun BlockquoteBlock(text: String, onAction: (String) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(BlockquoteBg)
+            .squircleBackground(color = BlockquoteBg, cornerRadius = 8.dp)
+            .squircleClip(cornerRadius = 8.dp)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -442,7 +457,8 @@ private fun BlockquoteBlock(text: String, onAction: (String) -> Unit) {
             Modifier
                 .width(3.dp)
                 .height(24.dp)
-                .background(BlockquoteBar, RoundedCornerShape(2.dp))
+                .squircleBackground(color = BlockquoteBar, cornerRadius = 2.dp)
+                .squircleClip(cornerRadius = 2.dp)
         )
         Spacer(Modifier.width(8.dp))
         InlineMarkdownContent(
@@ -459,8 +475,8 @@ private fun CodeBlockBlock(code: String) {
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(CodeBg)
+            .squircleBackground(color = CodeBg, cornerRadius = 8.dp)
+            .squircleClip(cornerRadius = 8.dp)
             .padding(12.dp),
     ) {
         Text(
@@ -478,7 +494,7 @@ private fun ImageBlock(url: String, alt: String) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp)),
+            .squircleClip(cornerRadius = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         AsyncImage(

@@ -292,7 +292,7 @@ fun W2gRoomListScreen(
                         val ready = inviteCodeInput.isNotBlank() && !isJoiningRoom
                         Row(
                             modifier = Modifier
-                                .heightIn(min = 38.dp)
+                                .heightIn(min = 44.dp)
                                 .mizukiPressFeedback(joinInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
                                 .squircleBackground(color = if (ready) W2Amber else W2GlassCard, cornerRadius = 16.dp)
                                 .squircleClip(cornerRadius = 16.dp)
@@ -329,6 +329,7 @@ fun W2gRoomListScreen(
                                     .squircleClip(cornerRadius = 14.dp)
                                     .hoverable(filterInteraction)
                                     .clickable(interactionSource = filterInteraction, indication = null) { selectedFilter = filter }
+                                    .heightIn(min = 44.dp)
                                     .padding(horizontal = 14.dp, vertical = 8.dp),
                             ) {
                                 Text(

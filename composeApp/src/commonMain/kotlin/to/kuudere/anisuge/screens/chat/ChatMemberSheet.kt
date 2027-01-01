@@ -1,7 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.chat
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -65,6 +63,7 @@ import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -127,7 +126,7 @@ fun ChatMemberSheet(
                     .padding(top = 10.dp, bottom = 6.dp)
                     .width(40.dp)
                     .height(4.dp)
-                    .clip(RoundedCornerShape(99.dp))
+                    .squircleClip(cornerRadius = 99.dp)
                     .background(AppColors.text.copy(alpha = 0.22f)),
             )
         },
@@ -161,7 +160,11 @@ fun ChatMemberSheet(
                             )
                             .squircleClip(cornerRadius = 16.dp)
                             .hoverable(blockInteraction)
-                            .clickable(interactionSource = blockInteraction, indication = null, onClick = onToggleBlock)
+                            .tvFocusableClick(
+                                shape = ChatSquircleShape(16.dp),
+                                interactionSource = blockInteraction,
+                                onClick = onToggleBlock,
+                            )
                             .heightIn(min = 44.dp)
                             .padding(vertical = 10.dp),
                         horizontalArrangement = Arrangement.Center,
@@ -391,7 +394,12 @@ private fun ProfileLinkChip(
             .squircleBackground(color = bg, cornerRadius = 12.dp)
             .squircleClip(cornerRadius = 12.dp)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .heightIn(min = 44.dp)
+            .tvFocusableClick(
+                shape = ChatSquircleShape(12.dp),
+                interactionSource = interaction,
+                onClick = onClick,
+            )
             .padding(horizontal = 12.dp, vertical = 5.dp),
     ) {
         Text(label, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -537,10 +545,15 @@ private fun ProfileAboutBlock(member: ChatMemberProfile) {
                     .squircleBackground(color = Color(0xFF8B9CF8).copy(alpha = 0.15f), cornerRadius = 12.dp)
                     .squircleClip(cornerRadius = 12.dp)
                     .hoverable(websiteInteraction)
-                    .clickable(interactionSource = websiteInteraction, indication = null) {
-                        val target = if (it.startsWith("http://") || it.startsWith("https://")) it else "https://$it"
-                        runCatching { uriHandler.openUri(target) }
-                    }
+                    .heightIn(min = 44.dp)
+                    .tvFocusableClick(
+                        shape = ChatSquircleShape(12.dp),
+                        interactionSource = websiteInteraction,
+                        onClick = {
+                            val target = if (it.startsWith("http://") || it.startsWith("https://")) it else "https://$it"
+                            runCatching { uriHandler.openUri(target) }
+                        },
+                    )
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 Row(
@@ -613,7 +626,11 @@ private fun ProfileAnimeTile(
             .width(100.dp)
             .mizukiPressFeedback(interaction, pressedScale = 0.97f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .tvFocusableClick(
+                shape = ChatSquircleShape(12.dp),
+                interactionSource = interaction,
+                onClick = onClick,
+            ),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
@@ -634,7 +651,7 @@ private fun ProfileAnimeTile(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(6.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .squircleClip(cornerRadius = 6.dp)
                         .background(Color.Black.copy(alpha = 0.75f))
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                 ) {
@@ -669,7 +686,11 @@ private fun ProfileWatchlistTile(
             .squircleBackground(color = AppColors.surfaceVariant.copy(alpha = 0.65f), cornerRadius = 16.dp)
             .squircleClip(cornerRadius = 16.dp)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .tvFocusableClick(
+                shape = ChatSquircleShape(16.dp),
+                interactionSource = interaction,
+                onClick = onClick,
+            )
             .padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -718,7 +739,7 @@ private fun ProfileWatchlistTile(
                 }
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
+                        .squircleClip(cornerRadius = 6.dp)
                         .background(pillBg)
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                 ) {
@@ -773,9 +794,12 @@ private fun BotSupportSection() {
                     .squircleBackground(color = Color(0xFFE91E63), cornerRadius = 12.dp)
                     .squircleClip(cornerRadius = 12.dp)
                     .hoverable(donateInteraction)
-                    .clickable(interactionSource = donateInteraction, indication = null) {
-                        runCatching { uriHandler.openUri("https://mizuki.to/donate") }
-                    }
+                    .heightIn(min = 44.dp)
+                    .tvFocusableClick(
+                        shape = ChatSquircleShape(12.dp),
+                        interactionSource = donateInteraction,
+                        onClick = { runCatching { uriHandler.openUri("https://mizuki.to/donate") } },
+                    )
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -789,9 +813,12 @@ private fun BotSupportSection() {
                     .squircleBackground(color = Color(0xFFFFD54F), cornerRadius = 12.dp)
                     .squircleClip(cornerRadius = 12.dp)
                     .hoverable(premiumInteraction)
-                    .clickable(interactionSource = premiumInteraction, indication = null) {
-                        runCatching { uriHandler.openUri("https://mizuki.to") }
-                    }
+                    .heightIn(min = 44.dp)
+                    .tvFocusableClick(
+                        shape = ChatSquircleShape(12.dp),
+                        interactionSource = premiumInteraction,
+                        onClick = { runCatching { uriHandler.openUri("https://mizuki.to") } },
+                    )
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -812,9 +839,12 @@ private fun BotSupportSection() {
                     .squircleBackground(color = Color(0xFF5865F2), cornerRadius = 12.dp)
                     .squircleClip(cornerRadius = 12.dp)
                     .hoverable(discordInteraction)
-                    .clickable(interactionSource = discordInteraction, indication = null) {
-                        runCatching { uriHandler.openUri("https://discord.gg/yR4T2dbeCx") }
-                    }
+                    .heightIn(min = 44.dp)
+                    .tvFocusableClick(
+                        shape = ChatSquircleShape(12.dp),
+                        interactionSource = discordInteraction,
+                        onClick = { runCatching { uriHandler.openUri("https://discord.gg/yR4T2dbeCx") } },
+                    )
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -828,9 +858,12 @@ private fun BotSupportSection() {
                     .squircleBackground(color = Color(0xFF24A1DE), cornerRadius = 12.dp)
                     .squircleClip(cornerRadius = 12.dp)
                     .hoverable(telegramInteraction)
-                    .clickable(interactionSource = telegramInteraction, indication = null) {
-                        runCatching { uriHandler.openUri("https://t.me/anisurge") }
-                    }
+                    .heightIn(min = 44.dp)
+                    .tvFocusableClick(
+                        shape = ChatSquircleShape(12.dp),
+                        interactionSource = telegramInteraction,
+                        onClick = { runCatching { uriHandler.openUri("https://t.me/anisurge") } },
+                    )
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {

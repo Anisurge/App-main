@@ -41,7 +41,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -236,7 +235,7 @@ internal fun TsukiCornerHeader(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
+                            .squircleClip(cornerRadius = 999.dp)
                             .background(Color.White.copy(alpha = 0.14f))
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                     )
@@ -256,7 +255,7 @@ internal fun TsukiCornerHeader(
                     Modifier
                         .mizukiPressFeedback(uploadHover, pressedScale = 0.95f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
                         .hoverable(uploadHover)
-                        .clip(RoundedCornerShape(999.dp))
+                        .squircleClip(cornerRadius = 999.dp)
                         .background(uploadBg)
                         .clickable(interactionSource = uploadHover, indication = null, onClick = onUpload)
                         .heightIn(min = 44.dp)
@@ -424,7 +423,7 @@ internal fun CreatorInfoOverlay(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
+                        .squircleClip(cornerRadius = 999.dp)
                         .background(Color.White.copy(alpha = 0.16f))
                         .padding(horizontal = 9.dp, vertical = 3.dp),
                 )
@@ -531,14 +530,14 @@ internal fun PlaybackProgress(
                 Modifier
                     .fillMaxWidth()
                     .height(trackH.dp)
-                    .clip(RoundedCornerShape(999.dp))
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(Color.White.copy(alpha = 0.22f)),
             )
             Box(
                 Modifier
                     .fillMaxWidth(shown.coerceAtLeast(0.012f))
                     .height(trackH.dp)
-                    .clip(RoundedCornerShape(999.dp))
+                    .squircleClip(cornerRadius = 999.dp)
                     .background(Color.White),
             )
             if (hovered || dragging) {
@@ -780,14 +779,14 @@ private fun VolumeTrack(volume: Float, onVolume: (Float) -> Unit) {
             Modifier
                 .width(3.5.dp)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(999.dp))
+                .squircleClip(cornerRadius = 999.dp)
                 .background(Color.White.copy(alpha = 0.22f)),
         )
         Box(
             Modifier
                 .width(3.5.dp)
                 .fillMaxHeight(volume.coerceIn(0.04f, 1f))
-                .clip(RoundedCornerShape(999.dp))
+                .squircleClip(cornerRadius = 999.dp)
                 .background(Color.White),
         )
     }

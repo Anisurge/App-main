@@ -120,6 +120,7 @@ import com.r3ap3redit.anisurgex.screens.watch.MizukiSegmentedSelector
 import com.r3ap3redit.anisurgex.screens.watch.MizukiSheetHeader
 import com.r3ap3redit.anisurgex.screens.watch.shouldUseLocalStreamProxy
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 import com.r3ap3redit.anisurgex.ui.StickerInline
 import com.r3ap3redit.anisurgex.ui.StickerPickerDialog
@@ -379,7 +380,7 @@ fun W2gPlayerScreen(
                                         modifier = Modifier
                                             .align(Alignment.TopCenter)
                                             .padding(10.dp)
-                                            .clip(RoundedCornerShape(10.dp))
+                                            .squircleClip(cornerRadius = 10.dp)
                                             .background(Color.Black.copy(alpha = 0.78f))
                                             .padding(horizontal = 12.dp, vertical = 7.dp),
                                     )
@@ -571,7 +572,7 @@ fun W2gPlayerScreen(
                             .padding(top = 10.dp, bottom = 10.dp, end = 10.dp)
                             .imePadding()
                             .navigationBarsPadding()
-                            .w2gGlassPanel(RoundedCornerShape(20.dp)),
+                            .w2gGlassPanel(W2RadiusXl),
                     ) {
                         W2gChatPanel(
                             chatMessages = state.chatMessages,
@@ -1325,7 +1326,7 @@ private fun W2gHostLeaveDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = AppColors.surface,
-        shape = RoundedCornerShape(22.dp),
+        shape = MizukiSquircleShape(22.dp),
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1699,7 +1700,7 @@ private fun W2gChatBubble(
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 0.4.sp,
                         modifier = Modifier
-                            .clip(W2PillShape)
+                            .squircleClip(cornerRadius = 999.dp)
                             .background(W2Host.copy(alpha = 0.16f))
                             .padding(horizontal = 5.dp, vertical = 1.5.dp),
                     )
@@ -1922,11 +1923,11 @@ private fun W2gHostPickerSheet(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .size(width = 40.dp, height = 54.dp)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .squircleClip(cornerRadius = 8.dp)
                                     .background(AppColors.surfaceVariant),
                             )
                         },
-                        trailing = { W2gSecondaryButton("Change", onChangeAnime, height = 36.dp) },
+                        trailing = { W2gSecondaryButton("Change", onChangeAnime, height = 44.dp) },
                     )
                     W2gRowDivider()
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2034,7 +2035,7 @@ private fun W2gAnimeRow(anime: AnimeItem, onClick: () -> Unit) {
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(width = 40.dp, height = 54.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .squircleClip(cornerRadius = 8.dp)
                     .background(AppColors.surfaceVariant),
             )
         },

@@ -10,7 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -38,16 +37,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,6 +72,8 @@ import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
 import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import com.r3ap3redit.anisurgex.screens.chat.ChatSquircleShape
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.composables.icons.lucide.Lucide
@@ -260,7 +259,11 @@ private fun AiChatTopBar(
                     .clip(CircleShape)
                     .background(Surface)
                     .hoverable(backInteraction)
-                    .clickable(interactionSource = backInteraction, indication = null, onClick = onBack),
+                    .tvFocusableClick(
+                        shape = CircleShape,
+                        interactionSource = backInteraction,
+                        onClick = onBack,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -311,7 +314,11 @@ private fun AiChatTopBar(
                     .clip(CircleShape)
                     .background(Surface)
                     .hoverable(clearInteraction)
-                    .clickable(interactionSource = clearInteraction, indication = null, onClick = onClear),
+                    .tvFocusableClick(
+                        shape = CircleShape,
+                        interactionSource = clearInteraction,
+                        onClick = onClear,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -431,7 +438,11 @@ private fun AiChatAnimeCardView(
             .squircleBackground(color = cardBg, cornerRadius = 16.dp)
             .squircleClip(cornerRadius = 16.dp)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .tvFocusableClick(
+                shape = ChatSquircleShape(16.dp),
+                interactionSource = interaction,
+                onClick = onClick,
+            )
             .padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -660,7 +671,11 @@ private fun WelcomeCard(
                         .squircleBackground(color = pillBg, cornerRadius = 16.dp)
                         .squircleClip(cornerRadius = 16.dp)
                         .hoverable(interaction)
-                        .clickable(interactionSource = interaction, indication = null) { onSuggestionClick(prompt) }
+                        .tvFocusableClick(
+                            shape = ChatSquircleShape(16.dp),
+                            interactionSource = interaction,
+                            onClick = { onSuggestionClick(prompt) },
+                        )
                         .heightIn(min = 44.dp)
                         .padding(horizontal = 16.dp, vertical = 13.dp),
                 ) {
@@ -717,41 +732,40 @@ private fun AiChatInput(
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            OutlinedTextField(
-                value = value,
-                onValueChange = onValueChange,
-                modifier = Modifier.weight(1f),
-                placeholder = {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 18.dp)
+                    .squircleClip(cornerRadius = 18.dp)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (value.isEmpty()) {
                     Text(
                         "Ask about anime, your watchlist, or what to watch next…",
                         color = TextSecondary,
                         fontSize = 14.sp,
                     )
-                },
-                enabled = enabled,
-                maxLines = 5,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                    imeAction = ImeAction.Send,
-                ),
-                keyboardActions = KeyboardActions(onSend = { onSend() }),
-                shape = RoundedCornerShape(18.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary,
-                    focusedBorderColor = AiAccent.copy(alpha = 0.45f),
-                    unfocusedBorderColor = Color.Transparent,
-                    cursorColor = AiAccentLight,
-                    disabledBorderColor = Color.Transparent,
-                    disabledTextColor = TextSecondary,
-                    focusedContainerColor = AppColors.surfaceVariant,
-                    unfocusedContainerColor = AppColors.surfaceVariant,
-                ),
-                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                    color = TextPrimary,
-                    fontSize = 14.sp,
-                ),
-            )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = enabled,
+                    maxLines = 5,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Send,
+                    ),
+                    keyboardActions = KeyboardActions(onSend = { onSend() }),
+                    textStyle = TextStyle(
+                        color = if (enabled) TextPrimary else TextSecondary,
+                        fontSize = 14.sp,
+                    ),
+                    cursorBrush = SolidColor(AiAccentLight),
+                )
+            }
 
             Box(
                 Modifier
@@ -760,10 +774,10 @@ private fun AiChatInput(
                     .clip(CircleShape)
                     .background(sendBg)
                     .hoverable(sendInteraction)
-                    .clickable(
+                    .tvFocusableClick(
                         enabled = canSend,
+                        shape = CircleShape,
                         interactionSource = sendInteraction,
-                        indication = null,
                         onClick = onSend,
                     ),
                 contentAlignment = Alignment.Center,
