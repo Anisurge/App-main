@@ -41,6 +41,9 @@ internal class MpvPlayer(
     @Volatile
     private var isSeeking = false
     private var seekSettleJob: Job? = null
+    private var recoverJob: Job? = null
+    private var recoverFrom = -1.0
+    private var recoverAttempts = 0
     private val playbackJob = SupervisorJob()
     private val scope = CoroutineScope(playbackJob + Dispatchers.IO)
 
@@ -398,6 +401,8 @@ internal class MpvPlayer(
 
         // Always keep last frame visible to prevent white flash during navigation
         mpv.mpv_set_option_string(handle, "keep-open", "yes")
+        // Otherwise mpv pauses itself at the end and the app's own pause state no longer matches.
+        mpv.mpv_set_option_string(handle, "keep-open-pause", "no")
 
         // Match Android: proxied HLS keeps several segments ahead of playback.
         val proxiedHls = url.contains("127.0.0.1") || url.contains("/proxy/")
@@ -620,6 +625,27 @@ internal class MpvPlayer(
         }
     }
 
+    /**
+     * A lost connection reaches mpv as end-of-file, and it never asks for the rest again.
+     * Wait until the stream answers, then drop that remembered end and continue from the same spot.
+     */
+    private suspend fun recoverDroppedStream(url: String) {
+        val stoppedAt = state.position
+        recoverAttempts = if (kotlin.math.abs(stoppedAt - recoverFrom) < 1.0) recoverAttempts + 1 else 0
+        recoverFrom = stoppedAt
+        println("[MpvPlayer] stream stopped early at $stoppedAt of ${state.duration} — waiting for the connection")
+        delay((recoverAttempts * 2_000L).coerceAtMost(15_000L))
+        while (!streamAnswers(url, config.headers)) delay(2_000)
+        val stillStopped = withActiveHandle { mpv, handle ->
+            // The user may have gone back to a part that is already downloaded.
+            val eof = mpv.mpv_get_property_string(handle, "eof-reached")
+                ?.let { p -> p.getString(0).also { mpv.mpv_free(p) } } == "yes"
+            if (eof) mpv.mpv_command(handle, arrayOf("drop-buffers", null))
+            eof
+        } == true
+        if (stillStopped) seekTo(state.position)
+    }
+
     fun setSubFile(url: String, title: String? = null) {
         // Cancel any in-flight sub-add before starting a new one.
         // This prevents concurrent sub-add calls on the same (or a dying) MPV handle.
@@ -723,6 +749,15 @@ internal class MpvPlayer(
                     if (!fileLoaded && idlePtr.getString(0) == "yes") isBuf = true
                     mpv.mpv_free(idlePtr)
                 }
+                val atEnd = fileLoaded && mpv.mpv_get_property_string(handle, "eof-reached")
+                    ?.let { p -> p.getString(0).also { mpv.mpv_free(p) } } == "yes"
+                val url = currentUrl.orEmpty()
+                val dropped = atEnd && !isSeeking && !config.loop &&
+                    stoppedEarly(url, state.position, state.duration)
+                if (dropped) {
+                    isBuf = true
+                    if (recoverJob?.isActive != true) recoverJob = scope.launch { recoverDroppedStream(url) }
+                }
                 if (isBuf != lastBufState) {
                     lastBufState = isBuf
                     withContext(Dispatchers.Main) { state.isBuffering = isBuf }
@@ -758,7 +793,7 @@ internal class MpvPlayer(
 
                     val pausePtr = mpv.mpv_get_property_string(handle, "pause")
                     if (pausePtr != null) {
-                        val isPaused = pausePtr.getString(0) == "yes"
+                        val isPaused = pausePtr.getString(0) == "yes" || (atEnd && !dropped && !isSeeking)
                         mpv.mpv_free(pausePtr)
                         if (isPaused != lastPauseState) {
                             lastPauseState = isPaused
@@ -1410,3 +1445,20 @@ internal fun bufferedUntil(position: Double, cacheTime: Double?, cacheDuration: 
     cacheDuration != null && cacheDuration > 0 -> position + cacheDuration
     else -> position
 }
+
+/** True when an online video ended well before its real length, which means the connection was lost. */
+internal fun stoppedEarly(url: String, position: Double, duration: Double): Boolean =
+    (url.startsWith("http://") || url.startsWith("https://")) && duration - position > 15.0
+
+/** The local proxy answers 502 (or hangs up) while the real server cannot be reached. */
+private fun streamAnswers(url: String, headers: Map<String, String>?): Boolean = runCatching {
+    val connection = java.net.URI(url).toURL().openConnection() as java.net.HttpURLConnection
+    try {
+        connection.connectTimeout = 6_000
+        connection.readTimeout = 6_000
+        headers?.forEach { (name, value) -> connection.setRequestProperty(name, value) }
+        connection.responseCode !in 502..504
+    } finally {
+        connection.disconnect()
+    }
+}.getOrDefault(false)

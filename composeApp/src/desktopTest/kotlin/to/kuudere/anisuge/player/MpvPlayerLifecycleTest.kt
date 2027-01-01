@@ -89,7 +89,61 @@ class MpvPlayerLifecycleTest {
         }
     }
 
+    @Test
+    fun droppedStreamContinuesOnceTheServerAnswersAgain() {
+        val native = FakeMpv()
+        val status = AtomicInteger(502)
+        val asked = CountDownLatch(1)
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") {
+            it.sendResponseHeaders(status.get(), -1)
+            it.close()
+            asked.countDown()
+        }
+        server.start()
+        val config = VideoPlayerConfig("http://127.0.0.1:${server.address.port}/video.m3u8", muted = true)
+        val state = VideoPlayerState(config)
+        val player = MpvPlayer(config, state, lib = native.library)
+        try {
+            native.properties += mapOf("duration" to "1400", "time-pos" to "300", "pause" to "no")
+            player.initAndPlay(config.url)
+            native.loadFile()
+            val loaded = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            while (state.position < 300.0 && System.nanoTime() < loaded) Thread.sleep(20)
+            native.properties["eof-reached"] = "yes"
+            assertTrue(asked.await(10, TimeUnit.SECONDS))
+            Thread.sleep(300)
+            assertTrue(state.isBuffering)
+            assertFalse(state.isPaused)
+            assertFalse("drop-buffers" in native.commands)
+            status.set(200)
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            while ("seek 300.0 absolute" !in native.commands && System.nanoTime() < deadline) Thread.sleep(20)
+            val commands = native.commands.toList()
+            assertTrue("seek 300.0 absolute" in commands, commands.toString())
+            assertTrue(commands.indexOf("drop-buffers") in 0 until commands.indexOf("seek 300.0 absolute"))
+        } finally {
+            player.destroy()
+            native.terminated.await(5, TimeUnit.SECONDS)
+            native.close()
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun onlyOnlineVideosThatStopWellBeforeTheEndCountAsDropped() {
+        assertTrue(stoppedEarly("https://cdn.test/a.m3u8", 300.0, 1400.0))
+        assertFalse(stoppedEarly("https://cdn.test/a.m3u8", 1396.0, 1400.0))
+        assertFalse(stoppedEarly("https://cdn.test/live.m3u8", 300.0, 0.0))
+        assertFalse(stoppedEarly("C:/videos/a.mp4", 300.0, 1400.0))
+    }
+
     private class FakeMpv : AutoCloseable {
+        val properties = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val commands = java.util.concurrent.CopyOnWriteArrayList<String>()
+        private val fileLoaded = java.util.concurrent.atomic.AtomicBoolean(false)
+        private val loadedEvent = Memory(32).apply { clear(); setInt(0, LibMpv.MPV_EVENT_FILE_LOADED) }
+        fun loadFile() = fileLoaded.set(true)
         val createCount = AtomicInteger()
         val renderCount = AtomicInteger()
         val freeCount = AtomicInteger()
@@ -142,20 +196,27 @@ class MpvPlayerLifecycleTest {
                     null
                 }
                 "mpv_command" -> {
-                    if ((args!![1] as Array<*>).firstOrNull() == "loadfile") loadCount.incrementAndGet()
+                    commands += (args!![1] as Array<*>).filterNotNull().joinToString(" ")
+                    if ((args[1] as Array<*>).firstOrNull() == "loadfile") loadCount.incrementAndGet()
                     0
                 }
                 "mpv_wait_event" -> {
                     Thread.sleep(5)
-                    event
+                    if (fileLoaded.getAndSet(false)) loadedEvent else event
                 }
-                "mpv_get_property_string" -> null
+                // Never freed by the fake, so each value stays valid until the GC collects it.
+                "mpv_get_property_string" -> properties[args!![1] as String]?.let { value ->
+                    Memory(value.length + 1L).apply { setString(0, value) }
+                }
                 "mpv_error_string" -> "test error"
                 "mpv_free", "mpv_render_context_set_update_callback" -> null
                 else -> 0
             }
         } as LibMpv
 
-        override fun close() = event.close()
+        override fun close() {
+            event.close()
+            loadedEvent.close()
+        }
     }
 }
