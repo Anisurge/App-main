@@ -9,16 +9,19 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -273,13 +276,21 @@ fun NewYearWishOverlay() {
                     lineHeight = 20.sp,
                     textAlign = TextAlign.Center,
                 )
-                Button(
-                    onClick = dismiss,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD56A), contentColor = Color.Black),
+                val continueInteraction = remember { MutableInteractionSource() }
+                val reduceMotion = rememberMizukiReduceMotion()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                        .height(48.dp)
+                        .mizukiPressFeedback(continueInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                        .squircleBackground(color = Color(0xFFFFD56A), cornerRadius = 24.dp)
+                        .squircleClip(cornerRadius = 24.dp)
+                        .hoverable(continueInteraction)
+                        .clickable(interactionSource = continueInteraction, indication = null, onClick = dismiss),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text("Continue", fontWeight = FontWeight.Bold)
+                    Text("Continue", color = Color.Black, fontWeight = FontWeight.Bold)
                 }
             }
         }

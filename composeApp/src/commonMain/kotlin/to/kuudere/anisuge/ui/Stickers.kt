@@ -1,9 +1,11 @@
 package com.r3ap3redit.anisurgex.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,23 +16,21 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.X
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +38,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -67,7 +66,6 @@ internal fun Sticker.matchesPickerFilter(filter: StickerPickerFilter): Boolean =
 
 private val PickerSheet get() = AppColors.surface.copy(alpha = 0.95f)
 private val PickerElevated get() = AppColors.surfaceVariant.copy(alpha = 0.90f)
-private val PickerBorder get() = AppColors.text.copy(alpha = 0.16f)
 private val BerryGold = Color(0xFFFFB000)
 
 @Composable
@@ -89,7 +87,7 @@ fun StickerMedia(
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(14.dp))
+            .squircleClip(cornerRadius = 14.dp)
             .background(Color.Transparent),
         contentAlignment = Alignment.Center,
     ) {
@@ -173,23 +171,22 @@ fun StickerPickerDialog(
                 ),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight(0.85f)
-                    .clip(shape)
+                    .squircleClip(cornerRadius = 28.dp)
                     .background(
                         Brush.verticalGradient(
                             listOf(AppColors.surfaceVariant.copy(alpha = 0.95f), PickerSheet, AppColors.background),
                         ),
                     )
-                    .border(0.75.dp, PickerBorder, shape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {},
                     )
+                    .navigationBarsPadding()
                     .padding(18.dp),
             ) {
                 // Header
@@ -205,13 +202,23 @@ fun StickerPickerDialog(
                         letterSpacing = (-0.3).sp,
                         modifier = Modifier.weight(1f),
                     )
-                    IconButton(
-                        onClick = onRefresh,
-                        enabled = !isLoading,
+                    val reduceMotion = rememberMizukiReduceMotion()
+                    val refreshInteraction = remember { MutableInteractionSource() }
+                    val closeInteraction = remember { MutableInteractionSource() }
+                    Box(
                         modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(AppColors.text.copy(alpha = 0.06f)),
+                            .size(44.dp)
+                            .mizukiPressFeedback(refreshInteraction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
+                            .squircleBackground(color = AppColors.text.copy(alpha = 0.06f), cornerRadius = 12.dp)
+                            .squircleClip(cornerRadius = 12.dp)
+                            .hoverable(refreshInteraction)
+                            .clickable(
+                                enabled = !isLoading,
+                                interactionSource = refreshInteraction,
+                                indication = null,
+                                onClick = onRefresh,
+                            ),
+                        contentAlignment = Alignment.Center,
                     ) {
                         if (isLoading) {
                             CircularProgressIndicator(
@@ -221,7 +228,7 @@ fun StickerPickerDialog(
                             )
                         } else {
                             Icon(
-                                Icons.Default.Refresh,
+                                Lucide.RefreshCw,
                                 contentDescription = "Refresh",
                                 tint = AppColors.text.copy(alpha = 0.7f),
                                 modifier = Modifier.size(18.dp),
@@ -229,15 +236,22 @@ fun StickerPickerDialog(
                         }
                     }
                     Spacer(Modifier.size(6.dp))
-                    IconButton(
-                        onClick = onDismiss,
+                    Box(
                         modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(AppColors.text.copy(alpha = 0.06f)),
+                            .size(44.dp)
+                            .mizukiPressFeedback(closeInteraction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
+                            .squircleBackground(color = AppColors.text.copy(alpha = 0.06f), cornerRadius = 12.dp)
+                            .squircleClip(cornerRadius = 12.dp)
+                            .hoverable(closeInteraction)
+                            .clickable(
+                                interactionSource = closeInteraction,
+                                indication = null,
+                                onClick = onDismiss,
+                            ),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.Close,
+                            Lucide.X,
                             contentDescription = "Close",
                             tint = AppColors.text.copy(alpha = 0.7f),
                             modifier = Modifier.size(18.dp),
@@ -314,9 +328,8 @@ fun StickerPickerDialog(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(AppColors.text.copy(alpha = 0.05f))
-                        .border(0.5.dp, BerryGold.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
+                        .squircleBackground(color = AppColors.text.copy(alpha = 0.05f), cornerRadius = 14.dp)
+                        .squircleClip(cornerRadius = 14.dp)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -357,14 +370,43 @@ internal fun StickerPickerTile(
         else -> "LOCKED"
     }
 
+    val reduceMotion = rememberMizukiReduceMotion()
+    val tileInteraction = remember { MutableInteractionSource() }
+    val buyInteraction = remember { MutableInteractionSource() }
+    val hovered by tileInteraction.collectIsHoveredAsState()
+    val tileBg by animateColorAsState(
+        targetValue = if (hovered && canUse) AppColors.surfaceVariant else PickerElevated,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "stickerTileBg",
+    )
+    val buyEnabled = !purchaseBusy && coins >= sticker.priceCoins
+    val buyBg by animateColorAsState(
+        targetValue = if (buyEnabled) AppColors.accent else AppColors.text.copy(alpha = 0.08f),
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "stickerBuyBg",
+    )
+    val buyFg by animateColorAsState(
+        targetValue = if (buyEnabled) AppColors.onAccent else AppColors.text.copy(alpha = 0.35f),
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "stickerBuyFg",
+    )
+
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(PickerElevated)
-            .border(0.5.dp, PickerBorder, RoundedCornerShape(16.dp))
+            .mizukiPressFeedback(tileInteraction, pressedScale = 0.97f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+            .squircleBackground(color = tileBg, cornerRadius = 16.dp)
+            .squircleClip(cornerRadius = 16.dp)
+            .hoverable(tileInteraction)
             .then(
-                if (canUse) Modifier.clickable { onSelect(sticker) }
-                else Modifier,
+                if (canUse) {
+                    Modifier.clickable(
+                        interactionSource = tileInteraction,
+                        indication = null,
+                        onClick = { onSelect(sticker) },
+                    )
+                } else {
+                    Modifier
+                },
             )
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -380,7 +422,7 @@ internal fun StickerPickerTile(
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
+                        .squircleClip(cornerRadius = 10.dp)
                         .background(
                             if (it == "PRO") Color(0xFFFFB300).copy(alpha = 0.85f)
                             else Color.Black.copy(alpha = 0.72f),
@@ -401,21 +443,22 @@ internal fun StickerPickerTile(
             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
         )
         if (canBuy) {
-            Button(
-                onClick = { onPurchase(sticker) },
-                enabled = !purchaseBusy && coins >= sticker.priceCoins,
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(30.dp)
-                    .padding(top = 6.dp),
-                shape = RoundedCornerShape(9.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AppColors.accent,
-                    contentColor = AppColors.onAccent,
-                    disabledContainerColor = AppColors.text.copy(alpha = 0.08f),
-                    disabledContentColor = AppColors.text.copy(alpha = 0.35f),
-                ),
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                    .padding(top = 6.dp)
+                    .height(44.dp)
+                    .mizukiPressFeedback(buyInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                    .squircleBackground(color = buyBg, cornerRadius = 10.dp)
+                    .squircleClip(cornerRadius = 10.dp)
+                    .hoverable(buyInteraction)
+                    .clickable(
+                        enabled = buyEnabled,
+                        interactionSource = buyInteraction,
+                        indication = null,
+                        onClick = { onPurchase(sticker) },
+                    ),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
                     when {
@@ -423,6 +466,7 @@ internal fun StickerPickerTile(
                         coins < sticker.priceCoins -> "Need ฿"
                         else -> "Buy"
                     },
+                    color = buyFg,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -437,35 +481,42 @@ internal fun StickerPickerFilterRow(
     selected: StickerPickerFilter,
     onSelect: (StickerPickerFilter) -> Unit,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(36.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(AppColors.text.copy(alpha = 0.06f))
-            .border(0.5.dp, PickerBorder, RoundedCornerShape(12.dp))
+            .height(44.dp)
+            .squircleBackground(color = AppColors.text.copy(alpha = 0.06f), cornerRadius = 12.dp)
+            .squircleClip(cornerRadius = 12.dp)
             .padding(3.dp),
     ) {
         StickerPickerFilter.entries.forEach { option ->
             val isSelected = option == selected
+            val interaction = remember { MutableInteractionSource() }
+            val chipBg by animateColorAsState(
+                targetValue = if (isSelected) AppColors.text else Color.Transparent,
+                animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                label = "stickerFilterBg",
+            )
+            val chipFg by animateColorAsState(
+                targetValue = if (isSelected) Color.Black else AppColors.text.copy(alpha = 0.65f),
+                animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                label = "stickerFilterFg",
+            )
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(9.dp))
-                    .then(
-                        if (isSelected) {
-                            Modifier.background(AppColors.text, RoundedCornerShape(9.dp))
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .clickable { onSelect(option) },
+                    .mizukiPressFeedback(interaction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                    .squircleBackground(color = chipBg, cornerRadius = 9.dp)
+                    .squircleClip(cornerRadius = 9.dp)
+                    .hoverable(interaction)
+                    .clickable(interactionSource = interaction, indication = null) { onSelect(option) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = option.label,
-                    color = if (isSelected) Color.Black else AppColors.text.copy(alpha = 0.65f),
+                    color = chipFg,
                     fontSize = 13.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                 )

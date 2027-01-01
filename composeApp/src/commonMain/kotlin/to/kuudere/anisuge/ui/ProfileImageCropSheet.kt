@@ -10,12 +10,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,9 +77,12 @@ fun ProfileImageCropSheet(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text("Could not load image", color = Color.White)
-                    TextButton(onClick = onCancel) {
-                        Text("Close", color = Color.White)
-                    }
+                    MizukiButton(
+                        label = "Close",
+                        onClick = onCancel,
+                        variant = MizukiButtonVariant.Secondary,
+                        height = 44.dp,
+                    )
                 }
             } else {
                 ProfileImageCropContent(
@@ -155,7 +156,7 @@ private fun ProfileImageCropContent(
     val density = LocalDensity.current
     val handleRadiusPx = with(density) { 22.dp.toPx() }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
         Text(
             text = "Drag the square to move. Drag a corner to resize. The circle shows your profile preview.",
             color = Color.White.copy(alpha = 0.85f),
@@ -300,20 +301,26 @@ private fun ProfileImageCropContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 20.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onCancel, enabled = !isSaving) {
-                Text("Cancel", color = Color.White)
-            }
-            Button(
+            MizukiButton(
+                label = "Cancel",
+                onClick = onCancel,
+                variant = MizukiButtonVariant.Secondary,
+                enabled = !isSaving,
+                modifier = Modifier.weight(1f),
+                height = 44.dp,
+            )
+            MizukiButton(
+                label = if (isSaving) "Saving…" else "Use photo",
                 onClick = {
-                    if (!cropInitialized || viewportSize.width <= 0f) return@Button
+                    if (!cropInitialized || viewportSize.width <= 0f) return@MizukiButton
                     val pixels = mapCropRectToBitmap(
                         bitmap = bitmap,
                         imageRect = imageRect,
                         cropRect = cropRectFromCenter(cropCenter, cropSize),
-                    ) ?: return@Button
+                    ) ?: return@MizukiButton
                     onConfirm(
                         cropSquareBitmap(
                             bitmap,
@@ -324,18 +331,9 @@ private fun ProfileImageCropContent(
                     )
                 },
                 enabled = !isSaving && cropInitialized,
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-            ) {
-                if (isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = Color.Black,
-                        strokeWidth = 2.dp,
-                    )
-                } else {
-                    Text("Use photo", color = Color.Black)
-                }
-            }
+                modifier = Modifier.weight(1f),
+                height = 44.dp,
+            )
         }
     }
 }

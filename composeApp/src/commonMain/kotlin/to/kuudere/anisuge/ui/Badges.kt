@@ -7,13 +7,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -144,12 +143,11 @@ fun LiquidBadge(
     horizontalPadding: Dp = if (compact) 5.dp else 8.dp,
     verticalPadding: Dp = if (compact) 1.5.dp else 3.dp,
 ) {
-    val shape = RoundedCornerShape(999.dp)
     Box(
         modifier = modifier
-            .clip(shape)
-            .background(fillBrush, shape)
-            .border(0.8.dp, borderBrush, shape)
+            .squircleClip(cornerRadius = 999.dp)
+            .background(fillBrush)
+            .border(0.8.dp, borderBrush, androidx.compose.foundation.shape.RoundedCornerShape(999.dp))
             .padding(horizontal = horizontalPadding, vertical = verticalPadding),
         contentAlignment = Alignment.Center,
     ) {
@@ -190,12 +188,12 @@ fun SoftBadge(
     horizontalPadding: Dp = if (compact) 4.5.dp else 8.dp,
     verticalPadding: Dp = if (compact) 1.dp else 2.5.dp,
 ) {
-    val shape = RoundedCornerShape(if (compact) 5.dp else 8.dp)
+    val radius = if (compact) 5.dp else 8.dp
     Box(
         modifier = modifier
-            .clip(shape)
-            .background(fill, shape)
-            .border(0.6.dp, border, shape)
+            .squircleClip(cornerRadius = radius)
+            .background(fill)
+            .border(0.6.dp, border, androidx.compose.foundation.shape.RoundedCornerShape(radius))
             .padding(horizontal = horizontalPadding, vertical = verticalPadding),
     ) {
         Text(

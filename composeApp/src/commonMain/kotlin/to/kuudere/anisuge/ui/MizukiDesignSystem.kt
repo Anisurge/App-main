@@ -1,16 +1,29 @@
 package com.r3ap3redit.anisurgex.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
@@ -37,22 +50,31 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.theme.AppColors
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
@@ -86,6 +108,145 @@ object MizukiMotion {
     val PressSpring = spring<Float>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium)
     val SnappySpring = spring<Float>(dampingRatio = 0.80f, stiffness = 420f)
     val GentleSpring = spring<Float>(dampingRatio = 0.85f, stiffness = 300f)
+}
+
+/** Optional override for tests/previews; null falls back to system MotionDurationScale. */
+val LocalMizukiReduceMotion = compositionLocalOf<Boolean?> { null }
+
+@Composable
+fun rememberMizukiReduceMotion(): Boolean {
+    LocalMizukiReduceMotion.current?.let { return it }
+    val scale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+    return scale == 0f
+}
+
+/** Shared OpenUI-derived motion tokens and helpers across all Mizuki screens. */
+object MizukiOpenUiMotion {
+    val DecelEasing = CubicBezierEasing(0.18f, 0.83f, 0.22f, 1.0f)
+    val OvershootEasing = CubicBezierEasing(0.28f, 0.89f, 0.25f, 1.04f)
+    val PopEasing = CubicBezierEasing(0.25f, 1.45f, 0.36f, 1.0f)
+    val ExitEasing = FastOutLinearInEasing
+
+    const val SurfaceColorMs = 160
+    const val ChevronRotateMs = 150
+    const val CardRiseMs = 260
+    const val FadeEnterMs = 180
+    const val FadeExitMs = 120
+    const val StaggerStepMs = 35
+    const val MaxStaggerIndex = 6
+
+    val SegmentSpring = spring<Dp>(0.82f, 460f)
+    val DisclosureSpring = spring<IntSize>(0.88f, 420f)
+    val CheckPopSpring = spring<Float>(0.62f, 500f)
+
+    fun colorSpec(reduceMotion: Boolean): TweenSpec<Color> =
+        tween(if (reduceMotion) 0 else SurfaceColorMs)
+
+    fun floatSpec(durationMs: Int, reduceMotion: Boolean): TweenSpec<Float> =
+        tween(if (reduceMotion) 0 else durationMs, easing = DecelEasing)
+
+    fun dpSpring(reduceMotion: Boolean): FiniteAnimationSpec<Dp> =
+        if (reduceMotion) tween(0) else SegmentSpring
+}
+
+fun Modifier.mizukiCardEntrance(
+    index: Int,
+    key: Any = Unit,
+    riseDistance: Dp = 10.dp,
+    reduceMotion: Boolean? = null,
+): Modifier = composed {
+    val reduced = reduceMotion ?: rememberMizukiReduceMotion()
+    if (reduced) return@composed this
+
+    val risePx = with(LocalDensity.current) { riseDistance.toPx() }
+    val alphaAnim = remember(key) { Animatable(0f) }
+    val offsetYAnim = remember(key) { Animatable(risePx) }
+
+    LaunchedEffect(key, index) {
+        val delayMs = index.coerceIn(0, MizukiOpenUiMotion.MaxStaggerIndex) * MizukiOpenUiMotion.StaggerStepMs.toLong()
+        if (delayMs > 0L) delay(delayMs)
+        launch {
+            alphaAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(MizukiOpenUiMotion.FadeEnterMs, easing = MizukiOpenUiMotion.DecelEasing),
+            )
+        }
+        launch {
+            offsetYAnim.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(MizukiOpenUiMotion.CardRiseMs, easing = MizukiOpenUiMotion.DecelEasing),
+            )
+        }
+    }
+
+    this.graphicsLayer {
+        alpha = alphaAnim.value
+        translationY = offsetYAnim.value
+    }
+}
+
+fun Modifier.mizukiPressFeedback(
+    interactionSource: MutableInteractionSource,
+    pressedScale: Float = 0.97f,
+    hoveredScale: Float = 1.015f,
+    reduceMotion: Boolean? = null,
+): Modifier = composed {
+    val reduced = reduceMotion ?: rememberMizukiReduceMotion()
+    if (reduced) {
+        this
+    } else {
+        mizukiPressScale(
+            interactionSource = interactionSource,
+            pressedScale = pressedScale,
+            hoveredScale = hoveredScale,
+        )
+    }
+}
+
+@Composable
+fun MizukiExpandableContent(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    reduceMotion: Boolean = rememberMizukiReduceMotion(),
+    content: @Composable AnimatedVisibilityScope.() -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = if (reduceMotion) {
+            EnterTransition.None
+        } else {
+            expandVertically(
+                animationSpec = MizukiOpenUiMotion.DisclosureSpring,
+                expandFrom = Alignment.Top,
+            ) + fadeIn(tween(MizukiOpenUiMotion.FadeEnterMs, easing = MizukiOpenUiMotion.DecelEasing))
+        },
+        exit = if (reduceMotion) {
+            ExitTransition.None
+        } else {
+            shrinkVertically(
+                animationSpec = tween(160, easing = MizukiOpenUiMotion.ExitEasing),
+                shrinkTowards = Alignment.Top,
+            ) + fadeOut(tween(110, easing = MizukiOpenUiMotion.ExitEasing))
+        },
+        content = content,
+    )
+}
+
+@Composable
+fun rememberMizukiChevronRotation(
+    expanded: Boolean,
+    reduceMotion: Boolean = rememberMizukiReduceMotion(),
+): Float {
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(
+            durationMillis = if (reduceMotion) 0 else MizukiOpenUiMotion.ChevronRotateMs,
+            easing = MizukiOpenUiMotion.DecelEasing,
+        ),
+        label = "mizukiChevronRotation",
+    )
+    return rotation
 }
 
 enum class MizukiWindowClass { Compact, Medium, Expanded }
@@ -134,21 +295,30 @@ fun MizukiButton(
     height: Dp = 46.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp),
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     val interaction = remember { MutableInteractionSource() }
-    val bg = when (variant) {
-        MizukiButtonVariant.Primary -> if (enabled) AppColors.accent else AppColors.surfaceVariant
-        MizukiButtonVariant.Secondary -> if (enabled) AppColors.surfaceVariant else AppColors.surface
-        MizukiButtonVariant.Destructive -> if (enabled) AppColors.error.copy(alpha = 0.90f) else AppColors.surfaceVariant
-    }
-    val fg = when (variant) {
-        MizukiButtonVariant.Primary -> if (enabled) AppColors.onAccent else AppColors.textDim
-        MizukiButtonVariant.Secondary -> if (enabled) AppColors.text else AppColors.textDim
-        MizukiButtonVariant.Destructive -> if (enabled) Color.White else AppColors.textDim
-    }
+    val bg by animateColorAsState(
+        targetValue = when (variant) {
+            MizukiButtonVariant.Primary -> if (enabled) AppColors.accent else AppColors.surfaceVariant
+            MizukiButtonVariant.Secondary -> if (enabled) AppColors.surfaceVariant else AppColors.surface
+            MizukiButtonVariant.Destructive -> if (enabled) AppColors.error.copy(alpha = 0.90f) else AppColors.surfaceVariant
+        },
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "mizukiButtonBg",
+    )
+    val fg by animateColorAsState(
+        targetValue = when (variant) {
+            MizukiButtonVariant.Primary -> if (enabled) AppColors.onAccent else AppColors.textDim
+            MizukiButtonVariant.Secondary -> if (enabled) AppColors.text else AppColors.textDim
+            MizukiButtonVariant.Destructive -> if (enabled) Color.White else AppColors.textDim
+        },
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "mizukiButtonFg",
+    )
     Row(
         modifier = modifier
             .height(height)
-            .mizukiPressScale(interaction)
+            .mizukiPressFeedback(interaction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
             .clip(MizukiShape.Pill)
             .background(bg)
             .hoverable(interaction)
@@ -181,23 +351,32 @@ fun MizukiChip(
     icon: ImageVector? = null,
     count: Int? = null,
 ) {
+    val reduceMotion = rememberMizukiReduceMotion()
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val bg = when {
-        selected -> AppColors.accent
-        hovered -> AppColors.surfaceVariant
-        else -> AppColors.surface
-    }
-    val fg = when {
-        selected -> AppColors.onAccent
-        hovered -> AppColors.text
-        else -> AppColors.textMuted
-    }
+    val bg by animateColorAsState(
+        targetValue = when {
+            selected -> AppColors.accent
+            hovered -> AppColors.surfaceVariant
+            else -> AppColors.surface
+        },
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "mizukiChipBg",
+    )
+    val fg by animateColorAsState(
+        targetValue = when {
+            selected -> AppColors.onAccent
+            hovered -> AppColors.text
+            else -> AppColors.textMuted
+        },
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "mizukiChipFg",
+    )
     Row(
         modifier = modifier
-            .mizukiPressScale(interaction, pressedScale = 0.94f, hoveredScale = 1.02f)
-            .clip(MizukiShape.Pill)
-            .background(bg)
+            .mizukiPressFeedback(interaction, pressedScale = 0.94f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+            .squircleBackground(color = bg, cornerRadius = 14.dp)
+            .squircleClip(cornerRadius = 14.dp)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 15.dp, vertical = 9.dp),
@@ -290,7 +469,7 @@ fun MizukiEmptyState(
             )
             if (!actionLabel.isNullOrBlank() && onAction != null) {
                 Spacer(Modifier.height(MizukiSpace.xs))
-                MizukiButton(label = actionLabel, onClick = onAction, height = 42.dp)
+                MizukiButton(label = actionLabel, onClick = onAction, height = 44.dp)
             }
         }
     }

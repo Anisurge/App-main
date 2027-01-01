@@ -6,25 +6,23 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.CircularProgressIndicator
+import com.composables.icons.lucide.ArrowRight
+import com.composables.icons.lucide.CircleAlert
+import com.composables.icons.lucide.CircleCheck
+import com.composables.icons.lucide.Lucide
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
@@ -70,37 +68,11 @@ fun PlaybackStatusPill(
         kind == PlaybackStatusKind.Switching ||
         kind == PlaybackStatusKind.Buffering
 
-    val borderColors = when {
-        isConnected -> listOf(
-            Color(0xFF4ADE80).copy(alpha = 0.85f),
-            Color(0xFF3B82F6).copy(alpha = 0.55f),
-            Color(0xFF4ADE80).copy(alpha = 0.85f),
-        )
-        isError -> listOf(
-            Color(0xFFF87171).copy(alpha = 0.85f),
-            Color(0xFFFB923C).copy(alpha = 0.55f),
-            Color(0xFFF87171).copy(alpha = 0.85f),
-        )
-        else -> listOf(
-            AppColors.accent.copy(alpha = 0.85f),
-            Color(0xFF3B82F6).copy(alpha = 0.6f),
-            AppColors.accent.copy(alpha = 0.85f),
-        )
-    }
-
     val content: @Composable () -> Unit = {
-        Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = AppColors.surface.copy(alpha = 0.92f),
-            shadowElevation = 8.dp,
+        Box(
             modifier = Modifier
-                .border(
-                    BorderStroke(
-                        width = 1.dp,
-                        brush = Brush.horizontalGradient(borderColors),
-                    ),
-                    shape = RoundedCornerShape(999.dp),
-                )
+                .squircleBackground(color = AppColors.surface.copy(alpha = 0.92f), cornerRadius = 22.dp)
+                .squircleClip(cornerRadius = 22.dp)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
             Row(
@@ -119,7 +91,7 @@ fun PlaybackStatusPill(
                     }
                     isConnected -> {
                         Icon(
-                            Icons.Default.CheckCircle,
+                            Lucide.CircleCheck,
                             contentDescription = null,
                             tint = Color(0xFF4ADE80),
                             modifier = Modifier.size(18.dp),
@@ -127,7 +99,7 @@ fun PlaybackStatusPill(
                     }
                     isError -> {
                         Icon(
-                            Icons.Default.ErrorOutline,
+                            Lucide.CircleAlert,
                             contentDescription = null,
                             tint = Color(0xFFF87171),
                             modifier = Modifier.size(18.dp),
@@ -152,7 +124,7 @@ fun PlaybackStatusPill(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Icon(
-                                Icons.AutoMirrored.Filled.ArrowForward,
+                                Lucide.ArrowRight,
                                 contentDescription = null,
                                 tint = AppColors.accent,
                                 modifier = Modifier.size(14.dp),

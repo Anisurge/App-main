@@ -5,9 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.User
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -121,7 +121,7 @@ private fun ProfileAvatarContent(
         when {
             resolved == null -> {
                 Icon(
-                    Icons.Default.Person,
+                    Lucide.User,
                     contentDescription = contentDescription,
                     tint = placeholderTint,
                     modifier = Modifier.fillMaxSize(0.55f),

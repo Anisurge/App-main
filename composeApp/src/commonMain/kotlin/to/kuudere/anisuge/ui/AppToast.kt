@@ -4,8 +4,9 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,23 +14,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.CircularProgressIndicator
+import com.composables.icons.lucide.CircleAlert
+import com.composables.icons.lucide.CircleCheck
+import com.composables.icons.lucide.Info
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.X
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarVisuals
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,12 +51,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.r3ap3redit.anisurgex.theme.AppleTheme
+import com.r3ap3redit.anisurgex.theme.AppColors
 
 /**
  * Unified toast surface for the whole app — Berries rewards, auth errors, settings
  * confirmations, extension installs, arcade results, and announcements all render
- * through [AppToastCard] in an Apple iOS 18 Dynamic Island / Capsule HUD style.
+ * through [AppToastCard] with AppColors, Miuix squircles, and Lucide icons.
  */
 enum class AppToastKind {
     /** Positive confirmation (saved, claimed, installed…). */
@@ -74,6 +77,10 @@ enum class AppToastKind {
 
 /** Beli / Berries currency mark. */
 private const val BELI_GLYPH = "฿"
+
+private val ToastSuccess = Color(0xFF30D158)
+private val ToastBerries = Color(0xFFFF9F0A)
+private val ToastInfo = Color(0xFF64D2FF)
 
 /**
  * [SnackbarVisuals] carrying the toast [kind] and an optional bold [title] line so
@@ -146,31 +153,29 @@ private data class ToastPalette(
 @Composable
 private fun paletteFor(kind: AppToastKind): ToastPalette = when (kind) {
     AppToastKind.Success -> ToastPalette(
-        accent = AppleTheme.Green,
-        backgroundDisc = AppleTheme.Green.copy(alpha = 0.16f),
+        accent = ToastSuccess,
+        backgroundDisc = ToastSuccess.copy(alpha = 0.16f),
     )
     AppToastKind.Error -> ToastPalette(
-        accent = AppleTheme.Red,
-        backgroundDisc = AppleTheme.Red.copy(alpha = 0.16f),
+        accent = AppColors.error,
+        backgroundDisc = AppColors.error.copy(alpha = 0.16f),
     )
     AppToastKind.Berries -> ToastPalette(
-        accent = AppleTheme.Orange,
-        backgroundDisc = AppleTheme.Orange.copy(alpha = 0.18f),
+        accent = ToastBerries,
+        backgroundDisc = ToastBerries.copy(alpha = 0.18f),
     )
     AppToastKind.Loading -> ToastPalette(
-        accent = AppleTheme.Blue,
-        backgroundDisc = AppleTheme.Blue.copy(alpha = 0.16f),
+        accent = AppColors.accent,
+        backgroundDisc = AppColors.accent.copy(alpha = 0.16f),
     )
     AppToastKind.Info -> ToastPalette(
-        accent = AppleTheme.Teal,
-        backgroundDisc = AppleTheme.Teal.copy(alpha = 0.16f),
+        accent = ToastInfo,
+        backgroundDisc = ToastInfo.copy(alpha = 0.16f),
     )
 }
 
 /**
- * iOS 18 Dynamic Island / Capsule HUD toast card.
- * High-opacity dark glass surface with 0.5dp hairline separator, a spring pop-scale entrance,
- * circular icon disc, and refined SF typography.
+ * Capsule HUD toast card with AppColors, Miuix squircles, and OpenUI press motion.
  */
 @Composable
 fun AppToastCard(
@@ -187,29 +192,35 @@ fun AppToastCard(
 
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
+    val reduceMotion = rememberMizukiReduceMotion()
     val enter by animateFloatAsState(
         targetValue = if (shown) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = if (reduceMotion) {
+            androidx.compose.animation.core.tween(0)
+        } else {
+            spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            )
+        },
         label = "toast_enter",
     )
 
-    val shape = AppleTheme.CornerPill
+    val actionInteraction = remember { MutableInteractionSource() }
+    val dismissInteraction = remember { MutableInteractionSource() }
 
-    Surface(
-        shape = shape,
-        color = Color(0xF2161618),
-        shadowElevation = 14.dp,
+    Box(
         modifier = modifier
             .widthIn(min = 160.dp, max = 460.dp)
+            .heightIn(min = 44.dp)
             .graphicsLayer {
                 alpha = enter.coerceIn(0f, 1f)
-                val scale = 0.86f + (0.14f * enter)
+                val scale = if (reduceMotion) 1f else 0.86f + (0.14f * enter)
                 scaleX = scale
                 scaleY = scale
             }
+            .squircleBackground(color = AppColors.surface.copy(alpha = 0.96f), cornerRadius = 22.dp)
+            .squircleClip(cornerRadius = 22.dp)
             .then(
                 if (onDismiss != null) {
                     Modifier.pointerInput(Unit) { detectTapToDismiss(onDismiss) }
@@ -220,13 +231,10 @@ fun AppToastCard(
     ) {
         Row(
             modifier = Modifier
-                .clip(shape)
-                .border(0.5.dp, AppleTheme.Separator, shape)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Icon disc indicator
             Box(
                 modifier = Modifier
                     .size(28.dp)
@@ -237,7 +245,6 @@ fun AppToastCard(
                 ToastIcon(kind = kind, palette = palette)
             }
 
-            // Message / Title hierarchy
             Column(
                 modifier = Modifier.weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(1.dp),
@@ -245,7 +252,7 @@ fun AppToastCard(
                 if (!title.isNullOrBlank()) {
                     Text(
                         text = title,
-                        color = AppleTheme.LabelPrimary,
+                        color = AppColors.text,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-0.2).sp,
@@ -255,7 +262,7 @@ fun AppToastCard(
                 }
                 Text(
                     text = message,
-                    color = if (title.isNullOrBlank()) AppleTheme.LabelPrimary else AppleTheme.LabelSecondary,
+                    color = if (title.isNullOrBlank()) AppColors.text else AppColors.textMuted,
                     fontSize = if (title.isNullOrBlank()) 13.sp else 12.sp,
                     fontWeight = if (title.isNullOrBlank()) FontWeight.Medium else FontWeight.Normal,
                     lineHeight = 16.sp,
@@ -265,14 +272,16 @@ fun AppToastCard(
                 )
             }
 
-            // Optional action button
             if (!actionLabel.isNullOrBlank() && onAction != null) {
                 Box(
                     modifier = Modifier
-                        .clip(AppleTheme.CornerPill)
-                        .background(palette.accent.copy(alpha = 0.18f))
-                        .clickable(onClick = onAction)
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                        .heightIn(min = 44.dp)
+                        .mizukiPressFeedback(actionInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                        .squircleBackground(color = palette.accent.copy(alpha = 0.18f), cornerRadius = 14.dp)
+                        .squircleClip(cornerRadius = 14.dp)
+                        .hoverable(actionInteraction)
+                        .clickable(interactionSource = actionInteraction, indication = null, onClick = onAction)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -285,21 +294,22 @@ fun AppToastCard(
                 }
             }
 
-            // Optional explicit dismiss button
             if (withDismissAction && onDismiss != null) {
                 Box(
                     modifier = Modifier
-                        .size(22.dp)
-                        .clip(CircleShape)
-                        .background(AppleTheme.Separator)
-                        .clickable(onClick = onDismiss),
+                        .size(44.dp)
+                        .mizukiPressFeedback(dismissInteraction, pressedScale = 0.92f, hoveredScale = 1.04f, reduceMotion = reduceMotion)
+                        .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+                        .squircleClip(cornerRadius = 14.dp)
+                        .hoverable(dismissInteraction)
+                        .clickable(interactionSource = dismissInteraction, indication = null, onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = Lucide.X,
                         contentDescription = "Dismiss",
-                        tint = AppleTheme.LabelSecondary,
-                        modifier = Modifier.size(12.dp),
+                        tint = AppColors.textMuted,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }
@@ -324,19 +334,19 @@ private fun ToastIcon(kind: AppToastKind, palette: ToastPalette) {
             strokeCap = StrokeCap.Round,
         )
         AppToastKind.Success -> Icon(
-            imageVector = Icons.Rounded.CheckCircle,
+            imageVector = Lucide.CircleCheck,
             contentDescription = null,
             tint = palette.accent,
             modifier = Modifier.size(18.dp),
         )
         AppToastKind.Error -> Icon(
-            imageVector = Icons.Default.ErrorOutline,
+            imageVector = Lucide.CircleAlert,
             contentDescription = null,
             tint = palette.accent,
             modifier = Modifier.size(18.dp),
         )
         AppToastKind.Info -> Icon(
-            imageVector = Icons.Rounded.Info,
+            imageVector = Lucide.Info,
             contentDescription = null,
             tint = palette.accent,
             modifier = Modifier.size(18.dp),
@@ -351,9 +361,9 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectTa
 }
 
 /**
- * Drop-in replacement for `SnackbarHost` that renders [AppToastCard] in an Apple HUD capsule.
+ * Drop-in replacement for `SnackbarHost` that renders [AppToastCard].
  * Centered horizontally with subtle edge padding. Pass [alignment] to anchor the toast
- * (e.g. `Alignment.TopCenter` for Dynamic Island style over video player).
+ * (e.g. `Alignment.TopCenter` over the video player).
  */
 @Composable
 fun AppToastHost(

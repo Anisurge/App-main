@@ -1,20 +1,29 @@
 package com.r3ap3redit.anisurgex.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.CircleCheck
+import com.composables.icons.lucide.Clock
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pause
+import com.composables.icons.lucide.Play
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.X
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -34,12 +43,12 @@ data class WatchlistOption(
 )
 
 val WATCHLIST_OPTIONS = listOf(
-    WatchlistOption("WATCHING", Icons.Default.PlayArrow, "Watching"),
-    WatchlistOption("PLANNING", Icons.Default.Schedule, "Planning"),
-    WatchlistOption("COMPLETED", Icons.Default.CheckCircle, "Completed"),
-    WatchlistOption("PAUSED", Icons.Default.Pause, "Paused"),
-    WatchlistOption("DROPPED", Icons.Default.Close, "Dropped"),
-    WatchlistOption("Remove", Icons.Default.Delete, "Remove from list"),
+    WatchlistOption("WATCHING", Lucide.Play, "Watching"),
+    WatchlistOption("PLANNING", Lucide.Clock, "Planning"),
+    WatchlistOption("COMPLETED", Lucide.CircleCheck, "Completed"),
+    WatchlistOption("PAUSED", Lucide.Pause, "Paused"),
+    WatchlistOption("DROPPED", Lucide.X, "Dropped"),
+    WatchlistOption("Remove", Lucide.Trash2, "Remove from list"),
 )
 
 /**
@@ -79,9 +88,10 @@ fun WatchlistBottomSheet(
                 modifier = Modifier
                     .width(if (isTv) 480.dp else 360.dp)
                     .wrapContentHeight()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(AppColors.surface)
-                    .border(1.dp, AppColors.border, RoundedCornerShape(22.dp))
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp)
+                    .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
+                    .squircleClip(cornerRadius = 24.dp)
                     .clickable(enabled = false, onClick = {})
                     .padding(horizontal = 24.dp, vertical = 24.dp),
             ) {
@@ -105,26 +115,38 @@ fun WatchlistBottomSheet(
                     val isSelected = option.label.equals(currentFolder, ignoreCase = true)
                     val isRemove = option.label == "Remove"
                     val shape = RoundedCornerShape(14.dp)
+                    val reduceMotion = rememberMizukiReduceMotion()
+                    val rowInteraction = remember(option.label) { MutableInteractionSource() }
+                    val rowBg by animateColorAsState(
+                        targetValue = if (isSelected) AppColors.text.copy(alpha = 0.14f)
+                        else AppColors.text.copy(alpha = 0.05f),
+                        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                        label = "watchlistRowBg",
+                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(if (isTv) 56.dp else 50.dp)
                             .padding(vertical = 3.dp)
-                            .clip(shape)
-                            .background(
-                                if (isSelected) AppColors.text.copy(alpha = 0.14f)
-                                else AppColors.text.copy(alpha = 0.05f)
-                            )
+                            .mizukiPressFeedback(rowInteraction, pressedScale = 0.98f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
+                            .squircleBackground(color = rowBg, cornerRadius = 14.dp)
+                            .squircleClip(cornerRadius = 14.dp)
+                            .hoverable(rowInteraction)
                             .then(
                                 if (isTv) {
                                     Modifier.tvFocusableClick(
                                         shape = shape,
                                         focusRequester = if (index == 0) firstFocus else null,
+                                        interactionSource = rowInteraction,
                                         scaleOnFocus = 1.03f,
                                         onClick = { onSelect(option.label) },
                                     )
                                 } else {
-                                    Modifier.clickable { onSelect(option.label) }
+                                    Modifier.clickable(
+                                        interactionSource = rowInteraction,
+                                        indication = null,
+                                        onClick = { onSelect(option.label) },
+                                    )
                                 }
                             )
                             .padding(horizontal = 14.dp),
@@ -157,7 +179,7 @@ fun WatchlistBottomSheet(
                         )
                         if (isSelected) {
                             Icon(
-                                Icons.Default.Check,
+                                Lucide.Check,
                                 contentDescription = null,
                                 tint = AppColors.text,
                                 modifier = Modifier.size(20.dp),
@@ -206,9 +228,10 @@ fun AudioLangPickerDialog(
             Column(
                 modifier = Modifier
                     .width(if (isTv) 560.dp else 380.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(AppColors.surface)
-                    .border(1.dp, AppColors.border, RoundedCornerShape(22.dp))
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp)
+                    .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
+                    .squircleClip(cornerRadius = 24.dp)
                     .clickable(enabled = false, onClick = {})
                     .padding(horizontal = 28.dp, vertical = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -255,12 +278,18 @@ fun AudioLangPickerDialog(
                 }
 
                 Spacer(Modifier.height(20.dp))
+                val rememberInteraction = remember { MutableInteractionSource() }
+                val rememberReduceMotion = rememberMizukiReduceMotion()
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { savePreference = !savePreference }
-                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                        .heightIn(min = 44.dp)
+                        .mizukiPressFeedback(rememberInteraction, pressedScale = 0.98f, hoveredScale = 1.01f, reduceMotion = rememberReduceMotion)
+                        .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+                        .squircleClip(cornerRadius = 14.dp)
+                        .hoverable(rememberInteraction)
+                        .clickable(interactionSource = rememberInteraction, indication = null) { savePreference = !savePreference }
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Start,
                 ) {
@@ -268,9 +297,9 @@ fun AudioLangPickerDialog(
                         checked = savePreference,
                         onCheckedChange = { savePreference = it },
                         colors = CheckboxDefaults.colors(
-                            checkedColor = Color(0xFF8B9CF8),
+                            checkedColor = AppColors.accent,
                             uncheckedColor = AppColors.text.copy(alpha = 0.35f),
-                            checkmarkColor = AppColors.text,
+                            checkmarkColor = AppColors.onAccent,
                         ),
                     )
                     Spacer(Modifier.width(4.dp))
@@ -305,23 +334,27 @@ private fun AudioLangCard(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(16.dp)
+    val cardInteraction = remember { MutableInteractionSource() }
+    val cardReduceMotion = rememberMizukiReduceMotion()
     Column(
         modifier = modifier
-            .clip(shape)
-            .background(AppColors.text.copy(alpha = 0.07f))
-            .border(1.dp, accent.copy(alpha = 0.4f), shape)
+            .mizukiPressFeedback(cardInteraction, pressedScale = 0.97f, hoveredScale = 1.02f, reduceMotion = cardReduceMotion)
+            .squircleBackground(color = AppColors.text.copy(alpha = 0.07f), cornerRadius = 16.dp)
+            .squircleClip(cornerRadius = 16.dp)
+            .hoverable(cardInteraction)
             .then(
                 if (isTv) {
                     Modifier.tvFocusableClick(
                         shape = shape,
                         focusRequester = focusRequester,
                         focusProps = focusProps,
+                        interactionSource = cardInteraction,
                         scaleOnFocus = 1.04f,
                         focusColor = accent,
                         onClick = onClick,
                     )
                 } else {
-                    Modifier.clickable(onClick = onClick)
+                    Modifier.clickable(interactionSource = cardInteraction, indication = null, onClick = onClick)
                 }
             )
             .padding(16.dp),

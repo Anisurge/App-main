@@ -2,18 +2,21 @@ package com.r3ap3redit.anisurgex.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pause
+import com.composables.icons.lucide.Play
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +26,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -31,14 +35,18 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.r3ap3redit.anisurgex.platform.*
 import com.r3ap3redit.anisurgex.theme.AppColors
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlinx.coroutines.*
 import kotlin.math.*
 
@@ -104,7 +112,13 @@ fun ProfileVideoCropSheet(
                             Text(if (prepared != null && stage != VideoEditStage.Edit) "Preview the exact file before uploading" else "Choose up to 10 seconds and frame your square crop",
                                 style = MaterialTheme.typography.bodySmall, color = AppColors.text.copy(alpha = 0.72f))
                         }
-                        TextButton(onClick = close, enabled = stage != VideoEditStage.Uploading) { Text("Cancel") }
+                        MizukiButton(
+                            label = "Cancel",
+                            onClick = close,
+                            variant = MizukiButtonVariant.Secondary,
+                            enabled = stage != VideoEditStage.Uploading,
+                            height = 44.dp,
+                        )
                     }
                     HorizontalDivider(color = AppColors.text.copy(alpha = 0.12f))
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
@@ -120,7 +134,10 @@ fun ProfileVideoCropSheet(
                             Text("Original · ${formatProfileVideoBytes(sourcePick.bytes.size.toLong())} · ${videoSeconds(meta.durationSeconds)} s · ${meta.width} × ${meta.height}",
                                 style = MaterialTheme.typography.bodySmall, color = AppColors.text.copy(alpha = 0.75f))
                             if (stage == VideoEditStage.Edit) {
-                                BoxWithConstraints(Modifier.fillMaxWidth().height(300.dp).background(Color.Black, RoundedCornerShape(12.dp)),
+                                BoxWithConstraints(
+                                    Modifier.fillMaxWidth().height(300.dp)
+                                        .squircleBackground(color = Color.Black, cornerRadius = 14.dp)
+                                        .squircleClip(cornerRadius = 14.dp),
                                     contentAlignment = Alignment.Center) {
                                     val aspect = meta.width.toFloat() / meta.height
                                     val width = minOf(maxWidth, maxHeight * aspect)
@@ -138,7 +155,10 @@ fun ProfileVideoCropSheet(
                                     Text("Crop size", Modifier.width(85.dp), style = MaterialTheme.typography.labelLarge)
                                     Slider(crop.side.toFloat(), onValueChange = { crop = crop.copy(side = it.toDouble()).bounded(meta) },
                                         valueRange = 0.1f..1f, modifier = Modifier.weight(1f).semantics { contentDescription = "Crop size" })
-                                    TextButton(onClick = { crop = ProfileVideoCrop.centered(meta) }) { Text("Reset") }
+                                    TextButton(
+                                        onClick = { crop = ProfileVideoCrop.centered(meta) },
+                                        modifier = Modifier.heightIn(min = 44.dp),
+                                    ) { Text("Reset") }
                                 }
                                 CropAxisSlider("Horizontal", crop.left, 1.0 - min(meta.width, meta.height) * crop.side / meta.width) {
                                     crop = crop.copy(left = it).bounded(meta)
@@ -165,8 +185,23 @@ fun ProfileVideoCropSheet(
                                     }
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = { focusManager.clearFocus(); playing = !playing }) {
-                                        Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                    val playInteraction = remember { MutableInteractionSource() }
+                                    val reduceMotion = rememberMizukiReduceMotion()
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .mizukiPressFeedback(playInteraction, pressedScale = 0.94f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
+                                            .squircleBackground(color = AppColors.text.copy(alpha = 0.08f), cornerRadius = 12.dp)
+                                            .squircleClip(cornerRadius = 12.dp)
+                                            .hoverable(playInteraction)
+                                            .clickable(
+                                                interactionSource = playInteraction,
+                                                indication = null,
+                                                onClick = { focusManager.clearFocus(); playing = !playing },
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(if (playing) Lucide.Pause else Lucide.Play,
                                             contentDescription = if (playing) "Pause preview" else "Play selected clip")
                                     }
                                     Slider(position.toFloat().coerceIn(start.toFloat(), end.toFloat()),
@@ -200,11 +235,24 @@ fun ProfileVideoCropSheet(
                     HorizontalDivider(color = AppColors.text.copy(alpha = 0.12f))
                     Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (stage == VideoEditStage.Review) {
-                            OutlinedButton(onClick = { stage = VideoEditStage.Edit; prepared = null; error = null; playing = false },
-                                modifier = Modifier.weight(1f)) { Text("Edit again") }
+                            MizukiButton(
+                                label = "Edit again",
+                                onClick = { stage = VideoEditStage.Edit; prepared = null; error = null; playing = false },
+                                variant = MizukiButtonVariant.Secondary,
+                                modifier = Modifier.weight(1f),
+                                height = 44.dp,
+                            )
                         }
-                        Button(modifier = Modifier.weight(1f), enabled = source != null && !busy,
-                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = AppColors.onAccent),
+                        MizukiButton(
+                            label = when (stage) {
+                                VideoEditStage.Edit -> "Prepare preview"
+                                VideoEditStage.Preparing -> "Preparing…"
+                                VideoEditStage.Review -> confirmLabel
+                                VideoEditStage.Uploading -> "Uploading…"
+                            },
+                            enabled = source != null && !busy,
+                            modifier = Modifier.weight(1f),
+                            height = 44.dp,
                             onClick = {
                                 focusManager.clearFocus()
                                 error = null
@@ -229,14 +277,8 @@ fun ProfileVideoCropSheet(
                                         catch (e: Exception) { error = e.message ?: "Could not compress the clip. Try a shorter selection."; stage = VideoEditStage.Edit }
                                     }
                                 }
-                            }) {
-                            Text(when(stage) {
-                                VideoEditStage.Edit -> "Prepare preview"
-                                VideoEditStage.Preparing -> "Preparing…"
-                                VideoEditStage.Review -> confirmLabel
-                                VideoEditStage.Uploading -> "Uploading…"
-                            })
-                        }
+                            },
+                        )
                     }
                 }
             }
@@ -268,11 +310,35 @@ private fun VideoTimeField(label: String, seconds: Double, modifier: Modifier, o
         val value = draft.toDoubleOrNull()?.takeIf { it.isFinite() }
         if (value != null) onApply(value) else draft = videoSeconds(seconds)
     }
-    OutlinedTextField(value = draft, onValueChange = { draft = it }, label = { Text(label) }, singleLine = true,
-        isError = focused && draft.toDoubleOrNull()?.isFinite() != true,
-        modifier = modifier.onFocusChanged { if (focused && !it.isFocused) apply(); focused = it.isFocused },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { apply() }))
+    val invalid = focused && draft.toDoubleOrNull()?.isFinite() != true
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, color = AppColors.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .squircleBackground(
+                    color = if (invalid) AppColors.error.copy(alpha = 0.16f) else AppColors.surfaceVariant,
+                    cornerRadius = 14.dp,
+                )
+                .squircleClip(cornerRadius = 14.dp)
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            BasicTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                singleLine = true,
+                textStyle = TextStyle(color = AppColors.text, fontSize = 14.sp),
+                cursorBrush = SolidColor(AppColors.accent),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { apply() }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { if (focused && !it.isFocused) apply(); focused = it.isFocused },
+            )
+        }
+    }
 }
 
 @Composable

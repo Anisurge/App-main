@@ -5,24 +5,18 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -41,6 +35,7 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Power
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.X
+import androidx.compose.runtime.getValue
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlinx.coroutines.delay
@@ -62,6 +57,9 @@ fun ConfirmDialog(
     val dismissFocus = remember { FocusRequester() }
     val confirmFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    val reduceMotion = rememberMizukiReduceMotion()
+    val cancelInteraction = remember { MutableInteractionSource() }
+    val confirmInteraction = remember { MutableInteractionSource() }
 
     val isExitDialog = title.contains("Exit", ignoreCase = true) || confirmLabel.contains("Exit", ignoreCase = true)
     val resolvedIcon = confirmIcon ?: when {
@@ -100,6 +98,7 @@ fun ConfirmDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.78f))
+                .navigationBarsPadding()
                 .clickable(
                     onClick = { dismissSafely() },
                     indication = null,
@@ -164,21 +163,26 @@ fun ConfirmDialog(
                         // Dismiss / Cancel Button
                         val cancelShape = RoundedCornerShape(999.dp)
                         var isCancelFocused by remember { mutableStateOf(false) }
+                        val cancelBg by animateColorAsState(
+                            targetValue = if (isCancelFocused) AppColors.text.copy(alpha = 0.22f)
+                            else AppColors.surfaceVariant,
+                            animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                            label = "confirmCancelBg",
+                        )
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(46.dp)
-                                .clip(cancelShape)
-                                .background(
-                                    if (isCancelFocused) AppColors.text.copy(alpha = 0.22f)
-                                    else AppColors.surfaceVariant,
-                                    cancelShape,
-                                )
+                                .mizukiPressFeedback(cancelInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                                .squircleBackground(color = cancelBg, cornerRadius = 23.dp)
+                                .squircleClip(cornerRadius = 23.dp)
+                                .hoverable(cancelInteraction)
                                 .onFocusChanged { isCancelFocused = it.isFocused }
                                 .tvFocusableClick(
                                     shape = cancelShape,
                                     focusRequester = dismissFocus,
                                     focusProps = { right = confirmFocus },
+                                    interactionSource = cancelInteraction,
                                     scaleOnFocus = 1.04f,
                                     onClick = { dismissSafely() },
                                 ),
@@ -196,23 +200,31 @@ fun ConfirmDialog(
                         // Confirm / Exit Button
                         val confirmShape = RoundedCornerShape(999.dp)
                         var isConfirmFocused by remember { mutableStateOf(false) }
-                        val btnBg = when {
+                        val btnBgTarget = when {
                             isConfirmFocused -> if (isExitDialog || isDanger) AppColors.error else AppColors.accent
                             isExitDialog || isDanger -> AppColors.error.copy(alpha = 0.90f)
                             else -> AppColors.accent
                         }
+                        val btnBg by animateColorAsState(
+                            targetValue = btnBgTarget,
+                            animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+                            label = "confirmActionBg",
+                        )
 
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(46.dp)
-                                .clip(confirmShape)
-                                .background(btnBg, confirmShape)
+                                .mizukiPressFeedback(confirmInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                                .squircleBackground(color = btnBg, cornerRadius = 23.dp)
+                                .squircleClip(cornerRadius = 23.dp)
+                                .hoverable(confirmInteraction)
                                 .onFocusChanged { isConfirmFocused = it.isFocused }
                                 .tvFocusableClick(
                                     shape = confirmShape,
                                     focusRequester = confirmFocus,
                                     focusProps = { left = dismissFocus },
+                                    interactionSource = confirmInteraction,
                                     scaleOnFocus = 1.04f,
                                     onClick = { confirmSafely() },
                                 ),

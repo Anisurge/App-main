@@ -7,7 +7,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
@@ -24,6 +23,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,20 +35,17 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.EmojiEmotions
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.RotateCcw
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.Settings
+import com.composables.icons.lucide.X
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -87,7 +85,6 @@ import kotlinx.coroutines.launch
 
 private val PickerSheetBg get() = AppColors.surface.copy(alpha = 0.95f)
 private val PickerElevatedBg get() = AppColors.surfaceVariant.copy(alpha = 0.90f)
-private val PickerBorderColor get() = AppColors.text.copy(alpha = 0.16f)
 private val AccentGold = Color(0xFFFFB000)
 private val PickerCyan = Color(0xFF54D7FF)
 
@@ -152,7 +149,6 @@ fun ChatMediaPickerDialog(
                 ),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -163,18 +159,19 @@ fun ChatMediaPickerDialog(
                         top = 16.dp,
                         bottom = 0.dp,
                     )
-                    .clip(sheetShape)
+                    .squircleClip(cornerRadius = 28.dp)
                     .background(
                         Brush.verticalGradient(
                             listOf(AppColors.surfaceVariant.copy(alpha = 0.95f), PickerSheetBg, AppColors.background),
                         ),
                     )
-                    .border(0.75.dp, PickerBorderColor, sheetShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {},
                     )
+                    .navigationBarsPadding()
+                    .imePadding()
                     .padding(horizontal = if (compact) 14.dp else 22.dp, vertical = 14.dp),
             ) {
                 Box(
@@ -232,12 +229,12 @@ fun ChatMediaPickerDialog(
                             IconButton(
                                 onClick = { showCustomizeSheet = true },
                                 modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(AppColors.text.copy(alpha = 0.08f)),
+                                    .size(44.dp)
+                                    .squircleBackground(color = AppColors.text.copy(alpha = 0.08f), cornerRadius = 14.dp)
+                                    .squircleClip(cornerRadius = 14.dp),
                             ) {
                                 Icon(
-                                    Icons.Default.Settings,
+                                    Lucide.Settings,
                                     contentDescription = "Customize Emojis",
                                     tint = AccentGold,
                                     modifier = Modifier.size(17.dp),
@@ -250,9 +247,9 @@ fun ChatMediaPickerDialog(
                                 onClick = onRefreshStickers,
                                 enabled = !isLoadingStickers,
                                 modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(AppColors.text.copy(alpha = 0.06f)),
+                                    .size(44.dp)
+                                    .squircleBackground(color = AppColors.text.copy(alpha = 0.06f), cornerRadius = 14.dp)
+                                    .squircleClip(cornerRadius = 14.dp),
                             ) {
                                 if (isLoadingStickers) {
                                     CircularProgressIndicator(
@@ -262,7 +259,7 @@ fun ChatMediaPickerDialog(
                                     )
                                 } else {
                                     Icon(
-                                        Icons.Default.Refresh,
+                                        Lucide.RefreshCw,
                                         contentDescription = "Refresh Stickers",
                                         tint = AppColors.text.copy(alpha = 0.75f),
                                         modifier = Modifier.size(17.dp),
@@ -274,12 +271,12 @@ fun ChatMediaPickerDialog(
                         IconButton(
                             onClick = onDismiss,
                             modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(AppColors.text.copy(alpha = 0.08f)),
+                                .size(44.dp)
+                                .squircleBackground(color = AppColors.text.copy(alpha = 0.08f), cornerRadius = 14.dp)
+                                .squircleClip(cornerRadius = 14.dp),
                         ) {
                             Icon(
-                                Icons.Default.Close,
+                                Lucide.X,
                                 contentDescription = "Close",
                                 tint = AppColors.text.copy(alpha = 0.85f),
                                 modifier = Modifier.size(18.dp),
@@ -299,13 +296,11 @@ fun ChatMediaPickerDialog(
                             val selected = activeTab == tab
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(if (selected) AccentGold else AppColors.text.copy(alpha = 0.06f))
-                                    .border(
-                                        0.5.dp,
-                                        if (selected) Color(0xFFFBBF24) else PickerBorderColor,
-                                        RoundedCornerShape(999.dp),
+                                    .squircleBackground(
+                                        color = if (selected) AccentGold else AppColors.text.copy(alpha = 0.06f),
+                                        cornerRadius = 16.dp,
                                     )
+                                    .squircleClip(cornerRadius = 16.dp)
                                     .clickable { activeTab = tab }
                                     .padding(horizontal = 14.dp, vertical = 7.dp),
                                 contentAlignment = Alignment.Center,
@@ -327,9 +322,8 @@ fun ChatMediaPickerDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(AppColors.surfaceVariant)
-                            .border(0.5.dp, AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+                            .squircleClip(cornerRadius = 14.dp)
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -359,7 +353,7 @@ fun ChatMediaPickerDialog(
                             Spacer(Modifier.width(6.dp))
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .squircleClip(cornerRadius = 8.dp)
                                     .background(
                                         Brush.horizontalGradient(listOf(AppColors.text, Color(0xFFE6E8EC)))
                                     )
@@ -466,14 +460,13 @@ private fun EmojiPickerTabContent(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(AppColors.text.copy(alpha = 0.05f))
-            .border(0.5.dp, AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+            .squircleBackground(color = AppColors.text.copy(alpha = 0.05f), cornerRadius = 14.dp)
+            .squircleClip(cornerRadius = 14.dp)
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            Icons.Default.Search,
+            Lucide.Search,
             contentDescription = null,
             tint = AppColors.text.copy(alpha = 0.45f),
             modifier = Modifier.size(17.dp),
@@ -501,7 +494,7 @@ private fun EmojiPickerTabContent(
         }
         if (searchQuery.isNotEmpty()) {
             Icon(
-                Icons.Default.Close,
+                Lucide.X,
                 contentDescription = "Clear",
                 tint = AppColors.text.copy(alpha = 0.6f),
                 modifier = Modifier
@@ -538,7 +531,7 @@ private fun EmojiPickerTabContent(
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .squircleClip(cornerRadius = 6.dp)
                     .clickable { onOpenCustomize() }
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
@@ -556,18 +549,14 @@ private fun EmojiPickerTabContent(
                 val hovered by interactionSource.collectIsHoveredAsState()
                 Box(
                     modifier = Modifier
-                        .height(36.dp)
-                        .widthIn(min = 36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            if (hovered) AppColors.text.copy(alpha = 0.15f)
+                        .height(44.dp)
+                        .widthIn(min = 44.dp)
+                        .squircleBackground(
+                            color = if (hovered) AppColors.text.copy(alpha = 0.15f)
                             else AppColors.text.copy(alpha = 0.06f),
+                            cornerRadius = 10.dp,
                         )
-                        .border(
-                            0.5.dp,
-                            if (hovered) AccentGold.copy(alpha = 0.5f) else AppColors.text.copy(alpha = 0.08f),
-                            RoundedCornerShape(10.dp),
-                        )
+                        .squircleClip(cornerRadius = 10.dp)
                         .hoverable(interactionSource)
                         .clickable { onSelectEmoji(emoji) }
                         .padding(horizontal = 6.dp),
@@ -579,15 +568,14 @@ private fun EmojiPickerTabContent(
             item {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(AppColors.text.copy(alpha = 0.05f))
-                        .border(0.5.dp, AppColors.text.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
+                        .size(44.dp)
+                        .squircleBackground(color = AppColors.text.copy(alpha = 0.05f), cornerRadius = 10.dp)
+                        .squircleClip(cornerRadius = 10.dp)
                         .clickable { onOpenCustomize() },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Default.Add,
+                        Lucide.Plus,
                         contentDescription = "Add custom emoji",
                         tint = AppColors.text.copy(alpha = 0.75f),
                         modifier = Modifier.size(16.dp),
@@ -608,15 +596,11 @@ private fun EmojiPickerTabContent(
                 val isAll = selectedCategory == null
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(
-                            if (isAll) SolidColor(AppColors.text) else SolidColor(AppColors.text.copy(alpha = 0.05f)),
+                        .squircleBackground(
+                            color = if (isAll) AppColors.text else AppColors.text.copy(alpha = 0.05f),
+                            cornerRadius = 16.dp,
                         )
-                        .border(
-                            0.5.dp,
-                            if (isAll) AppColors.text else AppColors.text.copy(alpha = 0.10f),
-                            RoundedCornerShape(999.dp),
-                        )
+                        .squircleClip(cornerRadius = 16.dp)
                         .clickable { onSelectCategory(null) }
                         .padding(horizontal = 11.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center,
@@ -635,15 +619,11 @@ private fun EmojiPickerTabContent(
                     val isRecent = selectedCategory == EmojiCategory.RECENT
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(
-                                if (isRecent) SolidColor(AppColors.text) else SolidColor(AppColors.text.copy(alpha = 0.05f)),
+                            .squircleBackground(
+                                color = if (isRecent) AppColors.text else AppColors.text.copy(alpha = 0.05f),
+                                cornerRadius = 16.dp,
                             )
-                            .border(
-                                0.5.dp,
-                                if (isRecent) AppColors.text else AppColors.text.copy(alpha = 0.10f),
-                                RoundedCornerShape(999.dp),
-                            )
+                            .squircleClip(cornerRadius = 16.dp)
                             .clickable { onSelectCategory(EmojiCategory.RECENT) }
                             .padding(horizontal = 11.dp, vertical = 5.dp),
                         contentAlignment = Alignment.Center,
@@ -662,15 +642,11 @@ private fun EmojiPickerTabContent(
                 val isSelected = selectedCategory == category
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(
-                            if (isSelected) SolidColor(AppColors.text) else SolidColor(AppColors.text.copy(alpha = 0.05f)),
+                        .squircleBackground(
+                            color = if (isSelected) AppColors.text else AppColors.text.copy(alpha = 0.05f),
+                            cornerRadius = 16.dp,
                         )
-                        .border(
-                            0.5.dp,
-                            if (isSelected) AppColors.text else AppColors.text.copy(alpha = 0.10f),
-                            RoundedCornerShape(999.dp),
-                        )
+                        .squircleClip(cornerRadius = 16.dp)
                         .clickable { onSelectCategory(category) }
                         .padding(horizontal = 11.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center,
@@ -734,16 +710,12 @@ private fun EmojiPickerTabContent(
                     Box(
                         modifier = Modifier
                             .height(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                if (hovered) AppColors.text.copy(alpha = 0.14f)
+                            .squircleBackground(
+                                color = if (hovered) AppColors.text.copy(alpha = 0.14f)
                                 else AppColors.text.copy(alpha = 0.05f),
+                                cornerRadius = 12.dp,
                             )
-                            .border(
-                                0.5.dp,
-                                if (hovered) AppColors.accent.copy(alpha = 0.45f) else AppColors.text.copy(alpha = 0.08f),
-                                RoundedCornerShape(12.dp),
-                            )
+                            .squircleClip(cornerRadius = 12.dp)
                             .hoverable(interactionSource)
                             .combinedClickable(
                                 onClick = { onSelectEmoji(item.emoji) },
@@ -765,8 +737,7 @@ private fun EmojiPickerTabContent(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false },
                             modifier = Modifier
-                                .background(PickerElevatedBg)
-                                .border(0.5.dp, AppColors.text.copy(alpha = 0.15f), RoundedCornerShape(12.dp)),
+                                .background(PickerElevatedBg),
                         ) {
                             DropdownMenuItem(
                                 text = {
@@ -821,16 +792,12 @@ private fun EmojiPickerTabContent(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                if (hovered) AppColors.text.copy(alpha = 0.14f)
+                            .squircleBackground(
+                                color = if (hovered) AppColors.text.copy(alpha = 0.14f)
                                 else AppColors.text.copy(alpha = 0.04f),
+                                cornerRadius = 10.dp,
                             )
-                            .border(
-                                0.5.dp,
-                                if (hovered) AppColors.accent.copy(alpha = 0.40f) else Color.Transparent,
-                                RoundedCornerShape(10.dp),
-                            )
+                            .squircleClip(cornerRadius = 10.dp)
                             .hoverable(interactionSource)
                             .combinedClickable(
                                 onClick = { onSelectEmoji(item.emoji) },
@@ -849,8 +816,7 @@ private fun EmojiPickerTabContent(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false },
                             modifier = Modifier
-                                .background(PickerElevatedBg)
-                                .border(0.5.dp, AppColors.text.copy(alpha = 0.15f), RoundedCornerShape(12.dp)),
+                                .background(PickerElevatedBg),
                         ) {
                             DropdownMenuItem(
                                 text = {
@@ -979,9 +945,8 @@ private fun StickerPickerTabContent(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(AppColors.text.copy(alpha = 0.05f))
-                .border(0.5.dp, AccentGold.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
+                .squircleBackground(color = AppColors.text.copy(alpha = 0.05f), cornerRadius = 12.dp)
+                .squircleClip(cornerRadius = 12.dp)
                 .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1050,18 +1015,15 @@ fun CustomizeEmojisDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight(0.85f)
-                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .squircleClip(cornerRadius = 28.dp)
                     .background(PickerSheetBg)
-                    .border(
-                        0.75.dp,
-                        AppColors.text.copy(alpha = 0.14f),
-                        RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                    )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {},
                     )
+                    .navigationBarsPadding()
+                    .imePadding()
                     .padding(horizontal = 20.dp, vertical = 14.dp),
             ) {
                 Box(
@@ -1091,12 +1053,12 @@ fun CustomizeEmojisDialog(
                     IconButton(
                         onClick = onDismiss,
                         modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(AppColors.text.copy(alpha = 0.08f)),
+                            .size(44.dp)
+                            .squircleBackground(color = AppColors.text.copy(alpha = 0.08f), cornerRadius = 14.dp)
+                            .squircleClip(cornerRadius = 14.dp),
                     ) {
                         Icon(
-                            Icons.Default.Close,
+                            Lucide.X,
                             contentDescription = "Close",
                             tint = AppColors.text.copy(alpha = 0.85f),
                             modifier = Modifier.size(16.dp),
@@ -1110,9 +1072,8 @@ fun CustomizeEmojisDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(AppColors.surface)
-                        .border(0.5.dp, AppColors.text.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                        .squircleBackground(color = AppColors.surface, cornerRadius = 12.dp)
+                        .squircleClip(cornerRadius = 12.dp)
                         .padding(3.dp),
                 ) {
                     val tabs = listOf(
@@ -1125,7 +1086,7 @@ fun CustomizeEmojisDialog(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
+                                .squircleClip(cornerRadius = 10.dp)
                                 .background(
                                     if (isSelected) Brush.horizontalGradient(
                                         listOf(AppColors.text, Color(0xFFE6E8EC))
@@ -1153,9 +1114,8 @@ fun CustomizeEmojisDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(AppColors.surface)
-                        .border(0.5.dp, AppColors.text.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+                        .squircleBackground(color = AppColors.surface, cornerRadius = 12.dp)
+                        .squircleClip(cornerRadius = 12.dp)
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1183,7 +1143,7 @@ fun CustomizeEmojisDialog(
                     Spacer(Modifier.width(6.dp))
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .squircleClip(cornerRadius = 8.dp)
                             .background(
                                 if (customInput.isNotBlank()) Brush.horizontalGradient(
                                     listOf(AppColors.text, Color(0xFFE6E8EC))
@@ -1244,9 +1204,8 @@ fun CustomizeEmojisDialog(
                                     Box(
                                         modifier = Modifier
                                             .height(52.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(Color(0xFF202032))
-                                            .border(0.5.dp, PickerCyan.copy(alpha = 0.50f), RoundedCornerShape(14.dp)),
+                                            .squircleBackground(color = Color(0xFF202032), cornerRadius = 14.dp)
+                                            .squircleClip(cornerRadius = 14.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(emoji, fontSize = if (emoji.length > 2) 13.sp else 22.sp)
@@ -1266,7 +1225,7 @@ fun CustomizeEmojisDialog(
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Icon(
-                                                Icons.Default.Close,
+                                                Lucide.X,
                                                 contentDescription = "Remove",
                                                 tint = AppColors.text,
                                                 modifier = Modifier.size(10.dp),
@@ -1285,9 +1244,8 @@ fun CustomizeEmojisDialog(
                                     Box(
                                         modifier = Modifier
                                             .height(52.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(AppColors.text.copy(alpha = 0.03f))
-                                            .border(0.5.dp, AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(14.dp)),
+                                            .squircleBackground(color = AppColors.text.copy(alpha = 0.03f), cornerRadius = 14.dp)
+                                            .squircleClip(cornerRadius = 14.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
@@ -1317,10 +1275,12 @@ fun CustomizeEmojisDialog(
                                 val alreadyIn = editableReactions.contains(sugg)
                                 Box(
                                     modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (alreadyIn) PickerCyan.copy(alpha = 0.20f) else AppColors.text.copy(alpha = 0.06f))
-                                        .border(0.5.dp, if (alreadyIn) PickerCyan else AppColors.text.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+                                        .size(44.dp)
+                                        .squircleBackground(
+                                            color = if (alreadyIn) PickerCyan.copy(alpha = 0.20f) else AppColors.text.copy(alpha = 0.06f),
+                                            cornerRadius = 10.dp,
+                                        )
+                                        .squircleClip(cornerRadius = 10.dp)
                                         .clickable {
                                             if (!alreadyIn && editableReactions.size < 8) {
                                                 editableReactions = editableReactions + sugg
@@ -1340,8 +1300,8 @@ fun CustomizeEmojisDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(AppColors.text.copy(alpha = 0.05f))
+                                .squircleBackground(color = AppColors.text.copy(alpha = 0.05f), cornerRadius = 12.dp)
+                                .squircleClip(cornerRadius = 12.dp)
                                 .clickable {
                                     onResetReactions()
                                     editableReactions = com.r3ap3redit.anisurgex.data.models.DEFAULT_CHAT_REACTIONS
@@ -1351,7 +1311,7 @@ fun CustomizeEmojisDialog(
                             horizontalArrangement = Arrangement.Center,
                         ) {
                             Icon(
-                                Icons.Default.RestartAlt,
+                                Lucide.RotateCcw,
                                 contentDescription = null,
                                 tint = AppColors.text.copy(alpha = 0.70f),
                                 modifier = Modifier.size(16.dp),
@@ -1384,9 +1344,8 @@ fun CustomizeEmojisDialog(
                                 Box(
                                     modifier = Modifier
                                         .size(46.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(Color(0xFF202030))
-                                        .border(0.5.dp, AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(10.dp)),
+                                        .squircleBackground(color = Color(0xFF202030), cornerRadius = 10.dp)
+                                        .squircleClip(cornerRadius = 10.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(emoji, fontSize = if (emoji.length > 2) 13.sp else 20.sp)
@@ -1404,7 +1363,7 @@ fun CustomizeEmojisDialog(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
-                                            Icons.Default.Close,
+                                            Lucide.X,
                                             contentDescription = "Remove",
                                             tint = AppColors.text,
                                             modifier = Modifier.size(9.dp),
@@ -1436,16 +1395,12 @@ fun CustomizeEmojisDialog(
                                 Box(
                                     modifier = Modifier
                                         .height(44.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(
-                                            if (inReactions) PickerCyan.copy(alpha = 0.20f)
-                                            else Color(0xFF202030)
+                                        .squircleBackground(
+                                            color = if (inReactions) PickerCyan.copy(alpha = 0.20f)
+                                            else Color(0xFF202030),
+                                            cornerRadius = 12.dp,
                                         )
-                                        .border(
-                                            0.5.dp,
-                                            if (inReactions) PickerCyan else AppColors.text.copy(alpha = 0.10f),
-                                            RoundedCornerShape(12.dp)
-                                        )
+                                        .squircleClip(cornerRadius = 12.dp)
                                         .clickable {
                                             if (!inReactions && editableReactions.size < 8) {
                                                 editableReactions = editableReactions + kaomoji
@@ -1478,7 +1433,7 @@ fun CustomizeEmojisDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .squircleClip(cornerRadius = 14.dp)
                         .background(
                             Brush.horizontalGradient(
                                 listOf(AppColors.text, Color(0xFFE6E8EC))

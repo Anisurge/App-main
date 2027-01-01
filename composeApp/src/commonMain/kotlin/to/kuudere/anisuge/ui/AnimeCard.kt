@@ -6,9 +6,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -16,10 +14,10 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Play
+import com.composables.icons.lucide.Star
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,7 +42,6 @@ import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.data.models.AnimeItem
 import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
 import com.r3ap3redit.anisurgex.theme.AppColors
-import com.r3ap3redit.anisurgex.theme.MizukiUi
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
@@ -111,26 +108,25 @@ fun AnimeCard(
         label = "anime_card_alpha",
     )
 
-    val posterShape = MizukiUi.CornerCard
-    val posterBorder = if (hovered) {
-        BorderStroke(2.dp, Color.White.copy(alpha = 0.80f))
-    } else {
-        null
-    }
+    val posterShape = RoundedCornerShape(MizukiShape.MediaRadius)
+    val reduceMotion = rememberMizukiReduceMotion()
 
     Column(
         modifier = modifier
             .then(
-                if (animateEnter) {
-                    Modifier.graphicsLayer {
-                        scaleX = enterScale
-                        scaleY = enterScale
-                        alpha = enterAlpha
-                    }
+                if (animateEnter && !reduceMotion) {
+                    Modifier
+                        .mizukiCardEntrance(index = rankIndex ?: 0, key = item.id)
+                        .graphicsLayer {
+                            scaleX = enterScale
+                            scaleY = enterScale
+                            alpha = enterAlpha
+                        }
                 } else {
                     Modifier
                 }
             )
+            .mizukiPressFeedback(inter, pressedScale = 0.97f, hoveredScale = 1.015f, reduceMotion = reduceMotion)
             .hoverable(inter)
             .tvFocusableClick(
                 focusRequester = focusRequester,
@@ -156,9 +152,8 @@ fun AnimeCard(
                     ambientColor = Color.Black.copy(alpha = 0.5f),
                     spotColor = Color.Black.copy(alpha = 0.7f),
                 )
-                .squircleBackground(color = MizukiUi.SurfaceGrouped, cornerRadius = 14.dp)
+                .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.MediaRadius)
                 .squircleClip(cornerRadius = 14.dp)
-                .then(if (posterBorder != null) Modifier.border(posterBorder, posterShape) else Modifier)
         ) {
             val url = when {
                 item.imageUrl.startsWith("http") -> item.imageUrl
@@ -204,9 +199,8 @@ fun AnimeCard(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(6.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .squircleClip(cornerRadius = 8.dp)
                         .background(rankBg)
-                        .border(0.5.dp, MizukiUi.Separator, RoundedCornerShape(6.dp))
                         .padding(horizontal = 6.dp, vertical = 2.5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -222,9 +216,8 @@ fun AnimeCard(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(6.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color.Black.copy(alpha = 0.72f))
-                        .border(0.5.dp, MizukiUi.Separator, RoundedCornerShape(6.dp))
+                        .squircleBackground(color = Color.Black.copy(alpha = 0.72f), cornerRadius = 8.dp)
+                        .squircleClip(cornerRadius = 8.dp)
                         .padding(horizontal = 5.dp, vertical = 2.5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -244,17 +237,16 @@ fun AnimeCard(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(6.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color.Black.copy(alpha = 0.72f))
-                        .border(0.5.dp, MizukiUi.Separator, RoundedCornerShape(6.dp))
+                        .squircleBackground(color = Color.Black.copy(alpha = 0.72f), cornerRadius = 8.dp)
+                        .squircleClip(cornerRadius = 8.dp)
                         .padding(horizontal = 6.dp, vertical = 2.5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Icon(
-                        Icons.Default.Star,
+                        Lucide.Star,
                         contentDescription = null,
-                        tint = MizukiUi.Orange,
+                        tint = Color(0xFFF59E0B),
                         modifier = Modifier.size(10.dp),
                     )
                     Text(
@@ -286,7 +278,7 @@ fun AnimeCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(44.dp)
                             .scale(playScale)
                             .shadow(12.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.8f))
                             .clip(CircleShape)
@@ -294,7 +286,7 @@ fun AnimeCard(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.PlayArrow,
+                            Lucide.Play,
                             contentDescription = "Play",
                             tint = Color.Black,
                             modifier = Modifier.size(22.dp).offset(x = 1.dp),
@@ -314,7 +306,7 @@ fun AnimeCard(
         ) {
             Text(
                 text = item.resolveDisplayTitle(),
-                color = MizukiUi.LabelPrimary,
+                color = AppColors.text,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-0.2).sp,
@@ -344,7 +336,7 @@ fun AnimeCard(
             if (metaText.isNotBlank()) {
                 Text(
                     text = metaText,
-                    color = MizukiUi.LabelSecondary,
+                    color = AppColors.textMuted,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Normal,
                     maxLines = 1,

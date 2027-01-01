@@ -12,10 +12,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -267,8 +267,8 @@ fun LevelRankTag(
                     Modifier
                 },
             )
-            .clip(shape)
-            .background(bgBrush, shape)
+            .squircleClip(cornerRadius = 999.dp)
+            .background(bgBrush)
             .border(0.5.dp, style.border.copy(alpha = 0.55f), shape)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
