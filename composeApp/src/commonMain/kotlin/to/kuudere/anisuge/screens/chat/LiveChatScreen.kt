@@ -120,7 +120,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -197,24 +201,24 @@ private fun deepLinkChatLog(message: String) {
     println("[AnisurgeDeepLink] chat $message")
 }
 
-// ── Apple iMessage Design Palette ────────────────────────────────────────────────
+// ── Minimal Aesthetic Anime Palette ─────────────────────────────────────────────
 private val ChatBg get() = AppColors.background
 private val ChatBgMid get() = AppColors.background
 private val ChatBgDeep get() = AppColors.background
-private val ChatSurface get() = AppColors.surfaceVariant
+private val ChatSurface get() = AppColors.surface
 private val ChatSurfaceElevated get() = AppColors.surfaceVariant
-private val ChatComposerBar get() = AppColors.surfaceVariant.copy(alpha = 0.95f)
-/** Own messages — Apple System Blue (#007AFF) */
-private val ChatBubbleMine = Color(0xFF007AFF)
-private val ChatBubbleMineDeep = Color(0xFF0071E3)
-private val ChatBubbleMineGlass = SolidColor(Color(0xFF007AFF))
-/** Others — Apple dark gray container (#2C2C2E) */
-private val ChatBubbleOther get() = AppColors.surfaceVariant
-private val ChatBubbleOtherSoft get() = AppColors.surfaceVariant
-private val ChatBubbleOtherGlass get() = SolidColor(AppColors.surfaceVariant)
-private val ChatBrand = Color(0xFF0A84FF)
-private val ChatBrandDeep = Color(0xFF0071E3)
-private val ChatHairline get() = AppColors.text.copy(alpha = 0.15f)
+private val ChatComposerBar get() = AppColors.background.copy(alpha = 0.90f)
+/** Own messages — subtle tinted accent wash (calm, editorial, never neon). */
+private val ChatBubbleMine get() = AppColors.accent.copy(alpha = 0.16f)
+private val ChatBubbleMineDeep get() = AppColors.accent.copy(alpha = 0.12f)
+private val ChatBubbleMineGlass get() = SolidColor(AppColors.accent.copy(alpha = if (AppColors.isDark) 0.16f else 0.14f))
+/** Others — quiet flat matte surface over the anime wallpaper. */
+private val ChatBubbleOther get() = AppColors.surface.copy(alpha = 0.80f)
+private val ChatBubbleOtherSoft get() = AppColors.surfaceVariant.copy(alpha = 0.72f)
+private val ChatBubbleOtherGlass get() = SolidColor(AppColors.surface.copy(alpha = if (AppColors.isDark) 0.78f else 0.92f))
+private val ChatBrand get() = AppColors.accent
+private val ChatBrandDeep get() = AppColors.accent
+private val ChatHairline get() = AppColors.border
 private val ChatOnline = Color(0xFF30D158)
 private val ChatConnecting = Color(0xFFFFD60A)
 private val ChatOffline = Color(0xFF8E8E93)
@@ -227,10 +231,10 @@ private val ChatIconCircle get() = AppColors.surfaceVariant
 /** Side padding */
 private val ChatListSidePad = 8.dp
 private val ChatRowSidePad = 8.dp
-/** Bubble corner radius */
-private val ChatBubbleRadius = 18.dp
-/** Bubble corner radius on the grouped side (tight) */
-private val ChatBubbleGroupRadius = 4.dp
+/** Bubble corner radius — clean tailored anime card radius. */
+private val ChatBubbleRadius = 14.dp
+/** Bubble corner radius on the grouped side. */
+private val ChatBubbleGroupRadius = 5.dp
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -832,7 +836,8 @@ fun LiveChatScreen(
                     ) {
                         Column(
                             Modifier
-                                .fillMaxSize(),
+                                .fillMaxSize()
+                                .widthIn(max = 880.dp),
                         ) {
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = state.isReconnecting,
@@ -1176,31 +1181,23 @@ fun LiveChatScreen(
                                 }
                             }
 
-                            // ── Composer zone — elevated frosted bar ──────────────────────
+                            // ── Minimal Matte Composer Bar ────────────────────────────────
                             Column(
                                 Modifier
                                     .fillMaxWidth()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                Color.Transparent,
-                                                Color.Black.copy(alpha = 0.55f),
-                                                Color.Black.copy(alpha = 0.88f),
-                                            ),
-                                        ),
-                                    )
+                                    .background(AppColors.background.copy(alpha = 0.82f))
                                     .padding(
-                                        horizontal = ChatListSidePad + 2.dp,
-                                        vertical = if (isDesktopChat) 10.dp else 8.dp,
+                                        horizontal = if (isDesktopChat) 16.dp else 12.dp,
+                                        vertical = if (isDesktopChat) 12.dp else 10.dp,
                                     ),
                             ) {
                                 if (state.cooldownSecondsLeft > 0) {
                                     Text(
                                         "Slow mode · ${state.cooldownSecondsLeft}s",
-                                        color = ChatError.copy(alpha = 0.9f),
+                                        color = ChatError.copy(alpha = 0.88f),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Medium,
-                                        modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
+                                        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
                                     )
                                 }
                                 state.replyingTo?.let { parent ->
@@ -1231,9 +1228,9 @@ fun LiveChatScreen(
                                 if (state.isPreparingVideo) {
                                     Text(
                                         "Converting video to WebM…",
-                                        color = AppColors.text.copy(alpha = 0.7f),
+                                        color = AppColors.textMuted,
                                         fontSize = 12.sp,
-                                        modifier = Modifier.padding(bottom = 6.dp),
+                                        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
                                     )
                                 }
                                 state.pendingImage?.let { pending ->
@@ -1243,42 +1240,41 @@ fun LiveChatScreen(
                                     )
                                     Spacer(Modifier.height(6.dp))
                                 }
-                                // Apple iMessage style composer dock
+
+                                // Clean minimal flat input row (no floating OS glass capsules)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(ChatSurfaceElevated)
-                                        .border(0.5.dp, ChatHairline, RoundedCornerShape(999.dp))
-                                        .padding(horizontal = 6.dp, vertical = 5.dp),
+                                        .heightIn(min = 44.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(AppColors.surface.copy(alpha = 0.86f))
+                                        .border(0.75.dp, AppColors.border, RoundedCornerShape(12.dp))
+                                        .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
-                                    // Attach image button
                                     if (state.canSendChatImages) {
+                                        val attachEnabled = !state.isSending && !state.isPreparingVideo && state.cooldownSecondsLeft == 0
                                         Box(
                                             modifier = Modifier
-                                                .size(36.dp)
-                                                .clip(CircleShape)
-                                                .clickable(
-                                                    enabled = !state.isSending && !state.isPreparingVideo && state.cooldownSecondsLeft == 0,
-                                                    onClick = pickChatImage,
-                                                ),
+                                                .size(34.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .graphicsLayer { alpha = if (attachEnabled) 1f else 0.4f }
+                                                .clickable(enabled = attachEnabled, onClick = pickChatImage),
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Icon(
-                                                Icons.Outlined.AttachFile,
+                                                Icons.Rounded.Add,
                                                 contentDescription = "Attach image",
-                                                tint = AppColors.text.copy(alpha = 0.60f),
-                                                modifier = Modifier.size(19.dp),
+                                                tint = AppColors.textMuted,
+                                                modifier = Modifier.size(20.dp),
                                             )
                                         }
                                     }
-                                    // Emoji/sticker button — glows when picker open
                                     Box(
                                         modifier = Modifier
-                                            .size(36.dp)
-                                            .clip(CircleShape)
+                                            .size(34.dp)
+                                            .clip(RoundedCornerShape(8.dp))
                                             .clickable(
                                                 enabled = !state.isSending && state.cooldownSecondsLeft == 0,
                                                 onClick = {
@@ -1294,23 +1290,22 @@ fun LiveChatScreen(
                                         Icon(
                                             Icons.Default.EmojiEmotions,
                                             contentDescription = "Emojis & Stickers",
-                                            tint = if (mediaPickerOpen) ChatBrand else AppColors.text.copy(alpha = 0.60f),
-                                            modifier = Modifier.size(19.dp),
+                                            tint = if (mediaPickerOpen) AppColors.accent else AppColors.textMuted,
+                                            modifier = Modifier.size(18.dp),
                                         )
                                     }
-                                    // Text input
                                     val draftEnabled = !state.isSending
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .padding(vertical = 2.dp),
+                                            .padding(horizontal = 6.dp, vertical = 4.dp),
                                         contentAlignment = Alignment.CenterStart,
                                     ) {
                                         if (state.draft.isEmpty()) {
                                             Text(
-                                                if (state.replyingTo != null) "Reply…"
-                                                else "Message the community…",
-                                                color = AppColors.text.copy(alpha = 0.30f),
+                                                if (state.replyingTo != null) "Write a reply…"
+                                                else "Write a message…",
+                                                color = AppColors.textDim,
                                                 fontSize = 13.5.sp,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
@@ -1328,43 +1323,40 @@ fun LiveChatScreen(
                                                 fontSize = 13.5.sp,
                                                 fontWeight = FontWeight.Normal,
                                             ),
-                                            cursorBrush = SolidColor(ChatBrand),
+                                            cursorBrush = SolidColor(AppColors.accent),
                                         )
                                     }
-                                    // Send button — glows white when active
                                     val canSend = (state.draft.isNotBlank() || state.pendingImage != null) &&
                                         !state.isSending &&
                                         state.cooldownSecondsLeft == 0
                                     Box(
                                         modifier = Modifier
-                                            .size(36.dp)
-                                            .clip(CircleShape)
+                                            .size(34.dp)
                                             .graphicsLayer {
                                                 scaleX = sendScale
                                                 scaleY = sendScale
                                                 rotationZ = sendRotation
                                             }
+                                            .clip(RoundedCornerShape(9.dp))
                                             .background(
-                                                if (canSend)
-                                                    SolidColor(ChatBrand)
-                                                else
-                                                    SolidColor(Color(0xFF3A3A3C))
+                                                if (canSend) AppColors.accent
+                                                else Color.Transparent,
                                             )
                                             .clickable(enabled = canSend) { viewModel.sendMessage() },
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         if (state.isSending) {
                                             CircularProgressIndicator(
-                                                modifier = Modifier.size(15.dp),
-                                                color = AppColors.text,
+                                                modifier = Modifier.size(14.dp),
+                                                color = AppColors.onAccent,
                                                 strokeWidth = 1.5.dp,
                                             )
                                         } else {
                                             Icon(
-                                                Icons.AutoMirrored.Filled.Send,
+                                                Icons.Rounded.ArrowUpward,
                                                 contentDescription = "Send",
-                                                tint = if (canSend) AppColors.text else AppColors.text.copy(alpha = 0.28f),
-                                                modifier = Modifier.size(16.dp),
+                                                tint = if (canSend) AppColors.onAccent else AppColors.textDim,
+                                                modifier = Modifier.size(18.dp),
                                             )
                                         }
                                     }
@@ -1430,124 +1422,103 @@ private fun LiveChatTopBar(
         LiveChatConnectionState.Error -> "Reconnecting"
     }
 
-    // Transparent bar that fades over the wallpaper with a hairline bottom divider
+    // Minimal airy anime header with subtle bottom hairline
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color.Black.copy(alpha = 0.70f),
-                        Color.Black.copy(alpha = 0.0f),
-                    ),
-                )
-            )
-            .statusBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .background(AppColors.background.copy(alpha = 0.78f)),
     ) {
         val isCompact = maxWidth < 460.dp
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 8.dp),
-        ) {
-            // Back button
-            ChatCircleIconButton(onClick = onBack, contentDescription = "Back", compact = isCompact) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
-            }
-            // Channel avatar — indigo-blue gradient circle with "A"
-            Box(
-                Modifier
-                    .size(if (isCompact) 32.dp else 36.dp)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFF6366F1), Color(0xFF3B82F6)))),
-                contentAlignment = Alignment.Center,
+        val cleanRoomName = roomName.removePrefix("#").trim().ifBlank { "Community" }
+        Column(modifier = Modifier.fillMaxWidth().statusBarsPadding()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 880.dp)
+                    .align(Alignment.CenterHorizontally)
+                    .padding(horizontal = if (isCompact) 8.dp else 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (isCompact) 4.dp else 8.dp),
             ) {
-                Text("A", color = AppColors.text, fontSize = if (isCompact) 13.sp else 14.sp, fontWeight = FontWeight.ExtraBold)
-            }
-            // Channel name + connection status
-            Column(
-                modifier = Modifier.weight(1f).widthIn(min = 0.dp),
-            ) {
-                Text(
-                    if (roomName.startsWith("#")) roomName else "# $roomName",
-                    color = AppColors.text,
-                    fontSize = if (isCompact) 13.5.sp else 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.3).sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    // Animated pulse dot for connected state
-                    val pulseTransition = rememberInfiniteTransition(label = "conn-dot")
-                    val dotAlpha by pulseTransition.animateFloat(
-                        initialValue = 1f,
-                        targetValue = if (connectionState == LiveChatConnectionState.Connected) 0.4f else 1f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(900, easing = FastOutSlowInEasing),
-                            repeatMode = RepeatMode.Reverse,
-                        ),
-                        label = "dot-alpha",
-                    )
-                    Box(
-                        Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(statusColor.copy(alpha = dotAlpha))
-                    )
+                ChatCircleIconButton(onClick = onBack, contentDescription = "Back", compact = isCompact) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
+                }
+                Column(modifier = Modifier.weight(1f).widthIn(min = 0.dp).padding(horizontal = 4.dp)) {
                     Text(
-                        if (onlineCount > 0) "$onlineCount online" else statusLabel,
-                        color = AppColors.text.copy(alpha = 0.55f),
-                        fontSize = if (isCompact) 10.sp else 11.sp,
-                        fontWeight = FontWeight.Medium,
+                        cleanRoomName,
+                        color = AppColors.text,
+                        fontSize = if (isCompact) 14.5.sp else 15.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.2).sp,
                         maxLines = 1,
-                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    if (slowmodeSeconds > 0) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        val pulseTransition = rememberInfiniteTransition(label = "conn-dot")
+                        val dotAlpha by pulseTransition.animateFloat(
+                            initialValue = 1f,
+                            targetValue = if (connectionState == LiveChatConnectionState.Connected) 0.45f else 1f,
+                            animationSpec = infiniteRepeatable(
+                                animation = tween(1100, easing = FastOutSlowInEasing),
+                                repeatMode = RepeatMode.Reverse,
+                            ),
+                            label = "dot-alpha",
+                        )
+                        Box(
+                            Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(statusColor.copy(alpha = dotAlpha)),
+                        )
                         Text(
-                            "· ⏱ ${slowmodeSeconds}s",
-                            color = AppColors.text.copy(alpha = 0.38f),
-                            fontSize = if (isCompact) 9.5.sp else 10.5.sp,
-                            fontWeight = FontWeight.Medium,
+                            if (onlineCount > 0) "$onlineCount online" else statusLabel,
+                            color = AppColors.textMuted,
+                            fontSize = if (isCompact) 10.5.sp else 11.sp,
+                            fontWeight = FontWeight.Normal,
+                            maxLines = 1,
                             softWrap = false,
                         )
+                        if (slowmodeSeconds > 0) {
+                            Text(
+                                "· ${slowmodeSeconds}s",
+                                color = AppColors.textDim,
+                                fontSize = if (isCompact) 10.sp else 10.5.sp,
+                                softWrap = false,
+                            )
+                        }
+                    }
+                }
+                ChatCircleIconButton(onClick = onMembersClick, contentDescription = "Room members", compact = isCompact) {
+                    Icon(Icons.Default.People, null, tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
+                }
+                ChatCircleIconButton(
+                    onClick = onWallpaperClick,
+                    contentDescription = if (isPremium) "Chat wallpaper" else "Chat wallpaper (Premium)",
+                    compact = isCompact,
+                ) {
+                    Icon(Icons.Default.Image, null, tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
+                }
+                if (isStaff) {
+                    ChatCircleIconButton(onClick = onStaffAdminClick, contentDescription = "Staff controls", compact = isCompact) {
+                        Icon(Icons.Default.Security, null, tint = AppColors.accent, modifier = Modifier.size(17.dp))
+                    }
+                }
+                ChatCircleIconButton(onClick = onAnnouncementsClick, contentDescription = "Notifications", compact = isCompact) {
+                    Box {
+                        Icon(Icons.Default.Notifications, null, tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
+                        if (announcementUnreadCount > 0) {
+                            Box(
+                                Modifier.align(Alignment.TopEnd).size(6.dp).clip(CircleShape)
+                                    .background(AppColors.accent),
+                            )
+                        }
                     }
                 }
             }
-            // Members
-            ChatCircleIconButton(onClick = onMembersClick, contentDescription = "Room members", compact = isCompact) {
-                Icon(Icons.Default.People, null, tint = AppColors.text, modifier = Modifier.size(17.dp))
-            }
-            // Wallpaper
-            ChatCircleIconButton(
-                onClick = onWallpaperClick,
-                contentDescription = if (isPremium) "Chat wallpaper" else "Chat wallpaper (Premium)",
-                compact = isCompact,
-            ) {
-                Icon(Icons.Default.Image, null, tint = Color(0xFFFFD60A), modifier = Modifier.size(17.dp))
-            }
-            // Staff admin
-            if (isStaff) {
-                ChatCircleIconButton(onClick = onStaffAdminClick, contentDescription = "Staff controls", compact = isCompact) {
-                    Icon(Icons.Default.Security, null, tint = Color(0xFF64D2FF), modifier = Modifier.size(17.dp))
-                }
-            }
-            // Announcements bell
-            ChatCircleIconButton(onClick = onAnnouncementsClick, contentDescription = "Notifications", compact = isCompact) {
-                Box {
-                    Icon(Icons.Default.Notifications, null, tint = AppColors.text, modifier = Modifier.size(17.dp))
-                    if (announcementUnreadCount > 0) {
-                        Box(
-                            Modifier.align(Alignment.TopEnd).size(7.dp).clip(CircleShape)
-                                .background(Color(0xFFEF4444)).border(1.dp, Color.Black, CircleShape),
-                        )
-                    }
-                }
-            }
+            HorizontalDivider(color = AppColors.border, thickness = 0.5.dp)
         }
     }
 }
@@ -1603,11 +1574,10 @@ private fun ChatCircleIconButton(
     )
     Box(
         modifier = Modifier
-            .size(if (compact) 32.dp else 36.dp)
+            .size(if (compact) 34.dp else 36.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(CircleShape)
-            .background(ChatIconCircle.copy(alpha = if (isPressed) 0.90f else 0.70f))
-            .border(0.5.dp, ChatHairline, CircleShape)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (isPressed) AppColors.text.copy(alpha = 0.08f) else Color.Transparent)
             .hoverable(interactionSource)
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -1886,22 +1856,13 @@ private fun LiveChatBackground(
                 val widthPx = with(density) { maxWidth.toPx() }
                 val heightPx = with(density) { maxHeight.toPx() }
                 val longSide = maxOf(widthPx, heightPx)
-                // The bundled portrait artwork is the default Mizuki wallpaper. A
-                // cropped underlay fills wide desktop windows while the fitted copy
-                // keeps the actual composition visible instead of cropping it away.
+                // Calm atmospheric anime wallpaper (keeps line art subtly visible, matte scrim)
                 Image(
                     painter = painterResource(Res.drawable.chat_bg),
                     contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().blur(if (maxWidth >= 700.dp) 3.dp else 0.dp),
                     contentScale = ContentScale.Crop,
-                    alpha = 0.36f,
-                )
-                Image(
-                    painter = painterResource(Res.drawable.chat_bg),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit,
-                    alpha = 0.58f,
+                    alpha = 0.34f,
                 )
                 Box(
                     Modifier
@@ -1909,34 +1870,12 @@ private fun LiveChatBackground(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color.Black.copy(alpha = 0.24f),
-                                    Color.Black.copy(alpha = 0.38f),
-                                    Color.Black.copy(alpha = 0.52f),
+                                    AppColors.background.copy(alpha = 0.68f),
+                                    AppColors.background.copy(alpha = 0.56f),
+                                    AppColors.background.copy(alpha = 0.80f),
                                 ),
                             ),
                         ),
-                )
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(Color(0xFFF59E0B).copy(alpha = 0.12f), Color.Transparent),
-                                center = androidx.compose.ui.geometry.Offset(widthPx * 0.50f, heightPx * 0.15f),
-                                radius = longSide * 0.60f,
-                            )
-                        )
-                )
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(Color(0xFF4F63D8).copy(alpha = 0.10f), Color.Transparent),
-                                center = androidx.compose.ui.geometry.Offset(widthPx * 0.85f, heightPx * 0.85f),
-                                radius = longSide * 0.50f,
-                            )
-                        )
                 )
                 Box(
                     Modifier.fillMaxSize().background(
@@ -2369,7 +2308,7 @@ private fun ChatAnnouncementBanner(
     }
 }
 
-/** Pinned message banner matching Image 2 1:1 */
+/** Minimal whisper-quiet pinned notice strip with slim accent edge. */
 @Composable
 private fun PinnedMessageBanner(
     pinned: ChatPinnedMessage,
@@ -2381,45 +2320,40 @@ private fun PinnedMessageBanner(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(AppColors.text.copy(alpha = 0.035f))
-            .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(10.dp))
+            .background(AppColors.surface.copy(alpha = 0.72f))
+            .border(0.5.dp, AppColors.border, RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .padding(end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(Color(0xFFF59E0B).copy(alpha = 0.20f))
-                .border(0.8.dp, Color(0xFFF59E0B).copy(alpha = 0.50f), RoundedCornerShape(999.dp))
-                .padding(horizontal = 8.dp, vertical = 3.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                "📌 PINNED",
-                color = Color(0xFFFEF3C7),
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.4.sp,
-            )
-        }
+            Modifier
+                .width(2.5.dp)
+                .height(38.dp)
+                .background(AppColors.accent),
+        )
+        Icon(
+            Icons.Rounded.PushPin,
+            contentDescription = "Pinned",
+            tint = AppColors.accent,
+            modifier = Modifier.size(13.dp),
+        )
         Text(
             text = "${pinned.username}: ${pinned.body.take(140)}",
-            color = AppColors.text,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.Medium,
-            lineHeight = 17.sp,
-            modifier = Modifier.weight(1f),
-            maxLines = 2,
+            color = AppColors.text.copy(alpha = 0.86f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Normal,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(vertical = 9.dp),
         )
         Icon(
             Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
-            tint = Color(0xFFF59E0B),
-            modifier = Modifier.size(18.dp),
+            tint = AppColors.textDim,
+            modifier = Modifier.size(16.dp),
         )
     }
 }
@@ -2596,20 +2530,11 @@ private fun ChatMessageRow(
                     } else if (isRowHovered && showTimestamp) {
                         Text(
                             text = timestamp,
-                            color = Color(0xFF64748B),
+                            color = AppColors.textDim,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             softWrap = false,
-                        )
-                    } else {
-                        // Grouped: show a thin left-border stripe instead of avatar
-                        Box(
-                            Modifier
-                                .width(2.dp)
-                                .height(18.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(accent.copy(alpha = 0.35f))
                         )
                     }
                 }
@@ -2672,56 +2597,64 @@ private fun ChatMessageRow(
                         )
                     }
                 } else {
-                    // Bubble container — colored for own, ghost for others
+                    val hasText = textWithoutTsukiLinks(message.body).isNotBlank()
+                    val isMediaOnly = !hasText &&
+                        message.replyTo == null &&
+                        message.metadata.anime == null &&
+                        message.metadata.extension == null &&
+                        message.metadata.actions.isEmpty() &&
+                        reelShortcodes.isEmpty() &&
+                        (message.metadata.image != null || message.metadata.sticker != null)
+
+                    // Minimal matte anime bubble: subtle tinted wash for own, quiet matte surface for others
                     Column(
-                        modifier = Modifier
-                            .clip(bubbleShape)
-                            .background(
-                                if (isMine) ChatBubbleMineGlass else ChatBubbleOtherGlass
-                            )
-                            .border(
-                                0.5.dp,
-                                if (isMine) ChatBrand.copy(alpha = 0.25f) else ChatHairline,
-                                bubbleShape,
-                            )
-                            .padding(
-                                horizontal = 12.dp,
-                                vertical = 8.dp,
-                            ),
+                        modifier = if (isMediaOnly) {
+                            Modifier
+                        } else {
+                            Modifier
+                                .clip(bubbleShape)
+                                .background(
+                                    if (isMine) ChatBubbleMineGlass else ChatBubbleOtherGlass,
+                                )
+                                .border(
+                                    width = 0.6.dp,
+                                    color = if (isMine) AppColors.accent.copy(alpha = 0.42f) else AppColors.border,
+                                    shape = bubbleShape,
+                                )
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        },
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        // Reply quote — colored left-border card
+                        // Reply quote — whisper-quiet left-accent line
                         message.replyTo?.let { parent ->
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background((if (isMine) Color.White else AppColors.text).copy(alpha = 0.08f))
+                                    .background(AppColors.text.copy(alpha = 0.06f))
                                     .clickable {
                                         if (parent.id.isNotBlank()) onReplyQuoteClick?.invoke(parent.id)
-                                    }
-                                    .padding(horizontal = 0.dp, vertical = 0.dp),
+                                    },
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Box(
                                     Modifier
-                                        .width(3.dp)
-                                        .height(32.dp)
-                                        .background(accent, RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp))
+                                        .width(2.5.dp)
+                                        .height(30.dp)
+                                        .background(if (isMine) AppColors.accent else accent),
                                 )
                                 Column(
-                                    modifier = Modifier
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 ) {
                                     Text(
                                         text = parent.username,
-                                        color = accent,
+                                        color = if (isMine) AppColors.accent else accent,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                     )
                                     Text(
                                         text = chatReplyPreview(parent.body),
-                                        color = (if (isMine) Color.White else AppColors.text).copy(alpha = 0.55f),
+                                        color = AppColors.textMuted,
                                         fontSize = 11.5.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -2731,12 +2664,12 @@ private fun ChatMessageRow(
                         }
 
                         // Message text body
-                        if (textWithoutTsukiLinks(message.body).isNotBlank()) {
+                        if (hasText) {
                             Text(
                                 text = renderedBody,
-                                color = (if (isMine) Color.White else AppColors.text).copy(alpha = if (isMine) 0.97f else 0.90f),
-                                fontSize = 14.sp,
-                                lineHeight = 20.sp,
+                                color = AppColors.text.copy(alpha = 0.94f),
+                                fontSize = 13.5.sp,
+                                lineHeight = 19.5.sp,
                                 style = TextStyle(textDirection = TextDirection.ContentOrLtr),
                                 modifier = Modifier.combinedClickable(
                                     enabled = true,
@@ -3208,56 +3141,52 @@ private fun ChatReactionRow(
     ) {
         reactions.forEach { reaction ->
             val selected = reaction.reactedByMe
-            val pillBg = if (selected)
-                Brush.linearGradient(listOf(Color(0xFFF59E0B).copy(alpha = 0.20f), AppColors.surfaceVariant.copy(alpha = 0.90f)))
-            else
-                Brush.linearGradient(listOf(Color(0xFF242430).copy(alpha = 0.92f), AppColors.surfaceVariant.copy(alpha = 0.92f)))
-
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(pillBg)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(
+                        if (selected) AppColors.accent.copy(alpha = 0.16f)
+                        else AppColors.surface.copy(alpha = 0.72f),
+                    )
                     .border(
-                        width = if (selected) 1.dp else 0.5.dp,
-                        color = if (selected) Color(0xFFF59E0B) else AppColors.text.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(20.dp),
+                        width = if (selected) 0.8.dp else 0.5.dp,
+                        color = if (selected) AppColors.accent.copy(alpha = 0.60f) else AppColors.border,
+                        shape = RoundedCornerShape(8.dp),
                     )
                     .combinedClickable(
                         enabled = true,
                         onClick = { if (canReact) onToggle(reaction.emoji) },
                         onLongClick = { whoReactedFor = reaction },
                     )
-                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
             ) {
-                Text(reaction.emoji, fontSize = 15.sp, lineHeight = 18.sp)
+                Text(reaction.emoji, fontSize = 13.5.sp, lineHeight = 16.sp)
                 if (reaction.count > 0) {
-                    Spacer(Modifier.width(5.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text(
                         reaction.count.toString(),
-                        color = if (selected) Color(0xFFFBBF24) else AppColors.text.copy(alpha = 0.80f),
-                        fontSize = 12.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        letterSpacing = (-0.3).sp,
+                        color = if (selected) AppColors.accent else AppColors.textMuted,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     )
                 }
             }
         }
 
-        // + pill — add more reactions
+        // + chip — add more reactions
         if (onAdd != null) {
             val interactionSource = remember { MutableInteractionSource() }
             val isHovered by interactionSource.collectIsHoveredAsState()
             Box(
                 modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(if (isHovered) Color(0xFF323246) else Color(0xFF242430).copy(alpha = 0.92f))
-                    .border(
-                        0.5.dp,
-                        if (isHovered) AppColors.accent.copy(alpha = 0.6f) else AppColors.text.copy(alpha = 0.14f),
-                        CircleShape
+                    .size(26.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(
+                        if (isHovered) AppColors.surfaceVariant
+                        else AppColors.surface.copy(alpha = 0.72f),
                     )
+                    .border(0.5.dp, AppColors.border, RoundedCornerShape(8.dp))
                     .hoverable(interactionSource)
                     .clickable { onAdd() },
                 contentAlignment = Alignment.Center,
@@ -3265,8 +3194,8 @@ private fun ChatReactionRow(
                 Icon(
                     Icons.Default.AddReaction,
                     contentDescription = "Add reaction",
-                    tint = if (isHovered) AppColors.accent else AppColors.text.copy(alpha = 0.70f),
-                    modifier = Modifier.size(16.dp),
+                    tint = if (isHovered) AppColors.accent else AppColors.textDim,
+                    modifier = Modifier.size(14.dp),
                 )
             }
         }
@@ -4003,13 +3932,11 @@ private fun ChatImageAttachmentView(
         model = image.url,
         contentDescription = image.fileName ?: "Chat image",
         modifier = Modifier
-            .widthIn(max = 352.dp)
-            .heightIn(min = 112.dp, max = 260.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.Black.copy(alpha = 0.35f))
-            .border(1.dp, AppColors.text.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(3.dp),
+            .widthIn(max = 340.dp)
+            .heightIn(min = 120.dp, max = 270.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .border(0.5.dp, AppColors.border, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
         contentScale = ContentScale.Crop,
     )
 }
