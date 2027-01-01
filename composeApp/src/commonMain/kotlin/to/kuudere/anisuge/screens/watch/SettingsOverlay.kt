@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.Bookmark
@@ -240,13 +239,19 @@ fun SettingsOverlay(
                     Text("This Anime4K mode can increase heat and battery use, and may drop frames on some devices.")
                 },
                 confirmButton = {
-                    TextButton(onClick = {
-                        onPlayerEnhancementsChanged(uiState.playerEnhancements.copy(shaderPreset = preset.id))
-                        pendingHeavyShader = null
-                    }) { Text("Use shader") }
+                    TextButton(
+                        onClick = {
+                            onPlayerEnhancementsChanged(uiState.playerEnhancements.copy(shaderPreset = preset.id))
+                            pendingHeavyShader = null
+                        },
+                        shape = MizukiSquircleShape(12.dp),
+                    ) { Text("Use shader") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { pendingHeavyShader = null }) { Text("Cancel") }
+                    TextButton(
+                        onClick = { pendingHeavyShader = null },
+                        shape = MizukiSquircleShape(12.dp),
+                    ) { Text("Cancel") }
                 },
             )
         }
@@ -658,7 +663,7 @@ fun SettingsOverlay(
                                                         }
                                                     }
                                                     .tvFocusableClick(
-                                                        shape = RoundedCornerShape(SettingsRowRadius),
+                                                        shape = MizukiSquircleShape(SettingsRowRadius),
                                                         focusRequester = pageFirstFocus,
                                                         scaleOnFocus = 1.02f,
                                                         onClick = {},
@@ -916,6 +921,7 @@ fun SettingsOverlay(
                                 Spacer(Modifier.height(8.dp))
                                 TextButton(
                                     onClick = { onPlayerEnhancementsChanged(PlayerEnhancementSettings.DEFAULT) },
+                                    shape = MizukiSquircleShape(12.dp),
                                     modifier = Modifier.align(Alignment.CenterHorizontally),
                                     colors = ButtonDefaults.textButtonColors(
                                         contentColor = SettingsSecondary,
@@ -1230,6 +1236,7 @@ fun SettingsOverlay(
                                 )
                                 TextButton(
                                     onClick = { onPlayerUtilitiesChanged(PlayerUtilitySettings.DEFAULT) },
+                                    shape = MizukiSquircleShape(12.dp),
                                     modifier = Modifier.align(Alignment.CenterHorizontally),
                                 ) {
                                     Icon(Lucide.RotateCcw, null)
@@ -1350,6 +1357,7 @@ fun SettingsOverlay(
                                 }
                                 TextButton(
                                     onClick = { onPlayerUtilitiesChanged(value.resetSubtitleAppearance()) },
+                                    shape = MizukiSquircleShape(12.dp),
                                     modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 44.dp),
                                 ) {
                                     Icon(Lucide.RotateCcw, null, modifier = Modifier.size(17.dp))
@@ -1441,7 +1449,11 @@ private fun MizukiDesktopVisualSettings(
 
     Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 18.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 44.dp)) {
+            TextButton(
+                onClick = onBack,
+                shape = MizukiSquircleShape(12.dp),
+                modifier = Modifier.heightIn(min = 44.dp),
+            ) {
                 Icon(Lucide.ArrowLeft, null, tint = Color.White, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(7.dp))
                 Text("Enhancements", color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -1495,6 +1507,7 @@ private fun MizukiDesktopVisualSettings(
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(
                 onClick = { onValueChanged(PlayerEnhancementSettings.DEFAULT) },
+                shape = MizukiSquircleShape(12.dp),
                 modifier = Modifier.heightIn(min = 44.dp),
             ) {
                 Icon(Lucide.RotateCcw, null, tint = SettingsSecondary, modifier = Modifier.size(18.dp))
@@ -1505,6 +1518,7 @@ private fun MizukiDesktopVisualSettings(
             Button(
                 onClick = onDone,
                 modifier = Modifier.width(190.dp).height(46.dp),
+                shape = MizukiSquircleShape(17.dp),
                 colors = ButtonDefaults.buttonColors(Color.White.copy(alpha = 0.17f)),
             ) { Text("Done", color = Color.White, fontWeight = FontWeight.SemiBold) }
         }
@@ -1731,6 +1745,7 @@ private fun MizukiDesktopSettingsMainPage(
         ) {
             TextButton(
                 onClick = onReset,
+                shape = MizukiSquircleShape(12.dp),
                 modifier = Modifier.heightIn(min = 44.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp),
             ) {
@@ -1740,6 +1755,7 @@ private fun MizukiDesktopSettingsMainPage(
             }
             TextButton(
                 onClick = { onNavigate(SettingsMenuPage.MORE) },
+                shape = MizukiSquircleShape(12.dp),
                 modifier = Modifier.heightIn(min = 44.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp),
             ) {
@@ -2070,7 +2086,7 @@ private fun UtilityIntSlider(
     onValueChange: (Int) -> Unit,
 ) {
     val isTv = isAndroidTvPlatform
-    val shape = RoundedCornerShape(SettingsRowRadius)
+    val shape = MizukiSquircleShape(SettingsRowRadius)
     Column(
         Modifier
             .fillMaxWidth()
@@ -2138,7 +2154,7 @@ private fun UtilityFloatSlider(
                             else -> false
                         }
                     }
-                    .tvFocusableClick(shape = RoundedCornerShape(SettingsRowRadius), scaleOnFocus = 1.02f, onClick = {})
+                    .tvFocusableClick(shape = MizukiSquircleShape(SettingsRowRadius), scaleOnFocus = 1.02f, onClick = {})
                     .padding(horizontal = 8.dp, vertical = 5.dp)
                 else Modifier
             ),
@@ -2171,7 +2187,7 @@ private fun EnhancementSlider(
     onValueChange: (Int) -> Unit,
 ) {
     val isTv = isAndroidTvPlatform
-    val shape = RoundedCornerShape(SettingsRowRadius)
+    val shape = MizukiSquircleShape(SettingsRowRadius)
     Column(
         Modifier
             .fillMaxWidth()
@@ -2335,7 +2351,7 @@ private fun SettingsMenuItem(
         },
         animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
     )
-    val shape = RoundedCornerShape(SettingsRowRadius)
+    val shape = MizukiSquircleShape(SettingsRowRadius)
     val isTv = com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 
     Box(
@@ -2482,6 +2498,7 @@ private fun ColumnScope.PlaybackSpeedSettingsPage(
                                 .squircleClip(cornerRadius = 999.dp)
                                 .background(Color.White.copy(alpha = 0.10f))
                                 .clickable { onSpeedSelected(1.0) }
+                                .heightIn(min = 44.dp)
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -2585,7 +2602,7 @@ private fun ColumnScope.PlaybackSpeedSettingsPage(
                                         }
                                     }
                                     .tvFocusableClick(
-                                        shape = RoundedCornerShape(SettingsRowRadius),
+                                        shape = MizukiSquircleShape(SettingsRowRadius),
                                         focusRequester = firstFocusRequester,
                                         scaleOnFocus = 1.02f,
                                         onClick = {},
@@ -2737,7 +2754,7 @@ private fun SubMenuHeader(
     backFocusRequester: FocusRequester? = null,
 ) {
     val isTv = isAndroidTvPlatform
-    val shape = RoundedCornerShape(999.dp)
+    val shape = MizukiSquircleShape(999.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -2747,7 +2764,7 @@ private fun SubMenuHeader(
         if (isTv) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(44.dp)
                     .tvFocusableClick(
                         shape = shape,
                         focusRequester = backFocusRequester,
@@ -2790,7 +2807,7 @@ private fun SubMenuHeader(
         if (isTv) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(44.dp)
                     .tvFocusableClick(
                         shape = shape,
                         scaleOnFocus = 1.08f,
@@ -2833,7 +2850,7 @@ private fun SubMenuItem(
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isTv = isAndroidTvPlatform
     val reduceMotion = rememberMizukiReduceMotion()
-    val shape = RoundedCornerShape(SettingsRowRadius)
+    val shape = MizukiSquircleShape(SettingsRowRadius)
     val bgColor by animateColorAsState(
         targetValue = when {
             isSelected -> Color.White.copy(alpha = 0.1f)
@@ -2916,7 +2933,7 @@ private fun ToggleMenuItem(
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isTv = isAndroidTvPlatform
     val reduceMotion = rememberMizukiReduceMotion()
-    val shape = RoundedCornerShape(SettingsRowRadius)
+    val shape = MizukiSquircleShape(SettingsRowRadius)
     val bgColor by animateColorAsState(
         targetValue = if (isHovered) SettingsHover else Color.Transparent,
         animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),

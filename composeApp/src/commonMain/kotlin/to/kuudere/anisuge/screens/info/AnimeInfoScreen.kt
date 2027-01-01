@@ -28,7 +28,6 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -211,6 +210,7 @@ fun AnimeInfoScreen(
                             modifier = Modifier.fillMaxWidth().clickable {
                                 AppComponent.extensionManager.choosePendingMatch(pending.requestId, media)
                             },
+                            shape = InfoSquircleShape(12.dp),
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -240,9 +240,12 @@ fun AnimeInfoScreen(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = {
-                    AppComponent.extensionManager.choosePendingMatch(pending.requestId, null)
-                }) { Text("Cancel") }
+                TextButton(
+                    onClick = {
+                        AppComponent.extensionManager.choosePendingMatch(pending.requestId, null)
+                    },
+                    shape = InfoSquircleShape(12.dp),
+                ) { Text("Cancel") }
             },
         )
     }
@@ -407,6 +410,7 @@ fun AnimeInfoScreen(
                 if (batchPreflightError != null) {
                     Button(
                         onClick = { batchPreflightError = null },
+                        shape = InfoSquircleShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = AppColors.text,
                             contentColor = Color.Black,
@@ -1761,7 +1765,7 @@ private fun TvLayout(
                                     items(episodeRanges.size) { rIdx ->
                                         val (_, label) = episodeRanges[rIdx]
                                         val isSelectedRange = rIdx == selectedRangeIndex
-                                        val rShape = RoundedCornerShape(10.dp)
+                                        val rShape = InfoSquircleShape(10.dp)
                                         var isRFocused by remember { mutableStateOf(false) }
 
                                         Box(
@@ -1771,7 +1775,6 @@ private fun TvLayout(
                                                     if (isSelectedRange) AppColors.accent
                                                     else if (isRFocused) Color.White
                                                     else Color.White.copy(alpha = 0.12f),
-                                                    rShape,
                                                 )
                                                 .onFocusChanged { isRFocused = it.isFocused }
                                                 .tvFocusableClick(
@@ -1812,7 +1815,7 @@ private fun TvLayout(
                                     val watchedEp = anime.watchProgress?.episode
                                     val progressSecs = anime.watchProgress?.currentTime
                                     val isCurrent = watchedEp != null && ep.number == watchedEp
-                                    val epShape = RoundedCornerShape(14.dp)
+                                    val epShape = InfoSquircleShape(14.dp)
                                     // Taller rows when few episodes — easier remote targeting
                                     val minH = if (visibleEpisodes.size <= 8) 64.dp else 54.dp
                                     Row(
@@ -1921,7 +1924,7 @@ private fun TvGlassChip(
     focusProps: (androidx.compose.ui.focus.FocusProperties.() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(999.dp)
+    val shape = InfoSquircleShape(999.dp)
     var isFocused by remember { mutableStateOf(false) }
     val reduceMotion = rememberMizukiReduceMotion()
     val chipBg by animateColorAsState(
@@ -1960,7 +1963,7 @@ private fun TvHeroPlayButton(
     modifier: Modifier = Modifier,
 ) {
     var isFocused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = InfoSquircleShape(14.dp)
 
     val bgColor = if (isFocused) AppColors.accent else Color(0xFFFFFFFF)
     val contentColor = if (isFocused) Color.White else Color(0xFF000000)
@@ -2014,7 +2017,7 @@ private fun TvAudioSegment(
     modifier: Modifier = Modifier,
 ) {
     var isFocused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(10.dp)
+    val shape = InfoSquircleShape(10.dp)
 
     val bgColor = when {
         isFocused -> AppColors.accent
@@ -2267,7 +2270,10 @@ private fun MizukiAnimeInfoLayout(
                 )
             },
             confirmButton = {
-                TextButton(onClick = { showPremiumBatch = false }) {
+                TextButton(
+                    onClick = { showPremiumBatch = false },
+                    shape = InfoSquircleShape(12.dp),
+                ) {
                     Text("OK", color = AppColors.accent, fontWeight = FontWeight.SemiBold)
                 }
             },
@@ -2911,6 +2917,7 @@ private fun AnimeInfoTopBar(
                         .squircleClip(cornerRadius = 999.dp)
                         .background(AppColors.accent)
                         .clickable(onClick = onQuickPlay)
+                        .heightIn(min = 44.dp)
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -3875,11 +3882,7 @@ private fun InfoGenreChip(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
-    Text(
-        text = genre,
-        color = if (hovered) AppColors.text else AppColors.text.copy(alpha = 0.88f),
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Medium,
+    Box(
         modifier = Modifier
             .squircleClip(cornerRadius = 999.dp)
             .background(
@@ -3888,8 +3891,17 @@ private fun InfoGenreChip(
             )
             .hoverable(interactionSource)
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .heightIn(min = 44.dp)
             .padding(horizontal = 13.dp, vertical = 6.dp),
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = genre,
+            color = if (hovered) AppColors.text else AppColors.text.copy(alpha = 0.88f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+        )
+    }
 }
 
 @Composable
@@ -4862,7 +4874,10 @@ private fun SeasonBatchPickerDialog(
             }
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(onClick = { focusManager.safeClearFocus(force = true); onDismiss() }) {
+                TextButton(
+                    onClick = { focusManager.safeClearFocus(force = true); onDismiss() },
+                    shape = InfoSquircleShape(12.dp),
+                ) {
                     Text("Cancel", color = AppColors.text, fontWeight = FontWeight.Bold)
                 }
                 Button(
@@ -4908,6 +4923,7 @@ private fun ExtensionMappingChip(
             .squircleClip(cornerRadius = 999.dp)
             .background(AppColors.surface)
             .clickable(onClick = onClick)
+            .heightIn(min = 44.dp)
             .padding(horizontal = 14.dp, vertical = 7.dp),
     ) {
         Row(

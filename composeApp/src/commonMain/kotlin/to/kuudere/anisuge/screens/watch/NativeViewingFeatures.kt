@@ -47,6 +47,7 @@ import com.r3ap3redit.anisurgex.platform.randomInstallUuid
 import com.r3ap3redit.anisurgex.player.VideoPlayerState
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import top.yukonga.miuix.kmp.squircle.squircleBackground
@@ -414,7 +415,7 @@ internal fun HandoffActionButton(
     }
     Row(
         modifier = modifier
-            .border(2.dp, if (enabled && focused) AppColors.accent else Color.Transparent, RoundedCornerShape(14.dp))
+            .border(2.dp, if (enabled && focused) AppColors.accent else Color.Transparent, MizukiSquircleShape(14.dp))
             .padding(4.dp)
             .heightIn(min = 48.dp)
             .mizukiPressFeedback(interaction, pressedScale = 0.97f, hoveredScale = 1.01f, reduceMotion = reduceMotion)

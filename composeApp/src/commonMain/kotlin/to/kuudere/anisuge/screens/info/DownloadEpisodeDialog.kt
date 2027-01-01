@@ -62,8 +62,12 @@ import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.utils.DownloadManager
 import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Download
+import com.composables.icons.lucide.HardDrive
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.X
+import com.r3ap3redit.anisurgex.ui.MizukiButton
+import com.r3ap3redit.anisurgex.ui.MizukiButtonVariant
 import top.yukonga.miuix.kmp.squircle.SquircleDefaults
 import top.yukonga.miuix.kmp.squircle.addSquircleRect
 import top.yukonga.miuix.kmp.squircle.squircleBackground
@@ -664,7 +668,7 @@ fun DownloadEpisodeDialog(
                         .squircleClip(cornerRadius = 15.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("↓", color = AppColors.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Icon(Lucide.Download, contentDescription = null, tint = AppColors.text, modifier = Modifier.size(22.dp))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
@@ -862,20 +866,30 @@ fun DownloadEpisodeDialog(
                     ) {
                         DlSectionLabel(strings.subtitleLanguage)
                         if (availableSubtitles.size > 1) {
-                            Text(
-                                if (selectedSubtitleLabels.size == availableSubtitles.size) "Clear" else "All",
-                                color = AppColors.accent,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.clickable {
-                                    selectedSubtitleLabels =
-                                        if (selectedSubtitleLabels.size == availableSubtitles.size) {
-                                            emptySet()
-                                        } else {
-                                            availableSubtitles.toSet()
-                                        }
-                                },
-                            )
+                            val allSelected = selectedSubtitleLabels.size == availableSubtitles.size
+                            val toggleInteraction = remember { MutableInteractionSource() }
+                            val reduceMotion = rememberMizukiReduceMotion()
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .mizukiPressFeedback(toggleInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                                    .squircleBackground(color = AppColors.accent.copy(alpha = 0.14f), cornerRadius = 12.dp)
+                                    .squircleClip(cornerRadius = 12.dp)
+                                    .hoverable(toggleInteraction)
+                                    .clickable(interactionSource = toggleInteraction, indication = null) {
+                                        selectedSubtitleLabels =
+                                            if (allSelected) emptySet() else availableSubtitles.toSet()
+                                    }
+                                    .padding(horizontal = 14.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    if (allSelected) "Clear" else "All",
+                                    color = AppColors.accent,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
                         }
                     }
                     if (availableSubtitles.isEmpty()) {
@@ -914,6 +928,7 @@ fun DownloadEpisodeDialog(
                                                 selectedSubtitleLabels + sub
                                             }
                                         }
+                                        .heightIn(min = 44.dp)
                                         .padding(horizontal = 14.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -934,7 +949,7 @@ fun DownloadEpisodeDialog(
                                             Icon(
                                                 Lucide.Check,
                                                 null,
-                                                tint = Color.Black,
+                                                tint = AppColors.background,
                                                 modifier = Modifier.size(14.dp),
                                             )
                                         }
@@ -987,17 +1002,26 @@ fun DownloadEpisodeDialog(
                         modifier = Modifier.weight(1f),
                     )
                     if (!fixedAndroidDownloadPath) {
-                        Text(
-                            strings.change,
-                            color = Color.Black,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
+                        val changeInteraction = remember { MutableInteractionSource() }
+                        val reduceMotion = rememberMizukiReduceMotion()
+                        Box(
                             modifier = Modifier
-                                .squircleBackground(color = AppColors.text, cornerRadius = 8.dp)
-                                .squircleClip(cornerRadius = 8.dp)
-                                .clickable { launchDirectoryPicker() }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                        )
+                                .heightIn(min = 44.dp)
+                                .mizukiPressFeedback(changeInteraction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
+                                .squircleBackground(color = AppColors.accent, cornerRadius = 12.dp)
+                                .squircleClip(cornerRadius = 12.dp)
+                                .hoverable(changeInteraction)
+                                .clickable(interactionSource = changeInteraction, indication = null) { launchDirectoryPicker() }
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                strings.change,
+                                color = AppColors.onAccent,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
                 }
             }
@@ -1011,7 +1035,7 @@ fun DownloadEpisodeDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("▰", color = AppColors.text.copy(alpha = 0.7f), fontSize = 22.sp)
+                Icon(Lucide.HardDrive, contentDescription = null, tint = AppColors.text.copy(alpha = 0.7f), modifier = Modifier.size(22.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         if (estimatedSizeBytes > 0L) "${formatFileSize(estimatedSizeBytes)} · Available offline" else "Size calculated after quality selection",
@@ -1071,28 +1095,23 @@ fun DownloadEpisodeDialog(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (isFinished) {
-                    Button(
+                    MizukiButton(
+                        label = "Delete",
                         onClick = {
                             currentTask.let {
                                 com.r3ap3redit.anisurgex.utils.DownloadManager.deleteTaskFiles(it.id)
                             }
                         },
-                        modifier = Modifier.weight(1f).height(52.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AppColors.text.copy(alpha = 0.08f),
-                        ),
-                        shape = DownloadSquircleShape(14.dp),
-                    ) {
-                        Text("Delete", color = AppColors.error, fontWeight = FontWeight.SemiBold)
-                    }
-                    Button(
+                        modifier = Modifier.weight(1f),
+                        variant = MizukiButtonVariant.Destructive,
+                        height = 52.dp,
+                    )
+                    MizukiButton(
+                        label = strings.downloaded,
                         onClick = onDismiss,
-                        modifier = Modifier.weight(1f).height(52.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.text),
-                        shape = DownloadSquircleShape(14.dp),
-                    ) {
-                        Text(strings.downloaded, color = Color.Black, fontWeight = FontWeight.Bold)
-                    }
+                        modifier = Modifier.weight(1f),
+                        height = 52.dp,
+                    )
                 } else if (!showDirectMp4Picker || isSeasonBatch) {
                     val canDownloadSubtitles = selectedSubDub != null &&
                         selectedServer.isNotBlank() && !isLoadingSubs &&
@@ -1101,47 +1120,28 @@ fun DownloadEpisodeDialog(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Button(
-                            onClick = { startDownloadFlow() },
-                            enabled = canDownload || isActive,
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = AppColors.text,
-                                disabledContainerColor = AppColors.text.copy(alpha = 0.22f),
-                            ),
-                            shape = DownloadSquircleShape(14.dp),
-                        ) {
-                            when {
-                                isLoadingSubs -> {
-                                    CircularProgressIndicator(
-                                        Modifier.size(18.dp),
-                                        color = Color.Black,
-                                        strokeWidth = 2.dp,
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                    Text(strings.preparing, color = Color.Black, fontWeight = FontWeight.Bold)
-                                }
-                                isActive -> Text(
-                                    strings.keepDownloadingInBackground,
-                                    color = Color.Black,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                isFailed -> Text("Retry download", color = Color.Black, fontWeight = FontWeight.Bold)
-                                else -> {
-                                    val sizeText =
-                                        if (estimatedSizeBytes > 0) " · ${formatFileSize(estimatedSizeBytes)}" else ""
-                                    Text(
-                                        if (isSeasonBatch) "Start batch$sizeText"
-                                        else "Download episode$sizeText",
-                                        color = Color.Black,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
-                                    )
-                                }
+                        val downloadLabel = when {
+                            isLoadingSubs -> strings.preparing
+                            isActive -> strings.keepDownloadingInBackground
+                            isFailed -> "Retry download"
+                            else -> {
+                                val sizeText =
+                                    if (estimatedSizeBytes > 0) " · ${formatFileSize(estimatedSizeBytes)}" else ""
+                                if (isSeasonBatch) "Start batch$sizeText"
+                                else "Download episode$sizeText"
                             }
                         }
+                        MizukiButton(
+                            label = downloadLabel,
+                            onClick = { startDownloadFlow() },
+                            enabled = canDownload || isActive,
+                            modifier = Modifier.fillMaxWidth(),
+                            icon = Lucide.Download,
+                            height = 52.dp,
+                        )
                         if (canDownloadSubtitles || selectedSubtitleLabels.isNotEmpty()) {
-                            Button(
+                            MizukiButton(
+                                label = "Download subtitles only",
                                 onClick = {
                                     DownloadManager.startSubtitleOnlyDownload(
                                         animeId = animeId,
@@ -1158,20 +1158,10 @@ fun DownloadEpisodeDialog(
                                     )
                                 },
                                 enabled = canDownloadSubtitles,
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = AppColors.text.copy(alpha = 0.10f),
-                                    disabledContainerColor = AppColors.text.copy(alpha = 0.06f),
-                                ),
-                                shape = DownloadSquircleShape(14.dp),
-                            ) {
-                                Text(
-                                    "Download subtitles only",
-                                    color = AppColors.text,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.sp,
-                                )
-                            }
+                                modifier = Modifier.fillMaxWidth(),
+                                variant = MizukiButtonVariant.Secondary,
+                                height = 48.dp,
+                            )
                         }
                     }
                 }
@@ -1220,6 +1210,7 @@ private fun DlChoiceChip(
     )
     Box(
         modifier = modifier
+            .heightIn(min = 44.dp)
             .mizukiPressFeedback(interaction, pressedScale = 0.96f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
             .squircleBackground(color = chipBg, cornerRadius = chipRadius)
             .squircleClip(cornerRadius = chipRadius)

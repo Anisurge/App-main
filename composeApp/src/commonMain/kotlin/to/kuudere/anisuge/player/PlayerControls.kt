@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.player
 
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -18,12 +19,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusProperties
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -1637,7 +1636,7 @@ private fun HudGlassButton(
         animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
         label = "hudGlassBtnFg",
     )
-    val focusShape = RoundedCornerShape(cornerRadius)
+    val focusShape = MizukiSquircleShape(cornerRadius)
     Box(
         modifier = Modifier
             .size(size)
@@ -1704,7 +1703,7 @@ private fun HudGlassTextButton(
         animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
         label = "hudGlassTextBg",
     )
-    val focusShape = RoundedCornerShape(cornerRadius)
+    val focusShape = MizukiSquircleShape(cornerRadius)
     Box(
         modifier = Modifier
             .size(size)
@@ -1797,7 +1796,7 @@ private fun OutlinedPlayerChip(
         animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
         label = "chip_bg",
     )
-    val pill = RoundedCornerShape(16.dp)
+    val pill = MizukiSquircleShape(16.dp)
 
     Box(
         Modifier

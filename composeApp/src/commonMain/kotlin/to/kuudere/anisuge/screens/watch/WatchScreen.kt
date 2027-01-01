@@ -37,7 +37,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -222,9 +221,12 @@ fun WatchScreen(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = {
-                    AppComponent.extensionManager.choosePendingMatch(pending.requestId, null)
-                }) { Text("Cancel", color = MizukiPlayerTokens.TextSecondary) }
+                TextButton(
+                    onClick = {
+                        AppComponent.extensionManager.choosePendingMatch(pending.requestId, null)
+                    },
+                    shape = MizukiSquircleShape(12.dp),
+                ) { Text("Cancel", color = MizukiPlayerTokens.TextSecondary) }
             },
         )
     }
@@ -597,6 +599,7 @@ private fun WatchLoadingChrome(
                 Spacer(Modifier.height(18.dp))
                 Button(
                     onClick = onRetry,
+                    shape = MizukiSquircleShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = AppColors.accent,
                         contentColor = AppColors.onAccent,
@@ -715,7 +718,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                             if (isEpActive) Modifier else Modifier
                         )
                         .tvFocusableClick(
-                            shape = RoundedCornerShape(999.dp),
+                            shape = MizukiSquircleShape(999.dp),
                             onClick = { viewModel.toggleSidePanel("episodes") },
                         )
                         .padding(horizontal = 16.dp, vertical = 6.dp),
@@ -739,7 +742,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                             if (isInfoActive) Modifier else Modifier
                         )
                         .tvFocusableClick(
-                            shape = RoundedCornerShape(999.dp),
+                            shape = MizukiSquircleShape(999.dp),
                             onClick = { viewModel.toggleSidePanel("info") },
                         )
                         .padding(horizontal = 16.dp, vertical = 6.dp),
@@ -768,7 +771,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                     .squircleBackground(color = AppColors.text.copy(alpha = 0.12f), cornerRadius = 12.dp)
                     .squircleClip(cornerRadius = 12.dp)
                     .tvFocusableClick(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = MizukiSquircleShape(12.dp),
                         focusRequester = panelCloseFocus,
                         onClick = { viewModel.toggleSidePanel(null) },
                     ),
@@ -902,6 +905,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         .squircleClip(cornerRadius = 999.dp)
                                                         .background(AppColors.accent.copy(alpha = 0.10f))
                                                         .clickable { showWatchlistSheet = true }
+                                                        .heightIn(min = 44.dp)
                                                         .padding(horizontal = 14.dp, vertical = 8.dp)
                                                 ) {
                                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1187,6 +1191,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                                     .squircleClip(cornerRadius = 999.dp)
                                                                     .background(AppColors.text.copy(alpha = 0.12f))
                                                                     .clickable { viewModel.switchAudioLang(if (activeWatchLang.lowercase() == "dub") "sub" else "dub") }
+                                                                    .heightIn(min = 44.dp)
                                                                     .padding(horizontal = 11.dp, vertical = 5.dp),
                                                             ) {
                                                                 Row(
@@ -1620,6 +1625,7 @@ private fun MizukiDesktopInfoPanel(uiState: WatchUiState, viewModel: WatchViewMo
                         Spacer(Modifier.height(10.dp))
                         OutlinedButton(
                             onClick = { showWatchlistSheet = true },
+                            shape = MizukiSquircleShape(999.dp),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = AppColors.text),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                             modifier = Modifier.height(44.dp),
@@ -1747,17 +1753,26 @@ private fun AndroidWatchPageLayout(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { viewModel.submitPlaybackReport(reportText) }) {
+                TextButton(
+                    onClick = { viewModel.submitPlaybackReport(reportText) },
+                    shape = MizukiSquircleShape(12.dp),
+                ) {
                     Text("Send", color = MizukiPlayerTokens.Amber, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = {
-                        com.r3ap3redit.anisurgex.platform.copyToClipboard(reportText)
-                        copied = true
-                    }) { Text(if (copied) "Copied" else "Copy", color = AppColors.text) }
-                    TextButton(onClick = viewModel::dismissPlaybackReport) {
+                    TextButton(
+                        onClick = {
+                            com.r3ap3redit.anisurgex.platform.copyToClipboard(reportText)
+                            copied = true
+                        },
+                        shape = MizukiSquircleShape(12.dp),
+                    ) { Text(if (copied) "Copied" else "Copy", color = AppColors.text) }
+                    TextButton(
+                        onClick = viewModel::dismissPlaybackReport,
+                        shape = MizukiSquircleShape(12.dp),
+                    ) {
                         Text("Cancel", color = MizukiPlayerTokens.TextSecondary)
                     }
                 }
@@ -1778,10 +1793,14 @@ private fun AndroidWatchPageLayout(
                         showMegaplayReportDialog = false
                         viewModel.reportMegaplayNotPlaying()
                     },
+                    shape = MizukiSquircleShape(12.dp),
                 ) { Text("Yes, report", color = MizukiPlayerTokens.Amber, fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
-                TextButton(onClick = { showMegaplayReportDialog = false }) {
+                TextButton(
+                    onClick = { showMegaplayReportDialog = false },
+                    shape = MizukiSquircleShape(12.dp),
+                ) {
                     Text("Cancel", color = MizukiPlayerTokens.TextSecondary)
                 }
             },
@@ -2855,6 +2874,7 @@ private fun EpisodeListContent(
                     )
                     TextButton(
                         onClick = { isPageDropdownExpanded = false },
+                        shape = MizukiSquircleShape(12.dp),
                         modifier = Modifier.align(Alignment.End).heightIn(min = 44.dp),
                     ) {
                         Text("Cancel", color = MizukiPlayerTokens.TextSecondary)
@@ -2892,10 +2912,14 @@ private fun EpisodeListContent(
                             detailsEpisode = null
                             viewModel.onEpisodeSelected(episode.number)
                         },
+                        shape = MizukiSquircleShape(12.dp),
                     ) { Text("Play", color = MizukiPlayerTokens.Amber) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { detailsEpisode = null }) {
+                    TextButton(
+                        onClick = { detailsEpisode = null },
+                        shape = MizukiSquircleShape(12.dp),
+                    ) {
                         Text("Close", color = MizukiPlayerTokens.TextSecondary)
                     }
                 },
@@ -3013,6 +3037,7 @@ private fun EpisodeListHeader(
             if (showLangSelector && onLangChange != null) {
                 TextButton(
                     onClick = { onLangChange(if (currentLang.equals("dub", true)) "sub" else "dub") },
+                    shape = MizukiSquircleShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                 ) {
                     Text(currentLang.uppercase(), color = MizukiPlayerTokens.Amber, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -3122,7 +3147,7 @@ private fun EpisodeListRow(
         (episodeProgress.currentTime / episodeProgress.duration).coerceIn(0.0, 1.0)
     } else 0.0
 
-    val cardShape = RoundedCornerShape(16.dp)
+    val cardShape = MizukiSquircleShape(16.dp)
     val accent = MizukiPlayerTokens.Amber
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -5314,6 +5339,7 @@ fun WatchVideoPlayer(
                                     .squircleClip(cornerRadius = 999.dp)
                                     .background(Color(0xFFFFB74D))
                                     .clickable { viewModel.openPlaybackReport() }
+                                    .heightIn(min = 44.dp)
                                     .padding(horizontal = 10.dp, vertical = 4.dp),
                             )
                         }
@@ -5493,7 +5519,7 @@ fun WatchVideoPlayer(
                             .padding(bottom = if (tvSimple) 100.dp else 88.dp, start = 12.dp),
                         contentAlignment = Alignment.BottomStart
                     ) {
-                        val skipShape = RoundedCornerShape(if (tvSimple) 10.dp else 12.dp)
+                        val skipShape = MizukiSquircleShape(if (tvSimple) 10.dp else 12.dp)
                         val skipIntroInteraction = remember { MutableInteractionSource() }
                         val skipIntroReduceMotion = rememberMizukiReduceMotion()
                         fun doSkipIntro() {
@@ -5515,7 +5541,7 @@ fun WatchVideoPlayer(
                                     if (tvSimple) {
                                         Modifier
                                             .squircleClip(cornerRadius = if (tvSimple) 10.dp else 12.dp)
-                                            .border(2.dp, Color.White.copy(alpha = 0.9f), skipShape)
+                                            .border(2.dp, Color.White.copy(alpha = 0.9f), MizukiSquircleShape(10.dp))
                                             .background(Color.Black.copy(alpha = 0.75f))
                                             .tvFocusableClick(
                                                 shape = skipShape,
@@ -5577,7 +5603,7 @@ fun WatchVideoPlayer(
                             .padding(bottom = if (tvSimple) 100.dp else 88.dp, end = 12.dp),
                         contentAlignment = Alignment.BottomEnd
                     ) {
-                        val skipShape = RoundedCornerShape(if (tvSimple) 10.dp else 12.dp)
+                        val skipShape = MizukiSquircleShape(if (tvSimple) 10.dp else 12.dp)
                         val skipOutroInteraction = remember { MutableInteractionSource() }
                         val skipOutroReduceMotion = rememberMizukiReduceMotion()
                         fun doSkipOutro() {
@@ -5599,7 +5625,7 @@ fun WatchVideoPlayer(
                                     if (tvSimple) {
                                         Modifier
                                             .squircleClip(cornerRadius = if (tvSimple) 10.dp else 12.dp)
-                                            .border(2.dp, Color.White.copy(alpha = 0.9f), skipShape)
+                                            .border(2.dp, Color.White.copy(alpha = 0.9f), MizukiSquircleShape(10.dp))
                                             .background(Color.Black.copy(alpha = 0.75f))
                                             .tvFocusableClick(
                                                 shape = skipShape,
