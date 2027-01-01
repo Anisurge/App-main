@@ -1,15 +1,17 @@
 # Build and lint compatibility
 
-The root app uses Gradle 8.14.7, Kotlin 2.4.21, Compose 1.11.1, AGP 8.13.2,
+The root app uses Gradle 9.5.1, Kotlin 2.4.21, Compose 1.11.1, AGP 9.3.1,
 and a JDK 21 toolchain. The complete wrapper and distribution are pinned to
-Gradle's published checksums. Android min/target/compile SDKs remain 26/35/36.
+Gradle's published checksums. Android min/target/compile SDKs are 26/35/37.
+Miuix 0.9.3 Android artifacts require compileSdk 37. AGP 9 keeps the existing
+KMP plugin layout through `android.builtInKotlin=false` and `android.newDsl=false`.
 Package IDs, signing, app version/build, and release artifact names are unchanged.
 Builds default to a 4 GiB heap, one worker, and in-process Kotlin compilation.
 Persistent Gradle daemons are disabled to release Java memory when a build finishes.
 
 Lint 9.5.1 is selected independently of AGP to understand Kotlin 2.4 metadata.
 R8 9.1.57 is pinned through pluginManagement.buildscript, following R8's official
-override mechanism and Android's Kotlin compatibility table. AGP 8.13.2's embedded
+override mechanism and Android's Kotlin compatibility table. The embedded
 shrinker otherwise emits Kotlin metadata parsing warnings during release builds.
 AGP reports that this override is experimental; that build-tool notice is expected.
 The previous analyzer produced incorrect Compose return-type findings.
