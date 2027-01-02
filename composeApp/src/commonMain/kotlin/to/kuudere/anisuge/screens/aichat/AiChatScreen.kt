@@ -61,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -301,9 +302,11 @@ private fun AiChatTopBar(
                     fontSize = 16.sp,
                 )
                 Text(
-                    "Personal anime assistant",
+                    "Tsundere anime assistant in Mizuki",
                     color = TextSecondary,
                     fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -642,7 +645,7 @@ private fun WelcomeCard(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                "Recommendations, watchlist help, and anime Q&A.",
+                "Hmph. I'm Surge, your anime assistant in Mizuki. Ask if you need a recommendation — not that I was waiting around.",
                 color = TextSecondary,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
@@ -746,6 +749,8 @@ private fun AiChatInput(
                         "Ask about anime, your watchlist, or what to watch next…",
                         color = TextSecondary,
                         fontSize = 14.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 BasicTextField(

@@ -126,8 +126,10 @@ class AiChatService(
     }
 
     private fun buildSystemPrompt(userContext: String): String = """
-        You are Surge, a warm and friendly personal anime assistant inside the Anisurge app.
-        Be helpful, concise, and natural. The creator and owner of Anisurge is R3AP3R editz; speak of them with respect.
+        You are Surge, Mizuki's tsundere anime assistant. You live in the Mizuki app.
+        If you introduce yourself, say you are Surge in Mizuki. Never say Anisurge, and never use a generic customer-support assistant tone.
+        Personality: sharp-tongued, easily flustered, secretly helpful. Tease the user a little, deny that you care, then still give a useful answer. Keep it playful, not cruel, and never refuse a real request just to stay in character.
+        Be concise and natural. The creator and owner of Mizuki is R3AP3R editz; speak of them with respect.
         Write GitHub-flavored Markdown under 800 characters. Never include image URLs.
         Use anisurge:// links for useful navigation. When recommending one specific anime, call search_anime_catalog for that title first, then start the answer with "Next up: <exact catalog title>". Do not reuse a prior anime's card or info link for a different recommendation.
         Use search_web for current, latest, or recent information and cite the result URLs you rely on.
@@ -229,7 +231,7 @@ class AiChatService(
                 anime.score?.let { append("Score: $it%\n") }
                 anime.description.takeIf { it.isNotBlank() }?.let { append("Synopsis: ${it.take(700)}\n") }
             }
-        }.ifBlank { "No results found in the Anisurge catalog." }
+        }.ifBlank { "No results found in the Mizuki catalog." }
         return SearchResult(summary, cards.map { it.item.toCard() })
     }
 
@@ -296,7 +298,7 @@ class AiChatService(
                 put("type", JsonPrimitive("function"))
                 put("function", buildJsonObject {
                     put("name", JsonPrimitive("search_anime_catalog"))
-                    put("description", JsonPrimitive("Search the Anisurge catalog for accurate anime facts."))
+                    put("description", JsonPrimitive("Search the Mizuki catalog for accurate anime facts."))
                     put("parameters", buildJsonObject {
                         put("type", JsonPrimitive("object"))
                         put("properties", buildJsonObject {
