@@ -689,6 +689,7 @@ private fun MobileSettingsDetail(
                 is SettingsTab.Appearance -> AppearanceTab(
                     uiState = uiState,
                     onFloatingBottomNavChange = viewModel::setFloatingBottomNav,
+                    onLiquidGlassBottomNavChange = viewModel::setLiquidGlassBottomNav,
                     onQuickActionMenuChange = viewModel::setQuickActionMenu,
                     onPreferRomajiAnimeTitlesChange = viewModel::setPreferRomajiAnimeTitles,
                     onShowFullAnimeTitlesChange = viewModel::setShowFullAnimeTitles,
@@ -965,6 +966,7 @@ private fun SettingsContent(
             is SettingsTab.Appearance -> AppearanceTab(
                 uiState = uiState,
                 onFloatingBottomNavChange = viewModel::setFloatingBottomNav,
+                onLiquidGlassBottomNavChange = viewModel::setLiquidGlassBottomNav,
                 onQuickActionMenuChange = viewModel::setQuickActionMenu,
                 onPreferRomajiAnimeTitlesChange = viewModel::setPreferRomajiAnimeTitles,
                 onShowFullAnimeTitlesChange = viewModel::setShowFullAnimeTitles,

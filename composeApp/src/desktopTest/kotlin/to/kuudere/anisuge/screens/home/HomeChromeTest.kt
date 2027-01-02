@@ -16,9 +16,9 @@ class HomeChromeTest {
     }
 
     @Test
-    fun dockDestinationsStayIconOnlyWithSixTabs() {
+    fun dockDestinationsStayIconOnlyWithSevenTabs() {
         assertEquals(
-            listOf("Home", "Tsuki", "Search", "Chat", "Watchlist", "Settings"),
+            listOf("Home", "Tsuki", "Search", "Chat", "Watchlist", "Weekly", "Settings"),
             NAV_DESTINATIONS.map { it.label },
         )
         assertEquals(44.dp, NAV_DOCK_TAP_SIZE)

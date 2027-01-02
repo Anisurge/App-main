@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.r3ap3redit.anisurgex.ui.Icon
 import com.composables.icons.lucide.Bookmark
+import com.composables.icons.lucide.Calendar
 import com.composables.icons.lucide.House
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.MessageCircle
@@ -93,8 +94,7 @@ internal data class NavDestination(
 /**
  * The single tab set for every platform and every bar style.
  *
- * Schedule and Downloads are deliberately absent: they are reachable from the
- * hamburger menu and the top-bar downloads button, which keeps the bar at six.
+ * Downloads remain accessible from the top bar.
  */
 internal val NAV_DESTINATIONS = listOf(
     NavDestination(AnisugTab.Home, "Home", Lucide.House, Lucide.House),
@@ -102,6 +102,7 @@ internal val NAV_DESTINATIONS = listOf(
     NavDestination(AnisugTab.Search, "Search", Lucide.Search, Lucide.Search),
     NavDestination(AnisugTab.Chat, "Chat", Lucide.MessageCircle, Lucide.MessageCircle),
     NavDestination(AnisugTab.Bookmarks, "Watchlist", Lucide.Bookmark, Lucide.Bookmark),
+    NavDestination(AnisugTab.Calendar, "Weekly", Lucide.Calendar, Lucide.Calendar),
     NavDestination(AnisugTab.Settings, "Settings", Lucide.Settings, Lucide.Settings),
 )
 
@@ -114,7 +115,7 @@ internal val NAV_DOCK_ICON_IDLE: Color
     @Composable get() = AppColors.textMuted
 
 /**
- * Frosted floating dock that follows [AppColors].
+ * Bottom dock with a dark finish and optional light glass.
  *
  * - Theme-tinted frosted capsule with Haze blur. Fill stays opaque enough that
  *   titles under the dock cannot be read through it.
@@ -132,6 +133,7 @@ fun AnisugeNavBar(
     modifier: Modifier = Modifier,
     floating: Boolean = true,
     immersive: Boolean = false,
+    liquidGlass: Boolean = false,
 ) {
     val selectedIndex = NAV_DESTINATIONS.indexOfFirst { it.tab == selectedTab }.coerceAtLeast(0)
     var previousIndex by remember { mutableIntStateOf(selectedIndex) }
@@ -176,7 +178,7 @@ fun AnisugeNavBar(
         val compactDock = maxWidth < 360.dp
         val outerPad = when {
             !floating -> 0.dp
-            compactDock -> 6.dp
+            compactDock -> 0.dp
             maxWidth < 480.dp -> 14.dp
             else -> 24.dp
         }
@@ -214,7 +216,8 @@ fun AnisugeNavBar(
                         spotColor = Color.Black.copy(alpha = 0.28f),
                         clip = false,
                     )
-                    .iosFrostedGlassCapsule(shape = pillShape, hazeState = hazeState)
+                    .then(if (liquidGlass) Modifier.iosFrostedGlassCapsule(pillShape, hazeState)
+                        else Modifier.background(Color(0xFF191B22), pillShape))
                     .focusGroup()
                     .padding(horizontal = innerPad, vertical = 4.dp),
             ) {
@@ -309,9 +312,9 @@ fun AnisugeNavBar(
                             .background(
                                 Brush.verticalGradient(
                                     listOf(
-                                        AppColors.surfaceVariant.copy(alpha = if (isDragging) 0.92f else 0.82f),
-                                        AppColors.surface.copy(alpha = if (isDragging) 0.90f else 0.80f),
-                                        AppColors.background.copy(alpha = 0.78f),
+                                        (if (liquidGlass) Color.White else Color(0xFF414550)).copy(alpha = if (isDragging) 0.92f else 0.82f),
+                                        (if (liquidGlass) Color(0xFFF4F6FB) else Color(0xFF343843)).copy(alpha = if (isDragging) 0.90f else 0.80f),
+                                        (if (liquidGlass) Color(0xFFDDE3EF) else Color(0xFF2A2E38)).copy(alpha = 0.78f),
                                     ),
                                 ),
                             )
@@ -360,6 +363,7 @@ fun AnisugeNavBar(
                             NavItem(
                                 destination = destination,
                                 isSelected = index == visualSelected,
+                                liquidGlass = liquidGlass,
                                 modifier = Modifier
                                     .weight(1f)
                                     .navFocusChain(index, focusRequesters, horizontal = true),
@@ -374,7 +378,7 @@ fun AnisugeNavBar(
 }
 
 /**
- * Theme-tinted frosted glass capsule. Haze still blurs artwork behind the dock,
+ * Light frosted glass capsule. Haze still blurs artwork behind the dock,
  * but the fill is opaque enough that titles and progress text cannot be read
  * through the bar.
  */
@@ -383,16 +387,15 @@ private fun Modifier.iosFrostedGlassCapsule(
     shape: Shape,
     hazeState: HazeState?,
 ): Modifier {
-    val dark = AppColors.isDark
-    val frostFill = if (dark) AppColors.surface else AppColors.surface
-    val frostDeep = if (dark) AppColors.background else AppColors.surfaceVariant
+    val frostFill = Color(0xFFF8F9FC)
+    val frostDeep = Color(0xFFE6E9F1)
     var frost = this.clip(shape)
     if (hazeState != null) {
         frost = frost.hazeEffect(
             state = hazeState,
             style = HazeStyle(
                 tints = listOf(
-                    HazeTint(frostFill.copy(alpha = if (dark) 0.88f else 0.82f)),
+                    HazeTint(frostFill.copy(alpha = 0.82f)),
                 ),
                 blurRadius = 32.dp,
                 noiseFactor = 0.018f,
@@ -404,7 +407,7 @@ private fun Modifier.iosFrostedGlassCapsule(
             Brush.verticalGradient(
                 listOf(
                     frostFill.copy(alpha = 0.94f),
-                    AppColors.surfaceVariant.copy(alpha = 0.92f),
+                    Color(0xFFF0F2F8).copy(alpha = 0.92f),
                     frostDeep.copy(alpha = 0.94f),
                 ),
             ),
@@ -413,14 +416,14 @@ private fun Modifier.iosFrostedGlassCapsule(
             val stroke = 0.8.dp.toPx()
             val topMeniscus = Brush.horizontalGradient(
                 0f to Color.Transparent,
-                0.12f to Color.White.copy(alpha = if (dark) 0.22f else 0.72f),
-                0.88f to Color.White.copy(alpha = if (dark) 0.22f else 0.72f),
+                0.12f to Color.White.copy(alpha = 0.72f),
+                0.88f to Color.White.copy(alpha = 0.72f),
                 1f to Color.Transparent,
             )
             val rim = Brush.verticalGradient(
-                0f to Color.White.copy(alpha = if (dark) 0.18f else 0.70f),
-                0.55f to AppColors.border.copy(alpha = 0.55f),
-                1f to Color.Black.copy(alpha = if (dark) 0.28f else 0.08f),
+                0f to Color.White.copy(alpha = 0.70f),
+                0.55f to Color(0xFFCBD1DF).copy(alpha = 0.55f),
+                1f to Color.Black.copy(alpha = 0.08f),
             )
             onDrawWithContent {
                 drawContent()
@@ -446,6 +449,7 @@ private fun Modifier.iosFrostedGlassCapsule(
 private fun NavItem(
     destination: NavDestination,
     isSelected: Boolean,
+    liquidGlass: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -462,11 +466,13 @@ private fun NavItem(
         }
     }
 
+    val ink = if (liquidGlass) Color(0xFF171A24) else Color(0xFFF4F5FA)
+    val mutedInk = if (liquidGlass) Color(0xFF505767) else Color(0xFFBBC0CE)
     val tint by animateColorAsState(
         targetValue = when {
-            isSelected -> AppColors.text
-            hovered -> AppColors.text.copy(alpha = 0.88f)
-            else -> AppColors.textMuted.copy(alpha = 0.86f)
+            isSelected -> ink
+            hovered -> ink.copy(alpha = 0.88f)
+            else -> mutedInk.copy(alpha = 0.86f)
         },
         animationSpec = tween(160),
         label = "navTint",

@@ -26,6 +26,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -354,6 +355,7 @@ fun HomeScreen(
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showDesktopNotifications by rememberSaveable { mutableStateOf(false) }
     val hazeState = remember { HazeState() }
+    val reduceTabMotion = rememberMizukiReduceMotion()
 
     // Function to switch tabs with history tracking
     val switchTab: (AnisugTab, SettingsTab?) -> Unit = { newTab, initialNested ->
@@ -511,8 +513,9 @@ fun HomeScreen(
                         AnimatedContent(
                             targetState = currentTab,
                             transitionSpec = {
-                                (fadeIn(tween(180, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.99f, animationSpec = tween(180, easing = FastOutSlowInEasing)))
-                                    .togetherWith(fadeOut(tween(110)))
+                                (fadeIn(tween(if (reduceTabMotion) 0 else 180)) +
+                                    slideInHorizontally(tween(if (reduceTabMotion) 0 else 180)) { it / 48 })
+                                    .togetherWith(ExitTransition.None)
                             },
                             label = "desktop_tab",
                         ) { tab ->
@@ -626,6 +629,7 @@ fun HomeScreen(
                         )
                         AnisugeNavBar(
                             selectedTab = currentTab,
+                            liquidGlass = settingsState.liquidGlassBottomNav,
                             onTabSelect = { newTab -> switchTab(newTab, null) },
                             hazeState = hazeState,
                             floating = settingsState.floatingBottomNav,
@@ -699,8 +703,9 @@ fun HomeScreen(
                         AnimatedContent(
                             targetState = currentTab,
                             transitionSpec = {
-                                (fadeIn(tween(180, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.988f, animationSpec = tween(180, easing = FastOutSlowInEasing)))
-                                    .togetherWith(fadeOut(tween(120)))
+                                (fadeIn(tween(if (reduceTabMotion) 0 else 180)) +
+                                    slideInHorizontally(tween(if (reduceTabMotion) 0 else 180)) { it / 48 })
+                                    .togetherWith(ExitTransition.None)
                             },
                             label = "mobile_tab",
                         ) { tab ->
@@ -823,6 +828,7 @@ fun HomeScreen(
                         )
                         AnisugeNavBar(
                             selectedTab = currentTab,
+                            liquidGlass = settingsState.liquidGlassBottomNav,
                             onTabSelect = { newTab -> switchTab(newTab, null) },
                             hazeState = hazeState,
                             floating = useFloatingBottomBar,

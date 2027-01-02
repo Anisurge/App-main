@@ -72,6 +72,8 @@ data class AppStrings(
     val mobileNavigation: String,
     val mobileNavigationDescription: String,
     val floatingBottomNavigation: String,
+    val lightGlassBottomNavigation: String = "Light glass navigation",
+    val lightGlassBottomNavigationDescription: String = "Use a bright frosted finish for the bottom bar",
     val expandedHeroCarousel: String,
     val currentStyleNormalBar: String,
     val currentStyleFloatingPill: String,

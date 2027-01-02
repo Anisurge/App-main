@@ -64,6 +64,7 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 internal fun AppearanceTab(
     uiState: SettingsUiState,
     onFloatingBottomNavChange: (Boolean) -> Unit,
+    onLiquidGlassBottomNavChange: (Boolean) -> Unit,
     onQuickActionMenuChange: (Boolean) -> Unit,
     onPreferRomajiAnimeTitlesChange: (Boolean) -> Unit,
     onShowFullAnimeTitlesChange: (Boolean) -> Unit,
@@ -367,6 +368,12 @@ internal fun AppearanceTab(
                     } else {
                         strings.currentStyleNormalBar
                     },
+                )
+                SettingsToggleRow(
+                    title = strings.lightGlassBottomNavigation,
+                    checked = uiState.liquidGlassBottomNav,
+                    onCheckedChange = onLiquidGlassBottomNavChange,
+                    caption = strings.lightGlassBottomNavigationDescription,
                 )
             }
         }

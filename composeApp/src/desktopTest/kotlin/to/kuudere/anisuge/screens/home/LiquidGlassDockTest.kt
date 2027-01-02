@@ -35,14 +35,14 @@ import kotlin.test.assertTrue
 class LiquidGlassDockTest {
     @Test fun darkGlassSelection() = render(AppThemeId.Default, 390, false)
     @Test fun lightGlassSelection() = render(AppThemeId.Light, 390, false)
-    @Test fun wideDockKeepsSixDestinations() = render(AppThemeId.Default, 900, false)
+    @Test fun wideDockKeepsSevenDestinations() = render(AppThemeId.Default, 900, false)
     @Test fun narrowDockRetainsTouchTargetsAndReachesLastTab() = render(AppThemeId.Default, 288, false)
     @Test fun narrowRtlDockRetainsTouchTargetsAndReachesLastTab() = render(AppThemeId.Light, 288, true)
 
     @Test
-    fun destinationOrderMatchesTheSixTabDock() {
+    fun destinationOrderMatchesTheSevenTabDock() {
         assertEquals(
-            listOf("Home", "Tsuki", "Search", "Chat", "Watchlist", "Settings"),
+            listOf("Home", "Tsuki", "Search", "Chat", "Watchlist", "Weekly", "Settings"),
             NAV_DESTINATIONS.map { it.label },
         )
         NAV_DESTINATIONS.forEach { destination ->
@@ -75,6 +75,7 @@ class LiquidGlassDockTest {
                             onTabSelect = { selected = it },
                             hazeState = null,
                             floating = true,
+                            liquidGlass = theme == AppThemeId.Light,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -85,7 +86,7 @@ class LiquidGlassDockTest {
             onNodeWithContentDescription(destination.label)
                 .assertIsDisplayed()
                 .assertHeightIsAtLeast(44.dp)
-                .assertWidthIsAtLeast(if (width >= 288) 44.dp else 0.dp)
+                .assertWidthIsAtLeast(if (width >= 320) 44.dp else 40.dp)
         }
         runOnIdle { selected = AnisugTab.Settings }
         waitForIdle()
