@@ -16,8 +16,11 @@ import com.composables.icons.lucide.Heart
 import com.composables.icons.lucide.Info
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.MessageCircle
+import com.composables.icons.lucide.Pause
 import com.composables.icons.lucide.Play
 import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.RotateCcw
+import com.composables.icons.lucide.RotateCw
 import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.Server
 import com.composables.icons.lucide.Settings
@@ -1950,6 +1953,10 @@ private fun AndroidWatchPageLayout(
                             onPlayerStateReady = { activePlayerState = it },
                         )
                     }
+                }
+
+                if (!uiState.isFullscreen && !useLandscapeTabs) {
+                    CompactWatchTransport(playerState = activePlayerState)
                 }
 
                 if (!uiState.isFullscreen && !useLandscapeTabs && uiState.offlinePath == null) {
@@ -6134,4 +6141,71 @@ private fun humanizeStreamLoadMessage(raw: String): String {
         return "Switching mirror"
     }
     return t.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+}
+
+@Composable
+private fun CompactWatchTransport(playerState: VideoPlayerState?) {
+    val enabled = playerState != null && playerState.hasLoadedMedia && !playerState.isLocked
+    val showPlay = playerState == null || playerState.pauseRequested || !playerState.isPlaying
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(AppColors.background)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompactWatchTransportButton(
+            icon = Lucide.RotateCcw,
+            contentDescription = "Back 10s",
+            enabled = enabled,
+            onClick = { playerState?.seekBy(-10.0) },
+        )
+        CompactWatchTransportButton(
+            icon = if (showPlay) Lucide.Play else Lucide.Pause,
+            contentDescription = if (showPlay) "Play" else "Pause",
+            enabled = enabled,
+            large = true,
+            onClick = {
+                val state = playerState ?: return@CompactWatchTransportButton
+                state.pauseRequested = if (state.isPaused) false else true
+            },
+        )
+        CompactWatchTransportButton(
+            icon = Lucide.RotateCw,
+            contentDescription = "Forward 10s",
+            enabled = enabled,
+            onClick = { playerState?.seekBy(10.0) },
+        )
+    }
+}
+
+@Composable
+private fun CompactWatchTransportButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    large: Boolean = false,
+) {
+    val size = if (large) 56.dp else 48.dp
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(if (large) AppColors.accent else AppColors.surface)
+            .tvFocusableClick(
+                enabled = enabled,
+                shape = CircleShape,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            contentDescription = contentDescription,
+            tint = if (large) AppColors.onAccent else AppColors.text,
+            modifier = Modifier.size(if (large) 26.dp else 22.dp),
+        )
+    }
 }

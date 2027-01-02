@@ -928,7 +928,12 @@ fun PlayerControls(
                 if (!playerState.isLocked) {
                     Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            // Keep rewind / pause / replay above the bottom scrubber.
+                            // On the 16:9 watch player the chrome is tall enough that a
+                            // true vertical center lets the progress bar cut through them.
+                            .padding(bottom = if (simple) 72.dp else 132.dp),
                     ) {
                         val coldLoading = isLoading && !showBufferPill
                         if (coldLoading && !simple) {
@@ -952,7 +957,9 @@ fun PlayerControls(
                                     strokeCap = StrokeCap.Round,
                                 )
                             }
-                            if (allowPlaybackControl) {
+                            // Compact 16:9 watch player is too short for centered ±10 / play
+                            // plus the top bar and scrubber. Those buttons sit under the video.
+                            if (allowPlaybackControl && (!compactControls || simple)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(
