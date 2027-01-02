@@ -461,6 +461,8 @@ internal fun WrappedStoryContent(
                     Box(
                         Modifier.fillMaxSize().testTag("story-tap")
                             .pointerInput(page) {
+                                // The outro owns its scrolling and action buttons.
+                                if (slides[page] == WrappedSlide.Outro) return@pointerInput
                                 awaitEachGesture {
                                     val down = awaitFirstDown()
                                     down.consume()
