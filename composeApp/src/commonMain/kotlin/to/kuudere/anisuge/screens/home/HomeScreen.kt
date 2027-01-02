@@ -64,6 +64,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import com.r3ap3redit.anisurgex.ui.WatchlistBottomSheet
 import com.r3ap3redit.anisurgex.AppComponent
@@ -1153,6 +1155,8 @@ private fun HomeContent(
                         color = AppColors.text.copy(alpha = 0.92f),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
                     )
                 }
@@ -1858,6 +1862,7 @@ private fun HeroCarousel(
                         Spacer(Modifier.height(12.dp))
 
                         Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(7.dp),
                         ) {
@@ -1911,9 +1916,10 @@ private fun HeroCarousel(
                             animationSpec = MizukiOpenUiMotion.colorSpec(heroReduceMotion),
                             label = "hero_details_bg",
                         )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Box(
                                 modifier = Modifier
@@ -4042,11 +4048,21 @@ internal fun MobileTopBar(
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
         val wide = maxWidth >= 960.dp
+        val compactBar = maxWidth < 600.dp
+        val actionCount = (if (!wide) 1 else 0) + (if (insightsEntryEnabled) 1 else 0) + 3
+        val iconGap = if (compactBar) 2.dp else 6.dp
+        val rowGap = if (compactBar) 4.dp else 12.dp
+        val startPad = if (compactBar) 12.dp else 20.dp
+        val endPad = if (compactBar) 8.dp else 14.dp
+        val iconsWidth = 44.dp * actionCount + iconGap * (actionCount - 1).coerceAtLeast(0)
+        val reserved = startPad + endPad + rowGap * 3 + iconsWidth + 48.dp
+        val logoMax = if (compactBar) (maxWidth - reserved).coerceIn(36.dp, 74.dp) else Dp.Unspecified
+        val noticeMenuWidth = (maxWidth - 24.dp).coerceIn(240.dp, 340.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(start = startPad, end = endPad, top = 10.dp, bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(rowGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // ── Brand Logo (left) ──────────────────────────────────────────
@@ -4056,6 +4072,7 @@ internal fun MobileTopBar(
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                 modifier = Modifier
                     .height(20.dp)
+                    .then(if (compactBar) Modifier.widthIn(max = logoMax) else Modifier)
                     .graphicsLayer { alpha = 0.90f + 0.10f * p },
             )
 
@@ -4101,7 +4118,7 @@ internal fun MobileTopBar(
             // ── Action Icons (right) ───────────────────────────────────────
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(iconGap),
             ) {
                 if (!wide) {
                     AppleNavIcon(
@@ -4142,9 +4159,9 @@ internal fun MobileTopBar(
                 DropdownMenu(
                     expanded = notificationsExpanded,
                     onDismissRequest = { notificationsExpanded = false },
-                    offset = DpOffset(x = (-300).dp, y = 4.dp),
+                    offset = DpOffset(x = 44.dp - noticeMenuWidth, y = 4.dp),
                     modifier = Modifier
-                        .width(340.dp)
+                        .width(noticeMenuWidth)
                         .squircleClip(cornerRadius = 16.dp)
                         .background(AppColors.surface.copy(alpha = 0.96f))
                         .hazeEffect(
@@ -4258,18 +4275,20 @@ internal fun MobileTopBar(
                         }
                 }
 
-                Spacer(Modifier.width(4.dp))
+                if (!compactBar) {
+                    Spacer(Modifier.width(4.dp))
+                }
 
                 // Profile Avatar
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .tvFocusableClick(shape = CircleShape, onClick = onProfileClick),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(44.dp)
                             .clip(CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -4277,7 +4296,7 @@ internal fun MobileTopBar(
                             url = avatarUrl,
                             frameUrl = avatarFrameUrl,
                             outerFrameUrl = avatarOuterFrameUrl,
-                            avatarSize = 32.dp,
+                            avatarSize = 44.dp,
                             contentDescription = "Profile",
                         )
                     }

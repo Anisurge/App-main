@@ -479,7 +479,13 @@ private fun SearchInputBar(
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) {
-                        Text("Search anime, studios, genres…", color = AppColors.textDim, fontSize = 15.sp)
+                        Text(
+                            "Search anime, studios, genres…",
+                            color = AppColors.textDim,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     BasicTextField(
                         value = value,

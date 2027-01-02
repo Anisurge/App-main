@@ -322,7 +322,7 @@ fun ScheduleScreen(
                     val windowClass = mizukiWindowClass(maxWidth)
                     val isSmall = windowClass == MizukiWindowClass.Compact
                     val splitRail = windowClass == MizukiWindowClass.Expanded && !isTv
-                    val useTimeline = !isGridView || isSmall
+                    val useTimeline = !isGridView
                     val gridColumns = when {
                         useTimeline -> GridCells.Fixed(1)
                         windowClass == MizukiWindowClass.Compact -> GridCells.Fixed(3)
@@ -581,6 +581,8 @@ private fun ScheduleMasthead(
                     "Pick a day, then jump into the next drop",
                     color = AppColors.textMuted,
                     fontSize = if (isSmall) 12.5.sp else 13.5.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (!isSmall) {
@@ -976,14 +978,18 @@ private fun SchedulePosterCard(
                             listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f), Color.Black.copy(alpha = 0.94f)),
                         ),
                     )
-                    .padding(horizontal = 7.dp, vertical = 6.dp),
+                    .padding(start = 7.dp, end = 4.dp, top = 6.dp, bottom = 4.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.5.dp)) {
+                    Row(
+                        modifier = Modifier.weight(1f).padding(end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.5.dp),
+                    ) {
                         Icon(
                             Lucide.Clock,
                             null,
@@ -996,6 +1002,7 @@ private fun SchedulePosterCard(
                             fontSize = 10.5.sp,
                             fontWeight = if (isLiveAiring) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Box(
@@ -1025,10 +1032,17 @@ private fun SchedulePosterCard(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(top = 2.dp),
+            modifier = Modifier.padding(top = 2.dp).fillMaxWidth(),
         ) {
             tags.take(2).forEach { tag -> ScheduleAirTypePill(tag) }
-            Text((anime.type ?: anime.format).ifBlank { "TV" }, color = AppColors.textDim, fontSize = 10.sp)
+            Text(
+                (anime.type ?: anime.format).ifBlank { "TV" },
+                color = AppColors.textDim,
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
         }
     }
 }
