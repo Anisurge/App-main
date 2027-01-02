@@ -153,11 +153,26 @@ class HomeViewModel(
         }
     }
     fun removeContinueItem(item: ContinueWatchingItem) {
-        val id = item.effectiveAnimeId.ifBlank { item.animeId }
-        val episode = item.episodeId.ifBlank { "ep-${item.displayEpisode}" }
         scope.launch {
-            if (homeService.deleteContinueWatching(id, episode)) loadContinueWatching()
+            val targetIds = continueAnimeIds(item)
+            val allRows = request { homeService.fetchAllContinueWatching() }.orEmpty()
+            val matches = allRows.filter { row -> continueAnimeIds(row).any { it in targetIds } }
+            val rows = matches.ifEmpty { listOf(item) }
+            var removedAny = false
+            for (row in rows) {
+                val id = row.effectiveAnimeId.ifBlank { row.animeId }
+                val episode = row.episodeId.ifBlank { "ep-${row.displayEpisode}" }
+                if (homeService.deleteContinueWatching(id, episode)) removedAny = true
+            }
+            if (removedAny) loadContinueWatching()
         }
+    }
+
+    private fun continueAnimeIds(item: ContinueWatchingItem): Set<String> = buildSet {
+        item.effectiveAnimeId.takeIf { it.isNotBlank() }?.let(::add)
+        item.animeId.takeIf { it.isNotBlank() }?.let(::add)
+        item.anime.animeId.takeIf { it.isNotBlank() }?.let(::add)
+        item.anime.anilistId?.takeIf { it > 0 }?.let { add(it.toString()) }
     }
     fun updateWatchlist(animeId: String, folder: String, anilistId: Int? = null, malId: Int? = null) {
         scope.launch {
