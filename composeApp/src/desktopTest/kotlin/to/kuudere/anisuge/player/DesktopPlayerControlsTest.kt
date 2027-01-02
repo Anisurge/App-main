@@ -73,6 +73,20 @@ class DesktopPlayerControlsTest {
     }
 
     @Test
+    fun shortcutsGetFocusBackWhenSpinnerReplacesClickedButton() {
+        compose.mainClock.autoAdvance = false
+        showPlayer()
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithContentDescription("Pause").requestFocus()
+        compose.mainClock.advanceTimeBy(100)
+        compose.onNodeWithContentDescription("Pause").assertIsFocused()
+        state.isBuffering = true
+        compose.mainClock.advanceTimeBy(200)
+        compose.onNodeWithContentDescription("Pause").assertDoesNotExist()
+        compose.onNodeWithTag("surface").assertIsFocused()
+    }
+
+    @Test
     fun volumeTextStaysWhileFadingOut() {
         compose.mainClock.autoAdvance = false
         showPlayer()

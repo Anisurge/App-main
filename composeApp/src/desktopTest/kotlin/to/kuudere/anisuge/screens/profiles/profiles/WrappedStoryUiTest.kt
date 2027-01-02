@@ -223,7 +223,7 @@ class WrappedStoryUiTest {
         setContent {
             CompositionLocalProvider(LocalAppStrings provides appStringsFor(AppLocale.default)) {
                 AnisugTheme(theme) {
-                    WrappedStoryContent(value, "arz", onDismiss, onSave, guard,
+                    WrappedStoryContent(value, "arz", onDismiss = onDismiss, onSaveCard = onSave, isAuthorized = guard,
                         playbackActive = playbackActive, reduceMotion = reduceMotion, initialSlide = initialSlide, slideDurationMs = duration)
                 }
             }

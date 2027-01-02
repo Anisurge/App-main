@@ -2,7 +2,7 @@ package com.r3ap3redit.anisurgex.data.services
 
 import com.r3ap3redit.anisurgex.data.models.ViewingFeatureState
 import com.r3ap3redit.anisurgex.data.models.ViewingInsights
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull

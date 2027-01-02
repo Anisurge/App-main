@@ -132,7 +132,7 @@ actual fun VideoPlayerSurface(
 
     // ── Keep the screen on ───────────────────────────────────────────────────
     // mpv renders into our window, so it cannot do this itself. Looping and muted clips are decoration.
-    val keepScreenOn = state.isPlaying && !state.isPaused && !state.config.loop && !state.config.muted
+    val keepScreenOn = state.isPlaying && !state.isPaused && !state.isBuffering && !state.config.loop && !state.config.muted
     LaunchedEffect(keepScreenOn) {
         while (keepScreenOn) {
             com.r3ap3redit.anisurgex.platform.resetDisplayIdleTimer()
