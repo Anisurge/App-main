@@ -48,6 +48,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +70,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.composables.icons.lucide.Bookmark
 import com.composables.icons.lucide.CircleCheck
 import com.composables.icons.lucide.CircleX
+import com.composables.icons.lucide.LayoutGrid
 import com.composables.icons.lucide.List
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Pause
@@ -112,6 +114,7 @@ fun WatchlistScreen(
     val listState = rememberBrowseGridState(state.browseQueryKey())
     var searchQuery by remember { mutableStateOf(state.searchQuery) }
     var showFilterSheet by remember { mutableStateOf(false) }
+    var libraryGrid by rememberSaveable { mutableStateOf(true) }
 
     com.r3ap3redit.anisurgex.platform.PlatformBackHandler(
         enabled = showFilterSheet || searchQuery.isNotEmpty() || selectedList != "ALL",
@@ -153,9 +156,11 @@ fun WatchlistScreen(
     ) {
         val windowClass = mizukiWindowClass(maxWidth)
         val splitFolders = windowClass == MizukiWindowClass.Expanded
-        val compactList = windowClass == MizukiWindowClass.Compact
+        val compactWindow = windowClass == MizukiWindowClass.Compact
+        val compactList = !libraryGrid
         val columns = when {
             compactList -> GridCells.Fixed(1)
+            compactWindow -> GridCells.Fixed(3)
             windowClass == MizukiWindowClass.Medium -> GridCells.Fixed(4)
             else -> GridCells.Fixed(5)
         }
@@ -165,6 +170,7 @@ fun WatchlistScreen(
             MizukiWindowClass.Expanded -> 22.dp
         }
         val itemSpacing = if (compactList) 10.dp else 16.dp
+        val headerFont = if (compactWindow) 30.sp else 36.sp
         val showOffline = state.isOffline && state.items.isEmpty()
 
         if (showOffline) {
@@ -210,21 +216,36 @@ fun WatchlistScreen(
                     modifier = Modifier.weight(1f).fillMaxHeight().testTag("watchlist-results"),
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Column(
+                        Row(
                             modifier = Modifier
+                                .fillMaxWidth()
                                 .padding(top = 8.dp, bottom = 4.dp)
                                 .mizukiCardEntrance(index = 0, key = "watchlistHeader", reduceMotion = reduceMotion),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Text("COLLECTION", color = AppColors.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                            Text(
-                                "Library",
-                                color = AppColors.text,
-                                fontSize = if (compactList) 30.sp else 36.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = (-1.1).sp,
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("COLLECTION", color = AppColors.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                                Text(
+                                    "Library",
+                                    color = AppColors.text,
+                                    fontSize = headerFont,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-1.1).sp,
+                                )
+                                Text(
+                                    "Folders, search, and the titles you are tracking",
+                                    color = AppColors.textMuted,
+                                    fontSize = 13.5.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            LibraryViewModeToggle(
+                                isGridView = libraryGrid,
+                                reduceMotion = reduceMotion,
+                                onSelectGrid = { libraryGrid = it },
                             )
-                            Text("Folders, search, and the titles you are tracking", color = AppColors.textMuted, fontSize = 13.5.sp)
                         }
                     }
 
@@ -241,7 +262,7 @@ fun WatchlistScreen(
 
                     if (!splitFolders) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            if (compactList) {
+                            if (compactWindow) {
                                 LibraryFolderMosaic(
                                     selectedKey = selectedList,
                                     counts = counts,
@@ -504,6 +525,69 @@ private fun LibraryListRow(item: AnimeItem, showFolder: Boolean, onClick: () -> 
             if (showFolder && !item.folder.isNullOrBlank()) {
                 Text(item.folder.orEmpty(), color = AppColors.accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
+        }
+    }
+}
+
+@Composable
+private fun LibraryViewModeToggle(
+    isGridView: Boolean,
+    reduceMotion: Boolean,
+    onSelectGrid: (Boolean) -> Unit,
+) {
+    val gridInter = remember { MutableInteractionSource() }
+    val listInter = remember { MutableInteractionSource() }
+    val gridTint by animateColorAsState(
+        targetValue = if (isGridView) AppColors.onAccent else AppColors.textMuted,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "libraryGridTint",
+    )
+    val listTint by animateColorAsState(
+        targetValue = if (!isGridView) AppColors.onAccent else AppColors.textMuted,
+        animationSpec = MizukiOpenUiMotion.colorSpec(reduceMotion),
+        label = "libraryListTint",
+    )
+    Row(
+        modifier = Modifier
+            .height(44.dp)
+            .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
+            .squircleClip(cornerRadius = 14.dp)
+            .padding(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(44.dp)
+                .fillMaxHeight()
+                .mizukiPressFeedback(gridInter, pressedScale = 0.92f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
+                .squircleBackground(color = if (isGridView) AppColors.accent else Color.Transparent, cornerRadius = 11.dp)
+                .squircleClip(cornerRadius = 11.dp)
+                .hoverable(gridInter)
+                .tvFocusableClick(
+                    shape = MizukiSquircleShape(11.dp),
+                    interactionSource = gridInter,
+                    onClick = { onSelectGrid(true) },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Lucide.LayoutGrid, "Grid View", tint = gridTint, modifier = Modifier.size(16.dp))
+        }
+        Box(
+            modifier = Modifier
+                .width(44.dp)
+                .fillMaxHeight()
+                .mizukiPressFeedback(listInter, pressedScale = 0.92f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
+                .squircleBackground(color = if (!isGridView) AppColors.accent else Color.Transparent, cornerRadius = 11.dp)
+                .squircleClip(cornerRadius = 11.dp)
+                .hoverable(listInter)
+                .tvFocusableClick(
+                    shape = MizukiSquircleShape(11.dp),
+                    interactionSource = listInter,
+                    onClick = { onSelectGrid(false) },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Lucide.List, "List View", tint = listTint, modifier = Modifier.size(16.dp))
         }
     }
 }
