@@ -21,8 +21,6 @@ navigationCompose = "2.9.0"
 jna = "5.14.0"
 # Align Android's already-resolved compatibility artifact with desktop for kotlin.time APIs.
 kotlinx-datetime = "0.8.0-0.6.x-compat"
-compose-material3 = "1.9.0"
-compose-icons = "1.7.3"
 okio = "3.9.0"
 okhttp = "5.3.0"
 media3 = "1.11.1"
@@ -33,6 +31,7 @@ jave = "3.5.0"
 haze = "1.6.0"
 miuix = "0.9.3"
 icons-lucide = "2.2.1"
+composeunstyled = "2.9.0"
 filekit = "0.13.0"
 zxing = "3.5.3"
 zxing-android-embedded = "4.3.0"
@@ -45,8 +44,6 @@ profileinstaller = "1.4.1"
 [libraries]
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-plugin" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-plugin" }
-compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3" }
-compose-icons = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "compose-icons" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-plugin" }
 compose-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose-plugin" }
 compose-preview = { module = "org.jetbrains.compose.components:components-ui-tooling-preview", version.ref = "compose-plugin" }
@@ -123,6 +120,7 @@ miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui", version.ref = "miuix" }
 miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference", version.ref = "miuix" }
 miuix-squircle = { module = "top.yukonga.miuix.kmp:miuix-squircle", version.ref = "miuix" }
 icons-lucide = { module = "com.composables:icons-lucide-cmp", version.ref = "icons-lucide" }
+composeunstyled = { module = "com.composables:composeunstyled", version.ref = "composeunstyled" }
 filekit-dialogs-compose = { module = "io.github.vinceglb:filekit-dialogs-compose", version.ref = "filekit" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 zxing-android-embedded = { module = "com.journeyapps:zxing-android-embedded", version.ref = "zxing-android-embedded" }

@@ -154,8 +154,6 @@ kotlin {
         commonMain.dependencies {
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
-            implementation(libs.compose.material3)
-            implementation(libs.compose.icons)
             implementation(libs.compose.ui)
             implementation(libs.compose.resources)
             implementation(libs.compose.preview)
@@ -186,6 +184,8 @@ kotlin {
             implementation(libs.miuix.squircle)
             // Lucide minimal stroke icons (CMP)
             implementation(libs.icons.lucide)
+            // Compose Unstyled renderless primitives (replaces Material 3 defaults)
+            implementation(libs.composeunstyled)
             // FileKit (cross-platform native folder picker)
             implementation(libs.filekit.dialogs.compose)
             // Okio (path support for DataStore)
