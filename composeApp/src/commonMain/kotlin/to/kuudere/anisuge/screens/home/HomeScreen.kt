@@ -607,6 +607,21 @@ fun HomeScreen(
                     }
 
                     if (currentTab != AnisugTab.Chat && !hideNavForReelComments) {
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(desktopBarHeight + 28.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.Transparent,
+                                            AppColors.background.copy(alpha = 0.72f),
+                                            AppColors.background.copy(alpha = 0.96f),
+                                        ),
+                                    ),
+                                ),
+                        )
                         AnisugeNavBar(
                             selectedTab = currentTab,
                             onTabSelect = { newTab -> switchTab(newTab, null) },
@@ -788,6 +803,22 @@ fun HomeScreen(
                         exit = fadeOut(tween(150)) + slideOutVertically(tween(150)) { it },
                         modifier = Modifier.align(Alignment.BottomCenter),
                     ) {
+                        Box(Modifier.fillMaxWidth()) {
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(bottomBarHeight + 28.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.Transparent,
+                                            AppColors.background.copy(alpha = 0.72f),
+                                            AppColors.background.copy(alpha = 0.96f),
+                                        ),
+                                    ),
+                                ),
+                        )
                         AnisugeNavBar(
                             selectedTab = currentTab,
                             onTabSelect = { newTab -> switchTab(newTab, null) },
@@ -795,8 +826,10 @@ fun HomeScreen(
                             floating = useFloatingBottomBar,
                             immersive = currentTab == AnisugTab.Reels,
                             modifier = Modifier
-                                .onGloballyPositioned { bottomBarHeightPx = it.size.height }
+                                .align(Alignment.BottomCenter)
+                                .onGloballyPositioned { bottomBarHeightPx = it.size.height },
                         )
+                        }
                     }
                 }
             }

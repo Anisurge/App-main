@@ -69,6 +69,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.navFocusChain
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import dev.chrisbanes.haze.HazeState
@@ -104,17 +105,19 @@ internal val NAV_DESTINATIONS = listOf(
     NavDestination(AnisugTab.Settings, "Settings", Lucide.Settings, Lucide.Settings),
 )
 
-/** Crisp ink used for the active icon on the light frosted glass capsule. */
-internal val NAV_DOCK_SELECTED_INK = Color(0xFF0A0A0C)
+/** Active icon ink. Follows the current theme so the dock stays readable. */
+internal val NAV_DOCK_SELECTED_INK: Color
+    @Composable get() = AppColors.text
 
-/** Refined charcoal line color for idle icons on the light frosted capsule. */
-internal val NAV_DOCK_ICON_IDLE = Color(0xFF1F1F23)
+/** Idle icon ink on the themed frosted capsule. */
+internal val NAV_DOCK_ICON_IDLE: Color
+    @Composable get() = AppColors.textMuted
 
 /**
- * iOS 26 / Instagram-style Liquid Glass floating dock.
+ * Frosted floating dock that follows [AppColors].
  *
- * - Bright translucent frosted-white capsule letting artwork colors refract through
- *   via Haze blur.
+ * - Theme-tinted frosted capsule with Haze blur. Fill stays opaque enough that
+ *   titles under the dock cannot be read through it.
  * - Elongated stadium liquid-droplet lens indicator with **independent leading
  *   and trailing edge springs** so it stretches mid-flight and settles organically
  *   into the target slot.
@@ -306,9 +309,9 @@ fun AnisugeNavBar(
                             .background(
                                 Brush.verticalGradient(
                                     listOf(
-                                        Color(0xFFFFFFFF).copy(alpha = if (isDragging) 0.72f else 0.56f),
-                                        Color(0xFFDCDCE2).copy(alpha = if (isDragging) 0.68f else 0.58f),
-                                        Color(0xFFEAEAEF).copy(alpha = 0.64f),
+                                        AppColors.surfaceVariant.copy(alpha = if (isDragging) 0.92f else 0.82f),
+                                        AppColors.surface.copy(alpha = if (isDragging) 0.90f else 0.80f),
+                                        AppColors.background.copy(alpha = 0.78f),
                                     ),
                                 ),
                             )
@@ -317,14 +320,14 @@ fun AnisugeNavBar(
                                 val stroke = with(density) { 0.75.dp.toPx() }
                                 // Soft internal refraction tint — bright top crown, subtle cool depth
                                 val crown = Brush.verticalGradient(
-                                    0f to Color.White.copy(alpha = if (isDragging) 0.85f else 0.65f),
+                                    0f to Color.White.copy(alpha = if (isDragging) 0.28f else 0.16f),
                                     0.45f to Color.Transparent,
-                                    1f to Color.Black.copy(alpha = 0.06f),
+                                    1f to Color.Black.copy(alpha = 0.10f),
                                 )
                                 val rim = Brush.verticalGradient(
-                                    0f to Color.White.copy(alpha = 0.72f),
-                                    0.5f to Color.Black.copy(alpha = 0.04f),
-                                    1f to Color.Black.copy(alpha = 0.10f),
+                                    0f to Color.White.copy(alpha = 0.22f),
+                                    0.5f to Color.White.copy(alpha = 0.06f),
+                                    1f to Color.Black.copy(alpha = 0.16f),
                                 )
                                 onDrawWithContent {
                                     drawRoundRect(crown, cornerRadius = r)
@@ -371,21 +374,25 @@ fun AnisugeNavBar(
 }
 
 /**
- * Bright translucent iOS 26 frosted glass capsule that refracts whatever artwork
- * sits behind it while keeping dark monochrome icons ultra-sharp.
+ * Theme-tinted frosted glass capsule. Haze still blurs artwork behind the dock,
+ * but the fill is opaque enough that titles and progress text cannot be read
+ * through the bar.
  */
 @Composable
 private fun Modifier.iosFrostedGlassCapsule(
     shape: Shape,
     hazeState: HazeState?,
 ): Modifier {
+    val dark = AppColors.isDark
+    val frostFill = if (dark) AppColors.surface else AppColors.surface
+    val frostDeep = if (dark) AppColors.background else AppColors.surfaceVariant
     var frost = this.clip(shape)
     if (hazeState != null) {
         frost = frost.hazeEffect(
             state = hazeState,
             style = HazeStyle(
                 tints = listOf(
-                    HazeTint(Color(0xFFF2F2F7).copy(alpha = 0.62f)),
+                    HazeTint(frostFill.copy(alpha = if (dark) 0.88f else 0.82f)),
                 ),
                 blurRadius = 32.dp,
                 noiseFactor = 0.018f,
@@ -396,9 +403,9 @@ private fun Modifier.iosFrostedGlassCapsule(
         .background(
             Brush.verticalGradient(
                 listOf(
-                    Color(0xFFFFFFFF).copy(alpha = 0.84f),
-                    Color(0xFFEEEEF2).copy(alpha = 0.78f),
-                    Color(0xFFE5E5EA).copy(alpha = 0.82f),
+                    frostFill.copy(alpha = 0.94f),
+                    AppColors.surfaceVariant.copy(alpha = 0.92f),
+                    frostDeep.copy(alpha = 0.94f),
                 ),
             ),
         )
@@ -406,14 +413,14 @@ private fun Modifier.iosFrostedGlassCapsule(
             val stroke = 0.8.dp.toPx()
             val topMeniscus = Brush.horizontalGradient(
                 0f to Color.Transparent,
-                0.12f to Color.White.copy(alpha = 0.92f),
-                0.88f to Color.White.copy(alpha = 0.92f),
+                0.12f to Color.White.copy(alpha = if (dark) 0.22f else 0.72f),
+                0.88f to Color.White.copy(alpha = if (dark) 0.22f else 0.72f),
                 1f to Color.Transparent,
             )
             val rim = Brush.verticalGradient(
-                0f to Color.White.copy(alpha = 0.88f),
-                0.55f to Color.White.copy(alpha = 0.16f),
-                1f to Color.Black.copy(alpha = 0.08f),
+                0f to Color.White.copy(alpha = if (dark) 0.18f else 0.70f),
+                0.55f to AppColors.border.copy(alpha = 0.55f),
+                1f to Color.Black.copy(alpha = if (dark) 0.28f else 0.08f),
             )
             onDrawWithContent {
                 drawContent()
@@ -457,9 +464,9 @@ private fun NavItem(
 
     val tint by animateColorAsState(
         targetValue = when {
-            isSelected -> NAV_DOCK_SELECTED_INK
-            hovered -> NAV_DOCK_SELECTED_INK.copy(alpha = 0.88f)
-            else -> NAV_DOCK_ICON_IDLE.copy(alpha = 0.78f)
+            isSelected -> AppColors.text
+            hovered -> AppColors.text.copy(alpha = 0.88f)
+            else -> AppColors.textMuted.copy(alpha = 0.86f)
         },
         animationSpec = tween(160),
         label = "navTint",
