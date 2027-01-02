@@ -15,7 +15,8 @@ for flavor in phone tv; do
   app_id=com.r3ap3redit.mizuki
   [[ "$flavor" == tv ]] && app_id="$app_id.tv"
   adb install -r "$apk"
-  adb logcat -c
+  # Older emulator images can deny buffer clearing. Collection is filtered by app PID.
+  adb logcat -c || echo "Could not clear emulator logcat; collecting app PID logs" >&2
   adb shell am start -W -n "$app_id/com.r3ap3redit.anisurgex.MainActivity"
   sleep 15
   adb shell pidof "$app_id" > "$report_dir/api-$api-$flavor.pid"

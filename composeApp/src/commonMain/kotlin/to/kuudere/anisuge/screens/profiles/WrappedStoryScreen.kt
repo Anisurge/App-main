@@ -459,6 +459,8 @@ internal fun WrappedStoryContent(
                     Box(
                         Modifier.fillMaxSize().testTag("story-tap")
                             .pointerInput(page) {
+                                // The outro owns its scrolling and action buttons.
+                                if (slides[page] == WrappedSlide.Outro) return@pointerInput
                                 awaitEachGesture {
                                     val down = awaitFirstDown()
                                     down.consume()
@@ -1255,6 +1257,7 @@ private fun StoryOutro(
                     .squircleClip(cornerRadius = 22.dp)
                     .hoverable(replayInteraction)
                     .clickable(enabled = !saving, interactionSource = replayInteraction, indication = null, onClick = onReplay)
+                    .testTag("story-replay")
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {

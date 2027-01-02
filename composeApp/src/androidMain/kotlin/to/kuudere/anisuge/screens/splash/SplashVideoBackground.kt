@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import com.r3ap3redit.anisurgex.player.VideoPlayerSurface
 import com.r3ap3redit.anisurgex.player.rememberVideoPlayerState
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 actual fun SplashVideoBackground(onVideoFinished: () -> Unit) {
     val resourcePath = "composeResources/anisurge.composeapp.generated.resources/drawable/splash.mp4"

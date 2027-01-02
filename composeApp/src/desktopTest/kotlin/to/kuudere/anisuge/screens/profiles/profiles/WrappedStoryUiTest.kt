@@ -132,15 +132,8 @@ class WrappedStoryUiTest {
 
     @Test
     fun replayRestartsAtTheIntro() = runDesktopComposeUiTest(width = 390, height = 844) {
-        mainClock.autoAdvance = false
-        showStory(initialSlide = wrappedSlides(data).lastIndex)
-        mainClock.advanceTimeBy(800)
-        repeat(3) {
-            onNodeWithTag("story-slide-Outro").performTouchInput { swipeUp() }
-            mainClock.advanceTimeBy(200)
-        }
-        onNodeWithText("Replay Wrapped").performClick()
-        mainClock.advanceTimeBy(800)
+        showStory(initialSlide = wrappedSlides(data).lastIndex, playbackActive = false)
+        onNodeWithTag("story-replay").performScrollTo().assertIsDisplayed().performClick()
         onNodeWithTag("story-slide-Intro").assertExists()
     }
 

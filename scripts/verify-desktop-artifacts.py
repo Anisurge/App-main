@@ -22,10 +22,11 @@ for archive in zips:
     with zipfile.ZipFile(archive) as bundle:
         assert bundle.testzip() is None, f'Corrupt ZIP: {archive}'
         names = bundle.namelist()
-        java = 'bin/java.exe' if args.platform == 'windows' else 'bin/java'
-        java_path = next((n for n in names if n.endswith(java)), None)
-        assert java_path, f'Missing bundled JVM: {archive}'
-        with bundle.open(java_path) as executable:
+        # jpackage runtime images may omit the standalone java command.
+        vm = {'linux': 'libjvm.so', 'windows': 'jvm.dll', 'macos': 'libjvm.dylib'}[args.platform]
+        vm_path = next((name for name in names if name.endswith(f'/server/{vm}')), None)
+        assert vm_path, f'Missing bundled JVM library: {archive}'
+        with bundle.open(vm_path) as executable:
             header = executable.read(4096)
         if args.platform == 'linux':
             assert header[:4] == b'\x7fELF', 'Bundled java is not ELF'

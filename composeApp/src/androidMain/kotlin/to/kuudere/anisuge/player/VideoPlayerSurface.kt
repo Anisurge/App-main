@@ -1,6 +1,8 @@
 package com.r3ap3redit.anisurgex.player
 
+import androidx.core.graphics.get
 import androidx.core.net.toUri
+import java.lang.ref.WeakReference
 import android.graphics.PixelFormat
 import android.net.Uri
 import android.os.Build
@@ -374,7 +376,7 @@ private fun ensureMpvAudioTrackSelected(state: VideoPlayerState): Int? {
 }
 
 /** Surface mpv is drawing into. Used to notice a black picture while audio plays. */
-private var activeVideoSurface: SurfaceView? = null
+private var activeVideoSurface: WeakReference<SurfaceView>? = null
 
 /**
  * True when a center sample of the SurfaceView is almost all near-black.
@@ -410,7 +412,7 @@ private suspend fun surfaceLooksBlank(surfaceView: SurfaceView): Boolean {
     while (y < sample) {
         var x = 0
         while (x < sample) {
-            val pixel = bitmap.getPixel(x, y)
+            val pixel = bitmap[x, y]
             val r = (pixel shr 16) and 0xFF
             val g = (pixel shr 8) and 0xFF
             val b = pixel and 0xFF
@@ -616,7 +618,7 @@ actual fun VideoPlayerSurface(
             )
             holder.addCallback(object : SurfaceHolder.Callback {
                 override fun surfaceCreated(holder: SurfaceHolder) {
-                    activeVideoSurface = this@apply
+                    activeVideoSurface = WeakReference(this@apply)
                     // Cancel any pending delayed detach (from surfaceDestroyed or onDispose)
                     // so it does not detach the surface we are about to attach.
                     pendingDetachRunnable?.let {
@@ -715,7 +717,7 @@ actual fun VideoPlayerSurface(
                 }
 
                 override fun surfaceDestroyed(holder: SurfaceHolder) {
-                    if (activeVideoSurface === this@apply) activeVideoSurface = null
+                    if (activeVideoSurface?.get() === this@apply) activeVideoSurface = null
                     MPVLib.setPropertyString("vo", "null")
                     // Defer to avoid races. See the longer explanation in the DisposableEffect onDispose.
                     // Uses the same 50 ms delay + reattachment recovery model.
@@ -1241,7 +1243,7 @@ actual fun VideoPlayerSurface(
                                             // (ANISURGE-APP-1Z, moto e40 / Android 11, opaque surface
                                             // already on). Two dark samples avoid one dark frame.
                                             // Reload once with software + yuv420p so frames paint.
-                                            val view = activeVideoSurface
+                                            val view = activeVideoSurface?.get()
                                             if (view != null && surfaceLooksBlank(view)) {
                                                 delay(1200)
                                                 if (!isActive || !surfaceLooksBlank(view)) return@launch

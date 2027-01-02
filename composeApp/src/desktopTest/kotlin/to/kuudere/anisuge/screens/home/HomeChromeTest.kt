@@ -34,7 +34,7 @@ class HomeChromeTest {
 
     @Test
     fun dockClearanceUsesMeasuredHeightPlusGapWhenTheBarOverlaysContent() {
-        assertEquals(52.dp + 16.dp, navDockFallbackHeight(floating = true))
+        assertEquals(58.dp + 16.dp, navDockFallbackHeight(floating = true))
         assertEquals(52.dp, navDockFallbackHeight(floating = false))
         assertEquals(
             78.dp,

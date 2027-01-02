@@ -80,7 +80,7 @@ actual fun DiscordLoginDialog(
                 Text(
                     text = "Discord Rich Presence",
                     style = MizukiTheme.typography.titleLarge,
-                    color = MizukiTheme.colorScheme.onSurface,
+                    color = MizukiTheme.colorScheme.text,
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -120,7 +120,7 @@ actual fun DiscordLoginDialog(
             Text(
                 text = "or paste your token manually:",
                 style = MizukiTheme.typography.bodySmall,
-                color = MizukiTheme.colorScheme.onSurfaceVariant,
+                color = MizukiTheme.colorScheme.textMuted,
             )
             Spacer(Modifier.height(8.dp))
 
