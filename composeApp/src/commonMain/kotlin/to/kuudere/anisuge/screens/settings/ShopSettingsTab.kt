@@ -320,7 +320,10 @@ private fun ShopHeader(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text("฿", color = Color(0xFFFACC15), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                         Spacer(Modifier.width(6.dp))
                         Text(
@@ -328,6 +331,8 @@ private fun ShopHeader(
                             color = AppColors.text,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     ShopRefreshButton(isRefreshing = isRefreshing, onRefresh = onRefresh, size = 44)

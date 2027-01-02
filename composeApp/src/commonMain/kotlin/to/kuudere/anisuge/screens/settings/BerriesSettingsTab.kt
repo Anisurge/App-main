@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.ArrowUpRight
@@ -111,47 +112,68 @@ fun BerriesSettingsTab(
                 .padding(22.dp),
         ) {
             Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            BELI_SYMBOL,
-                            color = AppColors.accent,
-                            fontSize = 34.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.graphicsLayer {
-                                if (uiState.rewardsCanClaimDaily && !reduceMotion) {
-                                    scaleX = pulseScale
-                                    scaleY = pulseScale
-                                }
-                            },
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            formatBerries(animatedCoins),
-                            color = AppColors.text,
-                            fontSize = 36.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.5).sp,
-                        )
-                    }
-
-                    if (uiState.rewardsLoginStreak > 0) {
-                        Box(
-                            modifier = Modifier
-                                .squircleBackground(color = AppColors.accent.copy(alpha = 0.16f), cornerRadius = 999.dp)
-                                .squircleClip(cornerRadius = 999.dp)
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val stackBalance = maxWidth < 420.dp
+                    val balanceRow: @Composable (Modifier) -> Unit = { rowModifier ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = rowModifier,
                         ) {
                             Text(
-                                "${uiState.rewardsLoginStreak} day streak",
+                                BELI_SYMBOL,
                                 color = AppColors.accent,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 34.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.graphicsLayer {
+                                    if (uiState.rewardsCanClaimDaily && !reduceMotion) {
+                                        scaleX = pulseScale
+                                        scaleY = pulseScale
+                                    }
+                                },
                             )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                formatBerries(animatedCoins),
+                                color = AppColors.text,
+                                fontSize = if (stackBalance) 30.sp else 36.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.5).sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    val streakPill: @Composable () -> Unit = {
+                        if (uiState.rewardsLoginStreak > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .squircleBackground(color = AppColors.accent.copy(alpha = 0.16f), cornerRadius = 999.dp)
+                                    .squircleClip(cornerRadius = 999.dp)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    "${uiState.rewardsLoginStreak} day streak",
+                                    color = AppColors.accent,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                    if (stackBalance) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            balanceRow(Modifier.fillMaxWidth())
+                            streakPill()
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            balanceRow(Modifier.weight(1f).padding(end = 8.dp))
+                            streakPill()
                         }
                     }
                 }
@@ -572,7 +594,14 @@ private fun GiftCatalogRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(name, color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                name,
+                color = AppColors.text,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text("฿$priceCoins", color = AppColors.textMuted, fontSize = 12.sp)
         }
         Box(

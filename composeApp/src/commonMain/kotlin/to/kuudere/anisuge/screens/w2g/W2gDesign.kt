@@ -1578,7 +1578,7 @@ internal fun W2gLobbyRoomCard(
                 // Play / Unlock CTA
                 Row(
                     modifier = Modifier
-                        .heightIn(min = 40.dp)
+                        .heightIn(min = 44.dp)
                         .squircleBackground(color = if (lifted) W2Amber else W2AmberGlass, cornerRadius = 16.dp)
                         .squircleClip(cornerRadius = 16.dp)
                         .padding(horizontal = 16.dp),

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -134,7 +135,14 @@ private fun ProfileStatTile(label: String, value: String, valueColor: Color, mod
             .padding(vertical = 12.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(value, color = valueColor, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        Text(
+            value,
+            color = valueColor,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         Text(label, color = AppColors.textMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
     }
 }
@@ -198,7 +206,11 @@ private fun ProfileHeroCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                ) {
                     Text(
                         user.displayName ?: user.username ?: "Anonymous",
                         color = AppColors.text,
@@ -207,6 +219,7 @@ private fun ProfileHeroCard(
                         letterSpacing = (-0.4).sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     if (user.isPremium) {
                         Surface(
@@ -224,7 +237,13 @@ private fun ProfileHeroCard(
                     }
                 }
                 user.username?.takeIf { it.isNotBlank() }?.let {
-                    Text("@$it", color = AppColors.textMuted, fontSize = 13.sp)
+                    Text(
+                        "@$it",
+                        color = AppColors.textMuted,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
 
                 FlowRow(
@@ -248,6 +267,7 @@ private fun ProfileHeroCard(
                             indication = null,
                             onClick = onPickCustomPfp,
                         )
+                        .heightIn(min = 44.dp)
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
                     Row(

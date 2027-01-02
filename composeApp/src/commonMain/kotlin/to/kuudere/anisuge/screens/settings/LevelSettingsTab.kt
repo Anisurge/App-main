@@ -10,6 +10,8 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -228,7 +230,14 @@ private fun LevelProgressCard(
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                     )
-                    Text(title, color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        title,
+                        color = AppColors.text,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     Text("${user.xp} Total XP", color = AppColors.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Normal)
                 }
 
@@ -706,6 +715,7 @@ private val NAME_COLOR_PRESETS = listOf(
     "#06B6D4", // Cyan
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NameColorCard(
     currentColor: String?,
@@ -751,16 +761,17 @@ private fun NameColorCard(
             )
             Spacer(Modifier.height(14.dp))
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 NAME_COLOR_PRESETS.forEach { hex ->
                     val isSelected = currentColor?.equals(hex, ignoreCase = true) == true
                     val swatchInter = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(44.dp)
                             .settingsPressFeedback(swatchInter, 0.88f, 1.08f)
                             .clip(CircleShape)
                             .background(Color(hex.toColorInt()))

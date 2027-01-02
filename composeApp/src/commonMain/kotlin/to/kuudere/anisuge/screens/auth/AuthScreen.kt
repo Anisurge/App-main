@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -689,6 +691,7 @@ private fun NetflixTopBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
+            modifier = Modifier.weight(1f).padding(end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -711,7 +714,9 @@ private fun NetflixTopBar(
             Image(
                 painter = painterResource(Res.drawable.logo_txt),
                 contentDescription = "Anisurge",
-                modifier = Modifier.height(if (isMobile) 26.dp else 36.dp),
+                modifier = Modifier
+                    .height(if (isMobile) 26.dp else 36.dp)
+                    .weight(1f, fill = false),
                 contentScale = ContentScale.Fit
             )
         }
@@ -1736,6 +1741,7 @@ private fun NetflixOrDivider() {
 /**
  * Page footer with help, terms and server domain status.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NetflixPageFooter(
     isMobile: Boolean,
@@ -1769,10 +1775,10 @@ private fun NetflixPageFooter(
 
         Spacer(Modifier.height(12.dp))
 
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(if (isMobile) 16.dp else 28.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
                 text = "FAQ",

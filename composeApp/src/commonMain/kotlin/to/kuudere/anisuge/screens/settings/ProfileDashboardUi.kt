@@ -222,6 +222,7 @@ internal fun ProfileQuickPill(
                 indication = null,
                 onClick = onClick,
             )
+            .heightIn(min = 44.dp)
             .padding(horizontal = 8.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -242,6 +243,7 @@ internal fun ProfileQuickPill(
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
         }
     }
@@ -274,12 +276,14 @@ internal fun ProfileStatCounterTile(
             ) {
                 Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(17.dp))
             }
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = value,
                     color = AppColors.text,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = label,
@@ -545,6 +549,7 @@ internal fun ModernMobileProfileDashboard(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(7.dp),
                         ) {
@@ -556,6 +561,7 @@ internal fun ModernMobileProfileDashboard(
                                 letterSpacing = (-0.4).sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
                             if (user?.isPremium == true) {
                                 Surface(
@@ -582,6 +588,9 @@ internal fun ModernMobileProfileDashboard(
                                     text = "@${user.username}",
                                     color = AppColors.textMuted,
                                     fontSize = 12.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
                                 )
                                 Box(Modifier.size(3.dp).clip(CircleShape).background(AppColors.textMuted.copy(alpha = 0.5f)))
                             }

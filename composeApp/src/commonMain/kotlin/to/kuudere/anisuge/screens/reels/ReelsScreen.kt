@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -927,7 +928,9 @@ private fun TsukiShareMenu(
     ) {
         Column(
             Modifier
-                .width(300.dp)
+                .padding(horizontal = 16.dp)
+                .widthIn(max = 300.dp)
+                .fillMaxWidth()
                 .mizukiCardEntrance(index = 0, key = "tsukiShareMenu", reduceMotion = reduceMotion)
                 .squircleBackground(color = AppColors.surface, cornerRadius = 24.dp)
                 .squircleClip(cornerRadius = 24.dp)

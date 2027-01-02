@@ -388,6 +388,7 @@ private fun NotificationInboxTopBar(
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = if (veryCompact) 16.sp else if (compact) 19.sp else 23.sp,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     if (!compact) {
                         Text(

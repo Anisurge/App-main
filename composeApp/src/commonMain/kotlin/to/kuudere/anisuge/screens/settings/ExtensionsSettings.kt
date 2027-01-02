@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -127,6 +129,7 @@ private val EngineAccent = mapOf(
     ExtensionEngine.SORA to Color(0xFF6B7280),
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExtensionsSettings(
     modifier: Modifier = Modifier,
@@ -422,7 +425,10 @@ fun ExtensionsSettings(
                         color = AppColors.textMuted,
                     )
                     Spacer(Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         Button(
                             onClick = {
                                 guarded {

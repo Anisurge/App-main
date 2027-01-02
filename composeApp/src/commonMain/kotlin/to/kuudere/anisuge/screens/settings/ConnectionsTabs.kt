@@ -489,7 +489,10 @@ internal fun ConnectTab(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.weight(1f).padding(end = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         ServiceLogo(
                             model = "https://reanime.to/logo.png",
                             fallbackText = "RA",
@@ -497,12 +500,14 @@ internal fun ConnectTab(
                             modifier = Modifier.size(40.dp),
                         )
                         Spacer(modifier = Modifier.width(12.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 "ReAnime Account",
                                 color = AppColors.text,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             Text("Not connected", color = AppColors.textMuted, fontSize = 12.sp)
                         }
@@ -820,7 +825,10 @@ internal fun ConnectTab(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.weight(1f).padding(end = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         ServiceLogo(
                             model = null,
                             fallbackText = "LA",
@@ -828,12 +836,14 @@ internal fun ConnectTab(
                             modifier = Modifier.size(40.dp),
                         )
                         Spacer(modifier = Modifier.width(12.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 "LunarAnime Account",
                                 color = AppColors.text,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             Text("Not connected", color = AppColors.textMuted, fontSize = 12.sp)
                         }
