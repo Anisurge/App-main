@@ -1914,15 +1914,29 @@ private fun HeroCarousel(
                             animationSpec = MizukiOpenUiMotion.colorSpec(heroReduceMotion),
                             label = "hero_details_bg",
                         )
-                        @OptIn(ExperimentalLayoutApi::class)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(if (isDesktop) 10.dp else 7.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                        val heroActionRow: @Composable (@Composable RowScope.() -> Unit) -> Unit = { content ->
+                            if (isDesktop) {
+                                @OptIn(ExperimentalLayoutApi::class)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), content = content)
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    content = content,
+                                )
+                            }
+                        }
+                        heroActionRow {
                             Box(
                                 modifier = Modifier
                                     .wrapContentWidth()
-                                    .height(if (isDesktop) 46.dp else 38.dp)
+                                    .height(if (isDesktop) 46.dp else 36.dp)
                                     .shadow(
                                         elevation = 14.dp,
                                         shape = MizukiShape.Pill,
@@ -1934,25 +1948,26 @@ private fun HeroCarousel(
                                     .bouncyClick {
                                         onWatchClick(item, preferredWatchLang, watchEpisode ?: 1)
                                     }
-                                    .padding(horizontal = if (isDesktop) 24.dp else 15.dp),
+                                    .padding(horizontal = if (isDesktop) 24.dp else 12.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(if (isDesktop) 7.dp else 5.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(if (isDesktop) 7.dp else 4.dp),
                                 ) {
                                     Icon(
                                         Lucide.Play,
                                         contentDescription = null,
                                         tint = AppColors.onAccent,
-                                        modifier = Modifier.size(if (isDesktop) 20.dp else 16.dp),
+                                        modifier = Modifier.size(if (isDesktop) 20.dp else 15.dp),
                                     )
                                     Text(
                                         heroWatchCtaLabel(watchEpisode),
                                         color = AppColors.onAccent,
-                                        fontSize = if (isDesktop) 14.sp else 12.5.sp,
+                                        fontSize = if (isDesktop) 14.sp else 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = (-0.2).sp,
+                                        maxLines = 1,
                                     )
                                 }
                             }
@@ -1961,7 +1976,7 @@ private fun HeroCarousel(
                             Box(
                                 modifier = Modifier
                                     .wrapContentWidth()
-                                    .height(if (isDesktop) 46.dp else 38.dp)
+                                    .height(if (isDesktop) 46.dp else 36.dp)
                                     .mizukiPressFeedback(
                                         interactionSource = watchlistInter,
                                         pressedScale = 0.95f,
@@ -1976,24 +1991,25 @@ private fun HeroCarousel(
                                         interactionSource = watchlistInter,
                                         onClick = { onWatchlistClick(item) },
                                     )
-                                    .padding(horizontal = if (isDesktop) 18.dp else 12.dp),
+                                    .padding(horizontal = if (isDesktop) 18.dp else 10.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(if (isDesktop) 6.dp else 5.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(if (isDesktop) 6.dp else 4.dp),
                                 ) {
                                     Icon(
                                         Lucide.Bookmark,
                                         contentDescription = "Watchlist",
                                         tint = Color.White,
-                                        modifier = Modifier.size(if (isDesktop) 17.dp else 15.dp),
+                                        modifier = Modifier.size(if (isDesktop) 17.dp else 14.dp),
                                     )
                                     Text(
                                         "Watchlist",
                                         color = Color.White,
-                                        fontSize = if (isDesktop) 13.5.sp else 12.sp,
+                                        fontSize = if (isDesktop) 13.5.sp else 11.5.sp,
                                         fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
                                     )
                                 }
                             }
@@ -2002,7 +2018,7 @@ private fun HeroCarousel(
                             Box(
                                 modifier = Modifier
                                     .wrapContentWidth()
-                                    .height(if (isDesktop) 46.dp else 38.dp)
+                                    .height(if (isDesktop) 46.dp else 36.dp)
                                     .mizukiPressFeedback(
                                         interactionSource = detailsInter,
                                         pressedScale = 0.95f,
@@ -2017,24 +2033,25 @@ private fun HeroCarousel(
                                         interactionSource = detailsInter,
                                         onClick = { onAnimeClick(item) },
                                     )
-                                    .padding(horizontal = if (isDesktop) 18.dp else 12.dp),
+                                    .padding(horizontal = if (isDesktop) 18.dp else 10.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(if (isDesktop) 6.dp else 5.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(if (isDesktop) 6.dp else 4.dp),
                                 ) {
                                     Icon(
                                         Lucide.Info,
                                         contentDescription = "Details",
                                         tint = Color.White,
-                                        modifier = Modifier.size(if (isDesktop) 17.dp else 15.dp),
+                                        modifier = Modifier.size(if (isDesktop) 17.dp else 14.dp),
                                     )
                                     Text(
                                         "Details",
                                         color = Color.White,
-                                        fontSize = if (isDesktop) 13.5.sp else 12.sp,
+                                        fontSize = if (isDesktop) 13.5.sp else 11.5.sp,
                                         fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
                                     )
                                 }
                             }

@@ -860,7 +860,7 @@ fun LiveChatScreen(
                         Column(
                             Modifier
                                 .fillMaxSize()
-                                .widthIn(max = if (isWideChat) 880.dp else 2000.dp),
+                                .widthIn(max = if (isWideChat) 960.dp else 2000.dp),
                         ) {
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = state.isReconnecting,
@@ -1499,7 +1499,7 @@ private fun LiveChatTopBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 880.dp)
+                    .widthIn(max = 960.dp)
                     .align(Alignment.CenterHorizontally)
                     .padding(horizontal = if (isCompact) 8.dp else 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -2012,13 +2012,29 @@ private fun LiveChatBackground(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    AppColors.background.copy(alpha = 0.68f),
-                                    AppColors.background.copy(alpha = 0.56f),
-                                    AppColors.background.copy(alpha = 0.80f),
+                                    AppColors.background.copy(alpha = 0.72f),
+                                    AppColors.background.copy(alpha = 0.58f),
+                                    AppColors.background.copy(alpha = 0.84f),
                                 ),
                             ),
                         ),
                 )
+                // Feather vertical seams on wide desktop windows so center wallpaper melts cleanly.
+                if (maxWidth >= 700.dp) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    0.0f to AppColors.background.copy(alpha = 0.90f),
+                                    0.22f to AppColors.background.copy(alpha = 0.35f),
+                                    0.50f to Color.Transparent,
+                                    0.78f to AppColors.background.copy(alpha = 0.35f),
+                                    1.0f to AppColors.background.copy(alpha = 0.90f),
+                                ),
+                            ),
+                    )
+                }
                 Box(
                     Modifier.fillMaxSize().background(
                         Brush.radialGradient(

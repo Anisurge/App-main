@@ -760,6 +760,19 @@ private fun CinematicVideoPlayer(
         }
         Box(
             Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(if (cinematic) 96.dp else 132.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.72f),
+                        0.5f to Color.Black.copy(alpha = 0.28f),
+                        1f to Color.Transparent,
+                    ),
+                ),
+        )
+        Box(
+            Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(if (cinematic) 188.dp else 260.dp + barInset)

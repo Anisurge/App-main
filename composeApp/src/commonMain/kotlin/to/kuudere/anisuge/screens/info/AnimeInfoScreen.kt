@@ -2573,11 +2573,11 @@ private fun MizukiAnimeInfoLayout(
                             Box(
                                 Modifier.fillMaxSize().background(
                                     Brush.verticalGradient(
-                                        0.0f to AppColors.background.copy(alpha = if (isDesktop) 0.44f else 0.62f),
-                                        0.24f to if (isDesktop) Color.Transparent else AppColors.background.copy(alpha = 0.12f),
-                                        0.52f to AppColors.background.copy(alpha = if (isDesktop) 0.42f else 0.62f),
-                                        0.82f to AppColors.background.copy(alpha = if (isDesktop) 0.78f else 0.88f),
-                                        1.0f to Color.Transparent,
+                                        0.0f to AppColors.background.copy(alpha = if (isDesktop) 0.46f else 0.72f),
+                                        0.24f to if (isDesktop) Color.Transparent else AppColors.background.copy(alpha = 0.26f),
+                                        0.52f to AppColors.background.copy(alpha = if (isDesktop) 0.46f else 0.80f),
+                                        0.82f to AppColors.background.copy(alpha = if (isDesktop) 0.82f else 0.94f),
+                                        1.0f to if (isDesktop) Color.Transparent else AppColors.background,
                                     ),
                                 ),
                             )
@@ -3275,7 +3275,7 @@ private fun MizukiInfoSegmentedTabs(
             .padding(4.dp),
     ) {
         val tabWidth = maxWidth / tabs.size
-        val showInlineCounts = tabWidth >= 106.dp
+        val showInlineCounts = tabWidth >= 112.dp
         val indicatorOffset by animateDpAsState(
             targetValue = tabWidth * selectedIndex,
             animationSpec = MizukiOpenUiMotion.dpSpring(reduceMotion),
@@ -3332,14 +3332,25 @@ private fun MizukiInfoSegmentedTabs(
                     )
                     if (count != null) {
                         Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = count.toString(),
-                            color = if (active) AppColors.accent else AppColors.textDim,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .squircleBackground(
+                                    color = if (active) AppColors.accent.copy(alpha = 0.18f) else AppColors.text.copy(alpha = 0.08f),
+                                    cornerRadius = 999.dp,
+                                )
+                                .squircleClip(cornerRadius = 999.dp)
+                                .padding(horizontal = 5.5.dp, vertical = 1.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = count.toString(),
+                                color = if (active) AppColors.accent else AppColors.textMuted,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
                     }
                 }
             }
