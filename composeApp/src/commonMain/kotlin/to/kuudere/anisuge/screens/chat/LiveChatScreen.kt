@@ -1487,8 +1487,7 @@ private fun LiveChatTopBar(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .background(AppColors.background.copy(alpha = 0.86f))
-            .border(0.5.dp, mizukiHairlineColor(0.06f)),
+            .background(AppColors.background.copy(alpha = 0.86f)),
     ) {
         val isCompact = maxWidth < 460.dp
         // Staff adds a fifth 44.dp action. On a compact phone that leaves the
@@ -1501,9 +1500,14 @@ private fun LiveChatTopBar(
                     .fillMaxWidth()
                     .widthIn(max = 960.dp)
                     .align(Alignment.CenterHorizontally)
-                    .padding(horizontal = if (isCompact) 8.dp else 14.dp, vertical = 10.dp),
+                    .padding(
+                        start = if (isCompact) 6.dp else 14.dp,
+                        end = if (isCompact) 6.dp else 14.dp,
+                        top = if (stackStaffActions) 4.dp else if (isCompact) 6.dp else 10.dp,
+                        bottom = if (stackStaffActions) 0.dp else if (isCompact) 6.dp else 10.dp,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (isCompact) 4.dp else 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (isCompact) 2.dp else 8.dp),
             ) {
                 ChatCircleIconButton(onClick = onBack, contentDescription = "Back", compact = isCompact) {
                     Icon(Lucide.ArrowLeft, null, tint = AppColors.text, modifier = Modifier.size(18.dp))
@@ -1573,9 +1577,9 @@ private fun LiveChatTopBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                        .padding(start = 6.dp, end = 6.dp, top = 0.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
                 ) {
                     ChatHeaderActions(
                         isStaff = true,
@@ -1678,7 +1682,7 @@ private fun ChatCircleIconButton(
     val isHovered by interactionSource.collectIsHoveredAsState()
     Box(
         modifier = Modifier
-            .size(44.dp)
+            .size(if (compact) 36.dp else 44.dp)
             .mizukiPressFeedback(interactionSource, pressedScale = 0.92f, hoveredScale = 1.05f, reduceMotion = reduceMotion)
             .squircleBackground(
                 color = if (isHovered) AppColors.text.copy(alpha = 0.08f) else Color.Transparent,
