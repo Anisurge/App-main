@@ -441,7 +441,7 @@ private fun LiquidFeaturedHeroCard(
         ) {
             Icon(
                 Lucide.X,
-                contentDescription = "Remove",
+                contentDescription = "Remove series from Continue Watching",
                 tint = Color.White.copy(alpha = 0.88f),
                 modifier = Modifier.size(14.dp)
             )
@@ -708,7 +708,7 @@ private fun LiquidMobileListCard(
                     ) {
                         Icon(
                             Lucide.X,
-                            contentDescription = "Remove",
+                            contentDescription = "Remove series from Continue Watching",
                             tint = LiquidTextDim,
                             modifier = Modifier.size(14.dp)
                         )
@@ -918,7 +918,7 @@ private fun LiquidDesktopCinematicCard(
                     ) {
                         Icon(
                             Lucide.X,
-                            contentDescription = "Remove",
+                            contentDescription = "Remove series from Continue Watching",
                             tint = Color.White,
                             modifier = Modifier.size(14.dp)
                         )

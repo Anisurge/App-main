@@ -1647,9 +1647,9 @@ private fun HeroCarousel(
         val paddingEnd = if (isLargeDevice) 44.dp else if (isDesktop) 32.dp else 16.dp
         val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val hasBelowFoldContent = !isDesktop && height != null && height < screenHeightDp * 0.85f
-        val mobileIndicatorBottom = if (hasBelowFoldContent) 4.dp else 82.dp + navBarBottom
+        val mobileIndicatorBottom = if (hasBelowFoldContent) 10.dp else 82.dp + navBarBottom
         val mobileContentBottom = when {
-            hasBelowFoldContent && displayItems.size > 1 -> 30.dp
+            hasBelowFoldContent && displayItems.size > 1 -> 44.dp
             hasBelowFoldContent -> 14.dp
             displayItems.size > 1 -> 108.dp + navBarBottom
             else -> 84.dp + navBarBottom
@@ -4072,9 +4072,10 @@ internal fun MobileTopBar(
         val compactBar = maxWidth < 600.dp
         val navIconSize = if (compactBar) 36.dp else 44.dp
         val navGlyphSize = if (compactBar) 17.dp else 19.dp
-        val avatarBoxSize = if (compactBar) 36.dp else 48.dp
-        val avatarSize = if (compactBar) 34.dp else 44.dp
-        val actionCount = (if (!wide) 1 else 0) + (if (insightsEntryEnabled) 1 else 0) + 3
+        val avatarBoxSize = if (compactBar) 44.dp else 48.dp
+        val avatarSize = if (compactBar) 40.dp else 44.dp
+        val showInsightsInBar = insightsEntryEnabled && maxWidth >= 340.dp
+        val actionCount = (if (!wide) 1 else 0) + (if (showInsightsInBar) 1 else 0) + 3
         val iconGap = if (compactBar) 4.dp else 6.dp
         val rowGap = if (compactBar) 8.dp else 12.dp
         val startPad = if (compactBar) 14.dp else 20.dp
@@ -4082,7 +4083,7 @@ internal fun MobileTopBar(
         val iconsWidth = navIconSize * actionCount + iconGap * (actionCount - 1).coerceAtLeast(0)
         val avatarLeadGap = if (compactBar) 0.dp else 4.dp
         val reserved = startPad + endPad + rowGap * 2 + iconsWidth + iconGap + avatarLeadGap + avatarBoxSize
-        val logoMax = if (compactBar) (maxWidth - reserved).coerceIn(48.dp, 128.dp) else Dp.Unspecified
+        val logoMax = if (compactBar) (maxWidth - reserved).coerceIn(0.dp, 128.dp) else Dp.Unspecified
         val noticeMenuWidth = (maxWidth - 24.dp).coerceIn(240.dp, 340.dp)
         Row(
             modifier = Modifier
@@ -4156,7 +4157,7 @@ internal fun MobileTopBar(
                     )
                 }
                 // Mizuki Wrapped (only while the server enables it)
-                if (insightsEntryEnabled) {
+                if (showInsightsInBar) {
                     AppleNavIcon(
                         icon = Lucide.ChartLine,
                         contentDescription = "Mizuki Wrapped",
@@ -4270,6 +4271,15 @@ internal fun MobileTopBar(
                                 ),
                         ) {
                             Column {
+                                if (insightsEntryEnabled && !showInsightsInBar) {
+                                    QuickMenuRow(
+                                        text = "Mizuki Wrapped",
+                                        icon = Lucide.ChartLine,
+                                        iconColor = AppColors.accent,
+                                        showDivider = true,
+                                        onClick = { quickMenuExpanded = false; onOpenInsights() },
+                                    )
+                                }
                                 QuickMenuRow(
                                     text = "Surge AI",
                                     icon = Lucide.Sparkles,

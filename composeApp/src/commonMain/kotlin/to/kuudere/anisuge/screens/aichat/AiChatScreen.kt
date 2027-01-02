@@ -80,7 +80,10 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.Send
-import com.composables.icons.lucide.Sparkles
+import anisurge.composeapp.generated.resources.Res
+import anisurge.composeapp.generated.resources.surge_avatar
+import org.jetbrains.compose.resources.painterResource
+import androidx.compose.foundation.Image
 import com.composables.icons.lucide.Trash2
 
 // ── Palette ───────────────────────────────────────────────────────────────────
@@ -286,12 +289,7 @@ private fun AiChatTopBar(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    Lucide.Sparkles,
-                    contentDescription = null,
-                    tint = AppColors.onAccent,
-                    modifier = Modifier.size(18.dp),
-                )
+                SurgeAvatar()
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
@@ -373,12 +371,7 @@ private fun MessageBubble(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        Lucide.Sparkles,
-                        contentDescription = null,
-                        tint = AppColors.onAccent,
-                        modifier = Modifier.size(14.dp),
-                    )
+                    SurgeAvatar()
                 }
             }
 
@@ -542,12 +535,7 @@ private fun StreamingBubble(text: String, reduceMotion: Boolean) {
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                Lucide.Sparkles,
-                contentDescription = null,
-                tint = AppColors.onAccent,
-                modifier = Modifier.size(14.dp),
-            )
+            SurgeAvatar()
         }
 
         Box(
@@ -629,12 +617,7 @@ private fun WelcomeCard(
                     .background(AiAccent.copy(alpha = 0.18f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    Lucide.Sparkles,
-                    contentDescription = null,
-                    tint = AiAccentLight,
-                    modifier = Modifier.size(26.dp),
-                )
+                SurgeAvatar()
             }
             Spacer(Modifier.height(16.dp))
             Text(
@@ -804,4 +787,15 @@ private fun AiChatInput(
             }
         }
     }
+}
+
+
+@Composable
+private fun SurgeAvatar() {
+    Image(
+        painter = painterResource(Res.drawable.surge_avatar),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize().clip(CircleShape),
+    )
 }

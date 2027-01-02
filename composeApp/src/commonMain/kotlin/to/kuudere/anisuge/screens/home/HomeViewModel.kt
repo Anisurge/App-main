@@ -154,13 +154,23 @@ class HomeViewModel(
     }
     fun removeContinueItem(item: ContinueWatchingItem) {
         scope.launch {
+            val rawId = item.effectiveAnimeId
+            if (rawId.isBlank()) return@launch
+            when (homeService.deleteContinueWatchingSeries(rawId)) {
+                true -> {
+                    loadContinueWatching()
+                    return@launch
+                }
+                false -> return@launch
+                null -> Unit
+            }
             val targetIds = continueAnimeIds(item)
             val allRows = request { homeService.fetchAllContinueWatching() }.orEmpty()
             val matches = allRows.filter { row -> continueAnimeIds(row).any { it in targetIds } }
             val rows = matches.ifEmpty { listOf(item) }
             var removedAny = false
             for (row in rows) {
-                val id = row.effectiveAnimeId.ifBlank { row.animeId }
+                val id = row.effectiveAnimeId
                 val episode = row.episodeId.ifBlank { "ep-${row.displayEpisode}" }
                 if (homeService.deleteContinueWatching(id, episode)) removedAny = true
             }

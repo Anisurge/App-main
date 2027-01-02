@@ -1129,7 +1129,7 @@ fun PlayerControls(
                         Column(
                             Modifier
                                 .fillMaxWidth()
-                                .navigationBarsPadding()
+                                .then(if (compactControls) Modifier else Modifier.navigationBarsPadding())
                                 .padding(horizontal = if (compactControls) 14.dp else 24.dp)
                                 .padding(
                                     bottom = if (compactControls) 10.dp else 16.dp,

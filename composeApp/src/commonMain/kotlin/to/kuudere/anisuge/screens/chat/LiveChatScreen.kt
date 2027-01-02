@@ -1357,7 +1357,7 @@ fun LiveChatScreen(
                                                 .fillMaxWidth()
                                                 .onPreviewKeyEvent { event ->
                                                     if (event.type == KeyEventType.KeyDown &&
-                                                        event.key == Key.Enter &&
+                                                        (event.key == Key.Enter || event.key == Key.NumPadEnter) &&
                                                         !event.isShiftPressed
                                                     ) {
                                                         val canSendNow = (state.draft.isNotBlank() || state.pendingImage != null) &&

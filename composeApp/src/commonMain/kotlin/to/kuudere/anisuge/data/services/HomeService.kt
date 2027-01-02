@@ -136,6 +136,26 @@ class HomeService(
         firstPage.data + olderPages
     }
 
+    /** Null means the connected backend predates series removal. */
+    suspend fun deleteContinueWatchingSeries(animeId: String): Boolean? {
+        val stored = sessionStore.get() ?: return false
+        return try {
+            val response = httpClient.delete("${AnisurgeApi.v1Base}/watch/continue/${animeId.encodeURLPathPart()}") {
+                applyAnisurgeAuth(stored)
+            }
+            when (response.status.value) {
+                404, 405 -> null
+                in 200..299 -> true
+                else -> false
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("[HomeService] deleteContinueWatchingSeries error: ${e.message}")
+            false
+        }
+    }
+
     suspend fun deleteContinueWatching(
         animeId: String,
         episodeId: String,

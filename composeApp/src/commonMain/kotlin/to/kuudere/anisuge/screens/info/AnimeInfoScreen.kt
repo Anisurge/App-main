@@ -1043,6 +1043,7 @@ private fun InfoMusicRow(
     onPlay: () -> Unit,
     onDownload: () -> Unit,
 ) {
+    val canPlay = !theme.playableUrl.isNullOrBlank()
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val reduceMotion = rememberMizukiReduceMotion()
@@ -1061,16 +1062,16 @@ private fun InfoMusicRow(
             )
             .squircleClip(cornerRadius = 16.dp)
             .hoverable(interactionSource)
-            .tvFocusableClick(
+            .then(if (canPlay) Modifier.tvFocusableClick(
                 shape = InfoSquircleShape(16.dp),
                 interactionSource = interactionSource,
                 onClick = onPlay,
-            )
+            ) else Modifier)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
+        if (canPlay) Box(
             Modifier.size(44.dp).clip(CircleShape)
                 .background(if (hovered) AppColors.accent else AppColors.accent.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
@@ -1109,6 +1110,7 @@ private fun InfoMusicRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (!canPlay) Text("Playback unavailable", color = AppColors.textMuted, fontSize = 11.5.sp)
             if (theme.artists.isNotEmpty()) {
                 Text(
                     theme.artists.joinToString(),
@@ -1119,7 +1121,7 @@ private fun InfoMusicRow(
                 )
             }
         }
-        Box(
+        if (canPlay) Box(
             modifier = Modifier
                 .size(44.dp)
                 .squircleBackground(color = AppColors.text.copy(alpha = 0.06f), cornerRadius = 14.dp)

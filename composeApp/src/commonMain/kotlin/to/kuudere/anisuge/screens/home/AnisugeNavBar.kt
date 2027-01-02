@@ -406,9 +406,9 @@ private fun Modifier.iosFrostedGlassCapsule(
         .background(
             Brush.verticalGradient(
                 listOf(
-                    frostFill.copy(alpha = 0.94f),
-                    Color(0xFFF0F2F8).copy(alpha = 0.92f),
-                    frostDeep.copy(alpha = 0.94f),
+                    frostFill.copy(alpha = 0.98f),
+                    Color(0xFFF0F2F8).copy(alpha = 0.98f),
+                    frostDeep.copy(alpha = 0.98f),
                 ),
             ),
         )

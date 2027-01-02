@@ -84,6 +84,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -1389,9 +1390,9 @@ private fun AuthForm(
                     }
                 }
                 AuthMode.REGISTER -> {
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
+                        itemVerticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Start
                     ) {
                         Text(
@@ -1405,13 +1406,12 @@ private fun AuthForm(
                             fontWeight = FontWeight.Bold,
                             fontSize = if (isMobile) 13.5.sp else 14.5.sp,
                             modifier = Modifier
-                                .height(44.dp)
                                 .squircleClip(cornerRadius = 6.dp)
                                 .clickable {
                                     focusManager.safeClearFocus()
                                     viewModel.setMode(AuthMode.LOGIN)
                                 }
-                                .padding(horizontal = 4.dp)
+                                .padding(horizontal = 4.dp, vertical = 12.dp)
                         )
                     }
                 }
@@ -1432,13 +1432,12 @@ private fun AuthForm(
                             fontWeight = FontWeight.Bold,
                             fontSize = if (isMobile) 13.sp else 14.sp,
                             modifier = Modifier
-                                .height(44.dp)
                                 .squircleClip(cornerRadius = 6.dp)
                                 .clickable {
                                     focusManager.safeClearFocus()
                                     viewModel.setMode(AuthMode.LOGIN)
                                 }
-                                .padding(horizontal = 4.dp)
+                                .padding(horizontal = 4.dp, vertical = 12.dp)
                         )
                     }
                 }
@@ -1749,6 +1748,7 @@ private fun NetflixPageFooter(
     reduceMotion: Boolean,
     onSwitchDomain: () -> Unit,
 ) {
+    val uriHandler = LocalUriHandler.current
     Column(
         modifier = Modifier
             .widthIn(max = 950.dp)
@@ -1768,7 +1768,13 @@ private fun NetflixPageFooter(
 
         Text(
             text = "Questions? Contact support.",
-            color = NetflixAuthTokens.TextMuted,
+            modifier = Modifier.clickable {
+                runCatching { uriHandler.openUri("https://t.me/anisurge") }
+                    .recoverCatching { uriHandler.openUri("https://discord.gg/yR4T2dbeCx") }
+            }
+                .padding(vertical = 12.dp),
+            textDecoration = TextDecoration.Underline,
+            color = NetflixAuthTokens.TextPrimary,
             fontSize = if (isMobile) 13.sp else 14.sp,
             fontWeight = FontWeight.Normal
         )

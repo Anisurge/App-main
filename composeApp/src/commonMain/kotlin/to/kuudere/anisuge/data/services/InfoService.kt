@@ -13,6 +13,10 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import com.r3ap3redit.anisurgex.AppComponent
@@ -38,6 +42,9 @@ class InfoService(
     private val httpClient: HttpClient,
 ) {
     private val megaPlayResolver by lazy { MegaPlayStreamResolver(httpClient) }
+    private fun JsonObject.themeText(key: String): String? =
+        (get(key) as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() && it != "null" }
+
     suspend fun getAnimeThemes(anilistId: Int): AnimeThemesResponse? {
         if (anilistId <= 0) return null
         // 1. Try Anisurge BFF endpoint
@@ -49,64 +56,50 @@ class InfoService(
                     return data.copy(themes = deduplicateThemes(data.themes))
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             println("[InfoService] getAnimeThemes BFF error: ${e.message}")
         }
 
-        // 2. Direct api.animethemes.moe fallback
+        // The old REST API is unavailable. The GraphQL catalog can still supply song details.
         return try {
-            val url = "https://api.animethemes.moe/anime?filter[has]=resources&filter[site]=AniList&filter[external_id]=$anilistId&fields[anime]=name&fields[video]=id,basename,link,tags,resolution&fields[audio]=id,basename,link,size&include=animethemes.animethemeentries.videos,animethemes.animethemeentries.videos.audio,animethemes.song,animethemes.song.artists"
-            val response = httpClient.get(url) {
-                header("User-Agent", "Mizuki/1.0")
-                header("Accept", "application/json")
+            val response = httpClient.post("https://graphql.animethemes.moe") {
+                contentType(ContentType.Application.Json)
+                setBody(buildJsonObject {
+                    put("query", """
+                        { filterAnimeByExternalSite(site: ANILIST, id: [$anilistId]) {
+                            title { romaji }
+                            themes { id type sequence song { title { romaji } } }
+                        } }
+                    """.trimIndent())
+                })
             }
             if (response.status.value !in 200..299) return null
-            val bodyText = response.bodyAsText()
-            val jsonRoot = kotlinx.serialization.json.Json.parseToJsonElement(bodyText) as? kotlinx.serialization.json.JsonObject ?: return null
-            val animeList = jsonRoot["anime"] as? kotlinx.serialization.json.JsonArray ?: return null
-            val animeObj = animeList.firstOrNull() as? kotlinx.serialization.json.JsonObject ?: return null
-            val animeName = (animeObj["name"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: "AniList $anilistId"
-            val animethemes = animeObj["animethemes"] as? kotlinx.serialization.json.JsonArray ?: return AnimeThemesResponse(anilistId, animeName, emptyList())
-
-            val items = mutableListOf<AnimeThemeItem>()
-            animethemes.forEachIndexed { index, el ->
-                val themeObj = el as? kotlinx.serialization.json.JsonObject ?: return@forEachIndexed
-                val typeRaw = (themeObj["type"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.uppercase() ?: "IN"
-                val type = if (typeRaw == "OP" || typeRaw == "ED") typeRaw else "IN"
-                val sequence = (themeObj["sequence"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()
-                val songObj = themeObj["song"] as? kotlinx.serialization.json.JsonObject
-                val songTitle = (songObj?.get("title") as? kotlinx.serialization.json.JsonPrimitive)?.content
-                    ?: "$type ${sequence ?: (index + 1)}"
-                val artistsArray = songObj?.get("artists") as? kotlinx.serialization.json.JsonArray
-                val artists = artistsArray?.mapNotNull { (it as? kotlinx.serialization.json.JsonObject)?.get("name")?.let { p -> (p as? kotlinx.serialization.json.JsonPrimitive)?.content } } ?: emptyList()
-
-                val entries = themeObj["animethemeentries"] as? kotlinx.serialization.json.JsonArray
-                val firstEntry = entries?.firstOrNull() as? kotlinx.serialization.json.JsonObject
-                val videos = firstEntry?.get("videos") as? kotlinx.serialization.json.JsonArray
-                val pickedVideo = videos?.firstOrNull() as? kotlinx.serialization.json.JsonObject
-                val videoUrl = (pickedVideo?.get("link") as? kotlinx.serialization.json.JsonPrimitive)?.content
-                val audioObj = pickedVideo?.get("audio") as? kotlinx.serialization.json.JsonObject
-                val audioUrl = (audioObj?.get("link") as? kotlinx.serialization.json.JsonPrimitive)?.content
-                val resolution = (pickedVideo?.get("resolution") as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()
-
-                if (!videoUrl.isNullOrBlank() || !audioUrl.isNullOrBlank()) {
-                    items.add(
-                        AnimeThemeItem(
-                            id = (themeObj["id"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: "$type-${sequence ?: (index + 1)}",
-                            type = type,
-                            sequence = sequence,
-                            songTitle = songTitle,
-                            artists = artists,
-                            videoUrl = videoUrl,
-                            audioUrl = audioUrl,
-                            resolution = resolution,
-                        )
-                    )
-                }
+            val root = Json.parseToJsonElement(response.bodyAsText()) as? JsonObject ?: return null
+            val data = root["data"] as? JsonObject ?: return null
+            val matches = data["filterAnimeByExternalSite"] as? JsonArray ?: return null
+            val anime = matches.firstOrNull() as? JsonObject
+                ?: return AnimeThemesResponse(anilistId = anilistId)
+            val title = (anime["title"] as? JsonObject)?.themeText("romaji").orEmpty()
+            val themes = (anime["themes"] as? JsonArray).orEmpty().mapNotNull { value ->
+                val theme = value as? JsonObject ?: return@mapNotNull null
+                val type = theme.themeText("type") ?: return@mapNotNull null
+                val song = theme["song"] as? JsonObject
+                val songTitle = (song?.get("title") as? JsonObject)?.themeText("romaji")
+                    ?: return@mapNotNull null
+                AnimeThemeItem(
+                    id = theme.themeText("id").orEmpty(),
+                    type = type,
+                    sequence = theme.themeText("sequence")?.toIntOrNull(),
+                    songTitle = songTitle,
+                )
             }
-            AnimeThemesResponse(anilistId, animeName, deduplicateThemes(items))
+            AnimeThemesResponse(anilistId, title, deduplicateThemes(themes))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-            println("[InfoService] getAnimeThemes fallback error: ${e.message}")
+            println("[InfoService] AnimeThemes catalog error: ${e.message}")
             null
         }
     }
