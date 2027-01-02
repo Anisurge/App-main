@@ -924,9 +924,31 @@ private fun MizukiMusicTabSection(
                     ) {
                         Icon(Lucide.Music, null, tint = AppColors.textDim, modifier = Modifier.size(18.dp))
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("No ${if (selectedCategory == "OP") "openings" else "endings"} yet", color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Switch categories or check back later.", color = AppColors.textMuted, fontSize = 12.5.sp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            if (state.themesError != null) "Couldn't load openings and endings"
+                            else "No ${if (selectedCategory == "OP") "openings" else "endings"} yet",
+                            color = AppColors.text,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            state.themesError ?: "Switch categories or check back later.",
+                            color = AppColors.textMuted,
+                            fontSize = 12.5.sp,
+                        )
+                    }
+                    if (state.themesError != null) {
+                        Text(
+                            "Retry",
+                            color = AppColors.accent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .tvFocusableClick(shape = InfoSquircleShape(8.dp), onClick = onExpandThemes)
+                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                        )
                     }
                 }
             }

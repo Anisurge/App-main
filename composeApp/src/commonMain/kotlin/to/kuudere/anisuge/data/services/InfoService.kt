@@ -56,7 +56,10 @@ class InfoService(
         // 2. Direct api.animethemes.moe fallback
         return try {
             val url = "https://api.animethemes.moe/anime?filter[has]=resources&filter[site]=AniList&filter[external_id]=$anilistId&fields[anime]=name&fields[video]=id,basename,link,tags,resolution&fields[audio]=id,basename,link,size&include=animethemes.animethemeentries.videos,animethemes.animethemeentries.videos.audio,animethemes.song,animethemes.song.artists"
-            val response = httpClient.get(url)
+            val response = httpClient.get(url) {
+                header("User-Agent", "Mizuki/1.0")
+                header("Accept", "application/json")
+            }
             if (response.status.value !in 200..299) return null
             val bodyText = response.bodyAsText()
             val jsonRoot = kotlinx.serialization.json.Json.parseToJsonElement(bodyText) as? kotlinx.serialization.json.JsonObject ?: return null

@@ -66,6 +66,7 @@ data class AnimeInfoUiState(
     val isLoadingThemes: Boolean = false,
     val themes: List<AnimeThemeItem> = emptyList(),
     val themesAnilistId: Int? = null,
+    val themesError: String? = null,
     val extensionMappingStatus: ExtensionMappingStatus = ExtensionMappingStatus.Idle,
     val extensionMappedTitle: String? = null,
     val extensionPrefetchServerId: String? = null,
@@ -112,6 +113,7 @@ class AnimeInfoViewModel(
                     themes = emptyList(),
                     themesAnilistId = null,
                     isLoadingThemes = false,
+                    themesError = null,
                 )
             }
             try {
@@ -174,12 +176,28 @@ class AnimeInfoViewModel(
         val requestedAnimeId = currentAnimeId
         themesJob?.cancel()
         themesJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingThemes = true, themes = emptyList(), themesAnilistId = anilistId) }
-            val themes = infoService.getAnimeThemes(anilistId)?.themes.orEmpty()
+            _uiState.update {
+                it.copy(
+                    isLoadingThemes = true,
+                    themes = emptyList(),
+                    themesAnilistId = anilistId,
+                    themesError = null,
+                )
+            }
+            val response = infoService.getAnimeThemes(anilistId)
             if (currentAnimeId != requestedAnimeId) return@launch
             _uiState.update {
                 if (it.themesAnilistId != anilistId) it
-                else it.copy(isLoadingThemes = false, themes = themes, themesAnilistId = anilistId)
+                else it.copy(
+                    isLoadingThemes = false,
+                    themes = response?.themes.orEmpty(),
+                    themesAnilistId = anilistId,
+                    themesError = if (response == null) {
+                        "Opening and ending songs could not be loaded. The theme source did not respond."
+                    } else {
+                        null
+                    },
+                )
             }
         }
     }
