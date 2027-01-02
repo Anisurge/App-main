@@ -3,6 +3,7 @@ package com.r3ap3redit.anisurgex.platform
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.core.content.edit
 
 actual object AppIconVariant {
     /**
@@ -71,13 +72,13 @@ actual object AppIconVariant {
         if (current() == desired) return
 
         setAlias(desired)
-        preferences.edit().putBoolean(AUTOMATIC_ICON, inCampaign).apply()
+        preferences.edit { putBoolean(AUTOMATIC_ICON, inCampaign) }
     }
 
     actual fun apply(variant: String) {
         if (aliases.none { it.first == variant }) return
         setAlias(variant)
-        preferences.edit().remove(AUTOMATIC_ICON).apply()
+        preferences.edit { remove(AUTOMATIC_ICON) }
     }
 
     private fun setAlias(variant: String) {
