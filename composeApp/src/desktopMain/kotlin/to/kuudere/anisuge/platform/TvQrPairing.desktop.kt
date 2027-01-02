@@ -5,11 +5,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import com.r3ap3redit.anisurgex.ui.Button
+import com.r3ap3redit.anisurgex.ui.ButtonDefaults
+import com.r3ap3redit.anisurgex.ui.CircularProgressIndicator
+import com.r3ap3redit.anisurgex.ui.OutlinedTextField
+import com.r3ap3redit.anisurgex.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +43,7 @@ actual fun TvPairingQrCode(
             modifier = modifier,
         )
     } else {
-        androidx.compose.material3.Text(
+        com.r3ap3redit.anisurgex.ui.Text(
             text = "Generating QR code…",
             color = Color.Black.copy(alpha = 0.6f),
             fontSize = 12.sp,

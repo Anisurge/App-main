@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
+import com.r3ap3redit.anisurgex.theme.AnisugTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -56,7 +56,7 @@ class ExternalPlayerPreferencesTest {
         val visible = mutableStateOf(true)
         val width = mutableStateOf(600)
         compose.setContent {
-            MaterialTheme {
+            AnisugTheme {
                 Column(Modifier.width(width.value.dp).verticalScroll(rememberScrollState())) {
                     if (visible.value) ExternalPlayerPreferences(settingsStore = store, loadApps = {
                         listOf(ExternalPlayerApp("VLC", "vlc", true))
@@ -90,7 +90,7 @@ class ExternalPlayerPreferencesTest {
     fun unavailableDefaultCanBeDisabledWithoutInstallingAnotherApp() {
         runBlocking { store.setExternalPlayerSettings(ExternalPlayerSettings("missing", true)) }
         compose.setContent {
-            MaterialTheme {
+            AnisugTheme {
                 Column(Modifier.width(360.dp).verticalScroll(rememberScrollState())) {
                     ExternalPlayerPreferences(settingsStore = store, loadApps = { emptyList() })
                 }

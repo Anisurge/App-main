@@ -154,10 +154,10 @@ class BrowseReturnIntegrationTest {
                             SideEffect { tab = selected; changeTab = { selected = it } }
                             holder.SaveableStateProvider(selected) {
                                 if (selected == "Search") SearchScreen(vm, { id -> runOnUiThread { nav.navigate("detail/$id") } })
-                                else androidx.compose.material3.Text("Other tab")
+                                else com.r3ap3redit.anisurgex.ui.Text("Other tab")
                             }
                         }
-                        composable("detail/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { androidx.compose.material3.Text("Anime details") }
+                        composable("detail/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { com.r3ap3redit.anisurgex.ui.Text("Anime details") }
                     }
                 }
             }
@@ -206,7 +206,7 @@ class BrowseReturnIntegrationTest {
                     nav = rememberNavController()
                     NavHost(nav, startDestination = "list") {
                         composable("list") { WatchlistScreen(vm, { id -> runOnUiThread { nav.navigate("detail/$id") } }) }
-                        composable("detail/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { androidx.compose.material3.Text("Anime details") }
+                        composable("detail/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { com.r3ap3redit.anisurgex.ui.Text("Anime details") }
                     }
                 }
             }

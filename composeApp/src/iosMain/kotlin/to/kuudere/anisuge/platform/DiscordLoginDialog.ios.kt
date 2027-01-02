@@ -1,8 +1,8 @@
 package com.r3ap3redit.anisurgex.platform
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.r3ap3redit.anisurgex.ui.AlertDialog
+import com.r3ap3redit.anisurgex.ui.Text
+import com.r3ap3redit.anisurgex.ui.TextButton
 import androidx.compose.runtime.Composable
 
 @Composable

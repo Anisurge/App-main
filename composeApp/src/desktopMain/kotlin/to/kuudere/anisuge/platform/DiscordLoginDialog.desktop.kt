@@ -5,11 +5,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.r3ap3redit.anisurgex.ui.AlertDialog
+import com.r3ap3redit.anisurgex.theme.MizukiTheme
+import com.r3ap3redit.anisurgex.ui.OutlinedTextField
+import com.r3ap3redit.anisurgex.ui.Text
+import com.r3ap3redit.anisurgex.ui.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,12 +34,12 @@ actual fun DiscordLoginDialog(
             Column {
                 Text(
                     text = "Discord Rich Presence works automatically when the Discord desktop app is running on your computer.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MizukiTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(16.dp))
                 Text(
                     text = "If you need to use a token manually, paste it below:",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MizukiTheme.typography.bodySmall,
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(

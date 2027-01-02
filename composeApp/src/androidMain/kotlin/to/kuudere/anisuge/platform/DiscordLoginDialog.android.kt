@@ -16,12 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import com.r3ap3redit.anisurgex.ui.Button
+import com.r3ap3redit.anisurgex.ui.ButtonDefaults
+import com.r3ap3redit.anisurgex.theme.MizukiTheme
+import com.r3ap3redit.anisurgex.ui.OutlinedButton
+import com.r3ap3redit.anisurgex.ui.OutlinedTextField
+import com.r3ap3redit.anisurgex.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +64,7 @@ actual fun DiscordLoginDialog(
         Column(
             modifier = Modifier
                 .widthIn(max = 400.dp)
-                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
+                .background(MizukiTheme.colorScheme.surface, RoundedCornerShape(16.dp))
                 .padding(24.dp),
         ) {
             Row(
@@ -73,14 +73,14 @@ actual fun DiscordLoginDialog(
             ) {
                 Text(
                     text = "\u26A0",
-                    fontSize = MaterialTheme.typography.headlineMedium.fontSize,
+                    fontSize = MizukiTheme.typography.headlineMedium.fontSize,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = "Discord Rich Presence",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MizukiTheme.typography.titleLarge,
+                    color = MizukiTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -89,13 +89,13 @@ actual fun DiscordLoginDialog(
 
             Text(
                 text = "Uses a direct Discord user token (like Kizzy). This is unofficial and may violate Discord's Terms of Service.",
-                style = MaterialTheme.typography.bodySmall,
+                style = MizukiTheme.typography.bodySmall,
                 color = Color(0xFFED4245),
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "Your token stays encrypted on this device only. It is never sent to our servers.",
-                style = MaterialTheme.typography.bodySmall,
+                style = MizukiTheme.typography.bodySmall,
                 color = Color(0xFFFAA61A),
             )
             Spacer(Modifier.height(14.dp))
@@ -119,8 +119,8 @@ actual fun DiscordLoginDialog(
 
             Text(
                 text = "or paste your token manually:",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MizukiTheme.typography.bodySmall,
+                color = MizukiTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
 

@@ -22,12 +22,12 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Play
+import com.composables.icons.lucide.X
+import com.r3ap3redit.anisurgex.ui.Icon
+import com.r3ap3redit.anisurgex.ui.IconButton
+import com.r3ap3redit.anisurgex.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -145,7 +145,7 @@ private fun DeviceMediaGallery(
                 modifier = Modifier.align(Alignment.TopStart).padding(start = 20.dp, top = 22.dp),
             )
             IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
+                Icon(Lucide.X, contentDescription = "Close", tint = Color.White)
             }
             if (items.isEmpty()) {
                 Text(
@@ -186,7 +186,7 @@ private fun DeviceMediaGallery(
                                         .background(Color.Black.copy(alpha = 0.55f)),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(Icons.Default.PlayArrow, contentDescription = "Video", tint = Color.White)
+                                    Icon(Lucide.Play, contentDescription = "Video", tint = Color.White)
                                 }
                             }
                         }

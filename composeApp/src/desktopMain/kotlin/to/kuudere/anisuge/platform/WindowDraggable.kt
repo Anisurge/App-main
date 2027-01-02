@@ -17,13 +17,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.CropSquare
-import androidx.compose.material.icons.filled.FilterNone
+import com.r3ap3redit.anisurgex.ui.IconButton
+import com.r3ap3redit.anisurgex.ui.Icon
+import com.composables.icons.lucide.Copy
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Minus
+import com.composables.icons.lucide.Square
+import com.composables.icons.lucide.X
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -550,7 +550,7 @@ actual fun WindowManagementButtons(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Default.Remove,
+                    Lucide.Minus,
                     contentDescription = "Minimize window",
                     tint = defaultIconTint,
                     modifier = Modifier.size(15.dp)
@@ -578,7 +578,7 @@ actual fun WindowManagementButtons(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = if (maximized) Icons.Default.FilterNone else Icons.Default.CropSquare,
+                    imageVector = if (maximized) Lucide.Copy else Lucide.Square,
                     contentDescription = if (maximized) "Restore window" else "Maximize window",
                     tint = defaultIconTint,
                     modifier = Modifier.size(if (maximized) 13.dp else 14.dp)
@@ -595,7 +595,7 @@ actual fun WindowManagementButtons(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Default.Close,
+                    Lucide.X,
                     contentDescription = "Close window",
                     tint = closeIconTint,
                     modifier = Modifier.size(15.dp)
@@ -624,7 +624,7 @@ actual fun WindowManagementButtons(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Default.Remove,
+                    Lucide.Minus,
                     contentDescription = "Minimize window",
                     tint = defaultIconTint,
                     modifier = Modifier.size(14.dp)
@@ -652,7 +652,7 @@ actual fun WindowManagementButtons(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = if (maximized) Icons.Default.FilterNone else Icons.Default.CropSquare,
+                    imageVector = if (maximized) Lucide.Copy else Lucide.Square,
                     contentDescription = if (maximized) "Restore window" else "Maximize window",
                     tint = defaultIconTint,
                     modifier = Modifier.size(if (maximized) 11.dp else 12.dp)
@@ -669,7 +669,7 @@ actual fun WindowManagementButtons(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Default.Close,
+                    Lucide.X,
                     contentDescription = "Close window",
                     tint = closeIconTint,
                     modifier = Modifier.size(14.dp)

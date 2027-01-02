@@ -33,19 +33,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Tv
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.composables.icons.lucide.CircleAlert
+import com.composables.icons.lucide.CircleCheck
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.ScanQrCode
+import com.composables.icons.lucide.Tv
+import com.composables.icons.lucide.X
+import com.r3ap3redit.anisurgex.ui.Button
+import com.r3ap3redit.anisurgex.ui.ButtonDefaults
+import com.r3ap3redit.anisurgex.ui.CircularProgressIndicator
+import com.r3ap3redit.anisurgex.ui.Icon
+import com.r3ap3redit.anisurgex.ui.IconButton
+import com.r3ap3redit.anisurgex.ui.Text
+import com.r3ap3redit.anisurgex.ui.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -286,7 +286,7 @@ private fun SquareQrScannerDialog(
                         },
                     ) {
                         Icon(
-                            Icons.Default.Close,
+                            Lucide.X,
                             contentDescription = "Close",
                             tint = Color.White,
                         )
@@ -477,7 +477,7 @@ private fun LinkIdleCard(
             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
         ) {
             Icon(
-                Icons.Default.QrCodeScanner,
+                Lucide.ScanQrCode,
                 contentDescription = null,
                 modifier = Modifier.size(22.dp),
             )
@@ -591,7 +591,7 @@ private fun LinkIdleCard(
                 disabledContentColor = AppColors.textDim,
             ),
         ) {
-            Icon(Icons.Default.Tv, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Lucide.Tv, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text("Link with code", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         }
@@ -607,7 +607,7 @@ private fun LinkIdleCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
-                    Icons.Default.ErrorOutline,
+                    Lucide.CircleAlert,
                     contentDescription = null,
                     tint = AppColors.error,
                     modifier = Modifier.size(18.dp),
@@ -693,7 +693,7 @@ private fun LinkSuccessCard(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Default.CheckCircle,
+                Lucide.CircleCheck,
                 contentDescription = null,
                 tint = SuccessGreen,
                 modifier = Modifier.size(32.dp),
