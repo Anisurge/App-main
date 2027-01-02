@@ -252,13 +252,14 @@ internal fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
     PlayfieldSplit(
         playfield = {
             GameStageCard(accent = GameColorGold) {
-                Box(
+                BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(20.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(Modifier.size(280.dp), contentAlignment = Alignment.Center) {
+                    val wheelSide = minOf(maxWidth, 280.dp)
+                    Box(Modifier.size(wheelSide), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.fillMaxSize()) {
                             val r = min(size.width, size.height) / 2f - 14f
                             val c = Offset(size.width / 2f, size.height / 2f)

@@ -260,7 +260,9 @@ private fun IosGamesHeader(
     onBuyBerries: () -> Unit,
     onOpenSensei: () -> Unit,
 ) {
-    Row(
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val stackActions = maxWidth < 420.dp
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
@@ -269,6 +271,10 @@ private fun IosGamesHeader(
                 bottom = 12.dp,
                 end = if (isDesktopPlatform) 110.dp else 16.dp,
             ),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -304,6 +310,7 @@ private fun IosGamesHeader(
             )
         }
 
+        if (!stackActions) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -311,6 +318,7 @@ private fun IosGamesHeader(
             Row(
                 modifier = Modifier
                     .heightIn(min = 44.dp)
+                    .widthIn(max = 148.dp)
                     .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 16.dp)
                     .squircleClip(cornerRadius = 16.dp)
                     .bouncyClick(onClick = onBuyBerries)
@@ -324,6 +332,8 @@ private fun IosGamesHeader(
                     color = AppColors.text,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -367,6 +377,79 @@ private fun IosGamesHeader(
                 }
             }
         }
+        }
+    }
+
+        if (stackActions) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 16.dp)
+                        .squircleClip(cornerRadius = 16.dp)
+                        .bouncyClick(onClick = onBuyBerries)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(BELI_SYMBOL, color = AppColors.accent, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                    Text(
+                        formatBerries(state.status?.coins ?: 0),
+                        color = AppColors.text,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .squircleBackground(color = GameColorViolet.copy(alpha = 0.15f), cornerRadius = 14.dp)
+                        .squircleClip(cornerRadius = 14.dp)
+                        .bouncyClick(cornerRadius = 14.dp, onClick = onOpenSensei),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Lucide.Bot, contentDescription = "Arcade Sensei", tint = GameColorViolet, modifier = Modifier.size(18.dp))
+                }
+
+                if (selectedGame == null) {
+                    val refreshRotation = remember { Animatable(0f) }
+                    val scope = rememberCoroutineScope()
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .squircleBackground(color = AppColors.surface, cornerRadius = 14.dp)
+                            .squircleClip(cornerRadius = 14.dp)
+                            .bouncyClick(cornerRadius = 14.dp) {
+                                scope.launch {
+                                    refreshRotation.animateTo(
+                                        refreshRotation.value + 360f,
+                                        tween(550, easing = FastOutSlowInEasing),
+                                    )
+                                }
+                                onRefresh()
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Lucide.RefreshCw, "Refresh",
+                            tint = AppColors.textMuted,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .rotate(refreshRotation.value),
+                        )
+                    }
+                }
+            }
+        }
+    }
     }
 }
 
@@ -761,6 +844,8 @@ private fun BentoHeroSpotlight(
                             color = AppColors.text,
                             fontSize = 21.sp,
                             fontWeight = FontWeight.Black,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             if (canFreeWheel) "Spin daily for free Berries & rare prize rewards" else "Compare anime ratings & build global streaks",
@@ -841,12 +926,30 @@ private fun IosStatWidget(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(verticalArrangement = Arrangement.Center) {
-                Text(label, color = AppColors.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    label,
+                    color = AppColors.textMuted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Spacer(Modifier.height(3.dp))
-                Text(value, color = accentColor, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(
+                    value,
+                    color = accentColor,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            Icon(icon, null, tint = accentColor, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Icon(icon, null, tint = accentColor, modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -1002,14 +1105,31 @@ private fun IosGameDetailWrapper(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     GameIconWell(game.icon, game.accent, size = 40.dp, iconSize = 18.dp)
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text("STAGE", color = AppColors.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                        Text(game.title, color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text(
+                            game.title,
+                            color = AppColors.text,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
-                Text("Back to catalog", color = AppColors.accent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                Text(
+                    "Back to catalog",
+                    color = AppColors.accent,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                )
             }
 
             when (game) {
@@ -1061,7 +1181,10 @@ private fun RetroAiSenseiModal(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = if (wide) 560.dp else 720.dp)
-                    .height(if (wide) 620.dp else 560.dp)
+                    .then(
+                        if (wide) Modifier.height(620.dp)
+                        else Modifier.fillMaxHeight().padding(top = 36.dp),
+                    )
                     .safeDrawingPadding()
                     .imePadding()
                     .padding(12.dp)
@@ -1085,11 +1208,28 @@ private fun RetroAiSenseiModal(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.weight(1f).padding(end = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
                             GameIconWell(Lucide.Bot, GameColorViolet, size = 40.dp, iconSize = 18.dp)
-                            Column {
-                                Text("Arcade Sensei AI", color = AppColors.text, fontWeight = FontWeight.Black, fontSize = 16.sp)
-                                Text("Your arcade assistant", color = AppColors.textMuted, fontSize = 11.sp)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "Arcade Sensei AI",
+                                    color = AppColors.text,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 16.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    "Your arcade assistant",
+                                    color = AppColors.textMuted,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                         Box(
@@ -1163,6 +1303,7 @@ private fun RetroAiSenseiModal(
                                 ) {
                                     Box(
                                         modifier = Modifier
+                                            .fillMaxWidth(0.82f)
                                             .widthIn(max = 280.dp)
                                             .squircleBackground(
                                                 color = if (isUser) AppColors.accent else AppColors.surfaceVariant,
