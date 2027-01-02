@@ -1087,7 +1087,7 @@ private fun HomeContent(
             .collect { onScrollOffsetChange(it) }
     }
 
-    val innerContent: @Composable (viewportHeight: Dp) -> Unit = { viewportHeight ->
+    val innerContent: @Composable (viewportHeight: Dp, isCompactPhone: Boolean) -> Unit = { viewportHeight, isCompactPhone ->
         if (useMinimalistic) {
             MinimalisticHomeContent(
                 state = state,
@@ -1138,7 +1138,8 @@ private fun HomeContent(
                             onWatchlistClick = onWatchlistClick,
                             expandedCarousel = useExpandedCarousel,
                             height = if (state.continueWatching.isNotEmpty()) {
-                                minOf(viewportHeight * 0.84f, 548.dp)
+                                if (isCompactPhone) minOf(viewportHeight * 0.54f, 420.dp)
+                                else minOf(viewportHeight * 0.84f, 548.dp)
                             } else {
                                 viewportHeight
                             },
@@ -1152,12 +1153,12 @@ private fun HomeContent(
                 if (!isDesktopPlatform) {
                     Text(
                         homeGreetingNow(greetingName),
-                        color = AppColors.text.copy(alpha = 0.92f),
-                        fontSize = 15.sp,
+                        color = AppColors.text.copy(alpha = 0.86f),
+                        fontSize = 13.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp),
                     )
                 }
 
@@ -1273,7 +1274,7 @@ private fun HomeContent(
                     .fillMaxSize()
                     .background(AppColors.background),
             ) {
-                innerContent(viewportHeight)
+                innerContent(viewportHeight, false)
             }
         } else {
             val pullState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
@@ -1290,7 +1291,7 @@ private fun HomeContent(
                     )
                 }
             ) {
-                innerContent(viewportHeight)
+                innerContent(viewportHeight, true)
             }
         }
         if (state.isOffline) {
@@ -1645,11 +1646,17 @@ private fun HeroCarousel(
         val isLargeDevice = maxWidth >= 1200.dp
         val heroHeight = height ?: (if (isDesktop) screenHeightDp.coerceAtLeast(620.dp) else screenHeightDp.coerceAtLeast(540.dp))
 
-        val paddingStart = if (isLargeDevice) 44.dp else if (isDesktop) 32.dp else 20.dp
-        val paddingEnd = if (isLargeDevice) 44.dp else if (isDesktop) 32.dp else 20.dp
+        val paddingStart = if (isLargeDevice) 44.dp else if (isDesktop) 32.dp else 16.dp
+        val paddingEnd = if (isLargeDevice) 44.dp else if (isDesktop) 32.dp else 16.dp
         val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val mobileIndicatorBottom = 82.dp + navBarBottom
-        val mobileContentBottom = if (displayItems.size > 1) 108.dp + navBarBottom else 84.dp + navBarBottom
+        val hasBelowFoldContent = !isDesktop && height != null && height < screenHeightDp * 0.85f
+        val mobileIndicatorBottom = if (hasBelowFoldContent) 4.dp else 82.dp + navBarBottom
+        val mobileContentBottom = when {
+            hasBelowFoldContent && displayItems.size > 1 -> 30.dp
+            hasBelowFoldContent -> 14.dp
+            displayItems.size > 1 -> 108.dp + navBarBottom
+            else -> 84.dp + navBarBottom
+        }
         val paddingBottom = if (isDesktop) 28.dp else mobileContentBottom
         val latestEpisodeBySlug = remember(latestAired) {
             latestAired.associate { it.activeSlug to (it.episode?.episodeNumber ?: 0) }
@@ -1839,14 +1846,14 @@ private fun HeroCarousel(
                             )
                         }
 
-                        Spacer(Modifier.height(if (isDesktop) 12.dp else 10.dp))
+                        Spacer(Modifier.height(if (isDesktop) 12.dp else 7.dp))
 
                         Text(
                             text = item.resolveDisplayTitle(),
                             color = Color.White,
-                            fontSize = if (isDesktop) (if (isLargeDevice) 46.sp else 36.sp) else 28.sp,
+                            fontSize = if (isDesktop) (if (isLargeDevice) 46.sp else 36.sp) else 25.sp,
                             fontWeight = FontWeight.Black,
-                            lineHeight = if (isDesktop) (if (isLargeDevice) 50.sp else 40.sp) else 32.sp,
+                            lineHeight = if (isDesktop) (if (isLargeDevice) 50.sp else 40.sp) else 29.sp,
                             letterSpacing = (-0.8).sp,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -1859,7 +1866,7 @@ private fun HeroCarousel(
                             )
                         )
 
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(if (isDesktop) 12.dp else 8.dp))
 
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1886,19 +1893,19 @@ private fun HeroCarousel(
                         }
 
                         if (synopsis.isNotBlank()) {
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(if (isDesktop) 12.dp else 7.dp))
                             Text(
                                 text = synopsis,
                                 color = Color.White.copy(alpha = 0.78f),
-                                fontSize = if (isDesktop) 14.sp else 13.sp,
-                                lineHeight = if (isDesktop) 21.sp else 19.sp,
+                                fontSize = if (isDesktop) 14.sp else 12.5.sp,
+                                lineHeight = if (isDesktop) 21.sp else 17.sp,
                                 maxLines = if (isDesktop) 2 else 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.widthIn(max = 560.dp),
                             )
                         }
 
-                        Spacer(Modifier.height(if (isDesktop) 18.dp else 14.dp))
+                        Spacer(Modifier.height(if (isDesktop) 18.dp else 10.dp))
 
                         // Tactile Action Buttons
                         val heroReduceMotion = rememberMizukiReduceMotion()
@@ -1918,13 +1925,13 @@ private fun HeroCarousel(
                         )
                         @OptIn(ExperimentalLayoutApi::class)
                         FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(if (isDesktop) 10.dp else 7.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Box(
                                 modifier = Modifier
                                     .wrapContentWidth()
-                                    .height(if (isDesktop) 46.dp else 44.dp)
+                                    .height(if (isDesktop) 46.dp else 38.dp)
                                     .shadow(
                                         elevation = 14.dp,
                                         shape = MizukiShape.Pill,
@@ -1936,23 +1943,23 @@ private fun HeroCarousel(
                                     .bouncyClick {
                                         onWatchClick(item, preferredWatchLang, watchEpisode ?: 1)
                                     }
-                                    .padding(horizontal = if (isDesktop) 24.dp else 20.dp),
+                                    .padding(horizontal = if (isDesktop) 24.dp else 15.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(if (isDesktop) 7.dp else 5.dp),
                                 ) {
                                     Icon(
                                         Lucide.Play,
                                         contentDescription = null,
                                         tint = AppColors.onAccent,
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(if (isDesktop) 20.dp else 16.dp),
                                     )
                                     Text(
                                         heroWatchCtaLabel(watchEpisode),
                                         color = AppColors.onAccent,
-                                        fontSize = 14.sp,
+                                        fontSize = if (isDesktop) 14.sp else 12.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = (-0.2).sp,
                                     )
@@ -1963,7 +1970,7 @@ private fun HeroCarousel(
                             Box(
                                 modifier = Modifier
                                     .wrapContentWidth()
-                                    .height(if (isDesktop) 46.dp else 44.dp)
+                                    .height(if (isDesktop) 46.dp else 38.dp)
                                     .mizukiPressFeedback(
                                         interactionSource = watchlistInter,
                                         pressedScale = 0.95f,
@@ -1978,23 +1985,23 @@ private fun HeroCarousel(
                                         interactionSource = watchlistInter,
                                         onClick = { onWatchlistClick(item) },
                                     )
-                                    .padding(horizontal = if (isDesktop) 18.dp else 16.dp),
+                                    .padding(horizontal = if (isDesktop) 18.dp else 12.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(if (isDesktop) 6.dp else 5.dp),
                                 ) {
                                     Icon(
                                         Lucide.Bookmark,
                                         contentDescription = "Watchlist",
                                         tint = Color.White,
-                                        modifier = Modifier.size(17.dp),
+                                        modifier = Modifier.size(if (isDesktop) 17.dp else 15.dp),
                                     )
                                     Text(
                                         "Watchlist",
                                         color = Color.White,
-                                        fontSize = if (isDesktop) 13.5.sp else 12.5.sp,
+                                        fontSize = if (isDesktop) 13.5.sp else 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                 }
@@ -2004,7 +2011,7 @@ private fun HeroCarousel(
                             Box(
                                 modifier = Modifier
                                     .wrapContentWidth()
-                                    .height(if (isDesktop) 46.dp else 44.dp)
+                                    .height(if (isDesktop) 46.dp else 38.dp)
                                     .mizukiPressFeedback(
                                         interactionSource = detailsInter,
                                         pressedScale = 0.95f,
@@ -2019,18 +2026,18 @@ private fun HeroCarousel(
                                         interactionSource = detailsInter,
                                         onClick = { onAnimeClick(item) },
                                     )
-                                    .padding(horizontal = if (isDesktop) 18.dp else 15.dp),
+                                    .padding(horizontal = if (isDesktop) 18.dp else 12.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(if (isDesktop) 6.dp else 5.dp),
                                 ) {
                                     Icon(
                                         Lucide.Info,
                                         contentDescription = "Details",
                                         tint = Color.White,
-                                        modifier = Modifier.size(17.dp),
+                                        modifier = Modifier.size(if (isDesktop) 17.dp else 15.dp),
                                     )
                                     Text(
                                         "Details",
@@ -2161,8 +2168,8 @@ private fun HeroCarousel(
 
                             Box(
                                 modifier = Modifier
-                                    .height(44.dp)
-                                    .width(capsuleWidth.coerceAtLeast(16.dp))
+                                    .height(if (hasBelowFoldContent) 22.dp else 44.dp)
+                                    .width(capsuleWidth.coerceAtLeast(if (hasBelowFoldContent) 10.dp else 16.dp))
                                     .tvFocusableClick(
                                         shape = MizukiSquircleShape(8.dp),
                                         onClick = {
@@ -2794,7 +2801,7 @@ private fun ContinueWatchingRow(
                         Modifier
                             .align(Alignment.BottomEnd)
                             .padding(end = 6.dp, bottom = 8.dp)
-                            .size(44.dp)
+                            .size(if (mobile) 34.dp else 44.dp)
                             .graphicsLayer {
                                 scaleX = playBubbleScale
                                 scaleY = playBubbleScale
@@ -2807,7 +2814,7 @@ private fun ContinueWatchingRow(
                             Lucide.Play,
                             contentDescription = "Resume",
                             tint = AppColors.onAccent,
-                            modifier = Modifier.size(20.dp).offset(x = 1.dp),
+                            modifier = Modifier.size(if (mobile) 16.dp else 20.dp).offset(x = 1.dp),
                         )
                     }
 
@@ -2850,15 +2857,15 @@ private fun ContinueWatchingRow(
                         )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(if (mobile) 6.dp else 8.dp))
                 Text(
                     item.resolveDisplayTitle().ifBlank { "Episode $episode" },
                     color = AppColors.text,
-                    fontSize = if (mobile) 13.sp else 14.sp,
-                    maxLines = 2,
+                    fontSize = if (mobile) 12.5.sp else 14.sp,
+                    maxLines = if (mobile) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                     fontWeight = FontWeight.SemiBold,
-                    lineHeight = 17.sp,
+                    lineHeight = if (mobile) 15.5.sp else 17.sp,
                 )
                 val pct = (progress * 100).toInt()
                 Row(
@@ -3201,14 +3208,14 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
         Modifier
             .fillMaxWidth()
             .padding(horizontal = hPad)
-            .padding(top = 24.dp, bottom = 12.dp),
+            .padding(top = if (isDesktopPlatform) 24.dp else 8.dp, bottom = if (isDesktopPlatform) 12.dp else 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             title,
             color = AppColors.text,
-            fontSize = if (isDesktopPlatform) 21.sp else 20.sp,
+            fontSize = if (isDesktopPlatform) 21.sp else 18.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-0.5).sp,
         )
@@ -3235,8 +3242,8 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
                         interactionSource = inter,
                         onClick = onViewMore,
                     )
-                    .heightIn(min = 44.dp)
-                    .padding(horizontal = 13.dp, vertical = 6.dp),
+                    .heightIn(min = if (isDesktopPlatform) 44.dp else 32.dp)
+                    .padding(horizontal = if (isDesktopPlatform) 13.dp else 11.dp, vertical = if (isDesktopPlatform) 6.dp else 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -4049,19 +4056,24 @@ internal fun MobileTopBar(
         BoxWithConstraints(Modifier.fillMaxWidth()) {
         val wide = maxWidth >= 960.dp
         val compactBar = maxWidth < 600.dp
+        val navIconSize = if (compactBar) 36.dp else 44.dp
+        val navGlyphSize = if (compactBar) 17.dp else 19.dp
+        val avatarBoxSize = if (compactBar) 36.dp else 48.dp
+        val avatarSize = if (compactBar) 34.dp else 44.dp
         val actionCount = (if (!wide) 1 else 0) + (if (insightsEntryEnabled) 1 else 0) + 3
-        val iconGap = if (compactBar) 2.dp else 6.dp
-        val rowGap = if (compactBar) 4.dp else 12.dp
-        val startPad = if (compactBar) 12.dp else 20.dp
-        val endPad = if (compactBar) 8.dp else 14.dp
-        val iconsWidth = 44.dp * actionCount + iconGap * (actionCount - 1).coerceAtLeast(0)
-        val reserved = startPad + endPad + rowGap * 3 + iconsWidth + 48.dp
-        val logoMax = if (compactBar) (maxWidth - reserved).coerceIn(36.dp, 74.dp) else Dp.Unspecified
+        val iconGap = if (compactBar) 4.dp else 6.dp
+        val rowGap = if (compactBar) 8.dp else 12.dp
+        val startPad = if (compactBar) 14.dp else 20.dp
+        val endPad = if (compactBar) 12.dp else 14.dp
+        val iconsWidth = navIconSize * actionCount + iconGap * (actionCount - 1).coerceAtLeast(0)
+        val avatarLeadGap = if (compactBar) 0.dp else 4.dp
+        val reserved = startPad + endPad + rowGap * 2 + iconsWidth + iconGap + avatarLeadGap + avatarBoxSize
+        val logoMax = if (compactBar) (maxWidth - reserved).coerceIn(48.dp, 128.dp) else Dp.Unspecified
         val noticeMenuWidth = (maxWidth - 24.dp).coerceIn(240.dp, 340.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = startPad, end = endPad, top = 10.dp, bottom = 10.dp),
+                .padding(start = startPad, end = endPad, top = if (compactBar) 8.dp else 10.dp, bottom = if (compactBar) 8.dp else 10.dp),
             horizontalArrangement = Arrangement.spacedBy(rowGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -4071,7 +4083,7 @@ internal fun MobileTopBar(
                 contentDescription = "Mizuki",
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                 modifier = Modifier
-                    .height(20.dp)
+                    .height(if (compactBar) 18.dp else 20.dp)
                     .then(if (compactBar) Modifier.widthIn(max = logoMax) else Modifier)
                     .graphicsLayer { alpha = 0.90f + 0.10f * p },
             )
@@ -4124,6 +4136,8 @@ internal fun MobileTopBar(
                     AppleNavIcon(
                         icon = Lucide.Search,
                         contentDescription = "Search",
+                        buttonSize = navIconSize,
+                        glyphSize = navGlyphSize,
                         onClick = onSearchClick,
                     )
                 }
@@ -4132,6 +4146,8 @@ internal fun MobileTopBar(
                     AppleNavIcon(
                         icon = Lucide.ChartLine,
                         contentDescription = "Mizuki Wrapped",
+                        buttonSize = navIconSize,
+                        glyphSize = navGlyphSize,
                         onClick = onOpenInsights,
                     )
                 }
@@ -4142,12 +4158,14 @@ internal fun MobileTopBar(
                         icon = Lucide.Bell,
                         contentDescription = "Notifications",
                         isActive = notificationsExpanded,
+                        buttonSize = navIconSize,
+                        glyphSize = navGlyphSize,
                         onClick = { notificationsExpanded = !notificationsExpanded },
                     )
                     if (announcementUnreadCount > 0) {
                         Box(
                             modifier = Modifier
-                                .padding(top = 8.dp, end = 8.dp)
+                                .padding(top = if (compactBar) 5.dp else 8.dp, end = if (compactBar) 5.dp else 8.dp)
                                 .size(6.dp)
                                 .clip(CircleShape)
                                 .background(AppColors.accent)
@@ -4159,7 +4177,7 @@ internal fun MobileTopBar(
                 DropdownMenu(
                     expanded = notificationsExpanded,
                     onDismissRequest = { notificationsExpanded = false },
-                    offset = DpOffset(x = 44.dp - noticeMenuWidth, y = 4.dp),
+                    offset = DpOffset(x = navIconSize - noticeMenuWidth, y = 4.dp),
                     modifier = Modifier
                         .width(noticeMenuWidth)
                         .squircleClip(cornerRadius = 16.dp)
@@ -4194,12 +4212,14 @@ internal fun MobileTopBar(
                     AppleNavIcon(
                         icon = Lucide.Download,
                         contentDescription = "Downloads",
+                        buttonSize = navIconSize,
+                        glyphSize = navGlyphSize,
                         onClick = onDownloadClick,
                     )
                     if (finishedDownloadCount > 0) {
                         Box(
                             modifier = Modifier
-                                .padding(top = 8.dp, end = 8.dp)
+                                .padding(top = if (compactBar) 5.dp else 8.dp, end = if (compactBar) 5.dp else 8.dp)
                                 .size(6.dp)
                                 .clip(CircleShape)
                                 .background(AppColors.accent),
@@ -4213,6 +4233,8 @@ internal fun MobileTopBar(
                             icon = if (quickMenuExpanded) Lucide.X else Lucide.Menu,
                             contentDescription = if (quickMenuExpanded) "Close" else "Quick menu",
                             isActive = quickMenuExpanded,
+                            buttonSize = navIconSize,
+                            glyphSize = navGlyphSize,
                             onClick = { quickMenuExpanded = !quickMenuExpanded },
                         )
 
@@ -4282,13 +4304,13 @@ internal fun MobileTopBar(
                 // Profile Avatar
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(avatarBoxSize)
                         .tvFocusableClick(shape = CircleShape, onClick = onProfileClick),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(avatarSize)
                             .clip(CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -4296,7 +4318,7 @@ internal fun MobileTopBar(
                             url = avatarUrl,
                             frameUrl = avatarFrameUrl,
                             outerFrameUrl = avatarOuterFrameUrl,
-                            avatarSize = 44.dp,
+                            avatarSize = avatarSize,
                             contentDescription = "Profile",
                         )
                     }
@@ -4517,6 +4539,8 @@ private fun AppleNavIcon(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String,
     isActive: Boolean = false,
+    buttonSize: Dp = 44.dp,
+    glyphSize: Dp = 19.dp,
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -4544,7 +4568,7 @@ private fun AppleNavIcon(
 
     Box(
         modifier = Modifier
-            .size(44.dp)
+            .size(buttonSize)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(CircleShape)
             .background(
@@ -4563,7 +4587,7 @@ private fun AppleNavIcon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = (if (isActive) AppColors.onAccent else Color.White).copy(alpha = iconAlpha),
-            modifier = Modifier.size(19.dp),
+            modifier = Modifier.size(glyphSize),
         )
     }
 }
