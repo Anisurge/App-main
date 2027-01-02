@@ -61,15 +61,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import com.r3ap3redit.anisurgex.ui.AlertDialog
+import com.r3ap3redit.anisurgex.ui.Button
+import com.r3ap3redit.anisurgex.ui.ButtonDefaults
+import com.r3ap3redit.anisurgex.ui.CircularProgressIndicator
+import com.r3ap3redit.anisurgex.ui.HorizontalDivider
+import com.r3ap3redit.anisurgex.ui.Icon
+import com.r3ap3redit.anisurgex.ui.Scaffold
+import com.r3ap3redit.anisurgex.ui.Text
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.horizontalScroll
@@ -175,7 +174,9 @@ import com.r3ap3redit.anisurgex.ui.ChatMediaPickerDialog
 import com.r3ap3redit.anisurgex.ui.ChatMediaPickerTab
 import com.r3ap3redit.anisurgex.ui.chatAccentColor
 import com.r3ap3redit.anisurgex.ui.mizukiCardEntrance
+import com.r3ap3redit.anisurgex.ui.mizukiHairlineColor
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.mizukiSheenBrush
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.platform.copyToClipboard
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
@@ -265,7 +266,7 @@ internal data class ChatSquircleShape(val cornerRadius: Dp) : Shape {
 }
 
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LiveChatScreen(
     viewModel: LiveChatViewModel,
@@ -1486,7 +1487,8 @@ private fun LiveChatTopBar(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .background(AppColors.background.copy(alpha = 0.78f)),
+            .background(AppColors.background.copy(alpha = 0.86f))
+            .border(0.5.dp, mizukiHairlineColor(0.06f)),
     ) {
         val isCompact = maxWidth < 460.dp
         // Staff adds a fifth 44.dp action. On a compact phone that leaves the
@@ -2031,7 +2033,6 @@ private fun LiveChatBackground(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChatWallpaperSheet(
     isPremium: Boolean,
@@ -2492,8 +2493,9 @@ private fun PinnedMessageBanner(
     val dismissForMeInteraction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
-            .squircleBackground(color = AppColors.surface.copy(alpha = 0.72f), cornerRadius = 14.dp)
+            .background(mizukiSheenBrush(AppColors.surface.copy(alpha = 0.88f), topLift = 0.035f), ChatSquircleShape(14.dp))
             .squircleClip(cornerRadius = 14.dp)
+            .border(1.dp, mizukiHairlineColor(0.095f), ChatSquircleShape(14.dp))
             .mizukiPressFeedback(bannerInteraction, pressedScale = 0.99f, hoveredScale = 1.0f, reduceMotion = reduceMotion)
             .hoverable(bannerInteraction)
             .tvFocusableClick(shape = ChatSquircleShape(14.dp), interactionSource = bannerInteraction, onClick = onClick)

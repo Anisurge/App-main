@@ -56,11 +56,11 @@ import com.composables.icons.lucide.Mail
 import com.composables.icons.lucide.RefreshCw
 import com.composables.icons.lucide.Tv
 import com.composables.icons.lucide.User
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
+import com.r3ap3redit.anisurgex.ui.CircularProgressIndicator
+import com.r3ap3redit.anisurgex.ui.Icon
+import com.r3ap3redit.anisurgex.ui.IconButton
+import com.r3ap3redit.anisurgex.ui.SnackbarHostState
+import com.r3ap3redit.anisurgex.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect

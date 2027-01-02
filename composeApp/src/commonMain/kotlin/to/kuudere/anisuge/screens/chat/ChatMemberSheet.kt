@@ -22,11 +22,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import com.r3ap3redit.anisurgex.ui.CircularProgressIndicator
+import com.r3ap3redit.anisurgex.ui.ModalBottomSheet
+import com.r3ap3redit.anisurgex.ui.Text
+import com.r3ap3redit.anisurgex.ui.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -65,7 +64,6 @@ import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatMemberSheet(
     member: ChatMemberProfile,

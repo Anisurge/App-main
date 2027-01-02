@@ -29,7 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
+import com.r3ap3redit.anisurgex.ui.Icon
 import com.composables.icons.lucide.Bookmark
 import com.composables.icons.lucide.House
 import com.composables.icons.lucide.Lucide

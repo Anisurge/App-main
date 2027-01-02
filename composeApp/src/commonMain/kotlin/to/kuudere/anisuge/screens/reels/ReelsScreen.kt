@@ -32,8 +32,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import com.r3ap3redit.anisurgex.ui.Icon
+import com.r3ap3redit.anisurgex.ui.Text
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.Heart
 import com.composables.icons.lucide.Link

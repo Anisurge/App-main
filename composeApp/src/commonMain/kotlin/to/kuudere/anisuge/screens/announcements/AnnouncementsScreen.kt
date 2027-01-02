@@ -38,13 +38,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import com.r3ap3redit.anisurgex.ui.CircularProgressIndicator
+import com.r3ap3redit.anisurgex.ui.HorizontalDivider
+import com.r3ap3redit.anisurgex.ui.Icon
+import com.r3ap3redit.anisurgex.ui.LinearProgressIndicator
+import com.r3ap3redit.anisurgex.ui.Scaffold
+import com.r3ap3redit.anisurgex.ui.Text
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -166,7 +165,6 @@ private fun notifHorizontalPad(): Dp {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnnouncementsScreen(
     viewModel: AnnouncementsViewModel,

@@ -2,6 +2,7 @@ package com.r3ap3redit.anisurgex.screens.watchlist
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
@@ -37,10 +38,11 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import com.r3ap3redit.anisurgex.ui.CircularProgressIndicator
+import com.r3ap3redit.anisurgex.ui.Icon
+import com.r3ap3redit.anisurgex.ui.Text
+import com.r3ap3redit.anisurgex.ui.mizukiHairlineColor
+import com.r3ap3redit.anisurgex.ui.mizukiSheenBrush
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -99,7 +101,7 @@ import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WatchlistScreen(
     viewModel: WatchlistViewModel,
@@ -489,8 +491,9 @@ private fun LibraryListRow(item: AnimeItem, showFolder: Boolean, onClick: () -> 
             .fillMaxWidth()
             .heightIn(min = 84.dp)
             .mizukiPressFeedback(inter, pressedScale = 0.985f, hoveredScale = 1.01f, reduceMotion = reduceMotion)
-            .squircleBackground(color = AppColors.surface, cornerRadius = 18.dp)
+            .background(mizukiSheenBrush(AppColors.surface, topLift = 0.03f), MizukiSquircleShape(18.dp))
             .squircleClip(cornerRadius = 18.dp)
+            .border(1.dp, mizukiHairlineColor(0.08f), MizukiSquircleShape(18.dp))
             .hoverable(inter)
             .tvFocusableClick(shape = MizukiSquircleShape(18.dp), interactionSource = inter, onClick = onClick)
             .padding(10.dp),
@@ -637,6 +640,11 @@ private fun WatchlistSearchBar(
                 .height(52.dp)
                 .squircleBackground(color = barBg, cornerRadius = 18.dp)
                 .squircleClip(cornerRadius = 18.dp)
+                .border(
+                    width = if (isFocused) 1.5.dp else 1.dp,
+                    color = if (isFocused) AppColors.accent.copy(alpha = 0.72f) else mizukiHairlineColor(0.09f),
+                    shape = MizukiSquircleShape(18.dp),
+                )
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.CenterStart,
         ) {

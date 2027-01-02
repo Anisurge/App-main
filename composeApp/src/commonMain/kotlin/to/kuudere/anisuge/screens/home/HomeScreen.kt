@@ -102,11 +102,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Text
+import com.r3ap3redit.anisurgex.ui.CircularProgressIndicator
+import com.r3ap3redit.anisurgex.ui.DropdownMenu
+import com.r3ap3redit.anisurgex.ui.Icon
+import com.r3ap3redit.anisurgex.ui.LinearProgressIndicator
+import com.r3ap3redit.anisurgex.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -1045,7 +1045,6 @@ private fun TabContent(
     }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeContent(
     state: HomeUiState,
@@ -1277,19 +1276,11 @@ private fun HomeContent(
                 innerContent(viewportHeight, false)
             }
         } else {
-            val pullState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
-            androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            com.r3ap3redit.anisurgex.ui.MizukiPullToRefreshBox(
                 isRefreshing = state.isLoading,
                 onRefresh = onRefresh,
-                state = pullState,
                 modifier = Modifier.fillMaxSize(),
-                indicator = {
-                    androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator(
-                        state = pullState,
-                        isRefreshing = state.isLoading,
-                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 80.dp)
-                    )
-                }
+                indicatorPaddingTop = 80.dp,
             ) {
                 innerContent(viewportHeight, true)
             }
