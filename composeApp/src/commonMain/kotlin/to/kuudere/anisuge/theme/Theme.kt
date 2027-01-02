@@ -1,12 +1,16 @@
 package com.r3ap3redit.anisurgex.theme
 
 import androidx.compose.foundation.background
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.composeunstyled.DialogHost
+import com.composeunstyled.ProvideContentColor
+import com.composeunstyled.ProvideTextStyle
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.darkColorScheme as miuixDarkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme as miuixLightColorScheme
@@ -65,15 +69,22 @@ fun Modifier.appScreenBackground(): Modifier = this.background(AppColors.backgro
 /** Brand purple — kept fixed for places that intentionally want the Kuudere purple. */
 val KuudereRed = Color(0xFFBF80FF)
 
+/** Theme accessor backed by [AppColors] and [MizukiTypography] (replaces MaterialTheme). */
+object MizukiTheme {
+    val typography: MizukiTypography
+        @Composable get() = LocalMizukiTypography.current
+    val colorScheme: AppColors
+        get() = AppColors
+}
+
 @Composable
 fun AnisugTheme(
     themeId: AppThemeId = AppThemeId.Default,
     content: @Composable () -> Unit,
 ) {
     val palette = remember(themeId) { paletteFor(themeId) }
-    // Push the palette into the global holder so legacy screens recompose on theme change.
+    // Push the palette into the global holder so every screen recomposes on theme change.
     applyAppPalette(palette)
-    val colorScheme = remember(themeId) { palette.toColorScheme() }
     val miuixColors = remember(themeId) {
         if (palette.isDark) {
             miuixDarkColorScheme(
@@ -116,11 +127,15 @@ fun AnisugTheme(
         }
     }
     val typography = MizukiPlayerTypography()
-    MiuixTheme(colors = miuixColors) {
-        MaterialTheme(
-            colorScheme = colorScheme,
-            typography = typography,
-            content = content,
-        )
+    CompositionLocalProvider(LocalMizukiTypography provides typography) {
+        ProvideContentColor(palette.text) {
+            ProvideTextStyle(typography.bodyMedium.copy(color = palette.text)) {
+                MiuixTheme(colors = miuixColors) {
+                    DialogHost(modifier = Modifier.fillMaxSize()) {
+                        content()
+                    }
+                }
+            }
+        }
     }
 }

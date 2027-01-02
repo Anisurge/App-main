@@ -25,6 +25,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -47,8 +48,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -420,6 +419,10 @@ fun MizukiChip(
             .mizukiPressFeedback(interaction, pressedScale = 0.94f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
             .squircleBackground(color = bg, cornerRadius = 14.dp)
             .squircleClip(cornerRadius = 14.dp)
+            .then(
+                if (!selected) Modifier.border(1.dp, mizukiHairlineColor(0.09f), MizukiSquircleShape(14.dp))
+                else Modifier,
+            )
             .hoverable(interaction)
             .then(
                 if (isAndroidTvPlatform) {
@@ -470,6 +473,7 @@ fun MizukiCard(
         modifier = modifier
             .squircleBackground(color = color, cornerRadius = cornerRadius)
             .squircleClip(cornerRadius = cornerRadius)
+            .border(1.dp, mizukiHairlineColor(0.07f), MizukiSquircleShape(cornerRadius))
             .padding(padding),
         verticalArrangement = Arrangement.spacedBy(MizukiSpace.md),
         content = content,

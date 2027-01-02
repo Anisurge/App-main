@@ -1,8 +1,5 @@
 package com.r3ap3redit.anisurgex.theme
 
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -470,39 +467,4 @@ fun paletteFor(themeId: AppThemeId): AppPalette = when (themeId) {
     AppThemeId.Tide -> TidePalette
     AppThemeId.Sakura -> SakuraPalette
     AppThemeId.Meadow -> MeadowPalette
-}
-
-/** Build a Material3 [ColorScheme] from an [AppPalette] so Material controls stay in sync. */
-fun AppPalette.toColorScheme(): ColorScheme = if (isDark) {
-    darkColorScheme(
-        primary = accent,
-        onPrimary = onAccent,
-        secondary = textMuted,
-        onSecondary = onAccent,
-        tertiary = surfaceVariant,
-        background = background,
-        onBackground = text,
-        surface = surface,
-        onSurface = text,
-        surfaceVariant = surfaceVariant,
-        onSurfaceVariant = textMuted,
-        error = error,
-        outline = border,
-    )
-} else {
-    lightColorScheme(
-        primary = accent,
-        onPrimary = onAccent,
-        secondary = textMuted,
-        onSecondary = Color.White,
-        tertiary = surfaceVariant,
-        background = background,
-        onBackground = text,
-        surface = surface,
-        onSurface = text,
-        surfaceVariant = surfaceVariant,
-        onSurfaceVariant = textMuted,
-        error = error,
-        outline = border,
-    )
 }

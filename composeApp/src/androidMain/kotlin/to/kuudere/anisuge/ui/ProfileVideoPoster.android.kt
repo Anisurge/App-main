@@ -7,9 +7,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.Icon
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.User
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,7 +53,7 @@ actual fun ProfileVideoPoster(
     } else {
         Box(modifier.background(Color(0xFF2A2A2A)), contentAlignment = Alignment.Center) {
             Icon(
-                Icons.Default.Person,
+                Lucide.User,
                 contentDescription = contentDescription,
                 tint = Color.White.copy(alpha = 0.45f),
                 modifier = Modifier.fillMaxSize(0.55f),

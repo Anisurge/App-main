@@ -1,4 +1,5 @@
 package com.r3ap3redit.anisurgex.ui
+import com.r3ap3redit.anisurgex.theme.MizukiTheme
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -13,7 +14,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Pause
 import com.composables.icons.lucide.Play
@@ -108,9 +108,9 @@ fun ProfileVideoCropSheet(
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(if (prepared != null && stage != VideoEditStage.Edit) "Review your profile video" else "Edit profile video",
-                                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                                style = MizukiTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                             Text(if (prepared != null && stage != VideoEditStage.Edit) "Preview the exact file before uploading" else "Choose up to 10 seconds and frame your square crop",
-                                style = MaterialTheme.typography.bodySmall, color = AppColors.text.copy(alpha = 0.72f))
+                                style = MizukiTheme.typography.bodySmall, color = AppColors.text.copy(alpha = 0.72f))
                         }
                         MizukiButton(
                             label = "Cancel",
@@ -132,7 +132,7 @@ fun ProfileVideoCropSheet(
                         } else {
                             val meta = current.metadata
                             Text("Original · ${formatProfileVideoBytes(sourcePick.bytes.size.toLong())} · ${videoSeconds(meta.durationSeconds)} s · ${meta.width} × ${meta.height}",
-                                style = MaterialTheme.typography.bodySmall, color = AppColors.text.copy(alpha = 0.75f))
+                                style = MizukiTheme.typography.bodySmall, color = AppColors.text.copy(alpha = 0.75f))
                             if (stage == VideoEditStage.Edit) {
                                 BoxWithConstraints(
                                     Modifier.fillMaxWidth().height(300.dp)
@@ -149,10 +149,10 @@ fun ProfileVideoCropSheet(
                                     }
                                 }
                                 Text("Drag the square to move it. Drag a corner to resize. The circle shows your avatar crop.",
-                                    style = MaterialTheme.typography.bodySmall, color = AppColors.text.copy(alpha = 0.75f))
+                                    style = MizukiTheme.typography.bodySmall, color = AppColors.text.copy(alpha = 0.75f))
                                 // Explicit crop controls also work with keyboard and accessibility services.
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Crop size", Modifier.width(85.dp), style = MaterialTheme.typography.labelLarge)
+                                    Text("Crop size", Modifier.width(85.dp), style = MizukiTheme.typography.labelLarge)
                                     Slider(crop.side.toFloat(), onValueChange = { crop = crop.copy(side = it.toDouble()).bounded(meta) },
                                         valueRange = 0.1f..1f, modifier = Modifier.weight(1f).semantics { contentDescription = "Crop size" })
                                     TextButton(
@@ -207,7 +207,7 @@ fun ProfileVideoCropSheet(
                                     Slider(position.toFloat().coerceIn(start.toFloat(), end.toFloat()),
                                         onValueChange = { seek = it.toDouble(); position = it.toDouble() },
                                         valueRange = start.toFloat()..end.toFloat(), modifier = Modifier.weight(1f).semantics { contentDescription = "Preview position" })
-                                    Text("${videoSeconds(position)} s", style = MaterialTheme.typography.labelMedium)
+                                    Text("${videoSeconds(position)} s", style = MizukiTheme.typography.labelMedium)
                                 }
                             } else if (prepared != null) {
                                 val output = prepared!!
@@ -220,8 +220,8 @@ fun ProfileVideoCropSheet(
                                 Text("${formatProfileVideoBytes(output.pick.sizeBytes)} · ${videoSeconds(output.metadata.durationSeconds)} seconds · ${output.metadata.width} × ${output.metadata.height}",
                                     fontWeight = FontWeight.SemiBold)
                                 Text(if (saved >= 0) "${saved.roundToInt()}% smaller than the original · WebM · No audio" else "WebM · No audio · Cropped and ready",
-                                    style = MaterialTheme.typography.bodySmall, color = AppColors.text.copy(alpha = 0.75f))
-                                Text("Only this reviewed clip will be uploaded.", style = MaterialTheme.typography.bodySmall)
+                                    style = MizukiTheme.typography.bodySmall, color = AppColors.text.copy(alpha = 0.75f))
+                                Text("Only this reviewed clip will be uploaded.", style = MizukiTheme.typography.bodySmall)
                             }
                             if (busy) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -286,7 +286,6 @@ fun ProfileVideoCropSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun VideoTrimRange(start: Double, end: Double, duration: Double, onChange: (Double, Double) -> Unit) {
     RangeSlider(value = start.toFloat()..end.toFloat(), valueRange = 0f..duration.toFloat(),
@@ -344,7 +343,7 @@ private fun VideoTimeField(label: String, seconds: Double, modifier: Modifier, o
 @Composable
 private fun CropAxisSlider(label: String, value: Double, maximum: Double, onChange: (Double) -> Unit) {
     if (maximum > 0.001) Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.width(85.dp), style = MaterialTheme.typography.labelLarge)
+        Text(label, Modifier.width(85.dp), style = MizukiTheme.typography.labelLarge)
         Slider(value.toFloat().coerceIn(0f, maximum.toFloat()), onValueChange = { onChange(it.toDouble()) },
             valueRange = 0f..maximum.toFloat(), modifier = Modifier.weight(1f).semantics { contentDescription = "$label crop position" })
     }
