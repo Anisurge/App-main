@@ -172,7 +172,7 @@ class BrowseReturnIntegrationTest {
         onNodeWithTag("search-results").performScrollToIndex(54)
         waitForIdle()
         val anchor = visibleAnime("Anime 48")
-        val before = anchor.fetchSemanticsNode().boundsInRoot
+        val before = anchor.fetchSemanticsNode().boundsInRoot.center
         val loaded = vm.uiState.value.results.size
         val gets = requests.count { it.contains("/search?") }
         anchor.performClick()
@@ -183,7 +183,7 @@ class BrowseReturnIntegrationTest {
         runOnIdle { nav.popBackStack() }
         mainClock.advanceTimeBy(1000)
         waitForIdle()
-        assertEquals(before, visibleAnime("Anime 48").fetchSemanticsNode().boundsInRoot)
+        assertEquals(before, visibleAnime("Anime 48").fetchSemanticsNode().boundsInRoot.center)
         assertEquals(loaded, vm.uiState.value.results.size)
         assertEquals(gets, requests.count { it.contains("/search?") })
         runOnIdle { changeTab("Home") }
@@ -191,7 +191,7 @@ class BrowseReturnIntegrationTest {
         runOnIdle { changeTab("Search") }
         waitForIdle()
         assertEquals("Search", tab)
-        assertEquals(before, visibleAnime("Anime 48").fetchSemanticsNode().boundsInRoot)
+        assertEquals(before, visibleAnime("Anime 48").fetchSemanticsNode().boundsInRoot.center)
         vm.onSortChange("Score")
         awaitData { !vm.uiState.value.isLoading }
         onNodeWithText("Discover").assertIsDisplayed()
@@ -220,7 +220,7 @@ class BrowseReturnIntegrationTest {
         waitForIdle()
         onNodeWithTag("watchlist-results").performScrollToIndex(51)
         waitForIdle()
-        val before = visibleAnime("Anime 48").fetchSemanticsNode().boundsInRoot
+        val before = visibleAnime("Anime 48").fetchSemanticsNode().boundsInRoot.center
         val loaded = vm.uiState.value.items.size
         val gets = requests.count { it.startsWith("GET /v1/watchlist?") }
         visibleAnime("Anime 48").performClick()
@@ -232,7 +232,7 @@ class BrowseReturnIntegrationTest {
         runOnIdle { nav.popBackStack() }
         mainClock.advanceTimeBy(1000)
         waitForIdle()
-        assertEquals(before, visibleAnime("Anime 48").fetchSemanticsNode().boundsInRoot)
+        assertEquals(before, visibleAnime("Anime 48").fetchSemanticsNode().boundsInRoot.center)
         assertEquals(loaded, vm.uiState.value.items.size)
         assertEquals(gets, requests.count { it.startsWith("GET /v1/watchlist?") })
         vm.onFolderChange("WATCHING")

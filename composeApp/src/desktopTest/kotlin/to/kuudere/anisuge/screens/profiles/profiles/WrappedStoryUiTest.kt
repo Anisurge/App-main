@@ -135,11 +135,8 @@ class WrappedStoryUiTest {
         mainClock.autoAdvance = false
         showStory(initialSlide = wrappedSlides(data).lastIndex)
         mainClock.advanceTimeBy(800)
-        repeat(3) {
-            onNodeWithTag("story-slide-Outro").performTouchInput { swipeUp() }
-            mainClock.advanceTimeBy(200)
-        }
-        onNodeWithText("Replay Wrapped").performClick()
+        scrollToAction("story-replay")
+        onNodeWithTag("story-replay").assertIsDisplayed().performClick()
         mainClock.advanceTimeBy(800)
         onNodeWithTag("story-slide-Intro").assertExists()
     }

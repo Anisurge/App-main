@@ -1258,6 +1258,7 @@ private fun StoryOutro(
                     .squircleClip(cornerRadius = 22.dp)
                     .hoverable(replayInteraction)
                     .clickable(enabled = !saving, interactionSource = replayInteraction, indication = null, onClick = onReplay)
+                    .testTag("story-replay")
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {

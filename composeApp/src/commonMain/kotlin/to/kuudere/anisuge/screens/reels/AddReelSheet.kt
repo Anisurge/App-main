@@ -350,7 +350,14 @@ internal fun cleanReelLink(raw: String): CleanLink? {
     if (trimmed.isEmpty()) return null
     val withSlash = stripTracking(trimmed)
     if (InstagramReelLink.matches(withSlash)) return CleanLink(withSlash, "reel")
-    if (InstagramProfileLink.matches(withSlash)) return CleanLink(withSlash, "profile")
+    if (InstagramProfileLink.matches(withSlash)) {
+        val profile = when {
+            withSlash.endsWith("/reels/", ignoreCase = true) -> withSlash.dropLast(6)
+            withSlash.endsWith("/reel/", ignoreCase = true) -> withSlash.dropLast(5)
+            else -> withSlash
+        }
+        return CleanLink(profile, "profile")
+    }
     if (TikTokVideoLink.matches(withSlash) || TikTokShareLink.matches(withSlash)) {
         return CleanLink(withSlash, "tiktok")
     }
