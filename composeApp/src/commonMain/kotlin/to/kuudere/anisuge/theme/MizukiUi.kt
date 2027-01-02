@@ -3,6 +3,7 @@ package com.r3ap3redit.anisurgex.theme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 
 /**
  * Theme-aware Mizuki counterpart of [AppleTheme] for content screens (Search, Watchlist, Schedule…).
@@ -33,11 +34,11 @@ object MizukiUi {
     val Separator: Color get() = AppColors.border
     val HairlineBorder: Color get() = AppColors.border.copy(alpha = 0.7f)
 
-    val CornerSmall = RoundedCornerShape(10.dp)
-    val CornerInput = RoundedCornerShape(14.dp)
-    val CornerCard = RoundedCornerShape(16.dp)
-    val CornerContainer = RoundedCornerShape(20.dp)
+    val CornerSmall = MizukiSquircleShape(10.dp)
+    val CornerInput = MizukiSquircleShape(14.dp)
+    val CornerCard = MizukiSquircleShape(16.dp)
+    val CornerContainer = MizukiSquircleShape(20.dp)
     val CornerSheet = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
-    val CornerPill = RoundedCornerShape(999.dp)
-    val CornerBubble = RoundedCornerShape(18.dp)
+    val CornerPill = MizukiSquircleShape(999.dp)
+    val CornerBubble = MizukiSquircleShape(18.dp)
 }

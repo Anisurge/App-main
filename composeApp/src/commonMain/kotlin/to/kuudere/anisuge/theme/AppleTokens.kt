@@ -5,6 +5,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 
 /**
  * Apple iOS 18 Design System Tokens (Dark Mode).
@@ -70,13 +71,13 @@ object AppleTheme {
     val HairlineBorder = Color(0x1FFFFFFF)
 
     // ── Shapes & Radii ───────────────────────────────────────────────────────────
-    val CornerSmall = RoundedCornerShape(8.dp)
-    val CornerInput = RoundedCornerShape(10.dp)
-    val CornerCard = RoundedCornerShape(14.dp)
-    val CornerContainer = RoundedCornerShape(16.dp)
+    val CornerSmall = MizukiSquircleShape(8.dp)
+    val CornerInput = MizukiSquircleShape(10.dp)
+    val CornerCard = MizukiSquircleShape(14.dp)
+    val CornerContainer = MizukiSquircleShape(16.dp)
     val CornerSheet = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
-    val CornerPill = RoundedCornerShape(999.dp)
-    val CornerBubble = RoundedCornerShape(18.dp)
+    val CornerPill = MizukiSquircleShape(999.dp)
+    val CornerBubble = MizukiSquircleShape(18.dp)
 
     // ── Modifiers ────────────────────────────────────────────────────────────────
     /** Subtle 0.5dp iOS hairline border */
