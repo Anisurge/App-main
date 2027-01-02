@@ -1,4 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.info
+import com.r3ap3redit.anisurgex.theme.LocalMizukiTypography
+import com.r3ap3redit.anisurgex.theme.MizukiTheme
 
 import com.r3ap3redit.anisurgex.utils.formatFloat
 import androidx.compose.animation.*
@@ -28,7 +30,21 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import com.r3ap3redit.anisurgex.ui.AlertDialog
+import com.r3ap3redit.anisurgex.ui.BottomSheetDefaults
+import com.r3ap3redit.anisurgex.ui.Card
+import com.r3ap3redit.anisurgex.ui.Button
+import com.r3ap3redit.anisurgex.ui.ButtonDefaults
+import com.r3ap3redit.anisurgex.ui.CircularProgressIndicator
+import com.r3ap3redit.anisurgex.ui.HorizontalDivider
+import com.r3ap3redit.anisurgex.ui.Icon
+import com.r3ap3redit.anisurgex.ui.LinearProgressIndicator
+import com.r3ap3redit.anisurgex.ui.ModalBottomSheet
+import com.r3ap3redit.anisurgex.ui.OutlinedTextField
+import com.r3ap3redit.anisurgex.ui.OutlinedTextFieldDefaults
+import com.r3ap3redit.anisurgex.ui.Surface
+import com.r3ap3redit.anisurgex.ui.Text
+import com.r3ap3redit.anisurgex.ui.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -132,7 +148,6 @@ import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.X
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnimeInfoScreen(
     animeId: String,
@@ -2161,7 +2176,7 @@ private fun Modifier.overlapUp(amount: androidx.compose.ui.unit.Dp): Modifier = 
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MizukiAnimeInfoLayout(
     anime: AnimeDetails,
@@ -2451,7 +2466,7 @@ private fun MizukiAnimeInfoLayout(
         }
     }
 
-    MaterialTheme(typography = MizukiPlayerTypography()) {
+    CompositionLocalProvider(LocalMizukiTypography provides MizukiPlayerTypography()) {
         Box(Modifier.fillMaxSize().background(AppColors.background)) {
             // Scroll-capturing haze source wraps both ambient aura and LazyColumn.
             // Floating top bar sits outside this subtree so it blurs everything safely.
@@ -4611,7 +4626,6 @@ private fun WatchlistDropdownIcon(
 }
 
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SeasonBatchPickerDialog(
     episodes: List<com.r3ap3redit.anisurgex.data.models.EpisodeItem>,
@@ -5123,7 +5137,6 @@ private fun ExtensionMappingChip(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ProgressBadge(text: String) {
     Box(

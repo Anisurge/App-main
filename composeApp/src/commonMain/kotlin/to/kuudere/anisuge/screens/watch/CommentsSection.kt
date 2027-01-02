@@ -34,7 +34,11 @@ import com.composables.icons.lucide.ThumbsDown
 import com.composables.icons.lucide.ThumbsUp
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.X
-import androidx.compose.material3.*
+import com.r3ap3redit.anisurgex.ui.CircularProgressIndicator
+import com.r3ap3redit.anisurgex.ui.DropdownMenu
+import com.r3ap3redit.anisurgex.ui.DropdownMenuItem
+import com.r3ap3redit.anisurgex.ui.Icon
+import com.r3ap3redit.anisurgex.ui.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalFocusManager
 import com.r3ap3redit.anisurgex.ui.MizukiExpandableContent

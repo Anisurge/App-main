@@ -10,7 +10,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.material3.*
+import com.r3ap3redit.anisurgex.ui.CircularProgressIndicator
+import com.r3ap3redit.anisurgex.ui.Icon
+import com.r3ap3redit.anisurgex.ui.LinearProgressIndicator
+import com.r3ap3redit.anisurgex.ui.ModalBottomSheet
+import com.r3ap3redit.anisurgex.ui.Text
+import com.r3ap3redit.anisurgex.ui.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,7 +70,6 @@ import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloadEpisodeDialog(
     animeId: String,

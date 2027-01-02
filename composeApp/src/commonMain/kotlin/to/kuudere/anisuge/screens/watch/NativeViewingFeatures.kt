@@ -1,4 +1,5 @@
 package com.r3ap3redit.anisurgex.screens.watch
+import com.r3ap3redit.anisurgex.theme.MizukiTheme
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.border
@@ -20,7 +21,10 @@ import com.composables.icons.lucide.RefreshCw
 import com.composables.icons.lucide.Smartphone
 import com.composables.icons.lucide.Tablet
 import com.composables.icons.lucide.Tv
-import androidx.compose.material3.*
+import com.r3ap3redit.anisurgex.ui.CircularProgressIndicator
+import com.r3ap3redit.anisurgex.ui.Icon
+import com.r3ap3redit.anisurgex.ui.LinearProgressIndicator
+import com.r3ap3redit.anisurgex.ui.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -384,7 +388,7 @@ internal fun HandoffPlaybackPreview(title: String, episode: Int, position: Doubl
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(title, color = AppColors.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(title, color = AppColors.text, style = MizukiTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(strings.episodeShort(episode), color = AppColors.textMuted)
         Text(strings.viewing.handoffResumeAt(handoffPlaybackTime(position)), color = AppColors.text)
         if (validHandoffPosition(position, duration)) {
@@ -439,8 +443,8 @@ internal fun HandoffActionButton(
         else icon?.let { Icon(it, contentDescription = null, modifier = Modifier.size(24.dp), tint = fg) }
         if (busy || icon != null) Spacer(Modifier.width(10.dp))
         Column(if (supportingText != null) Modifier.weight(1f) else Modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(label, color = fg, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-            supportingText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AppColors.textMuted) }
+            Text(label, color = fg, style = MizukiTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            supportingText?.let { Text(it, style = MizukiTheme.typography.bodySmall, color = AppColors.textMuted) }
         }
     }
 }
@@ -452,7 +456,7 @@ internal fun HandoffNotice(text: String, isError: Boolean = false, icon: ImageVe
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
     ) {
         Icon(if (isError) Lucide.CircleAlert else icon, null, Modifier.size(22.dp), tint = if (isError) AppColors.error else AppColors.accent)
-        Text(text, color = if (isError) AppColors.error else AppColors.text, style = MaterialTheme.typography.bodyMedium)
+        Text(text, color = if (isError) AppColors.error else AppColors.text, style = MizukiTheme.typography.bodyMedium)
     }
 }
 

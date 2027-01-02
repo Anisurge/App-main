@@ -1,4 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.watch
+import com.r3ap3redit.anisurgex.theme.LocalMizukiTypography
+import com.r3ap3redit.anisurgex.theme.MizukiTheme
 
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.AudioLines
@@ -42,9 +44,26 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import com.r3ap3redit.anisurgex.ui.AlertDialog
+import com.r3ap3redit.anisurgex.ui.BottomSheetDefaults
+import com.r3ap3redit.anisurgex.ui.Card
+import com.r3ap3redit.anisurgex.ui.CardDefaults
+import com.r3ap3redit.anisurgex.ui.Button
+import com.r3ap3redit.anisurgex.ui.ButtonDefaults
+import com.r3ap3redit.anisurgex.ui.DropdownMenu
+import com.r3ap3redit.anisurgex.ui.DropdownMenuItem
+import com.r3ap3redit.anisurgex.ui.HorizontalDivider
+import com.r3ap3redit.anisurgex.ui.Icon
+import com.r3ap3redit.anisurgex.ui.ModalBottomSheet
+import com.r3ap3redit.anisurgex.ui.OutlinedButton
+import com.r3ap3redit.anisurgex.ui.OutlinedTextField
+import com.r3ap3redit.anisurgex.ui.OutlinedTextFieldDefaults
+import com.r3ap3redit.anisurgex.ui.Scaffold
+import com.r3ap3redit.anisurgex.ui.SnackbarHostState
+import com.r3ap3redit.anisurgex.ui.Surface
+import com.r3ap3redit.anisurgex.ui.Text
+import com.r3ap3redit.anisurgex.ui.rememberModalBottomSheetState
 import kotlin.math.roundToInt
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -377,7 +396,7 @@ fun WatchScreen(
     }
 
     val mizukiHazeState = remember { HazeState() }
-    MaterialTheme(typography = MizukiPlayerTypography()) {
+    CompositionLocalProvider(LocalMizukiTypography provides MizukiPlayerTypography()) {
     CompositionLocalProvider(LocalMizukiHazeState provides mizukiHazeState) {
     Scaffold(
         containerColor = Color.Black,
@@ -2252,7 +2271,6 @@ private fun ServerChipRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WatchCommentsBottomSheet(
     visible: Boolean,
@@ -2425,7 +2443,6 @@ private fun WatchEpisodeActionButton(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WatchEpisodeDownloadSheet(
     visible: Boolean,
@@ -2703,7 +2720,6 @@ private fun resolveWatchStreamQuality(uiState: WatchUiState, quality: String): W
     return WatchDownloadStream(url = resolved.url, headers = resolved.headers)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EpisodeListContent(
     uiState: WatchUiState,

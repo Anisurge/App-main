@@ -47,17 +47,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import com.r3ap3redit.anisurgex.ui.AlertDialog
+import com.r3ap3redit.anisurgex.ui.BottomSheetDefaults
+import com.r3ap3redit.anisurgex.ui.CircularProgressIndicator
+import com.r3ap3redit.anisurgex.ui.DropdownMenu
+import com.r3ap3redit.anisurgex.ui.DropdownMenuItem
+import com.r3ap3redit.anisurgex.ui.Icon
+import com.r3ap3redit.anisurgex.ui.ModalBottomSheet
+import com.r3ap3redit.anisurgex.ui.Scaffold
+import com.r3ap3redit.anisurgex.ui.Text
+import com.r3ap3redit.anisurgex.ui.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -144,7 +143,6 @@ import kotlin.math.abs
 
 private val QuickReactions = listOf("🔥", "❤️", "😂", "🎉", "😱", "🍿")
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun W2gPlayerScreen(
     inviteCode: String,
@@ -1188,7 +1186,6 @@ private fun W2gStageIdle(
 }
 
 // ── Room sheet: members, invite, leave ────────────────────────────────────────────
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun W2gRoomSheet(
     state: W2gUiState,
@@ -1392,7 +1389,6 @@ private fun W2gHostLeaveDialog(
 }
 
 // ── Member sheet ──────────────────────────────────────────────────────────────────
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun W2gMemberSheet(
     member: W2gRoomMember,
@@ -1753,7 +1749,6 @@ private fun W2gChatBubble(
 }
 
 // ── Mobile chat sheet ─────────────────────────────────────────────────────────────
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun W2gChatSheet(
     chatMessages: List<W2gChatMessage>,
@@ -1841,7 +1836,6 @@ private fun W2gChatSheet(
 }
 
 // ── Host picker sheet ─────────────────────────────────────────────────────────────
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun W2gHostPickerSheet(
     picker: W2gHostPickerState,

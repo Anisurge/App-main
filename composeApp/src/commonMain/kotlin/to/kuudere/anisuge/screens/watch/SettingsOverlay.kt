@@ -8,6 +8,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import com.r3ap3redit.anisurgex.theme.AppUiMetrics
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -48,7 +49,17 @@ import com.composables.icons.lucide.Timer
 import com.composables.icons.lucide.WandSparkles
 import com.composables.icons.lucide.Wrench
 import com.composables.icons.lucide.X
-import androidx.compose.material3.*
+import com.r3ap3redit.anisurgex.ui.AlertDialog
+import com.r3ap3redit.anisurgex.ui.Button
+import com.r3ap3redit.anisurgex.ui.ButtonDefaults
+import com.r3ap3redit.anisurgex.ui.DropdownMenu
+import com.r3ap3redit.anisurgex.ui.HorizontalDivider
+import com.r3ap3redit.anisurgex.ui.Icon
+import com.r3ap3redit.anisurgex.ui.IconButton
+import com.r3ap3redit.anisurgex.ui.Slider
+import com.r3ap3redit.anisurgex.ui.SliderDefaults
+import com.r3ap3redit.anisurgex.ui.Text
+import com.r3ap3redit.anisurgex.ui.TextButton
 import com.r3ap3redit.anisurgex.theme.AppColors
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import androidx.compose.runtime.*
@@ -80,8 +91,11 @@ import com.r3ap3redit.anisurgex.platform.isAndroidPlatform
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
+import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
 import com.r3ap3redit.anisurgex.ui.TvTheme
+import com.r3ap3redit.anisurgex.ui.mizukiHairlineColor
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
+import com.r3ap3redit.anisurgex.ui.mizukiSheenBrush
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import top.yukonga.miuix.kmp.squircle.squircleBackground
@@ -273,7 +287,15 @@ fun SettingsOverlay(
                 )
                 .graphicsLayer { alpha = panelAlpha }
                 .squircleClip(cornerRadius = if (isLandscape) 24.dp else 22.dp)
-                .squircleBackground(color = AppColors.surface.copy(alpha = 0.94f), cornerRadius = if (isLandscape) 24.dp else 22.dp)
+                .background(
+                    mizukiSheenBrush(AppColors.surface.copy(alpha = 0.96f), topLift = 0.045f),
+                    MizukiSquircleShape(if (isLandscape) 24.dp else 22.dp),
+                )
+                .border(
+                    1.dp,
+                    mizukiHairlineColor(0.11f),
+                    MizukiSquircleShape(if (isLandscape) 24.dp else 22.dp),
+                )
                 .clickable(enabled = false, onClick = {}) // block touch propagation
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(vertical = if (isLandscape) 0.dp else 8.dp)
