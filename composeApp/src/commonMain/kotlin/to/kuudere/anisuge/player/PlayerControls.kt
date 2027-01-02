@@ -250,16 +250,19 @@ fun PlayerControls(
         }
     }
 
-    // Desktop: a clicked button keeps focus and drops it when chrome hides, which kills shortcuts.
+    val isLoading =
+        playerState.isBuffering || (!playerState.isPlaying && playerState.duration <= 0.0) || expectedPosition != null
+
+    // Desktop: a clicked button keeps focus and drops it when chrome hides or the spinner
+    // replaces it, which kills shortcuts. Read before the button is removed and focus is lost.
     var chromeHasFocus by remember { mutableStateOf(false) }
-    LaunchedEffect(controlsVisible, isFullscreen) {
-        if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform && chromeHasFocus) {
+    val chromeHadFocus = remember(controlsVisible, isFullscreen, isLoading) { chromeHasFocus }
+    LaunchedEffect(controlsVisible, isFullscreen, isLoading) {
+        if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform && chromeHadFocus) {
             playerFocusRequester?.let { runCatching { it.requestFocus() } }
         }
     }
 
-    val isLoading =
-        playerState.isBuffering || (!playerState.isPlaying && playerState.duration <= 0.0) || expectedPosition != null
     var delayedBufferingVisible by remember { mutableStateOf(false) }
     LaunchedEffect(playerState.isBuffering) {
         if (playerState.isBuffering) {

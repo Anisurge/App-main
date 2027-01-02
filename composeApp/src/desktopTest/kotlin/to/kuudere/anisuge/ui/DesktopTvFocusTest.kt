@@ -217,7 +217,7 @@ class DesktopTvFocusTest {
         compose.setContent {
             DockFixture { NavBar(selected = AnisugTab.Downloads) }
         }
-        assertTabSemantics(labels, selected = null)
+        assertTabSemantics(labels, selected = "Home")
         assertSingleTabStopPerItem(labels)
     }
 

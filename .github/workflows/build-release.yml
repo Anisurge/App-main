@@ -453,13 +453,16 @@ jobs:
           $headers = @{ "User-Agent" = "Mozilla/5.0"; "Authorization" = "Bearer $env:GH_TOKEN" }
           Write-Host "Downloading FFmpeg static build..."
           $ffRelease = Invoke-RestMethod -Uri "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest" -Headers $headers
-          $ffAsset = $ffRelease.assets | Where-Object { $_.name -like "*win64-gpl*" -and $_.name -like "*.zip" } | Select-Object -First 1
+          $ffAsset = $ffRelease.assets | Where-Object { $_.name -like "*win64-gpl*" -and $_.name -notlike "*shared*" -and $_.name -like "*.zip" } | Select-Object -First 1
           if (-not $ffAsset) { throw "Could not find a win64-gpl FFmpeg release asset" }
           Invoke-WebRequest -Uri $ffAsset.browser_download_url -OutFile "ffmpeg.zip" -Headers $headers
           Expand-Archive -Path "ffmpeg.zip" -DestinationPath "ffmpeg-extracted" -Force
           $ffmpegExe = Get-ChildItem -Path "ffmpeg-extracted" -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1
           if (-not $ffmpegExe) { throw "ffmpeg.exe not found in extracted archive" }
           Copy-Item $ffmpegExe.FullName (Join-Path $nativeDir "ffmpeg.exe") -Force
+          $ffVersion = & (Join-Path $nativeDir "ffmpeg.exe") -version
+          if ($LASTEXITCODE -ne 0) { throw "Bundled ffmpeg.exe does not start" }
+          Write-Host $ffVersion[0]
           Write-Host "FFmpeg bundled: $((Get-Item (Join-Path $nativeDir "ffmpeg.exe")).Length / 1MB) MB"
 
       - name: Test desktop shared and platform code

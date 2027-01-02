@@ -1732,3 +1732,8 @@ if (linux) {
         mustRunAfter("buildLinuxAppImage")
     }
 }
+
+tasks.withType<Test>().configureEach {
+    // Same flag the packaged app starts with; Java only reads it once per process.
+    systemProperty("sun.net.http.allowRestrictedHeaders", "true")
+}
