@@ -87,6 +87,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -139,17 +141,22 @@ fun ReelsScreen(
     var volume by remember { mutableFloatStateOf(1f) }
 
     shareUrl?.let { url ->
-        TsukiShareMenu(
-            onShareLink = {
-                shareUrl = null
-                com.r3ap3redit.anisurgex.platform.shareText(url, "Share Tsuki reel")
-            },
-            onShareChat = {
-                shareUrl = null
-                onShareInChat(url)
-            },
-            onDismiss = { shareUrl = null },
-        )
+        Dialog(
+            onDismissRequest = { shareUrl = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            TsukiShareMenu(
+                onShareLink = {
+                    shareUrl = null
+                    com.r3ap3redit.anisurgex.platform.shareText(url, "Share Tsuki reel")
+                },
+                onShareChat = {
+                    shareUrl = null
+                    onShareInChat(url)
+                },
+                onDismiss = { shareUrl = null },
+            )
+        }
     }
 
     when {
@@ -355,7 +362,7 @@ fun ReelsScreen(
                         avatarUrl = avatarUrl,
                         chromeAlpha = chromeAlpha,
                         compact = !tsukiUsesCinematicStage(maxWidth.value),
-                        leadingInset = if (isShared) 46.dp else 0.dp,
+                        leadingInset = if (isShared) 54.dp else 0.dp,
                         badgeLabel = if (isShared) "SHARED" else null,
                         onUpload = { addOpen = true },
                         modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
@@ -410,17 +417,23 @@ fun SharedReelScreen(
     viewModel: ReelsViewModel,
     onBack: () -> Unit,
     onShareInChat: (String) -> Unit,
+    avatarUrl: String? = null,
 ) {
     val reduceMotion = rememberMizukiReduceMotion()
     val backInteraction = remember { MutableInteractionSource() }
     Box(Modifier.fillMaxSize().background(Scrim)) {
-        ReelsScreen(viewModel = viewModel, onExit = onBack, onShareInChat = onShareInChat)
+        ReelsScreen(
+            viewModel = viewModel,
+            onExit = onBack,
+            onShareInChat = onShareInChat,
+            avatarUrl = avatarUrl,
+        )
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .statusBarsPadding()
                 .padding(start = 14.dp, top = 10.dp)
-                .size(44.dp)
+                .size(40.dp)
                 .mizukiPressFeedback(backInteraction, reduceMotion = reduceMotion)
                 .clip(CircleShape)
                 .background(TsukiTokens.ControlScrim)
@@ -645,7 +658,7 @@ private fun ReelPage(
                 Box(
                     Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(end = 8.dp, bottom = barInset + 78.dp)
+                        .padding(end = 10.dp, bottom = barInset + 64.dp)
                         .graphicsLayer { alpha = chromeAlpha },
                 ) {
                     ReelActionRail(
@@ -749,12 +762,13 @@ private fun CinematicVideoPlayer(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(if (cinematic) 168.dp else 220.dp + barInset)
+                .height(if (cinematic) 188.dp else 260.dp + barInset)
                 .background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        0.45f to Color.Black.copy(alpha = 0.28f),
-                        1f to Color.Black.copy(alpha = 0.62f),
+                        0.38f to Color.Black.copy(alpha = 0.34f),
+                        0.72f to Color.Black.copy(alpha = 0.72f),
+                        1f to Color.Black.copy(alpha = 0.90f),
                     ),
                 ),
         )
@@ -764,10 +778,10 @@ private fun CinematicVideoPlayer(
                 .fillMaxWidth()
                 .graphicsLayer { alpha = chromeAlpha }
                 .padding(
-                    start = if (cinematic) 4.dp else 4.dp,
-                    end = if (cinematic) 4.dp else 4.dp,
-                    top = 10.dp,
-                    bottom = if (cinematic) 10.dp else barInset + 8.dp,
+                    start = 4.dp,
+                    end = 4.dp,
+                    top = 8.dp,
+                    bottom = if (cinematic) 8.dp else barInset + 4.dp,
                 ),
         ) {
             CreatorInfoOverlay(
@@ -775,7 +789,7 @@ private fun CinematicVideoPlayer(
                 captionOpen = captionOpen,
                 onToggleCaption = onToggleCaption,
                 modifier = Modifier
-                    .padding(end = if (cinematic) 8.dp else 72.dp, bottom = 8.dp)
+                    .padding(end = if (cinematic) 8.dp else 70.dp, bottom = 0.dp)
                     .fillMaxWidth(),
             )
             PlaybackProgress(

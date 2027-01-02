@@ -17,6 +17,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -88,6 +89,7 @@ import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.MizukiOpenUiMotion
 import com.r3ap3redit.anisurgex.ui.mizukiPressFeedback
 import com.r3ap3redit.anisurgex.ui.MizukiSquircleShape
+import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 import com.r3ap3redit.anisurgex.ui.rememberMizukiReduceMotion
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import org.jetbrains.compose.resources.painterResource
@@ -102,16 +104,17 @@ internal object TsukiTokens {
     val Void = Color(0xFF000000)
     val Surface get() = AppColors.surface
     val SurfaceLift get() = AppColors.surfaceVariant
-    val ControlScrim = Color.Black.copy(alpha = 0.48f)
-    val ControlScrimHover = Color.Black.copy(alpha = 0.66f)
+    val ControlScrim = Color.Black.copy(alpha = 0.56f)
+    val ControlScrimHover = Color.Black.copy(alpha = 0.74f)
+    val ControlBorder = Color.White.copy(alpha = 0.14f)
     val Like = Color(0xFFFF4D6D)
     val DislikeActive = Color(0xFFF5C77E)
     val Text = Color.White
     val Muted = Color.White.copy(alpha = 0.64f)
     val StageRadius: Dp = 26.dp
-    val ActionSize: Dp = 46.dp
-    val IconSize: Dp = 20.dp
-    val OverlayShadow = Shadow(Color.Black.copy(alpha = 0.76f), Offset(0f, 1.5f), 12f)
+    val ActionSize: Dp = 44.dp
+    val IconSize: Dp = 19.dp
+    val OverlayShadow = Shadow(Color.Black.copy(alpha = 0.85f), Offset(0f, 1.5f), 14f)
 }
 
 @Composable
@@ -120,7 +123,7 @@ internal fun AmbientVideoBackground(
     modifier: Modifier = Modifier,
 ) {
     val desaturate = remember {
-        ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.72f) })
+        ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.45f) })
     }
     Box(modifier.background(TsukiTokens.Void)) {
         AnimatedContent(
@@ -138,11 +141,11 @@ internal fun AmbientVideoBackground(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                scaleX = 1.24f
-                                scaleY = 1.24f
-                                alpha = 0.50f
+                                scaleX = 1.28f
+                                scaleY = 1.28f
+                                alpha = 0.26f
                             }
-                            .blur(78.dp),
+                            .blur(84.dp),
                     )
                 }
             }
@@ -151,19 +154,26 @@ internal fun AmbientVideoBackground(
             Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.32f),
-                            Color.Black.copy(alpha = 0.78f),
-                        ),
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.86f),
+                        0.28f to Color.Black.copy(alpha = 0.36f),
+                        0.72f to Color.Black.copy(alpha = 0.44f),
+                        1f to Color.Black.copy(alpha = 0.92f),
                     ),
                 ),
         )
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.34f)),
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.40f),
+                            Color.Black.copy(alpha = 0.85f),
+                        ),
+                    ),
+                ),
         )
     }
 }
@@ -187,10 +197,11 @@ internal fun TsukiCornerHeader(
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(if (compact) 88.dp else 104.dp)
+                .height(if (compact) 104.dp else 112.dp)
                 .background(
                     Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = if (compact) 0.62f else 0.48f),
+                        0f to Color.Black.copy(alpha = if (compact) 0.78f else 0.56f),
+                        0.65f to Color.Black.copy(alpha = if (compact) 0.34f else 0.18f),
                         1f to Color.Transparent,
                     ),
                 ),
@@ -275,9 +286,10 @@ internal fun TsukiCornerHeader(
             }
             Box(
                 Modifier
-                    .size(44.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.14f)),
+                    .background(TsukiTokens.ControlScrim)
+                    .border(0.75.dp, TsukiTokens.ControlBorder, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 if (!avatarUrl.isNullOrBlank()) {
@@ -394,67 +406,84 @@ internal fun CreatorInfoOverlay(
     val handle = item.handle.ifBlank { "mizuki" }
     val chip = item.anime ?: item.game ?: item.category.takeIf { it.isNotBlank() }
     val caption = item.caption.ifBlank { item.title }.ifBlank { item.description }
-    Column(modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+    Column(modifier.padding(start = 16.dp, end = 12.dp, bottom = 4.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
-            Box(
-                Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.18f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    handle.take(1).uppercase(),
-                    color = Color.White,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
+            if (!item.creatorAvatarUrl.isNullOrBlank()) {
+                ProfileAvatar(
+                    url = item.creatorAvatarUrl,
+                    frameUrl = item.creatorFrameUrl,
+                    outerFrameUrl = item.creatorOuterUrl,
+                    avatarSize = 34.dp,
+                    contentDescription = "@$handle",
                 )
+            } else {
+                Box(
+                    Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(AppColors.surfaceVariant, AppColors.surface),
+                            ),
+                        )
+                        .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        handle.take(1).uppercase(),
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
             Text(
                 "@$handle",
                 color = Color.White,
-                fontSize = 15.sp,
+                fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.2).sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(shadow = TsukiTokens.OverlayShadow),
+                modifier = Modifier.weight(1f, fill = false),
             )
             if (!chip.isNullOrBlank()) {
                 Text(
                     chip,
-                    color = Color.White.copy(alpha = 0.90f),
-                    fontSize = 11.sp,
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 10.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .squircleClip(cornerRadius = 999.dp)
-                        .background(Color.White.copy(alpha = 0.16f))
-                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                        .background(Color.Black.copy(alpha = 0.42f))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                        .padding(horizontal = 9.dp, vertical = 3.5.dp),
                 )
             }
         }
         if (caption.isNotBlank()) {
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
                 caption,
                 color = Color.White.copy(alpha = 0.94f),
-                fontSize = 14.sp,
-                lineHeight = 19.sp,
+                fontSize = 13.5.sp,
+                lineHeight = 18.5.sp,
                 fontWeight = FontWeight.Normal,
                 maxLines = if (captionOpen) 6 else 2,
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(shadow = TsukiTokens.OverlayShadow),
                 modifier = Modifier
-                    .heightIn(min = 44.dp)
                     .tvFocusableClick(
-                        shape = MizukiSquircleShape(12.dp),
+                        shape = MizukiSquircleShape(10.dp),
                         onClick = onToggleCaption,
-                    ),
+                    )
+                    .padding(vertical = 2.dp),
             )
         }
     }
@@ -601,9 +630,9 @@ internal fun ReelActionRail(
         label = "likePulse",
     )
     Column(
-        modifier.width(60.dp),
+        modifier.width(56.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         RailAction(
             icon = Lucide.Heart,
@@ -685,7 +714,8 @@ internal fun ReelActionRail(
                 Modifier
                     .size(TsukiTokens.ActionSize)
                     .clip(CircleShape)
-                    .background(volumeBg),
+                    .background(volumeBg)
+                    .border(0.75.dp, TsukiTokens.ControlBorder, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -741,7 +771,8 @@ private fun RailAction(
             Modifier
                 .size(TsukiTokens.ActionSize)
                 .clip(CircleShape)
-                .background(scrimBg),
+                .background(scrimBg)
+                .border(0.75.dp, TsukiTokens.ControlBorder, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

@@ -72,11 +72,11 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 
-private val WrappedSheetBg = Color(0xFF1DB954)
-private val WrappedSheetSurround = Color(0xFF0B3D1E)
-private val WrappedSheetInk = Color(0xFF08140C)
-private val WrappedSheetMuted = Color(0xFF16351F)
-private val WrappedSheetChip = Color(0x33000000)
+private val WrappedSheetBg: Color get() = AppColors.surface
+private val WrappedSheetSurround: Color get() = AppColors.background
+private val WrappedSheetInk: Color get() = AppColors.text
+private val WrappedSheetMuted: Color get() = AppColors.textMuted
+private val WrappedSheetChip: Color get() = AppColors.surfaceVariant
 
 @Composable
 fun ViewingInsightsDialog(
@@ -327,7 +327,6 @@ private fun ViewingInsightsSession(
     PlatformBackHandler(enabled = true, onBack = onDismiss)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val reduceMotion = rememberMizukiReduceMotion()
-        val dockClearance = LocalNavDockLayout.current.contentClearance
         BoxWithConstraints(
             Modifier.fillMaxSize().background(WrappedSheetSurround).testTag("wrapped-stats-sheet"),
         ) {
@@ -342,7 +341,7 @@ private fun ViewingInsightsSession(
                 Modifier.fillMaxSize()
                     .background(
                         Brush.radialGradient(
-                            listOf(WrappedSheetBg.copy(alpha = 0.55f), WrappedSheetSurround),
+                            listOf(AppColors.accent.copy(alpha = 0.14f), WrappedSheetSurround),
                         ),
                     ),
             )
@@ -352,7 +351,6 @@ private fun ViewingInsightsSession(
                     .fillMaxHeight()
                     .align(Alignment.Center)
                     .safeDrawingPadding()
-                    .padding(bottom = dockClearance)
                     .then(
                         if (compact) Modifier.background(WrappedSheetBg)
                         else Modifier
@@ -462,7 +460,7 @@ private fun ViewingInsightsSession(
                             height = 44.dp,
                         )
                     }
-                    loaded.stats?.let { ViewingInsightsContent(it) }
+                    loaded.stats.let { ViewingInsightsContent(it) }
                     Column(
                         Modifier.fillMaxWidth()
                             .mizukiCardEntrance(4)
@@ -480,7 +478,7 @@ private fun ViewingInsightsSession(
                         Text(strings.insightsDescription, color = WrappedSheetMuted, fontSize = 12.sp, lineHeight = 18.sp)
                         Text(strings.utcReporting, color = WrappedSheetMuted, fontSize = 12.sp, lineHeight = 18.sp)
                         Text(strings.insightsCompletionNote, color = WrappedSheetMuted, fontSize = 12.sp, lineHeight = 18.sp)
-                        loaded.stats?.coverageStartedAt?.let { Text(strings.coverageSince(it.take(10)), color = WrappedSheetMuted, fontSize = 12.sp) }
+                        loaded.stats.coverageStartedAt?.let { Text(strings.coverageSince(it.take(10)), color = WrappedSheetMuted, fontSize = 12.sp) }
                     }
                     Text(strings.wrappedMeasured, Modifier.fillMaxWidth().padding(bottom = 12.dp), color = WrappedSheetMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
                 }

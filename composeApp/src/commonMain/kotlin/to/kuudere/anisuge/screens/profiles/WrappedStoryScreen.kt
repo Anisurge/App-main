@@ -290,7 +290,6 @@ internal fun WrappedStoryContent(
     val manual = paused || reduceMotion
     val palette = wrappedPalette(slide)
     val accent = palette.accent
-    val dockClearance = LocalNavDockLayout.current.contentClearance
     WrappedThemeAudio(play = playbackActive && !manual && !holding && !saving && hasWrappedPlayback(data))
 
     fun allowed(): Boolean {
@@ -356,8 +355,7 @@ internal fun WrappedStoryContent(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .safeDrawingPadding()
-                .padding(bottom = dockClearance),
+                .safeDrawingPadding(),
             horizontalArrangement = Arrangement.Center,
         ) {
             if (desktop) {
@@ -522,7 +520,6 @@ internal fun WrappedAvailabilityDialog(
     deliveryStatus: String? = null,
 ) {
     val strings = LocalAppStrings.current.viewing
-    val dockClearance = LocalNavDockLayout.current.contentClearance
     PlatformBackHandler(enabled = true, onBack = onDismiss)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val palette = wrappedPalette(WrappedSlide.Intro)
@@ -531,7 +528,7 @@ internal fun WrappedAvailabilityDialog(
             val compact = maxWidth < 600.dp
             WrappedStoryBackground(WrappedSlide.Intro, reduceMotion = false)
             Column(
-                Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = dockClearance),
+                Modifier.fillMaxSize().safeDrawingPadding(),
             ) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Image(painterResource(Res.drawable.logo_txt), contentDescription = "Mizuki", contentScale = ContentScale.Fit, colorFilter = ColorFilter.tint(palette.ink), modifier = Modifier.height(20.dp))

@@ -30,16 +30,25 @@ data class ScheduleUiState(
     val watchlistMalIds: Set<Int> = emptySet(),
 )
 
+private fun normalizeScheduleSlug(raw: String): String =
+    raw.trim()
+        .lowercase()
+        .removePrefix("https://reanime.to")
+        .removePrefix("/anime/")
+        .removePrefix("/watch/")
+        .substringBefore("?")
+        .trim('/')
+
 internal fun matchesScheduleWatchlist(
     anime: ScheduleAnime,
     animeIds: Set<String>,
     anilistIds: Set<Int>,
     malIds: Set<Int>,
 ): Boolean =
-    anime.anilistId?.let(anilistIds::contains) == true ||
-        anime.malId?.let(malIds::contains) == true ||
+    anime.anilistId?.takeIf { it > 0 }?.let(anilistIds::contains) == true ||
+        anime.malId?.takeIf { it > 0 }?.let(malIds::contains) == true ||
         sequenceOf(anime.activeSlug, anime.route)
-            .map { it.trim().lowercase() }
+            .map(::normalizeScheduleSlug)
             .filter { it.isNotBlank() }
             .any(animeIds::contains)
 
@@ -110,16 +119,19 @@ class ScheduleViewModel(
                         addAll(response.entries)
                         offset += response.entries.size
                     } while (response.entries.isNotEmpty() && offset < response.total)
-                }.filterNot { it.displayFolder.equals("DROPPED", ignoreCase = true) }
+                }.filterNot {
+                    val f = it.displayFolder?.trim()?.uppercase()
+                    f == "DROPPED" || f == "REMOVED"
+                }
 
                 _uiState.update { state ->
                     state.copy(
                         isLoadingWatchlist = false,
                         watchlistAnimeIds = entries.mapNotNull { entry ->
-                            entry.effectiveAnimeId.trim().lowercase().takeIf(String::isNotBlank)
+                            normalizeScheduleSlug(entry.effectiveAnimeId).takeIf(String::isNotBlank)
                         }.toSet(),
-                        watchlistAnilistIds = entries.mapNotNull { it.anime.anilistId }.toSet(),
-                        watchlistMalIds = entries.mapNotNull { it.anime.malId }.toSet(),
+                        watchlistAnilistIds = entries.mapNotNull { it.anime.anilistId?.takeIf { id -> id > 0 } }.toSet(),
+                        watchlistMalIds = entries.mapNotNull { it.anime.malId?.takeIf { id -> id > 0 } }.toSet(),
                     )
                 }
             } catch (_: Exception) {
@@ -130,6 +142,9 @@ class ScheduleViewModel(
 
     fun setMyListOnly(enabled: Boolean) {
         _uiState.update { it.copy(myListOnly = enabled) }
+        if (enabled && _uiState.value.watchlistAnimeIds.isEmpty() && !_uiState.value.isLoadingWatchlist) {
+            refreshWatchlist()
+        }
     }
 
     fun isInMyList(anime: ScheduleAnime): Boolean {

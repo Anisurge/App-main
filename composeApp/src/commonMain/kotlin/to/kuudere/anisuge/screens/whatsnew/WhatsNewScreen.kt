@@ -56,25 +56,25 @@ private data class WhatsNewHighlight(
 
 private val HIGHLIGHTS = listOf(
     WhatsNewHighlight(
-        icon = Lucide.Library,
-        tag = "TSUKI",
+        icon = Lucide.Sparkles,
+        tag = "DESIGN",
         tagColor = AppColors.text,
-        title = "Watch and upload reels",
-        body = "Open Tsuki to watch short videos, join the comments, or upload a reel by pasting an Instagram or TikTok link.",
+        title = "Borderless Dark Cinema & new splash",
+        body = "Refreshed across the app with Miuix squircles, Lucide icons, Plus Jakarta Sans typography, shimmer skeletons, and a seamless OLED Mizuki splash screen.",
     ),
     WhatsNewHighlight(
-        icon = Lucide.LayoutDashboard,
-        tag = "APP ICONS",
+        icon = Lucide.Library,
+        tag = "INBOX & SCHEDULE",
         tagColor = AppColors.text,
-        title = "New app logos",
-        body = "Pick a new Android launcher icon in Settings, including Doctor Doom, Dune: Part Three, and more.",
+        title = "Gift notifications & Schedule Grid/List",
+        body = "See in-app notifications showing what sticker or frame was gifted and who sent it, plus a clearer Grid/List toggle and stricter My List filtering in Schedule.",
     ),
     WhatsNewHighlight(
         icon = Lucide.Gauge,
-        tag = "PERFORMANCE",
+        tag = "FIXES",
         tagColor = AppColors.text,
-        title = "Performance update",
-        body = "This update improves how Tsuki fits videos to the screen and makes episode player gestures easier to use near the screen edges.",
+        title = "Mobile Home, Tsuki sharing & Wrapped",
+        body = "Tightened phone Home spacing so the top bar, profile, and Continue Watching clear the dock; fixed Tsuki reel sharing over video and Wrapped dialog layout.",
     ),
 )
 

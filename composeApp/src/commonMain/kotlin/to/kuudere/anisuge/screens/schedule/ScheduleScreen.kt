@@ -49,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -201,7 +202,7 @@ fun ScheduleScreen(
     val reduceMotion = rememberMizukiReduceMotion()
     val isTv = isAndroidTvPlatform
     var watchlistAnime by remember { mutableStateOf<ScheduleAnime?>(null) }
-    var isGridView by remember { mutableStateOf(true) }
+    var isGridView by rememberSaveable { mutableStateOf(true) }
 
     val visibleSchedule = remember(
         state.schedule,
@@ -849,37 +850,41 @@ private fun ScheduleViewModeToggle(
 
     Row(
         modifier = Modifier
-            .height(44.dp)
+            .height(40.dp)
             .squircleBackground(color = AppColors.surfaceVariant, cornerRadius = 14.dp)
             .squircleClip(cornerRadius = 14.dp)
             .padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .width(44.dp)
                 .fillMaxHeight()
-                .mizukiPressFeedback(gridInter, pressedScale = 0.92f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
+                .mizukiPressFeedback(gridInter, pressedScale = 0.94f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
                 .squircleBackground(color = if (isGridView) AppColors.accent else Color.Transparent, cornerRadius = 11.dp)
                 .squircleClip(cornerRadius = 11.dp)
                 .hoverable(gridInter)
-                .tvFocusableClick(shape = MizukiSquircleShape(11.dp), interactionSource = gridInter, onClick = { onSelectGrid(true) }),
-            contentAlignment = Alignment.Center,
+                .tvFocusableClick(shape = MizukiSquircleShape(11.dp), interactionSource = gridInter, onClick = { onSelectGrid(true) })
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Icon(Lucide.LayoutGrid, "Grid View", tint = gridTint, modifier = Modifier.size(16.dp))
+            Icon(Lucide.LayoutGrid, "Grid View", tint = gridTint, modifier = Modifier.size(14.dp))
+            Text("Grid", color = gridTint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
-        Box(
+        Row(
             modifier = Modifier
-                .width(44.dp)
                 .fillMaxHeight()
-                .mizukiPressFeedback(timelineInter, pressedScale = 0.92f, hoveredScale = 1.03f, reduceMotion = reduceMotion)
+                .mizukiPressFeedback(timelineInter, pressedScale = 0.94f, hoveredScale = 1.02f, reduceMotion = reduceMotion)
                 .squircleBackground(color = if (!isGridView) AppColors.accent else Color.Transparent, cornerRadius = 11.dp)
                 .squircleClip(cornerRadius = 11.dp)
                 .hoverable(timelineInter)
-                .tvFocusableClick(shape = MizukiSquircleShape(11.dp), interactionSource = timelineInter, onClick = { onSelectGrid(false) }),
-            contentAlignment = Alignment.Center,
+                .tvFocusableClick(shape = MizukiSquircleShape(11.dp), interactionSource = timelineInter, onClick = { onSelectGrid(false) })
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Icon(Lucide.Rows3, "Timeline View", tint = timelineTint, modifier = Modifier.size(16.dp))
+            Icon(Lucide.Rows3, "List View", tint = timelineTint, modifier = Modifier.size(14.dp))
+            Text("List", color = timelineTint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }

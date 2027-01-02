@@ -101,6 +101,9 @@ data class AnnouncementsUiState(
     // Community mentions
     val communityMentions: List<CommunityMentionItem> = emptyList(),
     val isLoadingCommunity: Boolean = false,
+    // Personal in-app inbox (gifts received, etc.)
+    val giftNotifications: List<NotificationService.InboxNotification> = emptyList(),
+    val isLoadingGifts: Boolean = false,
     // General
     val error: String? = null,
     val toast: String? = null,
@@ -134,6 +137,7 @@ class AnnouncementsViewModel(
             NotificationTab.Community -> if (_uiState.value.communityMentions.isEmpty()) loadCommunityMentions()
             NotificationTab.Team -> {
                 if (_uiState.value.announcements.isEmpty()) loadAnnouncements() else markAllRead()
+                loadGiftNotifications(force = true)
             }
         }
     }
@@ -142,6 +146,30 @@ class AnnouncementsViewModel(
         loadAnnouncements(force)
         loadAnimeReleases(force)
         loadCommunityMentions(force)
+        loadGiftNotifications(force)
+    }
+
+    fun loadGiftNotifications(force: Boolean = false) {
+        if (_uiState.value.isLoadingGifts && !force) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingGifts = true) }
+            val items = runCatching { notificationService.fetchInbox() }.getOrDefault(emptyList())
+            _uiState.update { it.copy(isLoadingGifts = false, giftNotifications = items) }
+        }
+    }
+
+    fun markGiftRead(id: String) {
+        if (id.isBlank()) return
+        _uiState.update { state ->
+            state.copy(
+                giftNotifications = state.giftNotifications.map {
+                    if (it.id == id) it.copy(isRead = true) else it
+                },
+            )
+        }
+        viewModelScope.launch {
+            notificationService.markInboxRead(id)
+        }
     }
 
     fun refreshStatus() {
@@ -425,9 +453,13 @@ class AnnouncementsViewModel(
 
     private fun markAllTeamRead() {
         _uiState.update { state ->
-            state.copy(announcements = state.announcements.map { it.copy(read = true) })
+            state.copy(
+                announcements = state.announcements.map { it.copy(read = true) },
+                giftNotifications = state.giftNotifications.map { it.copy(isRead = true) },
+            )
         }
         viewModelScope.launch {
+            notificationService.markAllInboxRead()
             announcementService.markAllRead().onSuccess { response ->
                 _uiState.update { it.copy(unreadCount = response.unreadCount) }
             }

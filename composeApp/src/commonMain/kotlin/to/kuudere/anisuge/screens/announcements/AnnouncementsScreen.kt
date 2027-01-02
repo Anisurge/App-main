@@ -112,6 +112,7 @@ import com.composables.icons.lucide.AtSign
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.CirclePlay
+import com.composables.icons.lucide.Gift
 import com.composables.icons.lucide.Heart
 import com.composables.icons.lucide.Image
 import com.composables.icons.lucide.Megaphone
@@ -265,7 +266,7 @@ fun AnnouncementsScreen(
                     ) {
                         MizukiNotificationTabs(
                             selectedTab = state.selectedTab,
-                            unreadTeamCount = state.announcements.count { !it.read },
+                            unreadTeamCount = state.announcements.count { !it.read } + state.giftNotifications.count { !it.isRead },
                             communityCount = state.communityMentions.count { !it.isRead },
                             animeCount = state.animeReleases.count { !it.isRead },
                             reduceMotion = reduceMotion,
@@ -1116,19 +1117,94 @@ private fun CommunityMentionMizukiCard(
 }
 
 @Composable
+private fun GiftNotificationCard(
+    gift: com.r3ap3redit.anisurgex.data.services.NotificationService.InboxNotification,
+    onMarkRead: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val itemKindLabel = if (gift.metadata.itemKind == "sticker") "Sticker" else "Avatar frame"
+    val senderLabel = gift.metadata.senderUsername?.takeIf { it.isNotBlank() }?.let { "@$it" }
+    Row(
+        modifier = modifier
+            .squircleBackground(color = MizukiNotifTokens.CardBg, cornerRadius = 18.dp)
+            .squircleClip(cornerRadius = 18.dp)
+            .clickable(onClick = onMarkRead)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .squircleBackground(color = AppColors.accent.copy(alpha = 0.14f), cornerRadius = 12.dp)
+                .squircleClip(cornerRadius = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            val preview = gift.metadata.previewUrl?.takeIf { it.isNotBlank() }
+            if (preview != null) {
+                AsyncImage(
+                    model = preview,
+                    contentDescription = gift.metadata.itemName ?: "Gift",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(Lucide.Gift, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(20.dp))
+            }
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = gift.title.ifBlank { "Gift received!" },
+                    color = MizukiNotifTokens.Primary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!gift.isRead) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(MizukiNotifTokens.Amber))
+                }
+            }
+            Text(
+                text = gift.body.ifBlank {
+                    buildString {
+                        append(senderLabel ?: "Someone")
+                        append(" gifted you ")
+                        append(gift.metadata.itemName?.takeIf { it.isNotBlank() } ?: "a $itemKindLabel")
+                    }
+                },
+                color = MizukiNotifTokens.Secondary,
+                fontSize = 12.5.sp,
+                lineHeight = 17.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = listOfNotNull(itemKindLabel, senderLabel?.let { "from $it" }).joinToString(" · "),
+                color = MizukiNotifTokens.Muted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    }
+}
+
+@Composable
 private fun TeamAnnouncementsTabContent(
     state: AnnouncementsUiState,
     viewModel: AnnouncementsViewModel,
     uriHandler: androidx.compose.ui.platform.UriHandler,
     reduceMotion: Boolean,
 ) {
+    val gifts = state.giftNotifications
     when {
-        state.isLoading && state.announcements.isEmpty() -> {
+        state.isLoading && state.announcements.isEmpty() && gifts.isEmpty() -> {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = MizukiNotifTokens.Amber, strokeWidth = 3.dp)
             }
         }
-        state.error != null && state.announcements.isEmpty() -> {
+        state.error != null && state.announcements.isEmpty() && gifts.isEmpty() -> {
             Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                 MizukiEmptyState(
                     icon = Lucide.Megaphone,
@@ -1142,12 +1218,12 @@ private fun TeamAnnouncementsTabContent(
                 )
             }
         }
-        state.announcements.isEmpty() -> {
+        state.announcements.isEmpty() && gifts.isEmpty() -> {
             Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                 MizukiEmptyState(
                     icon = Lucide.Megaphone,
                     title = "No official team notices yet",
-                    subtitle = "Staff updates, polls, and pinned posts will show up here.",
+                    subtitle = "Staff updates, polls, gifts, and pinned posts will show up here.",
                     modifier = Modifier
                         .widthIn(max = 420.dp)
                         .mizukiCardEntrance(index = 0, key = "teamEmpty", reduceMotion = reduceMotion),
@@ -1166,6 +1242,18 @@ private fun TeamAnnouncementsTabContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                if (gifts.isNotEmpty()) {
+                    itemsIndexed(gifts, key = { _, it -> "gift-${it.id}" }) { index, gift ->
+                        GiftNotificationCard(
+                            gift = gift,
+                            onMarkRead = { viewModel.markGiftRead(gift.id) },
+                            modifier = Modifier
+                                .widthIn(max = 760.dp)
+                                .fillMaxWidth()
+                                .mizukiCardEntrance(index = index, key = "gift-${gift.id}", reduceMotion = reduceMotion),
+                        )
+                    }
+                }
                 itemsIndexed(state.announcements, key = { _, it -> it.id }) { index, announcement ->
                     AnnouncementMizukiCard(
                         announcement = announcement,

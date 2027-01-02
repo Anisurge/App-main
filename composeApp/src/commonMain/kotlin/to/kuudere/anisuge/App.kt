@@ -526,6 +526,7 @@ fun App(
         val currentUserProfile = (authState as? SessionCheckResult.Valid)?.user
         val announcementsState by announcementsVm.uiState.collectAsState()
         val notificationUnreadCount = announcementsState.announcements.count { !it.read } +
+            announcementsState.giftNotifications.count { !it.isRead } +
             announcementsState.animeReleases.count { !it.isRead } +
             announcementsState.communityMentions.count { !it.isRead }
 
@@ -977,11 +978,27 @@ fun App(
                                 announcementUnreadCount = notificationUnreadCount,
                                 // remember: rebuilt list + lambdas on every recomposition otherwise.
                                 notificationItems = remember(
+                                    announcementsState.giftNotifications,
                                     announcementsState.communityMentions,
                                     announcementsState.animeReleases,
                                     announcementsState.announcements,
                                 ) {
                                     buildList {
+                                    announcementsState.giftNotifications.forEach { gift ->
+                                        add(
+                                            NotificationPreview(
+                                                category = "Team",
+                                                title = gift.title.ifBlank { "Gift received!" },
+                                                body = gift.body,
+                                                imageUrl = gift.metadata.previewUrl,
+                                                isRead = gift.isRead,
+                                                id = "gift-${gift.id}",
+                                            ) {
+                                                announcementsVm.markGiftRead(gift.id)
+                                                navController.navigate(Screen.Announcements.route) { launchSingleTop = true }
+                                            },
+                                        )
+                                    }
                                     announcementsState.communityMentions.forEach { item ->
                                         add(NotificationPreview("Community", item.authorUsername, item.snippet, null, item.isRead, item.id) {
                                             announcementsVm.markCommunityRead(item.id)
@@ -1235,6 +1252,7 @@ fun App(
                             viewModel = sharedReelVm,
                             onBack = { popWithHistory() },
                             onShareInChat = shareReelInChat,
+                            avatarUrl = currentUserProfile?.effectiveAvatar,
                         )
                     }
 

@@ -260,6 +260,66 @@ class NotificationService(
         }.getOrDefault(false)
     }
 
+    @Serializable
+    data class InboxNotificationMetadata(
+        val itemId: String? = null,
+        val itemName: String? = null,
+        val itemKind: String? = null,
+        val previewUrl: String? = null,
+        val senderUserId: String? = null,
+        val senderUsername: String? = null,
+    )
+
+    @Serializable
+    data class InboxNotification(
+        val id: String = "",
+        val kind: String = "",
+        val title: String = "",
+        val body: String = "",
+        val metadata: InboxNotificationMetadata = InboxNotificationMetadata(),
+        val isRead: Boolean = false,
+        val readAt: String? = null,
+        val createdAt: String = "",
+    )
+
+    @Serializable
+    data class InboxResponse(
+        val notifications: List<InboxNotification> = emptyList(),
+        val unreadCount: Int = 0,
+    )
+
+    suspend fun fetchInbox(limit: Int = 40): List<InboxNotification> {
+        val session = sessionStore.get() ?: return emptyList()
+        if (session.anisurgeToken.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val response = httpClient.get("${AnisurgeApi.v1Base}/notifications/inbox?limit=$limit") {
+                applyAnisurgeAuth(session)
+            }
+            if (!response.status.isSuccess()) return@runCatching emptyList()
+            json.decodeFromString<InboxResponse>(response.bodyAsText()).notifications
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun markInboxRead(id: String): Boolean {
+        val session = sessionStore.get() ?: return false
+        if (session.anisurgeToken.isNullOrBlank() || id.isBlank()) return false
+        return runCatching {
+            httpClient.post("${AnisurgeApi.v1Base}/notifications/inbox/${id.encodeURLPathPart()}/read") {
+                applyAnisurgeAuth(session)
+            }.status.isSuccess()
+        }.getOrDefault(false)
+    }
+
+    suspend fun markAllInboxRead(): Boolean {
+        val session = sessionStore.get() ?: return false
+        if (session.anisurgeToken.isNullOrBlank()) return false
+        return runCatching {
+            httpClient.post("${AnisurgeApi.v1Base}/notifications/inbox/read-all") {
+                applyAnisurgeAuth(session)
+            }.status.isSuccess()
+        }.getOrDefault(false)
+    }
+
     suspend fun unregisterCurrentDevice(): Boolean {
         if (!isAndroidPlatform || isAndroidTvPlatform) return false
         val session = sessionStore.get() ?: return false
