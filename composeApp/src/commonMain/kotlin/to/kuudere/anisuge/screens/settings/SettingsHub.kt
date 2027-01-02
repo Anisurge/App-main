@@ -2,6 +2,7 @@ package com.r3ap3redit.anisurgex.screens.settings
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -29,10 +30,10 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.r3ap3redit.anisurgex.ui.CircularProgressIndicator
+import com.r3ap3redit.anisurgex.ui.Icon
+import com.r3ap3redit.anisurgex.ui.Text
+import com.r3ap3redit.anisurgex.ui.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +70,8 @@ import com.r3ap3redit.anisurgex.platform.AppVersion
 import com.r3ap3redit.anisurgex.platform.PlatformName
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
+import com.r3ap3redit.anisurgex.ui.mizukiHairlineColor
+import com.r3ap3redit.anisurgex.ui.mizukiSheenBrush
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
@@ -267,17 +270,18 @@ internal fun DesktopSettingsDirectory(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .squircleBackground(color = AppColors.surface.copy(alpha = 0.72f), cornerRadius = 18.dp)
+                            .background(mizukiSheenBrush(AppColors.surface.copy(alpha = 0.86f), topLift = 0.03f), SettingsSquircleShape(18.dp))
                             .squircleClip(cornerRadius = 18.dp)
+                            .border(1.dp, mizukiHairlineColor(0.08f), SettingsSquircleShape(18.dp))
                             .padding(6.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
-                            group.title,
+                            group.title.uppercase(),
                             color = AppColors.textMuted,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.4.sp,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.85.sp,
                             modifier = Modifier.padding(start = 10.dp, top = 6.dp, bottom = 4.dp),
                         )
                         items.forEach { nav ->
@@ -741,10 +745,11 @@ private fun SettingsSearchField(onClick: () -> Unit) {
             )
             .squircleBackground(color = bgColor, cornerRadius = 16.dp)
             .squircleClip(cornerRadius = 16.dp)
+            .border(1.dp, mizukiHairlineColor(0.09f), SettingsSquircleShape(16.dp))
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .heightIn(min = 44.dp)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .heightIn(min = 46.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -991,8 +996,9 @@ private fun SettingsCinematicIdentity(
                 hoveredScale = 1.005f,
                 reduceMotion = reduceMotion,
             )
-            .squircleBackground(color = bgColor, cornerRadius = 20.dp)
-            .squircleClip(cornerRadius = 20.dp)
+            .background(mizukiSheenBrush(bgColor, topLift = 0.035f), SettingsSquircleShape(22.dp))
+            .squircleClip(cornerRadius = 22.dp)
+            .border(1.dp, mizukiHairlineColor(0.095f), SettingsSquircleShape(22.dp))
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
@@ -1061,17 +1067,19 @@ private fun SettingsHubListGroup(
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            title,
-            color = AppColors.text,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(start = 4.dp),
+            title.uppercase(),
+            color = AppColors.textMuted,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.85.sp,
+            modifier = Modifier.padding(start = 8.dp),
         )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .squircleBackground(color = AppColors.surface, cornerRadius = 20.dp)
-                .squircleClip(cornerRadius = 20.dp)
+                .background(mizukiSheenBrush(AppColors.surface, topLift = 0.032f), SettingsSquircleShape(22.dp))
+                .squircleClip(cornerRadius = 22.dp)
+                .border(1.dp, mizukiHairlineColor(0.085f), SettingsSquircleShape(22.dp))
                 .padding(6.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {

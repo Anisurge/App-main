@@ -3,6 +3,7 @@ package com.r3ap3redit.anisurgex.screens.settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -26,10 +27,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Text
+import com.r3ap3redit.anisurgex.ui.Icon
+import com.r3ap3redit.anisurgex.ui.Slider
+import com.r3ap3redit.anisurgex.ui.SliderDefaults
+import com.r3ap3redit.anisurgex.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -57,6 +58,8 @@ import com.r3ap3redit.anisurgex.screens.home.LocalNavDockLayout
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.MizukiShape
 import com.r3ap3redit.anisurgex.ui.MizukiSpace
+import com.r3ap3redit.anisurgex.ui.mizukiHairlineColor
+import com.r3ap3redit.anisurgex.ui.mizukiSheenBrush
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import top.yukonga.miuix.kmp.squircle.SquircleDefaults
 import top.yukonga.miuix.kmp.squircle.addSquircleRect
@@ -549,24 +552,24 @@ internal fun SettingCard(
     } else {
         modifier
     }
-    Column(modifier = containerModifier.padding(bottom = 20.dp)) {
-        Column(modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp)) {
+    Column(modifier = containerModifier.padding(bottom = 22.dp)) {
+        Column(modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 9.dp)) {
             Text(
-                text = title,
-                color = AppColors.text,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.2).sp,
+                text = title.uppercase(),
+                color = AppColors.textMuted,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.85.sp,
             )
             if (description.isNotBlank()) {
                 Text(
                     text = description,
-                    color = AppColors.textMuted,
+                    color = AppColors.textDim,
                     fontSize = 12.sp,
                     lineHeight = 16.sp,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = 3.dp),
                 )
             }
         }
@@ -574,8 +577,9 @@ internal fun SettingCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .squircleBackground(color = AppColors.surface, cornerRadius = MizukiShape.CardRadius)
+                .background(mizukiSheenBrush(AppColors.surface, topLift = 0.032f), SettingsSquircleShape(MizukiShape.CardRadius))
                 .squircleClip(cornerRadius = MizukiShape.CardRadius)
+                .border(1.dp, mizukiHairlineColor(0.085f), SettingsSquircleShape(MizukiShape.CardRadius))
                 .padding(horizontal = MizukiSpace.lg, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
