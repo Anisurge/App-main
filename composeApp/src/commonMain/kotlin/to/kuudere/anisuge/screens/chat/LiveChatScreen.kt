@@ -99,6 +99,12 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
@@ -1346,7 +1352,22 @@ fun LiveChatScreen(
                                         BasicTextField(
                                             value = state.draft,
                                             onValueChange = viewModel::onDraftChange,
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .onPreviewKeyEvent { event ->
+                                                    if (event.type == KeyEventType.KeyDown &&
+                                                        event.key == Key.Enter &&
+                                                        !event.isShiftPressed
+                                                    ) {
+                                                        val canSendNow = (state.draft.isNotBlank() || state.pendingImage != null) &&
+                                                            !state.isSending &&
+                                                            state.cooldownSecondsLeft == 0
+                                                        if (canSendNow) viewModel.sendMessage()
+                                                        true
+                                                    } else {
+                                                        false
+                                                    }
+                                                },
                                             enabled = draftEnabled,
                                             singleLine = true,
                                             maxLines = 1,
