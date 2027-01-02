@@ -151,6 +151,7 @@ fun SettingsScreen(
     var selectedTab by remember { mutableStateOf<SettingsTab>(SettingsTab.Profile) }
     var showSettingsSearch by remember { mutableStateOf(false) }
     var highlightedSearchEntry by remember { mutableStateOf<SettingsSearchEntry?>(null) }
+    val hubScrollState = rememberScrollState()
 
     LaunchedEffect(initialTab) {
         if (initialTab != null) {
@@ -495,6 +496,7 @@ fun SettingsScreen(
                                 viewModel.openMobileSettingsDetail(it)
                                 viewModel.onTabSelected(it)
                             },
+                            hubScroll = hubScrollState,
                         )
                     }
                 }

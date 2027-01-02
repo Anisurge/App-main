@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -133,8 +134,8 @@ internal fun MobileSettingsHub(
     onBuyPremium: () -> Unit,
     onRetry: () -> Unit,
     onSearchClick: () -> Unit,
+    hubScroll: ScrollState,
 ) {
-    val hubScroll = rememberScrollState()
     Column(
         modifier = Modifier
             .fillMaxSize()
