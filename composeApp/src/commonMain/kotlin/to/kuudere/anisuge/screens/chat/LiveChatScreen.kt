@@ -1489,6 +1489,9 @@ private fun LiveChatTopBar(
             .background(AppColors.background.copy(alpha = 0.78f)),
     ) {
         val isCompact = maxWidth < 460.dp
+        // Staff adds a fifth 44.dp action. On a compact phone that leaves the
+        // room title a short stub, so those actions move to their own row.
+        val stackStaffActions = isStaff && isCompact
         val cleanRoomName = roomName.removePrefix("#").trim().ifBlank { "Community" }
         Column(modifier = Modifier.fillMaxWidth().statusBarsPadding()) {
             Row(
@@ -1551,31 +1554,37 @@ private fun LiveChatTopBar(
                         }
                     }
                 }
-                ChatCircleIconButton(onClick = onMembersClick, contentDescription = "Room members", compact = isCompact) {
-                    Icon(Lucide.Users, null, tint = AppColors.textMuted, modifier = Modifier.size(17.dp))
+                if (!stackStaffActions) {
+                    ChatHeaderActions(
+                        isStaff = isStaff,
+                        isPremium = isPremium,
+                        isCompact = isCompact,
+                        announcementUnreadCount = announcementUnreadCount,
+                        onMembersClick = onMembersClick,
+                        onWallpaperClick = onWallpaperClick,
+                        onStaffAdminClick = onStaffAdminClick,
+                        onAnnouncementsClick = onAnnouncementsClick,
+                    )
                 }
-                ChatCircleIconButton(
-                    onClick = onWallpaperClick,
-                    contentDescription = if (isPremium) "Chat wallpaper" else "Chat wallpaper (Premium)",
-                    compact = isCompact,
+            }
+            if (stackStaffActions) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
                 ) {
-                    Icon(Lucide.Image, null, tint = AppColors.textMuted, modifier = Modifier.size(17.dp))
-                }
-                if (isStaff) {
-                    ChatCircleIconButton(onClick = onStaffAdminClick, contentDescription = "Staff controls", compact = isCompact) {
-                        Icon(Lucide.Shield, null, tint = AppColors.accent, modifier = Modifier.size(16.dp))
-                    }
-                }
-                ChatCircleIconButton(onClick = onAnnouncementsClick, contentDescription = "Notifications", compact = isCompact) {
-                    Box {
-                        Icon(Lucide.Bell, null, tint = AppColors.textMuted, modifier = Modifier.size(17.dp))
-                        if (announcementUnreadCount > 0) {
-                            Box(
-                                Modifier.align(Alignment.TopEnd).size(6.dp).clip(CircleShape)
-                                    .background(AppColors.accent),
-                            )
-                        }
-                    }
+                    ChatHeaderActions(
+                        isStaff = true,
+                        isPremium = isPremium,
+                        isCompact = true,
+                        announcementUnreadCount = announcementUnreadCount,
+                        onMembersClick = onMembersClick,
+                        onWallpaperClick = onWallpaperClick,
+                        onStaffAdminClick = onStaffAdminClick,
+                        onAnnouncementsClick = onAnnouncementsClick,
+                    )
                 }
             }
             HorizontalDivider(color = AppColors.border, thickness = 0.5.dp)
@@ -1613,6 +1622,45 @@ private fun ChatConnectionBanner(
             fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
         )
+    }
+}
+
+@Composable
+private fun ChatHeaderActions(
+    isStaff: Boolean,
+    isPremium: Boolean,
+    isCompact: Boolean,
+    announcementUnreadCount: Int,
+    onMembersClick: () -> Unit,
+    onWallpaperClick: () -> Unit,
+    onStaffAdminClick: () -> Unit,
+    onAnnouncementsClick: () -> Unit,
+) {
+    ChatCircleIconButton(onClick = onMembersClick, contentDescription = "Room members", compact = isCompact) {
+        Icon(Lucide.Users, null, tint = AppColors.textMuted, modifier = Modifier.size(17.dp))
+    }
+    ChatCircleIconButton(
+        onClick = onWallpaperClick,
+        contentDescription = if (isPremium) "Chat wallpaper" else "Chat wallpaper (Premium)",
+        compact = isCompact,
+    ) {
+        Icon(Lucide.Image, null, tint = AppColors.textMuted, modifier = Modifier.size(17.dp))
+    }
+    if (isStaff) {
+        ChatCircleIconButton(onClick = onStaffAdminClick, contentDescription = "Staff controls", compact = isCompact) {
+            Icon(Lucide.Shield, null, tint = AppColors.accent, modifier = Modifier.size(16.dp))
+        }
+    }
+    ChatCircleIconButton(onClick = onAnnouncementsClick, contentDescription = "Notifications", compact = isCompact) {
+        Box {
+            Icon(Lucide.Bell, null, tint = AppColors.textMuted, modifier = Modifier.size(17.dp))
+            if (announcementUnreadCount > 0) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).size(6.dp).clip(CircleShape)
+                        .background(AppColors.accent),
+                )
+            }
+        }
     }
 }
 
