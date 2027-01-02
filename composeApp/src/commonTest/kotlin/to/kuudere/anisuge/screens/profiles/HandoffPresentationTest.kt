@@ -7,7 +7,7 @@ import com.r3ap3redit.anisurgex.screens.watch.WatchPlaybackSnapshot
 import com.r3ap3redit.anisurgex.screens.watch.handoffDeviceKind
 import com.r3ap3redit.anisurgex.screens.watch.handoffPlaybackTime
 import com.r3ap3redit.anisurgex.screens.watch.validHandoffPosition
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

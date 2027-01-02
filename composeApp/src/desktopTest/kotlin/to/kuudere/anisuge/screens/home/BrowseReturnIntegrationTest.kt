@@ -139,7 +139,7 @@ class BrowseReturnIntegrationTest {
     }
 
     @Test fun realSearchScreenReturnsToSameAnimeAndOffsetWithoutRefetchingPages() = runDesktopComposeUiTest(width = 600, height = 760) {
-        val vm = SearchViewModel(SearchService(sessionStore, client), settingsStore).also { search = it }
+        val vm = SearchViewModel(SearchService(sessionStore, client), settingsStore, LatestService(sessionStore, client)).also { search = it }
         lateinit var nav: NavHostController
         var tab = "Search"
         var changeTab: (String) -> Unit = {}
